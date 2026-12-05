@@ -1,0 +1,41 @@
+$ErrorActionPreference="Stop"
+Push-Location $PSScriptRoot
+try {
+    $compiler="$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    $params=New-Object System.Security.Cryptography.CspParameters
+    $params.KeyContainerName="DOT Ava release signing v1"
+    $params.ProviderType=24
+    $rsa=[System.Security.Cryptography.RSACryptoServiceProvider]::new(2048,$params)
+    $public=$rsa.ToXmlString($false)
+    $pin=Join-Path $PSScriptRoot 'release-public.xml'
+    if(Test-Path $pin) {
+        if ((Get-Content $pin -Raw).Trim() -ne $public) {throw "Release signing key mismatch"}
+    } else { Set-Content $pin $public -Encoding ascii }
+    $minutes=[int][Math]::Floor(([DateTime]::UtcNow - [datetime]'2025-01-01').TotalMinutes)
+    $version="1.0.$([int][Math]::Floor($minutes/60000)).$($minutes%60000)"
+    if ((Test-Path version.txt) -and ([version]$version -le [version](Get-Content version.txt))) {throw "Release version already built this minute"}
+    $source='[assembly:System.Reflection.AssemblyVersion("'+$version+'")] internal static class ReleaseKey { internal const string Public="'+$public+'"; }'
+    Set-Content ReleaseKey.cs $source -Encoding ascii
+    $sdk=Join-Path $env:LOCALAPPDATA "DOT-Build/WebView2/1.0.2903.40"
+    if (!(Test-Path "$sdk/lib/net462/Microsoft.Web.WebView2.Core.dll")) {
+        New-Item -ItemType Directory -Force $sdk | Out-Null
+        Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg" -OutFile "$sdk/package.zip"
+        Expand-Archive "$sdk/package.zip" $sdk -Force
+    }
+    $voiceKey=Join-Path $env:LOCALAPPDATA "DOT/voice-host/personal-build.key"
+    & python (Join-Path $PSScriptRoot "../OS/register_personal_build.py")
+    if ($LASTEXITCODE) { throw "Personal voice registration failed." }
+    $refs=@()
+    foreach ($lib in "Microsoft.Web.WebView2.Core.dll","Microsoft.Web.WebView2.WinForms.dll") {
+        $refs += "/r:$sdk/lib/net462/$lib","/resource:$sdk/lib/net462/$lib,$lib"
+    }
+    & $compiler /nologo /platform:x64 @refs /resource:"$sdk/runtimes/win-x64/native/WebView2Loader.dll,WebView2Loader.dll" "/resource:$voiceKey,personal-voice" /resource:clinic-preview.png,clinic.png /resource:voice-host.pem,voice-host.pem /target:winexe /win32icon:Ava.ico /r:System.Web.Extensions.dll /r:System.Net.Http.dll /out:Ava.exe ClientBoard.cs InboxTray.cs NotificationCanvas.cs WorkbenchCard.cs VoicePanel.cs AvaWidget.cs Updates.cs ReleaseKey.cs
+    if ($LASTEXITCODE) {throw "Widget compilation failed"}
+    & $compiler /nologo /target:winexe /win32icon:Ava.ico /resource:Ava.exe,Ava.exe /out:DOT-Setup.exe Setup.cs
+    if ($LASTEXITCODE) {throw "Installer compilation failed"}
+    [IO.File]::WriteAllBytes((Join-Path $PSScriptRoot 'Ava.sig'),$rsa.SignData([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'Ava.exe')),'SHA256'))
+    Set-Content version.txt $version -Encoding ascii
+    & python (Join-Path $PSScriptRoot "../OS/source_backup.py") $version
+    if ($LASTEXITCODE) {throw "Build completed. Source backup pending; rerun source_backup.py with the same version to retry."}
+} finally { Pop-Location }
+

@@ -1,0 +1,6 @@
+livekit-agents[google]~=1.8
+flask~=3.1
+waitress>=3,<4
+python-dotenv>=1,<2
+httpx~=0.28
+ddgs>=9,<10
