@@ -70,6 +70,7 @@ internal sealed class ClientBoardForm : Form {
             picture.LoadCompleted+=delegate(object sender,System.ComponentModel.AsyncCompletedEventArgs e){
                 if(e.Error!=null && !picture.IsDisposed){picture.Visible=false;}
             };
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
             picture.LoadAsync(topic.photo);
         }
         foreach(var item in topic.items) {
