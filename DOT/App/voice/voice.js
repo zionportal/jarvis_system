@@ -1,7 +1,7 @@
 const widget = window.chrome?.webview;
 const notify = message => widget?.postMessage(message);
 widget?.addEventListener('message', event => {
-  if (room && /^focus:(email|project|player[0-9]{1,12}|bengals(?:back|[0-4])|kyle[0-9]+|story[0-2]|mail[0-6])$/.test(event.data))
+  if (room && /^focus:(email|project|sto(?:back|[0-5])|player[0-9]{1,12}|bengals(?:back|[0-4])|kyle[0-9]+|story[0-2]|mail[0-6])$/.test(event.data))
     room.localParticipant.publishData(new TextEncoder().encode(event.data.slice(6)), {reliable:true, topic:'dot.focus'}).catch(()=>{});
   if (event.data === 'mute') mute.click();
 });
@@ -79,6 +79,7 @@ button.onclick = async () => {
     let response = await post('/session', {workbench:new URLSearchParams(location.search).has('workbench')});
     if (response.status === 403) {
       const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+      notify('pair:' + code);
       status.textContent = 'First connection: approve ' + code + ' on Jupiter.';
       if (!(await post('/pair', {code})).ok) throw new Error('Pairing declined or timed out.');
       response = await post('/session', {workbench:new URLSearchParams(location.search).has('workbench')});

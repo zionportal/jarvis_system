@@ -56,14 +56,6 @@ internal static class VoicePanel {
                     e.Cancel=new Uri(e.Uri).GetLeftPart(UriPartial.Authority)!=Origin;
                 };
                 web.CoreWebView2.NewWindowRequested += delegate(object sender, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled=true; };
-                var cookies=web.CoreWebView2.CookieManager;
-                using (var reader=new StreamReader(typeof(VoicePanel).Assembly.GetManifestResourceStream("personal-voice"))) {
-                    var credential=cookies.CreateCookie("dot_device",reader.ReadToEnd(),"jupiter","/");
-                    credential.IsSecure=true;
-                    credential.IsHttpOnly=true;
-                    credential.SameSite=CoreWebView2CookieSameSiteKind.Strict;
-                    cookies.AddOrUpdateCookie(credential);
-                }
                 web.CoreWebView2.PermissionRequested += delegate(object sender, CoreWebView2PermissionRequestedEventArgs e) {
                     if (e.PermissionKind==CoreWebView2PermissionKind.Microphone && new Uri(e.Uri).GetLeftPart(UriPartial.Authority)==Origin)
                         e.State=CoreWebView2PermissionState.Allow;

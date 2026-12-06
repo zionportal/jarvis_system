@@ -22,14 +22,11 @@ try {
         Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg" -OutFile "$sdk/package.zip"
         Expand-Archive "$sdk/package.zip" $sdk -Force
     }
-    $voiceKey=Join-Path $env:LOCALAPPDATA "DOT/voice-host/personal-build.key"
-    & python (Join-Path $PSScriptRoot "../OS/register_personal_build.py")
-    if ($LASTEXITCODE) { throw "Personal voice registration failed." }
     $refs=@()
     foreach ($lib in "Microsoft.Web.WebView2.Core.dll","Microsoft.Web.WebView2.WinForms.dll") {
         $refs += "/r:$sdk/lib/net462/$lib","/resource:$sdk/lib/net462/$lib,$lib"
     }
-    & $compiler /nologo /platform:x64 @refs /resource:"$sdk/runtimes/win-x64/native/WebView2Loader.dll,WebView2Loader.dll" "/resource:$voiceKey,personal-voice" /resource:clinic-preview.png,clinic.png /resource:voice-host.pem,voice-host.pem /target:winexe /win32icon:Ava.ico /r:System.Web.Extensions.dll /r:System.Net.Http.dll /out:Ava.exe ClientBoard.cs InboxTray.cs NotificationCanvas.cs WorkbenchCard.cs VoicePanel.cs AvaWidget.cs Updates.cs ReleaseKey.cs
+    & $compiler /nologo /platform:x64 @refs /resource:"$sdk/runtimes/win-x64/native/WebView2Loader.dll,WebView2Loader.dll" /resource:orb-states.png,orb-states.png /resource:clinic-preview.png,clinic.png /resource:voice-host.pem,voice-host.pem /target:winexe /win32icon:Ava.ico /r:System.Web.Extensions.dll /r:System.Net.Http.dll /out:Ava.exe ClientBoard.cs InboxTray.cs NotificationCanvas.cs WorkbenchCard.cs VoicePanel.cs AvaWidget.cs Updates.cs ReleaseKey.cs
     if ($LASTEXITCODE) {throw "Widget compilation failed"}
     & $compiler /nologo /target:winexe /win32icon:Ava.ico /resource:Ava.exe,Ava.exe /out:DOT-Setup.exe Setup.cs
     if ($LASTEXITCODE) {throw "Installer compilation failed"}

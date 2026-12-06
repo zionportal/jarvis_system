@@ -38,8 +38,8 @@ def run(version):
     if git("remote","get-url","origin")!=REMOTE:
         raise RuntimeError("Unexpected backup remote")
     dest = CHECKOUT / "DOT"
-    files = [*ROOT.glob("OS/*.py"),*ROOT.glob("OS/*.ps1"),ROOT/"OS/requirements.txt",
-             *ROOT.glob("App/*.cs"),ROOT/"App/Build.ps1",ROOT/"App/Ava.ico",ROOT/"App/version.txt",
+    files = [*ROOT.glob("OS/*.py"),*ROOT.glob("OS/migrations/*.sql"),*ROOT.glob("OS/*.ps1"),ROOT/"OS/requirements.txt",ROOT/"OS/Brain.md",
+             *ROOT.glob("App/*.cs"),ROOT/"App/Build.ps1",ROOT/"App/Ava.ico",ROOT/"App/orb-states.png",ROOT/"App/version.txt",
              *(ROOT/"App/voice"/name for name in ("voice.js","index.html","livekit.js","LICENSE"))]
     for src in files:
         rel = src.relative_to(ROOT)

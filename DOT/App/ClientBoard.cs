@@ -37,6 +37,8 @@ internal sealed class ClientBoardForm : Form {
     static readonly Color Ink=Color.FromArgb(27,51,68);
     readonly FlowLayoutPanel details=new FlowLayoutPanel();
     internal bool Sports { get {return view!=null && view.kind=="bengals";} }
+    internal bool Gaming { get {return view!=null && view.kind=="sto";} }
+    bool TopicBoard { get {return Sports || Gaming;} }
     bool Inside { get { return view.action=="open"; } }
     Point Center { get { return new Point(Width/2,Height/2); } }
 
@@ -57,8 +59,8 @@ internal sealed class ClientBoardForm : Form {
         view=next;
         details.Visible=false;
         while(details.Controls.Count>0) details.Controls[0].Dispose();
-        if(Sports && Inside) PrepareDetail(next.player ?? next.projects[next.selected]);
-        tiles=new Rectangle[Sports && Inside?0:Inside?view.projects[view.selected].items.Length:view.projects.Length];
+        if(TopicBoard && Inside) PrepareDetail(next.player ?? next.projects[next.selected]);
+        tiles=new Rectangle[TopicBoard && Inside?0:Inside?view.projects[view.selected].items.Length:view.projects.Length];
         clock.Restart(); timer.Start(); Frame();
     }
     void PrepareDetail(PortfolioProject topic) {
@@ -107,11 +109,11 @@ internal sealed class ClientBoardForm : Form {
         double ms=instant?2000:clock.Elapsed.TotalMilliseconds;
         int w=Math.Min(198,Width/5-8), h=Math.Min(108,Height/6);
         hub=Inside?Box(Mix(origin,Center,Ease(ms/460)),w,h):Box(Center,110,110);
-        if(Sports && Inside) hub=Box(Mix(origin,new Point(Center.X,details.Top-52),Ease(ms/460)),w,90);
+        if(TopicBoard && Inside) hub=Box(Mix(origin,new Point(Center.X,details.Top-52),Ease(ms/460)),w,90);
         lid=Inside?Ease((ms-460)/320):0;
         var clip=new Region(); clip.MakeEmpty();
-        if(Sports && Inside && ms>=460){clip.Union(details.Bounds);details.Visible=true;}
-        if(Inside && !Sports) IncludeFolder(clip,hub);
+        if(TopicBoard && Inside && ms>=460){clip.Union(details.Bounds);details.Visible=true;}
+        if(Inside && !TopicBoard) IncludeFolder(clip,hub);
         else using(var shape=WorkbenchCard.Rounded(hub,29))clip.Union(shape);
         for(int i=0;i<tiles.Length;i++){
             double angle=(-90+(i-(tiles.Length-1)/2.0)*Math.Min(360.0/tiles.Length,60))*Math.PI/180;
@@ -123,7 +125,7 @@ internal sealed class ClientBoardForm : Form {
             var point=Mix(Center,dest,t);
             point.Y-=(int)(18*Math.Sin(Math.PI*t));
             tiles[i]=Box(point,w,h);
-            if(Inside || Sports) {using(var shape=WorkbenchCard.Rounded(tiles[i],14))clip.Union(shape);}
+            if(Inside || TopicBoard) {using(var shape=WorkbenchCard.Rounded(tiles[i],14))clip.Union(shape);}
             else IncludeFolder(clip,tiles[i]);
         }
         var old=Region; Region=clip;if(old!=null)old.Dispose();
@@ -160,10 +162,10 @@ internal sealed class ClientBoardForm : Form {
         var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
         for(int i=0;i<tiles.Length;i++){
             var r=tiles[i];if(r.IsEmpty)continue;
-            if(Sports) {
+            if(TopicBoard) {
                 var topic=view.projects[i];
                 using(var path=WorkbenchCard.Rounded(r,14))
-                using(var fill=new LinearGradientBrush(r,Color.White,Color.FromArgb(250,232,216),60f))g.FillPath(fill,path);
+                using(var fill=new LinearGradientBrush(r,Color.White,Gaming?Color.FromArgb(206,229,247):Color.FromArgb(250,232,216),60f))g.FillPath(fill,path);
                 TextRenderer.DrawText(g,topic.name,title,new Rectangle(r.X+10,r.Y+8,r.Width-20,24),Ink);
                 TextRenderer.DrawText(g,topic.preview,caption,new Rectangle(r.X+12,r.Y+34,r.Width-24,r.Height-58),Ink,TextFormatFlags.WordBreak|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
                 TextRenderer.DrawText(g,topic.source,caption,new Rectangle(r.X+10,r.Bottom-22,r.Width-20,20),Color.SaddleBrown);
@@ -176,11 +178,11 @@ internal sealed class ClientBoardForm : Form {
             TextRenderer.DrawText(g,row[0],caption,new Rectangle(r.X+12,r.Y+10,r.Width-24,22),Color.Teal);
             TextRenderer.DrawText(g,row[1],title,new Rectangle(r.X+12,r.Y+33,r.Width-24,r.Height-38),Ink,TextFormatFlags.WordBreak|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
         }
-        if(Sports){
+        if(TopicBoard){
             using(var path=WorkbenchCard.Rounded(hub,29))
-            using(var fill=new LinearGradientBrush(hub,Color.FromArgb(253,158,77),Color.FromArgb(224,92,27),65f))g.FillPath(fill,path);
-            TextRenderer.DrawText(g,Inside?(view.player??view.projects[view.selected]).name:"Cincinnati",title,new Rectangle(hub.X+4,hub.Y+12,hub.Width-8,38),Ink,Centered);
-            TextRenderer.DrawText(g,Inside?(view.player!=null?"‹  Back to roster":"‹  Back to Bengals"):"Bengals",Inside?caption:title,new Rectangle(hub.X+4,hub.Y+48,hub.Width-8,30),Ink,Centered);
+            using(var fill=new LinearGradientBrush(hub,Gaming?Color.LightSteelBlue:Color.FromArgb(253,158,77),Gaming?Color.CadetBlue:Color.FromArgb(224,92,27),65f))g.FillPath(fill,path);
+            TextRenderer.DrawText(g,Inside?(view.player??view.projects[view.selected]).name:Gaming?"Star Trek":"Cincinnati",title,new Rectangle(hub.X+4,hub.Y+12,hub.Width-8,38),Ink,Centered);
+            TextRenderer.DrawText(g,Inside?(view.player!=null?"‹  Back to roster":Gaming?"‹  Mission log":"‹  Back to Bengals"):Gaming?"Online":"Bengals",Inside?caption:title,new Rectangle(hub.X+4,hub.Y+48,hub.Width-8,30),Ink,Centered);
             return;
         }
         if(Inside){Folder(g,hub,view.projects[view.selected].name,urgentFolder,lid);return;}
@@ -200,7 +202,7 @@ internal sealed class ClientBoardForm : Form {
         if(Inside && hub.Contains(e.Location) && view.player!=null){
             selected(view.selected);Present(new PortfolioView {kind=view.kind,action="open",selected=view.selected,projects=view.projects});return;
         }
-        if(Inside && hub.Contains(e.Location)){if(Sports)selected(-1);Present(new PortfolioView {kind=view.kind,action="back",selected=-1,projects=view.projects});return;}
+        if(Inside && hub.Contains(e.Location)){if(TopicBoard)selected(-1);Present(new PortfolioView {kind=view.kind,action="back",selected=-1,projects=view.projects});return;}
         if(Inside || hub.Contains(e.Location))return;
         for(int i=0;i<tiles.Length;i++)if(tiles[i].Contains(e.Location)){
             selected(i);Present(new PortfolioView {kind=view.kind,action="open",selected=i,projects=view.projects});return;

@@ -165,15 +165,19 @@ class AvaWidget : Form {
                 if (!IsDisposed) {
                     meter.Visible=false;
                     update.Text="Check for updates";
-                    if(sender==update) MessageBox.Show(this,error.Message,"Ava update");
+                    if(sender==update) MessageBox.Show(this,Updates.FailureMessage(error),"Ava update");
                 }
             } finally { busy=false; if (!IsDisposed) update.Enabled=true; }
         };
         var updateTimer=new System.Windows.Forms.Timer { Interval=900000 };
         update.Click+=check; Shown+=check; updateTimer.Tick+=check; updateTimer.Start();
         FormClosed+=delegate { updateTimer.Dispose(); };
-        Color idleOrb=Color.FromArgb(108,129,153);
-        Color orb=idleOrb;
+        const int idleOrb=0, connectingOrb=1, readyOrb=2, listeningOrb=3, speakingOrb=4, mutedOrb=5;
+        int orb=idleOrb;
+        Bitmap orbSheet;
+        using (var stream=System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("orb-states.png"))
+        using (var image=new Bitmap(stream)) orbSheet=new Bitmap(image);
+        FormClosed += delegate { orbSheet.Dispose(); };
         bool micMuted=false;
         var talk = new Button { Text="Talk", AccessibleName="Open Ava voice", FlatStyle=FlatStyle.Flat,
             ForeColor=ink, BackColor=navy, Cursor=Cursors.Hand };
@@ -233,7 +237,7 @@ class AvaWidget : Form {
             if(portfolio==null || portfolio.IsDisposed) {
                 clearBoard();
                 portfolio=new ClientBoardForm(Screen.FromControl(this).WorkingArea,delegate(int i){
-                    if(session!=null) VoicePanel.FocusCard(session,portfolio.Sports?(i<0?"bengalsback":"bengals"+i):"kyle"+i);
+                    if(session!=null) VoicePanel.FocusCard(session,portfolio.Gaming?(i<0?"stoback":"sto"+i):portfolio.Sports?(i<0?"bengalsback":"bengals"+i):"kyle"+i);
                 });
                 portfolio.PlayerSelected=delegate(string id){if(session!=null)VoicePanel.FocusCard(session,"player"+id);};
                 portfolio.Present(state);portfolio.Show(this);
@@ -274,11 +278,13 @@ class AvaWidget : Form {
         };
         talk.Click += delegate {
             if (session!=null) { finish("Call ended"); return; }
-            orb=Color.Goldenrod; bar.Invalidate();
+            orb=connectingOrb; bar.Invalidate();
             voiceStatus.Text="Connecting...";
             talk.Text="Cancel";
             session=VoicePanel.Start(this,delegate(string message) {
-                if(message.StartsWith("board:")) portfolioCommand(message.Substring(6));
+                if(System.Text.RegularExpressions.Regex.IsMatch(message, @"^pair:[0-9]{6}$")) {
+                    expanded=true; compact=false; Arrange(); voiceStatus.Text="Approve "+message.Substring(5)+" on Jupiter";
+                } else if(message.StartsWith("board:")) portfolioCommand(message.Substring(6));
                 else if(message.StartsWith("news:") || message.StartsWith("inbox:") || message.StartsWith("open_inbox:") || message.StartsWith("priority:") || message.StartsWith("detail") && message.Contains(":")) {
                     int split=message.IndexOf(':'); showInbox(message.Substring(0,split),message.Substring(split+1));
                 }
@@ -293,14 +299,16 @@ class AvaWidget : Form {
                     bar.Invalidate();
                 } else if (message.StartsWith("orb:")) {
                     bool listening=message=="orb:listening", speaking=message=="orb:speaking";
-                    orb=listening ? Color.Turquoise : speaking ? Color.MediumPurple : Color.SteelBlue;
+                    orb=speaking ? speakingOrb : micMuted ? mutedOrb : listening ? listeningOrb : readyOrb;
                     voiceStatus.Text=listening ? "Listening to you" : speaking ? "Ava speaking" : micMuted ? "Mic muted" : "Ready";
                     bar.Invalidate();
                 } else if (message=="active") {
-                    orb=Color.SteelBlue; bar.Invalidate();
+                    orb=readyOrb; bar.Invalidate();
                     voiceStatus.Text="Voice connected"; talk.Text="End"; mute.Text="Mute"; mute.Visible=true;
                 } else if (message=="muted" || message=="unmuted") {
                     micMuted=message=="muted";
+                    if (orb!=speakingOrb) orb=micMuted ? mutedOrb : readyOrb;
+                    bar.Invalidate();
                     mute.Text=message=="muted" ? "Unmute" : "Mute";
                     voiceStatus.Text=message=="muted" ? "Mic muted" : "Voice connected";
                 } else if (message.StartsWith("error:") || message=="ended") {
@@ -314,17 +322,8 @@ class AvaWidget : Form {
             e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
             if (compact) e.Graphics.TranslateTransform(-14,-3);
             if(pending) using(var ring=new Pen(Color.FromArgb(248,184,82),2)) e.Graphics.DrawEllipse(ring,17,6,38,38);
-            using (var halo=new SolidBrush(Color.FromArgb(32,orb)))
-                e.Graphics.FillEllipse(halo,19,8,34,34);
-            using (var circle=new GraphicsPath()) {
-                circle.AddEllipse(23,12,26,26);
-                using (var brush=new PathGradientBrush(circle)) {
-                    brush.CenterPoint=new PointF(32,19);
-                    brush.CenterColor=ControlPaint.LightLight(orb);
-                    brush.SurroundColors=new Color[]{ControlPaint.Dark(orb)};
-                    e.Graphics.FillPath(brush,circle);
-                }
-            }
+            e.Graphics.InterpolationMode=InterpolationMode.HighQualityBicubic;
+            e.Graphics.DrawImage(orbSheet,new Rectangle(18,7,36,36),orb*96,0,96,96,GraphicsUnit.Pixel);
             if (compact) return;
             using (var pen = new Pen(Color.FromArgb(112,207,210),2.5f)) {
                 pen.StartCap=pen.EndCap=LineCap.Round;

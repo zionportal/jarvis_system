@@ -1,5 +1,6 @@
 """Read-only Kyle portfolio fixture used by the personal Workbench."""
 import json
+from brain import project_files
 from pathlib import Path
 
 PROJECTS = Path(__file__).resolve().parents[2] / "Pantheon" / "Stewardship" / "Kyle Konet" / "Projects"
@@ -12,8 +13,7 @@ def portfolio():
     for folder in sorted(PROJECTS.iterdir(), key=lambda path: path.name.casefold()):
         if not folder.is_dir() or not (folder / "AGENTS.md").is_file():
             continue
-        reviews = folder / "Deliverables and Reviews"
-        files = sorted(reviews.rglob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True)
+        files = project_files(folder)
         items = [["Project", folder.name]]
         if folder.name == PRIORITY:
             items.append(["Review next · Test", REASON.removeprefix("Test priority: ").capitalize()])

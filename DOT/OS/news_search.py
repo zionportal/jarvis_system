@@ -37,6 +37,11 @@ def cards(results):
 
 
 def recent_news(query):
+    from brain import public_news
+    return public_news(query, _fetch_news)
+
+
+def _fetch_news(query):
     query = " ".join(query.split())[:200]
     if not query:
         return []

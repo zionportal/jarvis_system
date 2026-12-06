@@ -14,6 +14,15 @@ internal static class Updates {
         BaseAddress = new Uri(Root), Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 16000000
     };
 
+    internal static string FailureMessage(Exception error) {
+        for (Exception cause=error; cause!=null; cause=cause.InnerException) {
+            int code=cause.HResult & 0xffff;
+            if (code==225 || code==226)
+                return "Windows security blocked this update. Leave it quarantined and check Protection history.";
+        }
+        return error.Message;
+    }
+
     internal static async Task<Version> Latest() {
         return Version.Parse((await Client.GetStringAsync("version.txt")).Trim());
     }
@@ -48,15 +57,25 @@ internal static class Updates {
         }
         string target = Application.ExecutablePath;
         string stage = Path.Combine(Path.GetDirectoryName(target), "update-" + Guid.NewGuid() + ".exe");
-        File.WriteAllBytes(stage, bytes);
         try {
+            File.WriteAllBytes(stage, bytes);
             if (AssemblyName.GetAssemblyName(stage).Version <= Current)
                 throw new InvalidDataException("This release is already installed.");
             Process.Start(stage, "--apply " + Process.GetCurrentProcess().Id + " \"" + target + "\"");
-        } catch { File.Delete(stage); throw; }
+        } catch {
+            try { File.Delete(stage); }
+            catch (IOException) {}
+            catch (UnauthorizedAccessException) {}
+            throw;
+        }
     }
 
     internal static void Apply(string pid, string target) {
+        string self=Path.GetFullPath(Application.ExecutablePath);
+        string expected=Path.Combine(Path.GetDirectoryName(self),"Ava.exe");
+        if (!String.Equals(Path.GetFullPath(target),expected,StringComparison.OrdinalIgnoreCase) ||
+            !System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(self),@"^update-[a-f0-9-]{36}\.exe$"))
+            throw new InvalidDataException("Invalid update handoff.");
         try {
             using (var parent = Process.GetProcessById(int.Parse(pid))) {
                 if (!parent.WaitForExit(15000)) throw new IOException("Ava is still running.");
