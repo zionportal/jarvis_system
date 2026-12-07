@@ -1,7 +1,7 @@
 const widget = window.chrome?.webview;
 const notify = message => widget?.postMessage(message);
 widget?.addEventListener('message', event => {
-  if (room && /^focus:(email|project|sto(?:back|[0-5])|player[0-9]{1,12}|bengals(?:back|[0-4])|kyle[0-9]+|story[0-2]|mail[0-6])$/.test(event.data))
+  if (room && /^focus:(email|project|weather(?:back|[0-3])|sto(?:back|[0-5])|player[0-9]{1,12}|bengals(?:back|[0-4])|kyle[0-9]+|story[0-2]|mail[0-6])$/.test(event.data))
     room.localParticipant.publishData(new TextEncoder().encode(event.data.slice(6)), {reliable:true, topic:'dot.focus'}).catch(()=>{});
   if (event.data === 'mute') mute.click();
 });
@@ -45,7 +45,9 @@ button.onclick = async () => {
     room = next;
     let inboxPreview=[];
     next.on(RoomEvent.DataReceived, (payload, participant, kind, topic) => {
-      if (room !== next || topic !== 'dot.card') return;
+      if (room !== next) return;
+      if (topic === 'dot.citations') { notify('citations:' + new TextDecoder().decode(payload)); return; }
+      if (topic !== 'dot.card') return;
       const id = new TextDecoder().decode(payload);
       if (id.startsWith('board:')) { notify(id); return; }
       if (id.startsWith('{')) {

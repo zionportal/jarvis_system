@@ -13,6 +13,7 @@ internal sealed class PortfolioProject {
 }
 internal sealed class PortfolioView {
     public PortfolioProject player {get;set;}
+    public string label {get;set;}
     public string kind {get;set;}
     public string action {get;set;}
     public int selected {get;set;}
@@ -38,7 +39,8 @@ internal sealed class ClientBoardForm : Form {
     readonly FlowLayoutPanel details=new FlowLayoutPanel();
     internal bool Sports { get {return view!=null && view.kind=="bengals";} }
     internal bool Gaming { get {return view!=null && view.kind=="sto";} }
-    bool TopicBoard { get {return Sports || Gaming;} }
+    internal bool Weather { get {return view!=null && view.kind=="weather";} }
+    bool TopicBoard { get {return Sports || Gaming || Weather;} }
     bool Inside { get { return view.action=="open"; } }
     Point Center { get { return new Point(Width/2,Height/2); } }
 
@@ -165,7 +167,7 @@ internal sealed class ClientBoardForm : Form {
             if(TopicBoard) {
                 var topic=view.projects[i];
                 using(var path=WorkbenchCard.Rounded(r,14))
-                using(var fill=new LinearGradientBrush(r,Color.White,Gaming?Color.FromArgb(206,229,247):Color.FromArgb(250,232,216),60f))g.FillPath(fill,path);
+                using(var fill=new LinearGradientBrush(r,Color.White,(Gaming || Weather)?Color.FromArgb(206,229,247):Color.FromArgb(250,232,216),60f))g.FillPath(fill,path);
                 TextRenderer.DrawText(g,topic.name,title,new Rectangle(r.X+10,r.Y+8,r.Width-20,24),Ink);
                 TextRenderer.DrawText(g,topic.preview,caption,new Rectangle(r.X+12,r.Y+34,r.Width-24,r.Height-58),Ink,TextFormatFlags.WordBreak|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
                 TextRenderer.DrawText(g,topic.source,caption,new Rectangle(r.X+10,r.Bottom-22,r.Width-20,20),Color.SaddleBrown);
@@ -180,9 +182,9 @@ internal sealed class ClientBoardForm : Form {
         }
         if(TopicBoard){
             using(var path=WorkbenchCard.Rounded(hub,29))
-            using(var fill=new LinearGradientBrush(hub,Gaming?Color.LightSteelBlue:Color.FromArgb(253,158,77),Gaming?Color.CadetBlue:Color.FromArgb(224,92,27),65f))g.FillPath(fill,path);
-            TextRenderer.DrawText(g,Inside?(view.player??view.projects[view.selected]).name:Gaming?"Star Trek":"Cincinnati",title,new Rectangle(hub.X+4,hub.Y+12,hub.Width-8,38),Ink,Centered);
-            TextRenderer.DrawText(g,Inside?(view.player!=null?"‹  Back to roster":Gaming?"‹  Mission log":"‹  Back to Bengals"):Gaming?"Online":"Bengals",Inside?caption:title,new Rectangle(hub.X+4,hub.Y+48,hub.Width-8,30),Ink,Centered);
+            using(var fill=new LinearGradientBrush(hub,(Gaming || Weather)?Color.LightSteelBlue:Color.FromArgb(253,158,77),(Gaming || Weather)?Color.CadetBlue:Color.FromArgb(224,92,27),65f))g.FillPath(fill,path);
+            TextRenderer.DrawText(g,Inside?(view.player??view.projects[view.selected]).name:Weather?view.label:Gaming?"Star Trek":"Cincinnati",title,new Rectangle(hub.X+4,hub.Y+12,hub.Width-8,38),Ink,Centered);
+            TextRenderer.DrawText(g,Inside?(view.player!=null?"‹  Back to roster":Weather?"‹  Weather":Gaming?"‹  Mission log":"‹  Back to Bengals"):Weather?"Weather":Gaming?"Online":"Bengals",Inside?caption:title,new Rectangle(hub.X+4,hub.Y+48,hub.Width-8,30),Ink,Centered);
             return;
         }
         if(Inside){Folder(g,hub,view.projects[view.selected].name,urgentFolder,lid);return;}
@@ -200,12 +202,12 @@ internal sealed class ClientBoardForm : Form {
     protected override void OnMouseClick(MouseEventArgs e) {
         if(e.Button!=MouseButtons.Left || view==null)return;
         if(Inside && hub.Contains(e.Location) && view.player!=null){
-            selected(view.selected);Present(new PortfolioView {kind=view.kind,action="open",selected=view.selected,projects=view.projects});return;
+            selected(view.selected);Present(new PortfolioView {kind=view.kind,label=view.label,action="open",selected=view.selected,projects=view.projects});return;
         }
-        if(Inside && hub.Contains(e.Location)){if(TopicBoard)selected(-1);Present(new PortfolioView {kind=view.kind,action="back",selected=-1,projects=view.projects});return;}
+        if(Inside && hub.Contains(e.Location)){if(TopicBoard)selected(-1);Present(new PortfolioView {kind=view.kind,label=view.label,action="back",selected=-1,projects=view.projects});return;}
         if(Inside || hub.Contains(e.Location))return;
         for(int i=0;i<tiles.Length;i++)if(tiles[i].Contains(e.Location)){
-            selected(i);Present(new PortfolioView {kind=view.kind,action="open",selected=i,projects=view.projects});return;
+            selected(i);Present(new PortfolioView {kind=view.kind,label=view.label,action="open",selected=i,projects=view.projects});return;
         }
     }
     protected override void Dispose(bool disposing){if(disposing){timer.Dispose();title.Dispose();caption.Dispose();initials.Dispose();}base.Dispose(disposing);}

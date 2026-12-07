@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Jarvis notifications</title>
+<script>
+async function poll() {
+    try {
+        const response = await fetch("/alerts/pending", {
+            method: "POST", headers: {"Content-Type":"application/json"},
+            body: "{}", cache: "no-store"
+        });
+        if (response.ok) {
+            const state = await response.json();
+            chrome.webview.postMessage(state.pending ? "pending" : "clear");
+        }
+    } catch (_) {
+        // Keep the last known state if Jupiter is temporarily unreachable.
+    } finally { setTimeout(poll, 12000); }
+}
+poll();
+</script>

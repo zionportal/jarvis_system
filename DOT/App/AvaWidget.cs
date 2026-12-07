@@ -1,8 +1,41 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using System.Threading;
+
+class SourcePill : Form {
+    internal class Source { public string url {get;set;} public string title {get;set;} }
+    protected override bool ShowWithoutActivation { get { return true; } }
+    internal SourcePill(Uri uri, string title, Rectangle area, int slot, Random rng) {
+        FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false; TopMost=true;
+        StartPosition=FormStartPosition.Manual;
+        BackColor=Color.FromArgb(22,52,62); ForeColor=Color.LightCyan;
+        var label=new Label { Text=uri.Host.Replace("www.","")+" ↗", AutoSize=false,
+            TextAlign=ContentAlignment.MiddleCenter, Dock=DockStyle.Fill, Cursor=Cursors.Hand };
+        Controls.Add(label);
+        Size=new Size(Math.Min(area.Width,Math.Max(96,TextRenderer.MeasureText(label.Text,label.Font).Width+24)),32);
+        using(var path=new GraphicsPath()) {
+            path.AddArc(0,0,32,32,90,180);path.AddArc(Width-32,0,32,32,270,180);path.CloseFigure();Region=new Region(path);
+        }
+        var tip=new ToolTip();tip.SetToolTip(label,title);
+        label.Click+=delegate { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri){UseShellExecute=true}); } catch(System.ComponentModel.Win32Exception) {} };
+        int endX=area.Left+rng.Next(Math.Max(1,area.Width-Width+1));
+        int band=Math.Max(1,(area.Height-Height)/3);
+        int y=area.Top+slot*band+rng.Next(band);
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        Action paint=delegate {
+            double t=clock.Elapsed.TotalMilliseconds;
+            Location=new Point(endX-(int)(60*Math.Max(0,1-t/350)),y);
+            Opacity=Math.Max(0,Math.Min(1,Math.Min(t/350,(45000-t)/800)));
+        };
+        paint();
+        var timer=new System.Windows.Forms.Timer {Interval=25};
+        timer.Tick+=delegate { if(clock.ElapsedMilliseconds>=45000){Close();return;} paint();timer.Interval=clock.ElapsedMilliseconds>350 && clock.ElapsedMilliseconds<44000 ? 250 : 25; };
+        Disposed+=delegate {timer.Dispose();tip.Dispose();};
+        timer.Start();
+    }
+}
 
 class AvaWidget : Form {
     readonly Color navy = Color.FromArgb(19, 29, 43);
@@ -186,11 +219,13 @@ class AvaWidget : Form {
         Control session=null;
         bool pending=false;
         var canvas=new NotificationCanvas();
-        Action<bool> setPending=delegate(bool waiting) {
+        bool idlePending=false, boardPending=false;
+        Action refreshGlow=delegate { bool waiting=idlePending || boardPending;
             pending=waiting;
             if(waiting) canvas.Present(Screen.FromControl(this)); else canvas.Hide();
             bar.Invalidate();
         };
+        Action<bool> setPending=delegate(bool value){ boardPending=value; refreshGlow(); };
         LocationChanged+=delegate { if(pending) canvas.Present(Screen.FromControl(this)); };
         FormClosed+=delegate { canvas.Dispose(); };
         var cards=new System.Collections.Generic.Dictionary<string,WorkbenchCard>();
@@ -223,7 +258,12 @@ class AvaWidget : Form {
         };
         InboxTray inboxTray=null;
         ClientBoardForm portfolio=null;
+        var pills=new System.Collections.Generic.List<SourcePill>();
+        var pillRandom=new Random();
+        Action clearPills=delegate { foreach(var pill in pills) pill.Dispose(); pills.Clear(); };
+        FormClosed+=delegate {clearPills();};
         Action clearBoard=delegate {
+            clearPills();
             if(portfolio!=null) {portfolio.Dispose();portfolio=null;}
             if(inboxTray!=null) {inboxTray.Dispose();inboxTray=null;}
             foreach(var card in cards.Values) card.Dispose();
@@ -237,7 +277,7 @@ class AvaWidget : Form {
             if(portfolio==null || portfolio.IsDisposed) {
                 clearBoard();
                 portfolio=new ClientBoardForm(Screen.FromControl(this).WorkingArea,delegate(int i){
-                    if(session!=null) VoicePanel.FocusCard(session,portfolio.Gaming?(i<0?"stoback":"sto"+i):portfolio.Sports?(i<0?"bengalsback":"bengals"+i):"kyle"+i);
+                    if(session!=null) VoicePanel.FocusCard(session,portfolio.Weather?(i<0?"weatherback":"weather"+i):portfolio.Gaming?(i<0?"stoback":"sto"+i):portfolio.Sports?(i<0?"bengalsback":"bengals"+i):"kyle"+i);
                 });
                 portfolio.PlayerSelected=delegate(string id){if(session!=null)VoicePanel.FocusCard(session,"player"+id);};
                 portfolio.Present(state);portfolio.Show(this);
@@ -265,6 +305,47 @@ class AvaWidget : Form {
         var mute=new Button { Text="Mute", Visible=false, FlatStyle=FlatStyle.Flat, ForeColor=ink };
         mute.SetBounds(195,42,92,28);
         drawer.Controls.Add(mute);
+        System.Speech.Recognition.SpeechRecognitionEngine wake=null;
+        var wakeOff=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DOT","wake.disabled");
+        bool handsFree=!System.IO.File.Exists(wakeOff);
+        Action beginCall=null;
+        Action stopWake=delegate {
+            var old=wake;
+            wake=null;
+            if(old!=null) old.Dispose();
+        };
+        Action listen=delegate {
+            if(!handsFree || session!=null || wake!=null || Disposing || IsDisposed) return;
+            try {
+                wake=new System.Speech.Recognition.SpeechRecognitionEngine(new System.Globalization.CultureInfo("en-US"));
+                var engine=wake;
+                var words=new System.Speech.Recognition.GrammarBuilder("Hey Jarvis");
+                words.Culture=engine.RecognizerInfo.Culture;
+                engine.LoadGrammar(new System.Speech.Recognition.Grammar(words));
+                engine.SpeechRecognized+=delegate(object sender,System.Speech.Recognition.SpeechRecognizedEventArgs e) {
+                    if(e.Result.Confidence<0.75f || !IsHandleCreated || IsDisposed) return;
+                    BeginInvoke(new Action(delegate { if(wake==engine && handsFree && session==null) beginCall(); }));
+                };
+                engine.SetInputToDefaultAudioDevice();
+                engine.RecognizeAsync(System.Speech.Recognition.RecognizeMode.Multiple);
+            } catch(Exception) {
+                stopWake();
+                voiceStatus.Text="Wake unavailable; use Talk";
+            }
+        };
+        Control idlePanel=null;
+        Action stopAlerts=delegate {
+            if(idlePanel!=null) { idlePanel.Dispose(); idlePanel=null; }
+            if(idlePending) { idlePending=false; refreshGlow(); }
+        };
+        Action startAlerts=delegate {
+            if(idlePanel!=null || session!=null || IsDisposed || Disposing) return;
+            idlePanel=VoicePanel.Start(this,delegate(string message) {
+                if(session!=null || (message!="pending" && message!="clear")) return;
+                bool waiting=message=="pending";
+                if(idlePending!=waiting) { idlePending=waiting; refreshGlow(); }
+            },true);
+        };
         Action<string> finish=delegate(string status) {
             var previous=session;
             session=null;
@@ -273,17 +354,31 @@ class AvaWidget : Form {
             voiceStatus.Text=status;
             talk.Text="Talk";
             mute.Visible=false;
+            listen(); startAlerts();
             Array.Clear(history,0,history.Length);
             bar.Invalidate();
         };
-        talk.Click += delegate {
-            if (session!=null) { finish("Call ended"); return; }
-            orb=connectingOrb; bar.Invalidate();
+        beginCall=delegate {
+            if(session!=null) return;
+            stopWake(); stopAlerts(); orb=connectingOrb; bar.Invalidate();
             voiceStatus.Text="Connecting...";
             talk.Text="Cancel";
             session=VoicePanel.Start(this,delegate(string message) {
                 if(System.Text.RegularExpressions.Regex.IsMatch(message, @"^pair:[0-9]{6}$")) {
                     expanded=true; compact=false; Arrange(); voiceStatus.Text="Approve "+message.Substring(5)+" on Jupiter";
+                } else if(message.StartsWith("citations:")) {
+                    SourcePill.Source[] sources;
+                    try { sources=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<SourcePill.Source[]>(message.Substring(10)); }
+                    catch(ArgumentException){return;}
+                    if(sources==null)return;
+                    clearPills();
+                    foreach(var source in sources) {
+                        Uri uri;
+                        if(source==null || !Uri.TryCreate(source.url,UriKind.Absolute,out uri) || uri.Scheme!="https" || uri.UserInfo.Length!=0)continue;
+                        var pill=new SourcePill(uri,source.title,Screen.FromControl(this).WorkingArea,pills.Count,pillRandom);
+                        pills.Add(pill);pill.Show();
+                        if(pills.Count==3)break;
+                    }
                 } else if(message.StartsWith("board:")) portfolioCommand(message.Substring(6));
                 else if(message.StartsWith("news:") || message.StartsWith("inbox:") || message.StartsWith("open_inbox:") || message.StartsWith("priority:") || message.StartsWith("detail") && message.Contains(":")) {
                     int split=message.IndexOf(':'); showInbox(message.Substring(0,split),message.Substring(split+1));
@@ -316,6 +411,9 @@ class AvaWidget : Form {
                 }
             });
         };
+        talk.Click+=delegate { if(session==null) beginCall(); else finish("Call ended"); };
+        Shown+=delegate { if(Array.IndexOf(Environment.GetCommandLineArgs(),"--self-test")<0) { listen(); startAlerts(); } };
+        FormClosed+=delegate { stopWake(); stopAlerts(); };
         mute.Click += delegate { if (session!=null) VoicePanel.ToggleMute(session); };
         bar.Controls.Add(talk);
         bar.Paint += delegate(object sender, PaintEventArgs e) {
@@ -372,6 +470,13 @@ class AvaWidget : Form {
         tray.ContextMenuStrip=new ContextMenuStrip();
         tray.ContextMenuStrip.Items.Add("Show / hide Ava",null,delegate { Toggle(); });
         tray.ContextMenuStrip.Items.Add("Preview sample email",null,delegate { deliverEmail(false); });
+        var wakeOption=new ToolStripMenuItem("Listen for Hey Jarvis") { Checked=handsFree, CheckOnClick=true };
+        wakeOption.CheckedChanged+=delegate {
+            handsFree=wakeOption.Checked;
+            if(handsFree) { System.IO.File.Delete(wakeOff); listen(); }
+            else { stopWake();System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(wakeOff));System.IO.File.WriteAllText(wakeOff,""); }
+        };
+        tray.ContextMenuStrip.Items.Add(wakeOption);
         tray.ContextMenuStrip.Items.Add("Exit Ava",null,delegate { Close(); });
         tray.MouseClick += delegate(object sender, MouseEventArgs e) { if(e.Button==MouseButtons.Left) Toggle(); };
         tray.Visible=true; Arrange(); ActiveControl=null;

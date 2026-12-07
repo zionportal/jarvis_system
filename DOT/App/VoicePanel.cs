@@ -16,11 +16,14 @@ internal static class VoiceLibraries {
 
 internal static class VoicePanel {
     const string Origin = "https://jupiter:48762";
-    public static Control Start(Control owner, Action<string> report) {
+    public static Control Start(Control owner, Action<string> report, bool alerts=false) {
         var web = new WebView2 { Width=1, Height=1, Left=-4, TabStop=false };
         owner.Controls.Add(web);
-        Initialize(web, report);
+        Initialize(web, report, alerts);
         return web;
+    }
+    public static void AlertPlayed(Control control,bool played) {
+        var web=(WebView2)control; if(!web.IsDisposed && web.CoreWebView2!=null) web.CoreWebView2.PostWebMessageAsString(played?"played":"failed");
     }
     public static void ToggleMute(Control control) {
         var web=(WebView2)control;
@@ -30,7 +33,7 @@ internal static class VoicePanel {
         var web=(WebView2)control;
         if(web.CoreWebView2!=null) web.CoreWebView2.PostWebMessageAsString("focus:"+id);
     }
-    static async void Initialize(WebView2 web, Action<string> report) {
+    static async void Initialize(WebView2 web, Action<string> report, bool alerts=false) {
             try {
                 var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DOT","Voice");
                 var folder = Path.Combine(root,"WebView2-1.0.2903.40");
@@ -65,11 +68,12 @@ internal static class VoicePanel {
                         report(e.TryGetWebMessageAsString());
                 };
                 web.CoreWebView2.NavigationCompleted += delegate(object sender, CoreWebView2NavigationCompletedEventArgs e) {
+                    if (alerts && !e.IsSuccess && !web.IsDisposed && e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled) { var retry=new Timer { Interval=12000 }; retry.Tick+=delegate { retry.Dispose(); if(!web.IsDisposed) web.CoreWebView2.Navigate(Origin+"/alerts?visual=1"); }; retry.Start(); return; }
                     if (!e.IsSuccess && !web.IsDisposed && e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled)
                         report("error:Voice service unavailable");
                 };
-                web.Source=new Uri(Origin + "/?talk&workbench");
-            } catch(Exception) { if (!web.IsDisposed) report("error:Voice connection failed"); }
+                web.Source=new Uri(Origin + (alerts ? "/alerts?visual=1" : "/?talk&workbench"));
+            } catch(Exception) { if (!alerts && !web.IsDisposed) report("error:Voice connection failed"); }
     }
     static bool initialized;
     static string Normalize(string pem) { return pem.Replace("\r","").Replace("\n","").Trim(); }

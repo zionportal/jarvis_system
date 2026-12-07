@@ -111,6 +111,37 @@ def connection():
 
 
 
+@app.get("/alerts")
+def alerts():
+    if request.args.get("visual") != "1":
+        return Response(status=200)  # Older idle panels have a speech-only message handler.
+    return send_from_directory(ROOT, "alerts.html")
+
+
+@app.post("/alerts/<action>")
+def idle_alert(action):
+    from clinic_updates import local, setup, finish
+    if not request.is_json or request.headers.get("Origin") != "https://jupiter:48762" or not approved(request.cookies.get("dot_device","")):
+        return Response(status=403)
+    if action == "claim":
+        item = None  # Older widgets must not acquire idle playback leases.
+        response = jsonify({"lease":item[0],"message":item[1]} if item else {})
+    elif action == "pending":
+        with local() as db:
+            setup(db)
+            pending=db.execute("SELECT EXISTS(SELECT 1 FROM clinic_updates WHERE delivered IS NULL)").fetchone()[0]
+        response=jsonify({"pending":bool(pending)})
+    elif action == "ack":
+        data=request.get_json()
+        if not isinstance(data,dict) or not isinstance(data.get("lease"),str) or type(data.get("played")) is not bool:
+            return Response(status=400)
+        finish(data["lease"],data["played"])
+        response = Response(status=204)
+    else:
+        return Response(status=404)
+    response.headers["Cache-Control"]="no-store"
+    return response
+
 @app.get("/voice.js")
 def voice_script():
     return send_from_directory(ROOT, "voice.js")

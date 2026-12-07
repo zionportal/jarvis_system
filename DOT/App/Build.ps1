@@ -22,7 +22,9 @@ try {
         Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg" -OutFile "$sdk/package.zip"
         Expand-Archive "$sdk/package.zip" $sdk -Force
     }
-    $refs=@()
+    $speech=Get-ChildItem "$env:windir/Microsoft.NET/assembly/GAC_MSIL/System.Speech" -Recurse -Filter System.Speech.dll | Select-Object -First 1
+    if (!$speech) { throw "Windows desktop speech recognition assembly missing" }
+    $refs=@("/r:$($speech.FullName)")
     foreach ($lib in "Microsoft.Web.WebView2.Core.dll","Microsoft.Web.WebView2.WinForms.dll") {
         $refs += "/r:$sdk/lib/net462/$lib","/resource:$sdk/lib/net462/$lib,$lib"
     }
