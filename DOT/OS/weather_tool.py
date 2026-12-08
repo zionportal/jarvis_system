@@ -1,4 +1,5 @@
 """US forecasts for Jarvis voice sessions."""
+import re
 import httpx
 from datetime import datetime
 from time import monotonic
@@ -41,12 +42,31 @@ async def weather_forecast(location: str = "racine") -> dict:
                 "forecast_days": 4})
             data = response.raise_for_status().json()
             result = build_board(place, data)
+            result["projects"].append(await radar_card(client, place, lat, lon))
             if len(CACHE) >= 64:
                 CACHE.pop(next(iter(CACHE)))
             CACHE[key] = monotonic(), result
             return result
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
         return {"error": "Weather service unavailable for this location. Do not guess the forecast."}
+
+
+async def radar_card(client, place, lat, lon):
+    card = dict(name="Local radar map", preview=place, source="National Weather Service",
+                url=f"https://forecast.weather.gov/MapClick.php?lat={lat:.4f}&lon={lon:.4f}",
+                items=[["Location", place]])
+    try:
+        response = await client.get(f"https://api.weather.gov/points/{lat:.4f},{lon:.4f}", timeout=4)
+        station = response.raise_for_status().json()["properties"]["radarStation"]
+        if isinstance(station, str) and re.fullmatch(r"[A-Z0-9]{4}", station):
+            card.update(photo=f"https://radar.weather.gov/ridge/standard/{station}_0.gif",
+                        url=f"https://radar.weather.gov/station/{station.lower()}")
+            card["items"].append(["Regional radar", f"Station {station}. See the frame time on the image."])
+            return card
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        pass
+    card["items"].append(["Radar unavailable", "Open the local forecast map below."])
+    return card
 
 
 def build_board(place, data):

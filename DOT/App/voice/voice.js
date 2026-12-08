@@ -1,7 +1,7 @@
 const widget = window.chrome?.webview;
 const notify = message => widget?.postMessage(message);
 widget?.addEventListener('message', event => {
-  if (room && /^focus:(email|project|weather(?:back|[0-3])|sto(?:back|[0-5])|player[0-9]{1,12}|bengals(?:back|[0-4])|kyle[0-9]+|story[0-2]|mail[0-6])$/.test(event.data))
+  if (room && /^focus:(email|project|weather(?:back|[0-4])|sto(?:back|[0-5])|player[0-9]{1,12}|bengals(?:back|[0-4])|kyle[0-9]+|story[0-2]|mail[0-6])$/.test(event.data))
     room.localParticipant.publishData(new TextEncoder().encode(event.data.slice(6)), {reliable:true, topic:'dot.focus'}).catch(()=>{});
   if (event.data === 'mute') mute.click();
 });
@@ -49,6 +49,7 @@ button.onclick = async () => {
       if (topic === 'dot.citations') { notify('citations:' + new TextDecoder().decode(payload)); return; }
       if (topic !== 'dot.card') return;
       const id = new TextDecoder().decode(payload);
+      if (['cue:orange','cue:red','cue:clear'].includes(id)) { notify(id); return; }
       if (id.startsWith('board:')) { notify(id); return; }
       if (id.startsWith('{')) {
         const { action, rows } = JSON.parse(id);

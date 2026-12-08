@@ -8,11 +8,36 @@ async function poll() {
         });
         if (response.ok) {
             const state = await response.json();
-            chrome.webview.postMessage(state.pending ? "pending" : "clear");
+            chrome.webview.postMessage(state.pending ? (state.level || "pending") : "clear");
         }
     } catch (_) {
         // Keep the last known state if Jupiter is temporarily unreachable.
     } finally { setTimeout(poll, 12000); }
 }
+let cursor = Number(sessionStorage.getItem("displayCursor")) || 0;
+async function display() {
+    try {
+        const response = await fetch("/alerts/display", {method:"POST", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({cursor}),cache:"no-store"});
+        if (!response.ok) throw Error();
+        const state = await response.json();
+        chrome.webview.postMessage(state.phone ? "phone:on" : "phone:off");
+        for (const [id,topic,data] of state.events) {
+            let message;
+            if (topic === "dot.citations") message = "citations:"+data;
+            else if (topic === "dot.card") {
+                if (data.startsWith("{")) {
+                    const {action,rows}=JSON.parse(data);
+                    if (Array.isArray(rows)) message=(action==="samples"?"inbox":action)+":"+JSON.stringify(rows);
+                } else message=data.includes(":")?data:"card:"+data;
+            }
+            if (message) chrome.webview.postMessage("display:"+message);
+            cursor=id;
+            sessionStorage.setItem("displayCursor",String(cursor));
+        }
+    } catch (_) { /* The next poll reconciles presence after reconnect. */ }
+    finally { setTimeout(display,1500); }
+}
+display();
 poll();
 </script>

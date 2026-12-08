@@ -1,0 +1,5 @@
+Pillow>=13,<14
+openpyxl>=3.1,<4
+defusedxml>=0.7,<1
+pandas>=3,<4
+rapidfuzz>=3,<4

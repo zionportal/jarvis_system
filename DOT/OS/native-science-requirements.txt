@@ -1,0 +1,9 @@
+numpy>=1.26,<3
+pint>=0.24,<1
+astral>=3.2,<4
+geographiclib>=2,<3
+scipy>=1.13,<2
+sympy>=1.13,<2
+numpy-financial>=1,<2
+dateparser>=1.2,<2
+holidays>=0.60,<1

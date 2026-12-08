@@ -59,23 +59,51 @@ internal sealed class ClientBoardForm : Form {
         urgentFolder=moving && view.action=="priority" && view.selected==next.selected;
         origin=moving?Mid(tiles[next.selected]):Center;
         view=next;
+        radarOnly=false; details.Padding=new Padding(12); details.AutoScroll=true;
         details.Visible=false;
         while(details.Controls.Count>0) details.Controls[0].Dispose();
         if(TopicBoard && Inside) PrepareDetail(next.player ?? next.projects[next.selected]);
         tiles=new Rectangle[TopicBoard && Inside?0:Inside?view.projects[view.selected].items.Length:view.projects.Length];
         clock.Restart(); timer.Start(); Frame();
     }
+    bool radarOnly;
     void PrepareDetail(PortfolioProject topic) {
         int w=Math.Min(500,Width-32), h=Math.Min(340,Height/2);
         details.SetBounds((Width-w)/2,(Height-h)/2+54,w,h);
-        if(view.player!=null && topic.photo!=null && topic.photo.StartsWith("https://a.espncdn.com/")) {
-            var picture=new PictureBox { Width=180,Height=132,SizeMode=PictureBoxSizeMode.Zoom,AccessibleName=topic.name+" photo" };
+        bool radar=Weather && topic.photo!=null && System.Text.RegularExpressions.Regex.IsMatch(topic.photo,
+            @"^https://radar\.weather\.gov/ridge/standard/[A-Z0-9]{4}_0\.gif\z");
+        radarOnly=radar;
+        if(radar){
+            w=Math.Min(600,Math.Min(Width-32,(Height-32)*600/550));
+            h=w*550/600;
+            details.Padding=Padding.Empty; details.AutoScroll=false;
+            details.SetBounds((Width-w)/2,(Height-h)/2,w,h);
+        }
+        if(radar || view.player!=null && topic.photo!=null && topic.photo.StartsWith("https://a.espncdn.com/")) {
+            var picture=new PictureBox { Width=radar?w:180,Height=radar?h:132,SizeMode=PictureBoxSizeMode.Zoom,AccessibleName=topic.name };
+            if(radar){
+                picture.Margin=Padding.Empty;picture.Cursor=Cursors.Hand;
+                picture.Click+=delegate {selected(-1);Present(new PortfolioView {kind=view.kind,label=view.label,action="back",selected=-1,projects=view.projects});};
+            }
             details.Controls.Add(picture);
+            var imageUrl=topic.photo;
+            if(radar){
+                imageUrl=imageUrl.Replace("_0.gif","_loop.gif");
+                var refresh=new Timer { Interval=300000 };
+                Action reload=delegate { picture.LoadAsync(imageUrl+"?t="+DateTime.UtcNow.Ticks); };
+                refresh.Tick+=delegate {refresh.Stop();reload();};
+                picture.LoadCompleted+=delegate {if(!picture.IsDisposed)refresh.Start();};
+                picture.Disposed+=delegate {refresh.Dispose();};
+            }
             picture.LoadCompleted+=delegate(object sender,System.ComponentModel.AsyncCompletedEventArgs e){
-                if(e.Error!=null && !picture.IsDisposed){picture.Visible=false;}
+                if(picture.IsDisposed || e.Cancelled)return;
+                picture.Visible=e.Error==null;
+                if(radar && e.Error!=null && details.Controls.Count==1) AddDetail("Radar unavailable. Open NWS radar.",caption,topic.url);
+                if(radar && e.Error==null && details.Controls.Count>1)details.Controls[1].Dispose();
             };
             System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
-            picture.LoadAsync(topic.photo);
+            picture.LoadAsync(imageUrl);
+            if(radar)return;
         }
         foreach(var item in topic.items) {
             long id;
@@ -116,7 +144,7 @@ internal sealed class ClientBoardForm : Form {
         var clip=new Region(); clip.MakeEmpty();
         if(TopicBoard && Inside && ms>=460){clip.Union(details.Bounds);details.Visible=true;}
         if(Inside && !TopicBoard) IncludeFolder(clip,hub);
-        else using(var shape=WorkbenchCard.Rounded(hub,29))clip.Union(shape);
+        else if(!radarOnly) using(var shape=WorkbenchCard.Rounded(hub,29))clip.Union(shape);
         for(int i=0;i<tiles.Length;i++){
             double angle=(-90+(i-(tiles.Length-1)/2.0)*Math.Min(360.0/tiles.Length,60))*Math.PI/180;
             double rx=Math.Min((Width-w-32)*.5,Math.Max(w*1.9,Width*.25));
@@ -160,7 +188,7 @@ internal sealed class ClientBoardForm : Form {
         TextRenderer.DrawText(g,name,title,label,Ink,Centered|TextFormatFlags.WordBreak|TextFormatFlags.EndEllipsis);
     }
     protected override void OnPaint(PaintEventArgs e) {
-        if(view==null)return;
+        if(view==null || radarOnly)return;
         var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
         for(int i=0;i<tiles.Length;i++){
             var r=tiles[i];if(r.IsEmpty)continue;

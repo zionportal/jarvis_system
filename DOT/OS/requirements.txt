@@ -5,3 +5,9 @@ python-dotenv>=1,<2
 httpx~=0.28
 ddgs>=9,<10
 psycopg[binary]>=3.2,<4
+pydantic>=2.8,<3
+psutil>=5.9,<8
+defusedxml>=0.7,<1
+
+google-auth-oauthlib>=1.2,<2
+keyring>=25,<27

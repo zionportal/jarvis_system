@@ -80,6 +80,9 @@ def connection():
         return Response(status=415)
     if request.headers.get("Origin") != "https://jupiter:48762" or not approved(request.cookies.get("dot_device", "")):
         return Response(status=403)
+    from display_bridge import snapshot
+    if snapshot()['phone']:
+        return Response(status=409)
     workbench = isinstance(request.json, dict) and request.json.get("workbench") is True
     room = f"ava-{uuid4().hex}"
     token = (
@@ -120,17 +123,24 @@ def alerts():
 
 @app.post("/alerts/<action>")
 def idle_alert(action):
-    from clinic_updates import local, setup, finish
+    from clinic_updates import local, setup, finish, pending_level
     if not request.is_json or request.headers.get("Origin") != "https://jupiter:48762" or not approved(request.cookies.get("dot_device","")):
         return Response(status=403)
-    if action == "claim":
+    if action == "display":
+        from display_bridge import snapshot
+        data=request.get_json()
+        cursor=data.get("cursor",0) if isinstance(data,dict) else None
+        if type(cursor) is not int or not 0 <= cursor < 2**63:
+            return Response(status=400)
+        response=jsonify(snapshot(cursor))
+    elif action == "claim":
         item = None  # Older widgets must not acquire idle playback leases.
         response = jsonify({"lease":item[0],"message":item[1]} if item else {})
     elif action == "pending":
         with local() as db:
             setup(db)
-            pending=db.execute("SELECT EXISTS(SELECT 1 FROM clinic_updates WHERE delivered IS NULL)").fetchone()[0]
-        response=jsonify({"pending":bool(pending)})
+            level=pending_level(db)
+        response=jsonify({"pending":level!="clear","level":level})
     elif action == "ack":
         data=request.get_json()
         if not isinstance(data,dict) or not isinstance(data.get("lease"),str) or type(data.get("played")) is not bool:

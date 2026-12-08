@@ -1,0 +1,17 @@
+# Environmental and currency adapters
+
+Reviewed the provider documentation and exercised the public JSON endpoints from Jupiter on December 7, 2026. Each adapter has a fixed HTTPS host and requires zero credentials. Routine tests use local fixtures.
+
+- **National Weather Service.** Active alerts use Racine city-center coordinates or a two-letter US area. State results include area descriptions and expiry times. Up to ten are shown. On the live Racine test the endpoint returned an empty feature collection. A failed lookup must never be interpreted as an all-clear. Require an identifiable User-Agent and observe the provider rate limit. Cache for 60 seconds. [API and terms](https://www.weather.gov/documentation/services-web-api)
+- **USGS.** The worldwide magnitude 4.5+ feed covers the selected hour, day or week. Times are converted from Unix milliseconds to UTC. Magnitudes and locations can be revised. Jupiter retrieved ten events from the day feed. The feeds refresh every minute. Cache for 60 seconds. [GeoJSON summary feeds](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php)
+- **Frankfurter.** A pair of ISO currency codes returns a dated reference rate. Blended sources may have different publication times. This is informational and provides no executable quote. Cache for one hour. The live USD/EUR request returned one dated rate. Check original provider terms before republishing their datasets. [Reference rates and source details](https://frankfurter.dev/)
+
+These are on-demand information lookups. Scheduled emergency delivery, exchange transactions, and automated commercial data redistribution are outside their scope.
+
+- **City lookup.** Open-Meteo geocoding with GeoNames attribution, for personal noncommercial use on the free endpoint. Only city names and optional region qualifiers are supported. A live Racine query returned five candidates. Cache for one day. [Geocoding documentation](https://open-meteo.com/en/docs/geocoding-api)
+- **NASA natural events.** EONET v3 returns curated open reports within a 30-day window, with observation dates where available. Coverage is selective and does not provide emergency alerts. A live wildfire query returned five records. Cache for 15 minutes. [EONET specification and disclaimer](https://eonet.gsfc.nasa.gov/docs/v3)
+
+- **Air quality and UV.** Personal noncommercial city-level queries for Racine, Cincinnati, Charlotte and Nashville. Attribution is CAMS and Open-Meteo. Results are model estimates for a UTC time, including original units. Jupiter received all three current modeled values for Racine. Cache for 30 minutes. [Air quality documentation](https://open-meteo.com/en/docs/air-quality-api)
+- **Airport observations.** NOAA Aviation Weather Center METAR reports include station, report time, aviation weather category when available, and raw observation. Input is a public four-letter ICAO station code. Jupiter verified Milwaukee KMKE returned an observation. Cache for five minutes. Air traffic delay reports are a separate FAA NAS XML feed. [NOAA API](https://aviationweather.gov/data/api/)
+
+- **FAA airport status.** The central NAS feed reports airport closures, arrival/departure delays and traffic-management programs. Cache for two minutes. Filtering by airport code takes place on Jupiter. An absent entry only establishes that the feed listed no matching program. The live FAA XML feed included all four program groups on the verification date. [FAA National Airspace System Status](https://nasstatus.faa.gov/)

@@ -1,4 +1,4 @@
-"""Collect dated signals for the Advanced Injury Care Clinic marketing watch."""
+"""Run Jarvis's clinic watch and hand qualifying findings to its editorial queue."""
 import hashlib
 import json
 import time
@@ -49,9 +49,10 @@ def run():
            source_date TEXT NOT NULL, discovered INTEGER NOT NULL)""")
         db.execute("""CREATE TABLE IF NOT EXISTS clinic_watch_health
           (channel TEXT PRIMARY KEY, checked INTEGER NOT NULL, result TEXT NOT NULL)""")
-        for channel in [*SEARCHES, "SEO research"]:
-            try:
-                entries = list(fetch(channel))
+    for channel in [*SEARCHES, "SEO research"]:
+        try:
+            entries = list(fetch(channel))
+            with local() as db:
                 added = 0
                 for title, url, stamp in entries:
                     if not title or not url or not url.startswith("https://") or not stamp:
@@ -60,11 +61,16 @@ def run():
                     added += db.execute("INSERT OR IGNORE INTO clinic_marketing_signals VALUES (?,?,?,?,?,?)",
                                   (key,channel,title,url,stamp,int(time.time()))).rowcount
                 report[channel] = {"seen":len(entries),"new":added}
-            except (httpx.HTTPError, ElementTree.ParseError, ValueError,TypeError) as err:
-                report[channel] = {"failed":type(err).__name__}
+        except (httpx.HTTPError, ElementTree.ParseError, ValueError,TypeError) as err:
+            report[channel] = {"failed":type(err).__name__}
+        with local() as db:
             db.execute("INSERT OR REPLACE INTO clinic_watch_health VALUES (?,?,?)",
                        (channel,int(time.time()),json.dumps(report[channel])))
     print(json.dumps(report))
+    from clinic_editor_queue import process
+    process()
+    from clinic_maintenance import run as maintain
+    maintain()
 
 
 if __name__ == "__main__":

@@ -217,16 +217,16 @@ class AvaWidget : Form {
         talk.FlatAppearance.BorderSize=0;
         talk.SetBounds(180,9,65,32);
         Control session=null;
-        bool pending=false;
+        bool pending=false; string cue="clear";
         var canvas=new NotificationCanvas();
         bool idlePending=false, boardPending=false;
-        Action refreshGlow=delegate { bool waiting=idlePending || boardPending;
+        Action refreshGlow=delegate { bool waiting=idlePending || boardPending || cue!="clear";
             pending=waiting;
-            if(waiting) canvas.Present(Screen.FromControl(this)); else canvas.Hide();
+            if(idlePending || boardPending) canvas.Present(Screen.FromControl(this)); else canvas.Hide();
             bar.Invalidate();
         };
         Action<bool> setPending=delegate(bool value){ boardPending=value; refreshGlow(); };
-        LocationChanged+=delegate { if(pending) canvas.Present(Screen.FromControl(this)); };
+        LocationChanged+=delegate { if(idlePending || boardPending) canvas.Present(Screen.FromControl(this)); };
         FormClosed+=delegate { canvas.Dispose(); };
         var cards=new System.Collections.Generic.Dictionary<string,WorkbenchCard>();
         Action<string> showCard=null;
@@ -287,7 +287,7 @@ class AvaWidget : Form {
         Action<string,string> showInbox=delegate(string action,string json) {
             var rows=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<string[][]>(json);
             bool news=action=="news";
-            if(rows==null || rows.Length<(news?1:4) || rows.Length>7 || Array.Exists(rows,r=>r==null || r.Length!=4)) return;
+            if(rows==null || rows.Length<1 || rows.Length>7 || Array.Exists(rows,r=>r==null || r.Length!=4)) return;
             if(inboxTray==null || inboxTray.IsDisposed || inboxJson!=json) {
             inboxJson=json;
             if(inboxTray!=null) inboxTray.Dispose();
@@ -308,6 +308,7 @@ class AvaWidget : Form {
         System.Speech.Recognition.SpeechRecognitionEngine wake=null;
         var wakeOff=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DOT","wake.disabled");
         bool handsFree=!System.IO.File.Exists(wakeOff);
+        bool phoneActive=false;
         Action beginCall=null;
         Action stopWake=delegate {
             var old=wake;
@@ -315,7 +316,7 @@ class AvaWidget : Form {
             if(old!=null) old.Dispose();
         };
         Action listen=delegate {
-            if(!handsFree || session!=null || wake!=null || Disposing || IsDisposed) return;
+            if(phoneActive || !handsFree || session!=null || wake!=null || Disposing || IsDisposed) return;
             try {
                 wake=new System.Speech.Recognition.SpeechRecognitionEngine(new System.Globalization.CultureInfo("en-US"));
                 var engine=wake;
@@ -336,37 +337,10 @@ class AvaWidget : Form {
         Control idlePanel=null;
         Action stopAlerts=delegate {
             if(idlePanel!=null) { idlePanel.Dispose(); idlePanel=null; }
-            if(idlePending) { idlePending=false; refreshGlow(); }
+            if(idlePending) { idlePending=false; cue="clear"; refreshGlow(); }
         };
-        Action startAlerts=delegate {
-            if(idlePanel!=null || session!=null || IsDisposed || Disposing) return;
-            idlePanel=VoicePanel.Start(this,delegate(string message) {
-                if(session!=null || (message!="pending" && message!="clear")) return;
-                bool waiting=message=="pending";
-                if(idlePending!=waiting) { idlePending=waiting; refreshGlow(); }
-            },true);
-        };
-        Action<string> finish=delegate(string status) {
-            var previous=session;
-            session=null;
-            orb=idleOrb; micMuted=false;
-            if (previous!=null) previous.Dispose();
-            voiceStatus.Text=status;
-            talk.Text="Talk";
-            mute.Visible=false;
-            listen(); startAlerts();
-            Array.Clear(history,0,history.Length);
-            bar.Invalidate();
-        };
-        beginCall=delegate {
-            if(session!=null) return;
-            stopWake(); stopAlerts(); orb=connectingOrb; bar.Invalidate();
-            voiceStatus.Text="Connecting...";
-            talk.Text="Cancel";
-            session=VoicePanel.Start(this,delegate(string message) {
-                if(System.Text.RegularExpressions.Regex.IsMatch(message, @"^pair:[0-9]{6}$")) {
-                    expanded=true; compact=false; Arrange(); voiceStatus.Text="Approve "+message.Substring(5)+" on Jupiter";
-                } else if(message.StartsWith("citations:")) {
+        Action<string> displayMessage=delegate(string message) {
+                if(message.StartsWith("citations:")) {
                     SourcePill.Source[] sources;
                     try { sources=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<SourcePill.Source[]>(message.Substring(10)); }
                     catch(ArgumentException){return;}
@@ -383,10 +357,51 @@ class AvaWidget : Form {
                 else if(message.StartsWith("news:") || message.StartsWith("inbox:") || message.StartsWith("open_inbox:") || message.StartsWith("priority:") || message.StartsWith("detail") && message.Contains(":")) {
                     int split=message.IndexOf(':'); showInbox(message.Substring(0,split),message.Substring(split+1));
                 }
+                else if(message=="cue:red" || message=="cue:orange" || message=="cue:clear") { cue=message.Substring(4); refreshGlow(); }
                 else if(message=="card:alert") { setPending(true); }
                 else if(message=="card:email") deliverEmail(false);
                 else if(message=="card:project") showCard("project");
-                else if (message.StartsWith("level:")) {
+        };
+        Action startAlerts=delegate {
+            if(idlePanel!=null || session!=null || IsDisposed || Disposing) return;
+            idlePanel=VoicePanel.Start(this,delegate(string message) {
+                if(session!=null) return;
+                if(message=="phone:on" || message=="phone:off") {
+                    bool active=message=="phone:on";
+                    if(active!=phoneActive) {
+                        phoneActive=active; talk.Enabled=!active; talk.Text=active?"Phone":"Talk";
+                        voiceStatus.Text=active?"Talking on phone":"Ready";
+                        if(active) stopWake(); else listen();
+                    }
+                    return;
+                }
+                if(message.StartsWith("display:")) { displayMessage(message.Substring(8)); return; }
+                if(session!=null || (message!="pending" && message!="clear" && message!="red" && message!="orange")) return;
+                bool waiting=message!="clear";
+                if(idlePending!=waiting || cue!=message) { cue=message; idlePending=waiting; refreshGlow(); }
+            },true);
+        };
+        Action<string> finish=delegate(string status) {
+            var previous=session;
+            session=null; cue="clear"; refreshGlow();
+            orb=idleOrb; micMuted=false;
+            if (previous!=null) previous.Dispose();
+            voiceStatus.Text=status;
+            talk.Text="Talk";
+            mute.Visible=false;
+            listen(); startAlerts();
+            Array.Clear(history,0,history.Length);
+            bar.Invalidate();
+        };
+        beginCall=delegate {
+            if(phoneActive || session!=null) return;
+            stopWake(); stopAlerts(); orb=connectingOrb; bar.Invalidate();
+            voiceStatus.Text="Connecting...";
+            talk.Text="Cancel";
+            session=VoicePanel.Start(this,delegate(string message) {
+                if(System.Text.RegularExpressions.Regex.IsMatch(message, @"^pair:[0-9]{6}$")) {
+                    expanded=true; compact=false; Arrange(); voiceStatus.Text="Approve "+message.Substring(5)+" on Jupiter";
+                } else if (message.StartsWith("level:")) {
                     int level;
                     if (!int.TryParse(message.Substring(6),out level)) return;
                     Array.Copy(history,1,history,0,history.Length-1);
@@ -408,7 +423,7 @@ class AvaWidget : Form {
                     voiceStatus.Text=message=="muted" ? "Mic muted" : "Voice connected";
                 } else if (message.StartsWith("error:") || message=="ended") {
                     BeginInvoke(new Action(delegate { finish(message=="ended" ? "Call ended" : message.Substring(6)); }));
-                }
+                } else displayMessage(message);
             });
         };
         talk.Click+=delegate { if(session==null) beginCall(); else finish("Call ended"); };
@@ -419,7 +434,7 @@ class AvaWidget : Form {
         bar.Paint += delegate(object sender, PaintEventArgs e) {
             e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
             if (compact) e.Graphics.TranslateTransform(-14,-3);
-            if(pending) using(var ring=new Pen(Color.FromArgb(248,184,82),2)) e.Graphics.DrawEllipse(ring,17,6,38,38);
+            if(pending) using(var ring=new Pen(cue=="red"?Color.Red:Color.DarkOrange,4)) e.Graphics.DrawEllipse(ring,17,6,38,38);
             e.Graphics.InterpolationMode=InterpolationMode.HighQualityBicubic;
             e.Graphics.DrawImage(orbSheet,new Rectangle(18,7,36,36),orb*96,0,96,96,GraphicsUnit.Pixel);
             if (compact) return;

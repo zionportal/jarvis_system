@@ -17,6 +17,10 @@ def setup(db):
         lease TEXT, until_ts INTEGER DEFAULT 0, delivered INTEGER)""")
 
 
+    if "expires_at" not in {r[1] for r in db.execute("PRAGMA table_info(clinic_updates)")}:
+        db.execute("ALTER TABLE clinic_updates ADD COLUMN expires_at INTEGER")
+
+
 def emit(source, message):
     if not source.strip() or not message.strip() or len(message)>700:
         raise ValueError("Supply a stable source and a short verified update")
@@ -27,13 +31,20 @@ def emit(source, message):
         return db.execute("SELECT message FROM clinic_updates WHERE source=?", (source,)).fetchone()[0]
 
 
-def claim():
+URGENT_SQL = "(source LIKE 'weather/racine/%' OR source LIKE 'urgent/%')"
+
+def pending_level(db):
+    row=db.execute(f"""SELECT max(CASE WHEN {URGENT_SQL} THEN 2 ELSE 1 END)
+        FROM clinic_updates WHERE delivered IS NULL AND (expires_at IS NULL OR expires_at>unixepoch())""").fetchone()
+    return ("clear","orange","red")[row[0] or 0]
+
+def claim(urgent_only=False):
     with local() as db:
         setup(db)
         token=uuid.uuid4().hex
-        return db.execute("""UPDATE clinic_updates SET lease=?,until_ts=unixepoch()+180
+        return db.execute(f"""UPDATE clinic_updates SET lease=?,until_ts=unixepoch()+180
           WHERE source=(SELECT source FROM clinic_updates WHERE delivered IS NULL AND until_ts<=unixepoch()
-          ORDER BY created,source LIMIT 1) RETURNING lease,message""",(token,)).fetchone()
+          AND (expires_at IS NULL OR expires_at>unixepoch()) AND (?=0 OR {URGENT_SQL}) ORDER BY {URGENT_SQL} DESC,created,source LIMIT 1) RETURNING lease,message,source""",(token,urgent_only)).fetchone()
 
 
 def finish(token, played):
@@ -45,7 +56,7 @@ def finish(token, played):
 def report():
     with local() as db:
         setup(db)
-        records=db.execute("SELECT source,message FROM clinic_updates ORDER BY created DESC LIMIT 4").fetchall()
+        records=db.execute("SELECT source,message FROM clinic_updates WHERE expires_at IS NULL AND source NOT LIKE 'gmail/%' ORDER BY created DESC LIMIT 4").fetchall()
         present=db.execute("SELECT 1 FROM sqlite_master WHERE name='clinic_watch_health'").fetchone()
         checks=db.execute("SELECT channel,checked,result FROM clinic_watch_health").fetchall() if present else []
         return {"checks":checks,"verified_updates":records}
