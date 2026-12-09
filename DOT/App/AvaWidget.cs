@@ -307,7 +307,8 @@ class AvaWidget : Form {
         drawer.Controls.Add(mute);
         System.Speech.Recognition.SpeechRecognitionEngine wake=null;
         var wakeOff=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DOT","wake.disabled");
-        bool handsFree=!System.IO.File.Exists(wakeOff);
+        var wakeOn=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(wakeOff),"wake.enabled");
+        bool handsFree=System.IO.File.Exists(wakeOn) && !System.IO.File.Exists(wakeOff);
         bool phoneActive=false;
         Action beginCall=null;
         Action stopWake=delegate {
@@ -488,7 +489,7 @@ class AvaWidget : Form {
         var wakeOption=new ToolStripMenuItem("Listen for Hey Jarvis") { Checked=handsFree, CheckOnClick=true };
         wakeOption.CheckedChanged+=delegate {
             handsFree=wakeOption.Checked;
-            if(handsFree) { System.IO.File.Delete(wakeOff); listen(); }
+            if(handsFree) { System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(wakeOn)); System.IO.File.WriteAllText(wakeOn,""); System.IO.File.Delete(wakeOff); listen(); }
             else { stopWake();System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(wakeOff));System.IO.File.WriteAllText(wakeOff,""); }
         };
         tray.ContextMenuStrip.Items.Add(wakeOption);
@@ -503,6 +504,27 @@ class AvaWidget : Form {
 
     [STAThread] static void Main(string[] args) {
         AppDomain.CurrentDomain.AssemblyResolve += VoiceLibraries.Resolve;
+        if(args.Length==1 && args[0]=="--weather-preview") {
+            Application.EnableVisualStyles();
+            string[] names={"Today","Daylight","Next six hours","Three-day outlook","Local radar map"};
+            string[] summaries={"32 F now","Sunrise 7:08 AM / sunset 4:17 PM","10 PM: 32 F","Tuesday: High 45 F, low 32 F","Racine, Wisconsin"};
+            var topics=new PortfolioProject[names.Length];
+            for(int i=0;i<topics.Length;i++)topics[i]=new PortfolioProject {
+                name=names[i],preview=summaries[i],source=i==4?"National Weather Service":"Preview data",
+                items=new[]{new[]{names[i],summaries[i]}},url=i==4?"https://radar.weather.gov/station/kmkx":"https://open-meteo.com/"
+            };
+            topics[0].degrees="32°";topics[0].condition="Mostly cloudy";topics[0].symbol="☁";
+            topics[2].items=new[]{new[]{"10 PM","32 F"},new[]{"11 PM","31 F"},new[]{"12 AM","30 F"}};
+            topics[3].items=new[]{new[]{"Tuesday","High 45 F, low 32 F"},new[]{"Wednesday","High 46 F, low 28 F"},new[]{"Thursday","High 40 F, low 34 F"}};
+            using(var board=new ClientBoardForm(Screen.PrimaryScreen.WorkingArea,delegate {})){
+                board.Text="AVA Widget Preview";
+                board.KeyPreview=true;
+                board.KeyDown+=delegate(object sender, KeyEventArgs e){if(e.KeyCode==Keys.Escape)board.Close();};
+                board.Present(new PortfolioView {kind="weather",label="Racine",action="show",selected=-1,projects=topics});
+                Application.Run(board);
+            }
+            return;
+        }
         if(args.Length==2 && args[0]=="--card-preview") {
             using(var canvas=new Bitmap(730,260))
             using(var graphics=Graphics.FromImage(canvas)) {

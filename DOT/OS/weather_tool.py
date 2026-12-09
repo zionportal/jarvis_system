@@ -37,7 +37,7 @@ async def weather_forecast(location: str = "racine") -> dict:
                 return {"error": "Ask for the US ZIP code."}
             response = await client.get("https://api.open-meteo.com/v1/forecast", params={
                 "latitude": lat, "longitude": lon, "timezone": "auto", "temperature_unit": "fahrenheit",
-                "current": "temperature_2m,apparent_temperature", "hourly": "temperature_2m,precipitation_probability",
+                "current": "temperature_2m,apparent_temperature,weather_code,is_day,cloud_cover", "hourly": "temperature_2m,precipitation_probability",
                 "daily": "sunrise,sunset,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
                 "forecast_days": 4})
             data = response.raise_for_status().json()
@@ -56,8 +56,11 @@ async def radar_card(client, place, lat, lon):
                 url=f"https://forecast.weather.gov/MapClick.php?lat={lat:.4f}&lon={lon:.4f}",
                 items=[["Location", place]])
     try:
-        response = await client.get(f"https://api.weather.gov/points/{lat:.4f},{lon:.4f}", timeout=4)
-        station = response.raise_for_status().json()["properties"]["radarStation"]
+        if place == PLACES["racine"][0]:
+            station = "KMKX"
+        else:
+            response = await client.get(f"https://api.weather.gov/points/{lat:.4f},{lon:.4f}", timeout=4)
+            station = response.raise_for_status().json()["properties"]["radarStation"]
         if isinstance(station, str) and re.fullmatch(r"[A-Z0-9]{4}", station):
             card.update(photo=f"https://radar.weather.gov/ridge/standard/{station}_0.gif",
                         url=f"https://radar.weather.gov/station/{station.lower()}")
@@ -67,6 +70,32 @@ async def radar_card(client, place, lat, lon):
         pass
     card["items"].append(["Radar unavailable", "Open the local forecast map below."])
     return card
+
+
+def current_condition(current):
+    code = current.get("weather_code")
+    day = current.get("is_day")
+    if code in (0, 1):
+        if day == 1:
+            return ("Sunny" if code == 0 else "Mostly sunny", "☀")
+        return ("Clear" if code == 0 else "Mostly clear", "☾" if day == 0 else "○")
+    if code == 2:
+        return ("Mostly cloudy" if (current.get("cloud_cover") or 0) >= 65 else "Partly cloudy", "☁")
+    if code == 3:
+        return "Cloudy", "☁"
+    if code in (45, 48):
+        return "Foggy", "≋"
+    if code in (51, 53, 55, 56, 57):
+        return "Drizzle", "☂"
+    if code in (66, 67):
+        return "Freezing rain", "☂"
+    if code in (61, 63, 65, 80, 81, 82):
+        return "Raining", "☂"
+    if code in (71, 73, 75, 77, 85, 86):
+        return "Snowing", "❄"
+    if code in (95, 96, 99):
+        return "Thunderstorms", "ϟ"
+    return "Condition unavailable", "–"
 
 
 def build_board(place, data):
@@ -95,4 +124,7 @@ def build_board(place, data):
         card("Next six hours", hours[0][0] + ": " + hours[0][1],
              hours),
         card("Three-day outlook", days[0][0] + ": " + daily_range(1), days)]
+    condition, symbol = current_condition(current)
+    value = current.get("temperature_2m")
+    cards[0].update(condition=condition, symbol=symbol, degrees=f"{value:.0f}°" if value is not None else "—")
     return dict(place=place, updated=current["time"], timezone=data["timezone"], projects=cards)

@@ -7,6 +7,8 @@ from pathlib import Path
 import tempfile
 
 DIRECTORY = Path(os.environ["LOCALAPPDATA"]) / "DOT" / "accounts"
+PORTAL = DIRECTORY / "portal_credentials"
+MORGAN = DIRECTORY / "morgan_credentials"
 
 
 class Blob(ctypes.Structure):
@@ -27,9 +29,10 @@ def protect(data, decrypt=False):
 
 
 def token_path(group):
-    if group not in {"Gmail", "Workspace", "YouTube", "Business", "Cloud", "Photos", "Keep"}:
+    if group not in {"Gmail", "Workspace", "YouTube", "Business", "Cloud", "Photos", "Keep", "CaptainMorganStacks"}:
         raise ValueError("Unknown Google account group")
-    return DIRECTORY / ("google-" + group.lower() + ".dpapi")
+    folder = MORGAN if group == "CaptainMorganStacks" else PORTAL
+    return folder / ("google-" + group.lower() + ".dpapi")
 
 
 def save_token(group, client_id, token):
@@ -47,6 +50,17 @@ def save_token(group, client_id, token):
 
 def read_token(group, client_id):
     path = token_path(group)
+    # An authorization window opened before migration can finish at the old path.
+    legacy = DIRECTORY / path.name
+    if not path.exists() and legacy.is_file():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            legacy.rename(path)
+        except FileExistsError:
+            pass
+        except FileNotFoundError:
+            if not path.exists():
+                raise
     if path.exists():
         identity, token = json.loads(protect(path.read_bytes(), decrypt=True))
         if identity == client_id:

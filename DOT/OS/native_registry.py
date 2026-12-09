@@ -19,7 +19,7 @@ from typing import get_type_hints
 
 from pydantic import ConfigDict, ValidationError, create_model
 
-MODULES = ("native_science", "native_content", "native_systems")
+MODULES = ("native_science", "native_content", "native_systems", "native_browser")
 ALIASES = {
     "diagnostics.health": "ram free space processor load jupiter health",
     "units.convert": "fahrenheit celsius kilometers miles pounds ounces kilograms feet meters cups tablespoons",

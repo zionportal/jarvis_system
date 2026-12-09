@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 import httpx
-from account_store import DIRECTORY, read_token, save_token
+from account_store import DIRECTORY, PORTAL, read_token, save_token
 
 SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 PREFIX = "https://www.googleapis.com/auth/"
@@ -100,7 +100,7 @@ def connect(client_file, group):
             verified.append("keep.notes.list")
         else:
             print("Keep API test:", response.status_code, response.json().get("error", {}).get("message", "")[:400], flush=True)
-    CLIENT.with_name(f"google-{group.lower()}-grant.json").write_text(
+    (PORTAL / f"google-{group.lower()}-grant.json").write_text(
         json.dumps({"account":address, "granted":granted, "verified":verified}), encoding="utf-8")
     print(f"Saved {group} grant.", flush=True)
 
