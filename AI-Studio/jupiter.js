@@ -379,12 +379,12 @@ window.jupiter = (() => {
     voice.checked=false;profile.replaceChildren();service.replaceChildren();results.textContent='';
     cancelled.clear();dialog.close();
   }
-  function fieldRead(service,query,signal){
+  function fieldRead(service,query,signal,prepared){
     if(!available('inbox'))throw Error('Gmail is unavailable on this profile.');
-    return request({service,account:'workspace',query},signal);
+    return request({service,account:'workspace',query,prepared},signal);
   }
   return {bind:fn=>{api=fn;},read,command,answer,respond,desktopQuestion,enabled:()=>voice.checked,
-    unreadList:(filters,page,signal)=>fieldRead('unread-list',JSON.stringify({filters,page}),signal),
+    unreadList:(filters,page,signal,revision=0)=>fieldRead('unread-list',JSON.stringify({filters,page}),signal,revision),
     mailFocus:(id,ahead,unread,signal)=>fieldRead('mail-focus',JSON.stringify({id,ahead,unread}),signal),
     hasInbox:()=>available('inbox'),
     cancel:ids=>ids?.forEach(id=>cancelled.add(id)),reset,

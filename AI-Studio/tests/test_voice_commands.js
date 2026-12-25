@@ -77,4 +77,12 @@ for(const text of ['Just today','Only from Nina','Undo','Keep those','Light up t
 for(const text of ['Mark everything read','delete emails','email Fred','archive mail','show emails and delete them',
   'Pin this and send the next message','Pin this and delete it','Next email and mark it read',
   'reply to all','from a OR in:trash','Show my top five emails','Check my calendar'])assert.equal(field(text,true),null,text);
+for(const [text,bucket] of [
+  ['Which emails need a reply?','reply'],['Show me emails that need my attention','attention'],
+  ['What needs my attention?','attention'],['Show me routine emails','routine'],
+  ['Do I have any emails that need a reply?', 'reply'],['Do any of my emails need attention?', 'attention'],
+  ['Check my emails for review','review'],['Show emails I need to reply to','reply']
+]) assert.deepEqual(field(text),{kind:'filter',key:'bucket',value:bucket},text);
+for(const text of ['Reply to my emails','Send a reply','Show routine emails then delete them',
+  'Reply to all emails that need a reply'])assert.equal(field(text,true),null,text);
 console.log('PASS: calendar and inbox questions, combined reads, ambiguous and unsupported requests');

@@ -13,6 +13,8 @@ last_filters=[]
 deferred_id=None
 failed=False
 utterance=''
+prepared=False
+revision=8
 names=['Maya Chen','Eli Brooks','Nora Ellis','Sam Rivera','Avery Park']
 keys=list('01234')
 long_body='A long email.\n\n' * 90
@@ -45,6 +47,15 @@ def handle(route):
             assert body['account']=='workspace'
             if service=='unread-list':
                 last_filters.append(json.loads(body['query'])['filters'])
+                if prepared and not last_filters[-1]:
+                    assert 'prepared' in body
+                    import time
+                    data=dict(revision=revision,checked=int(time.time()*1000))
+                    if body['prepared']==revision:
+                        return route.fulfill(json=dict(data,unchanged=True))
+                    groups=['attention','reply','review','reply','routine']
+                    messages=[dict(item(k,True),bucket=groups[int(k)],brief='Brief '+k) for k in keys]
+                    return route.fulfill(json=dict(data,ids=keys,next='',prepared=messages))
                 return route.fulfill(json={'ids':keys,'next':''})
             if service=='inbox':
                 return route.fulfill(json={'source':'Inbox','items':names,'headers':list(map(item,keys))})
@@ -350,6 +361,58 @@ with sync_playwright() as pw:
     page.evaluate("window.dispatchEvent(new Event('pagehide'))")
     expect(center).to_be_hidden()
     expect(page.locator('#mail-panes')).to_be_empty()
+    # The same desktop command opens an already prepared inbox. Even a
+    # failing live Gmail reader must not interfere with the wheel or a pin.
+    keys[:]=list('01234')
+    prepared=failed=True
+    page.reload()
+    before=len(opened)
+    calls=requests.count('mail-focus')
+    expect(center).to_be_hidden()
+    ask('Check my emails',True)
+    expect(active.locator('.mail-body')).to_contain_text('Body 0')
+    expect(active.locator('.mail-important')).to_have_text('Needs attention')
+    picker=page.locator('#mail-bucket')
+    expect(picker.locator('option')).to_have_text(['All unread · 5','Needs attention · 1','Needs a reply · 2','For review · 1','Routine · 1'])
+    for size in [(1440,810),(390,844),(320,568)]:
+        fits(*size)
+        assert page.locator('.mail-bar').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    page.set_viewport_size({'width':1440,'height':810})
+    wheels([dict(deltaY=100)])
+    expect(active.locator('.mail-body')).to_contain_text('Body 1')
+    ask('Pin this and show the next one',True)
+    expect(pin.locator('.mail-body')).to_contain_text('Body 1')
+    expect(active.locator('.mail-body')).to_contain_text('Body 2')
+    ask('Which emails need a reply?',True)
+    expect(count).to_have_text('2 unread')
+    expect(active.locator('.mail-body')).to_contain_text('Body 1')
+    picker.select_option('routine')
+    expect(count).to_have_text('1 unread')
+    expect(active.locator('.mail-body')).to_contain_text('Body 4')
+    picker.select_option('')
+    expect(count).to_have_text('5 unread')
+    ask('Show me my emails')
+    expect(active.locator('.mail-body')).to_contain_text('Body 0')
+    keys.remove('0')
+    revision+=1
+    page.evaluate("window.mailCenter.run({kind:'refresh'})")
+    expect(count).to_have_text('4 unread')
+    expect(active.locator('.mail-body')).to_contain_text('Body 1')
+    ask('Show me routine emails')
+    expect(count).to_have_text('1 unread')
+    ask('Undo')
+    expect(count).to_have_text('4 unread')
+    assert len(opened)==before and requests.count('mail-focus')==calls
+    assert not page.evaluate("/maya|brief|outline.pdf|body 1/i.test(JSON.stringify([localStorage,sessionStorage]))")
+    page.click('#mail-close')
+    expect(picker.locator('option')).to_have_count(0)
+    expect(page.locator('#mail-panes')).to_be_empty()
+    ask('Show me emails that need a reply')
+    expect(count).to_have_text('2 unread')
+    page.evaluate("window.dispatchEvent(new CustomEvent('studio-session',{detail:{signedIn:false}}))")
+    expect(center).to_be_hidden()
+    expect(page.locator('#mail-panes')).to_be_empty()
+    print('PASS prepared inbox, priority filters, fresh message checks and wheel with zero live body reads')
     assert not errors,errors
     assert set(requests)<={'restore','session','inbox','unread-list','mail-focus','calendar','jupiter-dictate'}
     browser.close()

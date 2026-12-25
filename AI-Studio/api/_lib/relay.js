@@ -17,8 +17,8 @@ function seal(key,label,data) {
   const ciphertext=Buffer.concat([cipher.update(JSON.stringify(data),'utf8'),cipher.final()]);
   return Buffer.concat([iv,ciphertext,cipher.getAuthTag()]).toString('base64');
 }
-function open(key,label,box) {
-  if(typeof box!=='string'||box.length>65536) throw Error('Invalid envelope');
+function open(key,label,box,limit=65536) {
+  if(typeof box!=='string'||box.length>limit) throw Error('Invalid envelope');
   const bytes=Buffer.from(box,'base64');
   const cipher=createDecipheriv('aes-256-gcm',derive(key,label),bytes.subarray(0,12));
   cipher.setAuthTag(bytes.subarray(-16));
@@ -94,4 +94,4 @@ function call(ticket) {
     socket.onclose=socket.onerror=()=>finish();
   });
 }
-module.exports={call,configure,derive,seal,open};
+module.exports={call,configure,derive,seal,open,secret};

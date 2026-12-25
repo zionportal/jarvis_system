@@ -1,5 +1,5 @@
 // One transient reader for unread requests, numbered results and Live header lists.
-// The open message and optional pin are the only bodies kept in this tab.
+// Prepared mail lives in this view only. Closing, hiding or signing out releases it.
 window.mailCenter=(()=>{
   const el=id=>document.getElementById(id);
   const center=el('mail-center'),panes=el('mail-panes'),queue=el('mail-queue');
@@ -7,6 +7,8 @@ window.mailCenter=(()=>{
   const tool=el('mail-tool'),content=el('mail-tool-content');
   const pref='studio.mailBubbles'; // Preserve the existing browser preference.
   const drafts=new Map();
+  const picker=el('mail-bucket');
+  const buckets={attention:'Needs attention',reply:'Needs a reply',review:'For review',routine:'Routine'};
   let view=null,pending=null,toolRequest=null,timer,failures=0,shown=true,expanded=null;
   try{setting.checked=localStorage.getItem(pref)!=='off';}catch{}
   const permitted=()=>shown&&!document.hidden&&window.studioSession.signedIn&&window.jupiter.hasInbox();
@@ -15,7 +17,8 @@ window.mailCenter=(()=>{
     return {all:true,unread:true,ids:[],current:null,pin:null,headers:new Map(),snoozed:new Map(),
       filters:{},history:[],pages:[''],next:'',light:null,agenda:null};
   }
-  const ids=v=>v.ids.filter(id=>!v.snoozed.has(id));
+  const ids=v=>v.ids.filter(id=>!v.snoozed.has(id)&&
+    (!v.filters.bucket||v.ready?.rows.get(id)?.bucket===v.filters.bucket));
   const split=(v,message=v.current)=>v.pin&&message&&message.id!==v.pin.id;
   const key=msg=>msg?.id;
   const paths={
@@ -88,6 +91,12 @@ window.mailCenter=(()=>{
       if(v.pin&&!available.includes(key(v.pin)))v.pin=null;
       if(!available.includes(target))target=available.find(id=>id!==key(v.pin))||available[0];
       if(!target){v.current=null;v.headers.clear();return;}
+      const prepared=v.ready?.rows.get(target);
+      if(prepared){
+        v.current=prepared;
+        if(key(v.pin)===target)v.pin=prepared;
+        return;
+      }
       const ahead=neighbors(v,target).slice(0,3);
       const fromGroup=v.headers.get(target);
       if(fromGroup&&(fromGroup.limited||(v.live&&!explicit))){
@@ -116,7 +125,7 @@ window.mailCenter=(()=>{
       v.current=data.message;
       if(key(v.pin)===target)v.pin=v.current;
       // A small in-memory window makes reversing direction immediate.
-      // Only the active reader and its pin retain message text.
+      // Live reads retain text only for the active reader and its pin.
       if(v.all){
         const recent=[...v.headers].filter(([id])=>v.ids.includes(id)&&!ahead.includes(id)&&id!==target).slice(-8);
         for(const id of ahead)if(v.headers.has(id))recent.push([id,v.headers.get(id)]);
@@ -140,6 +149,7 @@ window.mailCenter=(()=>{
     turn=null;wheelPixels=0;
     document.body.removeEventListener('wheel',wheel);
     view=null;expanded=null;failures=0;drafts.clear();
+    picker.hidden=true;picker.replaceChildren();picker.removeAttribute('title');
     center.hidden=restore.hidden=true;
     center.removeAttribute('aria-busy');
     for(const item of [panes,queue,restore,status,el('mail-agenda'),el('mail-filters'),el('mail-count'),el('mail-index'),el('mail-matches')])item.replaceChildren();
@@ -242,6 +252,27 @@ window.mailCenter=(()=>{
     }
     return filters;
   }
+  async function preparedPage(v,signal,reuse){
+    const prior=v.ready;
+    if(prior&&reuse&&Date.now()-prior.checked<60000)return prior;
+    const page=await window.jupiter.unreadList({},'',signal,prior?.revision||0);
+    signal.throwIfAborted();
+    if(prior&&page.unchanged&&page.revision===prior.revision){
+      v.ready={...prior,checked:page.checked};
+      return v.ready;
+    }
+    v.ready=null;
+    if(Array.isArray(page.prepared)&&page.revision){
+      v.ready={ids:page.ids,rows:new Map(page.prepared.map(m=>[m.id,m])),next:page.next,
+        checked:page.checked,revision:page.revision};
+    }
+    if(v.ready?.revision!==prior?.revision){
+      v.headers.clear();
+      if(v.pin)v.pin=v.ready?.rows.get(key(v.pin))||null;
+    }
+    return page;
+  }
+
   async function updateList(v,action,signal){
     const {kind}=action;
     let filters=v.filters,pages=[''];
@@ -259,7 +290,19 @@ window.mailCenter=(()=>{
       if(v.pages.length<2)throw Error('This is the first page.');
       pages=v.pages.slice(0,-1);
     }
-    const data=await window.jupiter.unreadList(filters,pages.at(-1),signal);
+    const {bucket,...gmail}=filters;
+    const plain=!Object.keys(gmail).length&&pages.length===1;
+    const previous=v.ready?.revision;
+    const reuse=['filter','clear','undo'].includes(kind);
+    let data;
+    if(plain)data=await preparedPage(v,signal,reuse);
+    else{
+      if(pages.length>1)v.ready=null;
+      else if(bucket)await preparedPage(v,signal,reuse);
+      else if(v.ready&&Date.now()-v.ready.checked>180000)v.ready=null;
+      data=await window.jupiter.unreadList(gmail,pages.at(-1),signal);
+    }
+    if(bucket&&!v.ready)throw Error('Sorting is unavailable. Ask for all unread emails.');
     signal.throwIfAborted();
     if(!Array.isArray(data.ids))throw Error('Unread mail is unavailable.');
     if(action.highlight){
@@ -270,13 +313,15 @@ window.mailCenter=(()=>{
       v.history.push(v.filters);
       if(v.history.length>24)v.history.shift();
     }
-    const unchanged=kind==='refresh'&&data.ids.length===v.ids.length&&data.ids.every((id,i)=>id===v.ids[i])&&v.next===(data.next||'');
+    const unchanged=kind==='refresh'&&previous===v.ready?.revision&&data.ids.length===v.ids.length&&data.ids.every((id,i)=>id===v.ids[i])&&v.next===(data.next||'');
     if(unchanged)return v;
-    v.ids=[...new Set(data.ids)];v.pages=pages;v.filters=filters;v.next=data.next||'';
+    v.ids=[...new Set(data.ids)];v.pages=pages;v.filters=filters;v.next=bucket?'':data.next||'';
     v.light=null;v.agenda=null;v.all=true;v.live=false;v.unread=true;
     const preserve=kind==='refresh';
     if(!preserve){v.current=v.pin=null;v.headers.clear();}
-    await select(v,preserve?key(v.current):null,signal);
+    const target=preserve?key(v.current):null;
+    if(previous!==v.ready?.revision)v.current=null;
+    await select(v,target,signal);
     return v;
   }
 
@@ -303,7 +348,7 @@ window.mailCenter=(()=>{
     trip.done=change(async signal=>{
       if(target===key(view.current))return view;
       const header=view.headers.get(target);
-      if(!header?.limited&&!view.live){
+      if(!view.ready?.rows.has(target)&&!header?.limited&&!view.live){
         const preview=header||{id:target,name:'Email '+(ids(view).indexOf(target)+1),subject:'Opening email…'};
         render({...preview,loading:true,step});
         await new Promise(resolve=>{
@@ -343,7 +388,7 @@ window.mailCenter=(()=>{
     if(!active()||!view.current||!permitted()||expanded||event.defaultPrevented||
        (event.target!==document.body&&!event.target.closest('#overview-page,#mail-center'))||
        event.ctrlKey||event.metaKey||event.altKey||!el('desktop-voice-menu').hidden||
-       window.desktopVoice?.isAsking()||event.target.closest('input,textarea,[contenteditable],.mail-facets,#mail-agenda'))return;
+       window.desktopVoice?.isAsking()||event.target.closest('input,textarea,select,[contenteditable],.mail-facets,#mail-agenda'))return;
     if(event.shiftKey){
       const body=event.target.closest('.mail-reader')?.querySelector('.mail-copy')||panes.querySelector('.current .mail-copy');
       if(body){
@@ -453,7 +498,13 @@ window.mailCenter=(()=>{
     find('time').textContent=stamp(msg.at);
     if(msg.at)find('time').title=new Date(Number(msg.at)).toLocaleString();
     find('h3').textContent=subject(msg);
-    find('.mail-important').hidden=!msg.important;
+    const badge=find('.mail-important');
+    badge.hidden=!msg.important&&!msg.bucket;
+    if(msg.bucket){
+      badge.textContent=buckets[msg.bucket];
+      badge.dataset.bucket=msg.bucket;
+      if(msg.brief)badge.title=msg.brief;
+    }
     const body=find('.mail-body');
     if(msg.loading){
       panel.dataset.turn=msg.step>0?'forward':'back';
@@ -540,7 +591,8 @@ window.mailCenter=(()=>{
       tags.append(button);
     }
     for(const [key,value] of Object.entries(filters)){
-      if(key==='hide')value.forEach(category=>tag(key,category,'No '+category));
+      if(key==='bucket')tag(key,value,buckets[value]);
+      else if(key==='hide')value.forEach(category=>tag(key,category,'No '+category));
       else tag(key,value,key==='during'?labels[value]:key==='from'?'From '+value:
         key==='exclude'?'Except '+value:key==='subject'?'Subject: '+value:
         key==='category'?value[0].toUpperCase()+value.slice(1):key[0].toUpperCase()+key.slice(1));
@@ -565,6 +617,19 @@ window.mailCenter=(()=>{
     const separate=!!split(view,message);
     center.classList.toggle('split',separate);
     center.classList.toggle('highlighting',!!view.light);
+    picker.hidden=!view.ready;
+    if(view.ready){
+      const counts={};
+      for(const id of view.ids){
+        const group=view.ready.rows.get(id)?.bucket;
+        if(group&&!view.snoozed.has(id))counts[group]=(counts[group]||0)+1;
+      }
+      const total=view.ids.filter(id=>!view.snoozed.has(id)).length;
+      picker.replaceChildren(new Option('All unread · '+total,''),...Object.entries(buckets)
+        .map(([value,text])=>new Option(text+' · '+(counts[value]||0),value)));
+      picker.value=view.filters.bucket||'';
+      picker.title='Filter by priority · Checked '+stamp(view.ready.checked);
+    }
     el('mail-count').textContent=count+(view.next?'+':'')+(view.unread?' unread':count===1?' email':' emails');
     const layout=el('mail-split'),action=separate?'Single view':'Split view';
     layout.replaceChildren(icon(separate?'single':'split'),node('span','',action));
@@ -574,7 +639,7 @@ window.mailCenter=(()=>{
     showPanes(message);
     queue.replaceChildren();
     for(const id of others.slice(0,3)){
-      const msg=key(view.current)===id?view.current:view.headers.get(id);
+      const msg=key(view.current)===id?view.current:view.ready?.rows.get(id)||view.headers.get(id);
       if(!msg){
         // Keep the cycle controls still while uncached previews arrive.
         if(message.loading){
@@ -590,7 +655,7 @@ window.mailCenter=(()=>{
       item.classList.toggle('unread',!!msg.unread);
       item.classList.toggle('lit',!!view.light?.matches.has(id));
       item.append(node('strong','',sender(msg)),node('time','',stamp(msg.at)),node('span','',subject(msg)));
-      item.title=sender(msg)+' · '+subject(msg);
+      item.title=sender(msg)+' · '+subject(msg)+(msg.brief?'\n'+msg.brief:'');
       queue.append(item);
     }
     el('mail-back').disabled=el('mail-next').disabled=!others.length;
@@ -675,7 +740,7 @@ window.mailCenter=(()=>{
   el('mail-back').onclick=()=>command({kind:'navigate',value:'back'});
   document.addEventListener('keydown',event=>{
     if(!active()||!el('desktop-voice-menu').hidden||window.desktopVoice?.isAsking()||
-       event.altKey||event.metaKey||event.ctrlKey||event.target.matches('input,textarea,[contenteditable]'))return;
+       event.altKey||event.metaKey||event.ctrlKey||event.target.matches('input,textarea,select,[contenteditable]'))return;
     if(event.key==='Escape'){
       if(expanded){expanded=null;expand();}
       else if(view.light)command({kind:'unlight'});
@@ -686,6 +751,8 @@ window.mailCenter=(()=>{
     event.preventDefault();event.stopImmediatePropagation();
   },true);
 
+  picker.onchange=()=>command(picker.value?{kind:'filter',key:'bucket',value:picker.value}:
+    {kind:'clear',key:'bucket'});
   setting.onchange=()=>{
     try{localStorage.setItem(pref,setting.checked?'on':'off');}catch{}
     schedule();

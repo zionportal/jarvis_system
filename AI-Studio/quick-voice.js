@@ -73,6 +73,20 @@ window.quickVoice = (() => {
         return action;
       }
     }
+    // Only complete read-only phrases may contain "reply" here.
+    const sort=words.replace(/^(?:show(?: me)?|check|open|bring up|find|just|only|which|what|do i have any|do any of|are there any) /,'')
+      .replace(/^(?:only |just )?(?:my |the )?(?:unread )?/,'');
+    if(/^(?:emails?|messages?|mail)(?: that)? (?:need|needs|require|requires) (?:a |my )?(?:reply|response)$/.test(sort)||
+       /^(?:emails?|messages?) (?:(?:that|do) )?i (?:need|have) to (?:reply|respond) to$/.test(sort)||
+       /^(?:needs a reply|replies needed|reply needed)(?: emails?)?$/.test(sort))
+      return {kind:'filter',key:'bucket',value:'reply'};
+    if(/^(?:(?:emails?|messages?|mail)(?: that)? )?needs? (?:my )?attention$/.test(sort)||
+       /^(?:urgent|priority) (?:emails?|messages?|mail)$/.test(sort))
+      return {kind:'filter',key:'bucket',value:'attention'};
+    if(/^(?:routine|low priority) (?:emails?|mail|messages?)$/.test(sort)||active&&sort==='routine')
+      return {kind:'filter',key:'bucket',value:'routine'};
+    if(/^(?:emails?|mail|messages?) (?:to|for) review$/.test(sort)||active&&sort==='for review')
+      return {kind:'filter',key:'bucket',value:'review'};
     if(!words || /\b(?:delete|send|reply|forward|archive|mark|trash|unsubscribe|publish|remove|move|spam)\b/.test(words))return null;
     const read=parse(text);
     if(read?.length===1&&read[0].service==='inbox'&&!read[0].limit)return {kind:'all'};

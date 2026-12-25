@@ -9,7 +9,7 @@ async function supa(path,token,init={}) {
   const key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY;
   if(!url||!key)throw Error('Database settings are not configured.');
   return fetch(url+path,{...init,headers:{apikey:key,Authorization:'Bearer '+(token||key),
-    'Content-Type':'application/json',...init.headers},signal:AbortSignal.timeout(15000)});
+    'Content-Type':'application/json',...init.headers},signal:init.signal||AbortSignal.timeout(15000)});
 }
 
 function owner(user) {

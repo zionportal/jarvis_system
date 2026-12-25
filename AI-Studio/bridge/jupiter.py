@@ -352,6 +352,29 @@ def unread_field(service, account, query, config):
     return {"header": bubble_header(row)}
 
 
+def read_message(get, key, unread, full):
+    """Both the live reader and local agent enforce the same mailbox and MIME checks."""
+    path = "gmail.googleapis.com/gmail/v1/users/me/messages/" + key
+    try:
+        if full:
+            row = get(path, format="full", fields="internalDate,labelIds,payload,snippet")
+        else:
+            row = get(path, format="metadata", metadataHeaders=["From", "Subject"],
+                      fields="internalDate,labelIds,payload(headers)")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None, set()
+        raise
+    labels = set(row.get("labelIds", []))
+    if "INBOX" not in labels or labels & {"SPAM", "TRASH"} or (unread and "UNREAD" not in labels):
+        return None, set()
+    message = bubble_header(row, key)
+    message.update(unread="UNREAD" in labels, important="IMPORTANT" in labels, at=row.get("internalDate"))
+    if full:
+        message.update(mail_content.content(row))
+    return message, labels
+
+
 def mail_focus(account, query, config):
     """One visible message, plus headers only for the upcoming queue."""
     if account != "workspace":
@@ -360,25 +383,7 @@ def mail_focus(account, query, config):
     get = google(account, "inbox", config[account])
 
     def load(key):
-        path = "gmail.googleapis.com/gmail/v1/users/me/messages/" + key
-        try:
-            if key == keys[0]:
-                row = get(path, format="full", fields="internalDate,labelIds,payload,snippet")
-            else:
-                row = get(path, format="metadata", metadataHeaders=["From", "Subject"],
-                          fields="internalDate,labelIds,payload(headers)")
-        except urllib.error.HTTPError as exc:
-            if exc.code == 404:
-                return None
-            raise
-        labels = set(row.get("labelIds", []))
-        if "INBOX" not in labels or labels & {"SPAM", "TRASH"} or (unread and "UNREAD" not in labels):
-            return None
-        message = bubble_header(row, key)
-        message.update(unread="UNREAD" in labels, important="IMPORTANT" in labels, at=row.get("internalDate"))
-        if key == keys[0]:
-            message.update(mail_content.content(row))
-        return message
+        return read_message(get, key, unread, key == keys[0])[0]
 
     with ThreadPoolExecutor(len(keys)) as pool:
         message, *upcoming = pool.map(load, keys)
@@ -524,4 +529,11 @@ if __name__ == "__main__":
                 return dispatch(*args, server.config)
             threading.Thread(target=relay.listen, daemon=True,
                              args=(ORIGIN, server.key, authorize, run_request, threading.Event())).start()
+            if (HOME / "prepare-unread.enabled").is_file():
+                import mail_agent
+                def workspace():
+                    return google("workspace", "inbox", server.config["workspace"])
+                threading.Thread(target=mail_agent.serve, daemon=True, name="studio-inbox",
+                                 args=(ORIGIN, server.key, workspace, read_message,
+                                       server.config["workspace"]["email"])).start()
         server.serve_forever()

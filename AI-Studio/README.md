@@ -25,6 +25,7 @@ The application reads the following server-side environment variables. `.env.exa
 - `SUPABASE_PUBLISHABLE_KEY` (or `SUPABASE_ANON_KEY`)
 - `AI_STUDIO_OWNER_EMAIL`
 - `AI_STUDIO_BRIDGE_KEY` for production Jupiter access with the existing Supabase publishable key
+- `SUPABASE_SECRET_KEY` from the existing server integration for the signed inbox sync only. Keep it off Jupiter and out of client scripts.
 
 Keep actual values in an approved secret store, never in Git, client code or chat. The production project already has its own configuration. Vibe expects an authenticated, confirmed Supabase user whose email matches the configured owner and whose trusted app metadata contains the `super_admin` role. The example SQL contains an owner placeholder: review the current database and its policies before using it, and never blindly apply it to an existing database.
 
@@ -74,6 +75,14 @@ Use the arrow keys, arrows beside the count or a preview to change the active me
 
 **Draft reply** is a temporary local note per email. Copy the text before closing the reader or leaving the tab. **Check calendar** reads the selected period. **Snooze** sets a message aside locally for ten minutes. Restore it early with the on-screen control. These actions leave Gmail and Calendar unchanged. Opening a message does not mark it read. Attachment names are shown for reference.
 
+#### Prepared mail
+
+Say **“Check my emails”** or type it under Ask Ava. Select the unread count to narrow the current page. “Which emails need a reply?”, “What needs my attention?”, “Show emails for review” and “Show routine emails” do the same thing. Hover over a badge or a preview for a short extract. Say “Show all unread” to reset. The categories are suggestions. They never change Gmail labels or send a reply.
+
+The existing Jupiter connector checks the verified Workspace inbox about every 30 seconds while the Windows user is signed in and online. It processes new or changed unread messages, reconciles removals and replaces a single encrypted page in the Studio Supabase project. The desktop stays empty until asked. **Refresh open inbox** only controls the open reader.
+
+The local agent uses Gmail labels and text rules for immediate sorting. When available, the existing offline Gemma runner can refine ambiguous messages one at a time using a short, redacted excerpt. Only an allowed label is accepted. The model has no tools. Preparation and these desktop commands make no paid AI calls. Opt-in live conversation and other existing generation features are separate.
+
 #### Narrow the unread inbox
 
 Try “Hide promotions”, “Only from Nina”, “Just today”, then “Undo”. Select a filter to clear it. “Light up this sender” counts matches and highlights visible matches. “Keep those” applies the filter. “Clear lights” removes the highlight. Other choices include “Only this sender”, “Hide this sender”, “Only important ones”, “With attachments”, “Only starred”, “About invoices”, “Primary”, “Yesterday”, “This week” and “Last ten days”. Time filters use Jupiter's clock. The email week starts on Monday.
@@ -82,11 +91,11 @@ Each page holds up to 500 IDs. A plus after the count means another page is avai
 
 #### What the reader uses
 
-`unread-list` returns inbox IDs and a page cursor. `mail-focus` uses the existing Workspace Gmail read grant. Jupiter checks inbox labels again, retrieves one message and requests only headers for up to three upcoming previews. The reader keeps a small window of recent headers in memory for backward navigation. It displays inert text, limited to 20,000 UTF-8 bytes or a shorter preview for oversized messages. It does not load remote images, open attachments or execute incoming markup. Mail content and pins stay in memory. The pin is local to the current selection.
+The first unread page can include up to 500 IDs, a page cursor and prepared messages. Only an authenticated Workspace desktop request can receive prepared text. It lives in tab memory until the reader clears. The wheel, previews, pin and category picker reuse the current page. A refresh with the same revision checks the timestamp without retransmitting the page. A missing, unreadable or stale page (over three minutes since a successful check) falls back to the live reader. Sorting requires a fresh prepared page.
 
-Deploy `bridge/jupiter.py` and `bridge/mail_content.py` together before the web UI. The older header and bubble reads remain available for rollback. The reader uses `mail-center.js` and `mail-center.css`. Calendar-only questions keep their event cards.
+Gmail searches, numbered requests including read mail, later pages and overflow use the existing live reads. `mail-focus` retrieves one message and up to three preview headers. Both paths check inbox labels and use the same inert text extraction. Text is capped at 20,000 UTF-8 bytes per message. No attachment content, remote images or active markup enter the page. The prepared payload is bounded to 1.9 MB before compression. Messages that do not fit remain accessible by ID.
 
-### Ask by voice or text
+### Ask by voice or text### Ask by voice or text
 
 The main **Ask Ava** button uses Jupiter's local recognizer. The nearby menu also offers **Start live voice** and **Ask with a recording**. The short commands above work without Gemini and never fall back to it. A typed question skips microphone capture and transcription. The full unread view and its navigation commands belong to the desktop. Vibe and Connections keep their short results. Opt-in Gemini Live receives short Gmail results and shows headers in the reader. Use **Read email** to load the focused message privately on the desktop.
 
@@ -106,7 +115,7 @@ The adapter uses a random loopback callback, state, PKCE S256 and the selected s
 
 Jupiter must be awake, online and signed in with the Windows user holding the grants. Other devices can use the hosted site. The adapter makes an outbound WebSocket connection to the existing Studio Supabase Realtime project. The server checks the confirmed owner and trusted role before signing each operation for 45 seconds. The adapter separately authenticates to obtain only the project's publishable Realtime settings. This handshake cannot authorize user requests.
 
-Broadcasts use an opaque topic and AES-256-GCM with separate request and response keys. The topic alone grants no access. The adapter checks the signature, expiry, in-memory replay cache, account and service allowlist. No public tunnel, new database table or Google credential on Vercel is needed. The server processes results in memory. Manual lookups do not enter Vibe history. Opting into voice sends requested results to Gemini. Spoken summaries can enter saved conversation history.
+Broadcasts use an opaque topic and AES-256-GCM with separate request and response keys. The topic alone grants no access. The adapter checks the signature, expiry, in-memory replay cache, account and service allowlist. The live relay uses no public tunnel or Google credential on Vercel. Prepared unread mail uses the separate table described below. Manual lookups do not enter Vibe history. Opting into voice sends requested results to Gemini. Spoken summaries can enter saved conversation history.
 
 If remote access fails, **Try again** in Connections reconnects. On Jupiter, **Use this computer** provides a direct fallback. Allow local network access if prompted. Only the production origin can use the loopback HTTP adapter at 127.0.0.1 port 47631. Both paths use the same provider checks.
 
@@ -122,23 +131,32 @@ Keep these local files and all Windows-protected Studio renewals outside Git and
 - `bridge.dpapi` contains 32 random bytes protected for the Windows user by DOT's account_store.protect. Rotate together with the base64 encoding of those bytes in the production-only sensitive Vercel setting AI_STUDIO_BRIDGE_KEY. Redeploy after rotation.
 - Existing DOT/OS account_store and cloud_storage modules access Windows-protected OAuth grants and the Pantheon Vault connector. No Google credentials are needed on Vercel. Preview deployments intentionally lack the bridge key.
 
-Do not change Supabase schema or owner roles for this feature. For an unavailable connector, check the signed-in user, adapter process, system clock, WebSocket reachability and provider grant.
+#### Enabling the prepared inbox
+
+1. Verify the existing Studio project, confirmed owner, trusted role and current database policies. In a single transaction set `app.studio_owner` locally to the configured owner email with a bound parameter, then run `database/ai-studio-inbox.sql` once. The migration aborts on an existing table or missing/ambiguous owner. It leaves Vibe, authorization roles and existing data untouched. Verify the row and RLS before committing.
+2. Deploy `api/_lib/inbox.js` with the workspace server and updated reader. Signed sync requests can only replace, resume, refresh or clear the one ciphertext. The writer key stays inside the Vercel server. Owner reads use the user's token and row policy. The connector seals compressed data under a distinct key derived from the existing bridge key. Conditional writes reject older timestamps. No mail goes into chat history through this path.
+3. With the adapter stopped, install `bridge/mail_agent.py` with the matching connector modules. Create the empty opt-in file `prepare-unread.enabled` in the connector directory and restart the existing shortcut. This uses the same Gmail identity and startup process. There is no additional scheduler. Confirm a fresh count and a second check without a new body read.
+4. Gmail history cursors recover after a restart. Expired history triggers a new first-page read. Failed checks back off to five minutes. A recognized authorization failure requests a cache clear. On disconnection, stale data stops serving after three minutes. The encrypted row remains until cleared or replaced. To disable preparation remove the opt-in file and restart the adapter. To purge the prepared copy, clear the three cache fields to their defaults on the single row as database administrator with the adapter stopped. Leave the owner binding and other tables intact. The previous connector and deployment ignore this table.
+
+For an unavailable connector, check the signed-in user, adapter process, system clock, WebSocket reachability and provider grant.
 
 The existing narration, writing and transcription endpoints do not currently enforce per-user usage limits.
 
 ## Checks
 
-Requires Node.js and Python with Playwright and its Chromium browser installed. From this directory:
+Use Node.js and Python with Playwright, Chromium and the bridge requirements. Run these checks from this directory.
 
 ```sh
 node tests/test_vibe_workspace.js
 node tests/test_tickets.js
+node tests/test_prepared_inbox.js
 node tests/test_relay.js
 node tests/test_voice_commands.js
 node tests/test_sessions.js
 python tests/test_google_consent.py
 python tests/test_dictation.py
 python tests/test_mail_headers.py
+python tests/test_mail_agent.py
 python tests/test_mail_session.py
 python tests/test_unread_inbox.py
 python tests/test_mail_center.py

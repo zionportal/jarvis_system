@@ -1,4 +1,5 @@
 const relay = require('./_lib/relay');
+const inbox = require('./_lib/inbox');
 const {OWNER,supa,identity,authenticate}=require('./_lib/session');
 const {createHmac, randomUUID} = require('node:crypto');
 const services = new Map([
@@ -15,7 +16,7 @@ const services = new Map([
   ['verify',['workspace','stacks','creator']]
 ]);
 
-async function ticket(body,res,remote=false) {
+async function ticket(body,res,remote=false,user=null) {
   const {service,account,query=''} = body;
   const isConsent=body.action==='jupiter-oauth';
   const validConsent=services.get('verify').includes(account) && (
@@ -44,6 +45,11 @@ async function ticket(body,res,remote=false) {
        ('page' in args && (typeof args.page!=='string'||args.page.length>512))||
        ('filters' in args && (!args.filters||typeof args.filters!=='object'||Array.isArray(args.filters))))
       return fail(res,400,'Invalid unread filter.');
+    if(remote&&user&&Number.isSafeInteger(body.prepared)&&body.prepared>=0&&
+        !args.page&&!Object.keys(args.filters||{}).length){
+      const ready=await inbox.read(user,body.prepared);
+      if(ready)return res.status(200).json(ready);
+    }
   }
   if(service==='unread-header' && (!valid||!/^[a-zA-Z0-9_-]{1,96}$/.test(query)))
     return fail(res,400,'Invalid unread message.');
@@ -90,6 +96,7 @@ module.exports = async function(req,res) {
   if (req.method !== 'POST' || !originOk(req)) return fail(res,403,'Invalid request.');
   const action = req.body?.action;
   try {
+    if (action === 'jupiter-inbox') return await inbox.sync(req.body,res);
     if (action === 'jupiter-config') return relay.configure(req.body,res);
     if (action === 'login') {
       if (!OWNER()) return fail(res,503,'Sign-in is not configured.');
@@ -103,7 +110,7 @@ module.exports = async function(req,res) {
     if (!user) return fail(res,401,'Please sign in to use your account.');
     if (action === 'jupiter-oauth' || action === 'jupiter-dictate') return await ticket(req.body,res,req.body.mode!=='local');
     if (action === 'jupiter-read' || action === 'jupiter-remote')
-      return await ticket(req.body,res,action==='jupiter-remote');
+      return await ticket(req.body,res,action==='jupiter-remote',user);
     if (action === 'session') return res.status(200).json({ok:true});
     if (action === 'account') return res.status(200).json({email:user.email,role:user.role});
     if (action === 'set-password') {

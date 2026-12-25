@@ -223,7 +223,10 @@ Guest: Smarter energy systems could make a real difference in how our communitie
   <section id="mail-center" aria-labelledby="mail-title" hidden>
     <header class="mail-bar">
       <h2 id="mail-title">Email</h2>
-      <span id="mail-count"></span>
+      <div class="mail-selection">
+        <span id="mail-count"></span>
+        <select id="mail-bucket" aria-label="Filter unread mail by priority" hidden></select>
+      </div>
       <div class="mail-rule"></div>
       <button id="mail-split" type="button" data-icon="split"><span>Split view</span></button>
       <button id="mail-gather" type="button" data-icon="minimize" aria-label="Minimize email" title="Minimize email"></button>
