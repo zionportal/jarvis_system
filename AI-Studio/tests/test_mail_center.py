@@ -170,6 +170,13 @@ with sync_playwright() as pw:
     search=page.get_by_role('searchbox',name='Search contacts')
     rows=directory.locator('details')
     expect(rows).to_have_count(67)
+    fits(1280,559)
+    expect(panel).to_be_visible()
+    assert directory.bounding_box()['height']>=75
+    assert panel.bounding_box()['y']+panel.bounding_box()['height']<535
+    fits(1280,520)
+    expect(panel).to_be_hidden()
+    expect(page.locator('#contacts-open')).to_be_visible()
     fits(1536,695)
     box=panel.bounding_box()
     cycle=page.locator('.mail-cycle').bounding_box()
@@ -178,7 +185,8 @@ with sync_playwright() as pw:
     assert not directory.locator('img').count()
     directory.hover()
     page.mouse.wheel(0,300)
-    page.wait_for_function("document.querySelector('#contacts-list').scrollTop>0")
+    expect(directory).not_to_have_js_property('scrollTop',0)
+    assert directory.evaluate('el=>el.scrollTop')>0
     expect(active.locator('strong')).to_have_text(names[0])
     for query,expected in [('5550100055','Bianca Silva'), ('devon','Dévon West'),
                            ('north studio','Alex Morgan'), ('work@example.test','Alex Morgan')]:
@@ -193,7 +201,8 @@ with sync_playwright() as pw:
     rows.first.locator('summary').click()
     expect(rows.first.locator('.contact-value')).to_have_count(3)
     rows.first.get_by_role('button',name='Copy number').click()
-    page.wait_for_function("window.copied==='(555) 010-4000'")
+    expect(rows.first.get_by_role('button',name='Copied')).to_be_visible()
+    assert page.evaluate('copied')=='(555) 010-4000'
     search.fill('zz-no-match')
     expect(directory).to_contain_text('No matching contacts')
     search.fill('')

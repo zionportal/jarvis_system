@@ -286,7 +286,7 @@ body.overview-mode:has(#mail-center:not([hidden])){
   .mail-reader header{padding-bottom:10px}
   .mail-reader footer{padding-top:10px}
   .mail-reader .mail-avatar{width:39px}
-  #mail-rail{gap:12px}
+  #mail-rail{gap:12px;--contacts-extra:52px}
   .mail-queue{padding-top:0}
   #mail-center .mail-peek:nth-child(n){padding-block:10px 24px;font-size:14px}
   body.overview-mode:has(#mail-center:not([hidden])) #desktop-voice{--ring:64px}
@@ -440,9 +440,9 @@ body.overview-mode:has(#mail-center:not([hidden])){
 #contacts-slot{display:none;min-height:0;flex:1;align-self:stretch}
 #mail-center.contacts-inline #contacts-open,#mail-center:not(.contacts-inline) #mail-contacts{display:none}
 #mail-center #contacts-open{padding:6px;min-height:34px;flex:none;color:var(--aqua)}
-@media(min-width:761px) and (min-height:590px){
+@media(min-width:761px) and (min-height:541px){
   #mail-rail:not(:has(#mail-agenda:not([hidden]),#mail-pages:not([hidden]))){
-    height:calc(100% + clamp(70px,11dvh,138px));
+    height:calc(100% + var(--contacts-extra,clamp(70px,11dvh,138px)));
     --show-contacts:block;
   }
   #contacts-slot{display:var(--show-contacts,none)}

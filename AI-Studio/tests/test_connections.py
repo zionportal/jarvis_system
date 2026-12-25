@@ -1,8 +1,9 @@
 from pathlib import Path
-import base64, io, json, wave
+import base64, io, json, os, wave
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1]
+site = os.environ.get('STUDIO_TEST_SITE','https://studio.test/').rstrip('/')+'/'
 fixture = io.BytesIO()
 with wave.open(fixture, 'wb') as out:
     out.setparams((1, 2, 24000, 0, 'NONE', ''))
@@ -15,7 +16,7 @@ lookups=[]
 actions=[]
 signed_contexts=set()
 def route(r):
-    path = r.request.url.split('studio.test/')[-1]
+    path = r.request.url.removeprefix(site)
     if path == 'api/generate':
         return r.fulfill(json={'audio':base64.b64encode(fixture.getvalue()).decode()})
     if path == 'api/workspace':
@@ -57,7 +58,12 @@ def route(r):
     if path.startswith('http://127.0.0.1'):
         body = r.request.post_data_json
         rows = {'workspace':'Test profile','stacks':'Second profile'} if body['service']=='profiles' else ['Sample '+body['service']]
-        return r.fulfill(json={'source':'Test','items':rows},headers={'Access-Control-Allow-Origin':'https://studio.test'})
+        return r.fulfill(json={'source':'Test','items':rows},headers={'Access-Control-Allow-Origin':site.rstrip('/')})
+    # Use only the hosted static files. All service calls above use fixtures.
+    if r.request.method!='GET' or not r.request.url.startswith(site) or path.startswith('api/'):
+        return r.abort()
+    if site!='https://studio.test/':
+        return r.continue_()
     f=root/(path or 'index.html')
     return r.fulfill(path=str(f)) if f.is_file() else r.fulfill(status=404)
 
@@ -69,8 +75,11 @@ window.WebSocket=class {
  constructor(){window.socket=this;this.readyState=1;setTimeout(()=>this.onopen(),0)}
  send(raw){
   const msg=JSON.parse(raw);
-  if(msg.setup?.tools) setTimeout(()=>{this.onmessage({data:'{"setupComplete":{}}'});window.liveReady=true;},0);
-  if(msg.toolResponse)window.reply=msg.toolResponse.functionResponses[0];
+  if(msg.setup?.tools) setTimeout(()=>{this.onmessage({data:'{"setupComplete":{}}'});document.documentElement.dataset.liveReady='true';},0);
+  if(msg.toolResponse){
+   window.reply=msg.toolResponse.functionResponses[0];
+   document.documentElement.dataset.replied='true';
+  }
  }
  close(){this.readyState=3}
 };
@@ -82,7 +91,7 @@ with sync_playwright() as p:
     page.on('pageerror',lambda err:errors.append(str(err)))
     page.add_init_script(init)
     page.route('**/*',route)
-    page.goto('https://studio.test/')
+    page.goto(site)
     assert not page.locator('.sidebar #jupiter-open').count()
     page.click('[data-page=account]')
     page.click('#jupiter-open')
@@ -144,11 +153,11 @@ with sync_playwright() as p:
     page.check('#j-voice')
     page.click('#j-talk')
     expect(page.locator('#desktop-voice-status')).to_have_text('Microphone on')
-    page.wait_for_function('window.liveReady===true',timeout=6000)
+    expect(page.locator('html')).to_have_attribute('data-live-ready','true',timeout=6000)
     for name,service,query in [('read_jupiter','calendar','today'),('read_jupiter','inbox','is:unread'),
                                ('read_jupiter','contacts',''),('read_jupiter','dictate',''),('delete_file','calendar','today')]:
-        page.evaluate("""([name,service,query])=>{window.reply=null;socket.onmessage({data:JSON.stringify({toolCall:{functionCalls:[{name,id:'test',args:{service,query}}]}})})}""",[name,service,query])
-        page.wait_for_function('window.reply!==null')
+        page.evaluate("""([name,service,query])=>{delete document.documentElement.dataset.replied;window.reply=null;socket.onmessage({data:JSON.stringify({toolCall:{functionCalls:[{name,id:'test',args:{service,query}}]}})})}""",[name,service,query])
+        expect(page.locator('html')).to_have_attribute('data-replied','true')
         reply=page.evaluate('window.reply.response')
         if name=='read_jupiter' and service in ('calendar','inbox'):
             assert 'Sample '+service in reply['result']
@@ -190,7 +199,7 @@ with sync_playwright() as p:
     offline=False
     owner=browser.new_page()
     owner.route('**/*',route)
-    owner.goto('https://studio.test/#connections')
+    owner.goto(site+'#connections')
     expect(owner.locator('#vibe-signin')).to_be_visible()
     owner.fill('#signin-email','owner@example.test')
     owner.fill('#signin-password','fixture-password')
