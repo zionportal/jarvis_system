@@ -15,6 +15,8 @@ import google_consent
 import urllib.parse as parse
 import urllib.request as http
 from concurrent.futures import ThreadPoolExecutor
+from email import policy
+from email.parser import HeaderParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -28,7 +30,7 @@ import cloud_storage
 
 GROUPS = {"workspace": "Workspace", "stacks": "CaptainMorganStacks", "creator": "CaptainZeus"}
 ALLOWED = {"profiles": ("local",), "dictate": ("local",), "calendar": GROUPS, "drive": GROUPS, "inbox": ("workspace",),
-           "youtube": ("workspace", "creator"), "images": ("vault",)}
+           "youtube": ("workspace", "creator"), "images": ("vault",), "mail-bubbles": ("workspace",)}
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
 consent = google_consent.Consent()
 lock = threading.Lock()
@@ -52,6 +54,8 @@ def authorize(body, key):
         if not 6400 <= len(query) <= 128000 or not 4800 <= len(base64.b64decode(query, validate=True)) <= 96000:
             raise ValueError()
     elif len(query) > 100:
+        raise ValueError()
+    if service == "mail-bubbles" and query and (len(query) != 64 or any(c not in "0123456789abcdef" for c in query)):
         raise ValueError()
     if service == "oauth-start" and (query not in google_consent.SCOPES or account not in ALLOWED[query]):
         raise ValueError()
@@ -112,7 +116,7 @@ def google(account, service, identity, refresh=None):
     token = result["access_token"]
 
     def get(path, **params):
-        request = http.Request("https://" + path + "?" + parse.urlencode(params),
+        request = http.Request("https://" + path + "?" + parse.urlencode(params, doseq=True),
                                headers={"Authorization": "Bearer " + token})
         with http.urlopen(request, timeout=12) as response:
             return json.load(response)
@@ -172,6 +176,52 @@ def dictate(query):
         speech_lock.release()
 
 
+def bubble_header(row, item_key):
+    # HeaderRegistry decodes MIME words and handles quoted display names.
+    fields = {h["name"].lower(): " ".join(h["value"].splitlines())
+              for h in row.get("payload", {}).get("headers", []) if h["name"].lower() in ("from", "subject")}
+    headers = HeaderParser(policy=policy.default).parsestr(
+        "From: " + fields.get("from", "") + "\nSubject: " + fields.get("subject", "") + "\n\n")
+    name = address = ""
+    try:
+        sender = headers["From"].addresses[0]
+        name = sender.display_name
+        if sender.domain and sender.username:
+            address = sender.addr_spec
+    except (ValueError, AttributeError, IndexError):
+        pass
+    return {"id": item_key, "name": name[:160], "email": address[:320],
+            "subject": str(headers["Subject"]).strip()[:500]}
+
+
+def mail_bubbles(account, previous, config):
+    if account != "workspace":
+        raise PermissionError()
+    get = google(account, "inbox", config[account])
+    base = "gmail.googleapis.com/gmail/v1/users/me/messages"
+    result = get(base, labelIds=["INBOX", "UNREAD"], maxResults=5, fields="messages(id)")
+    ids = [m["id"] for m in result.get("messages", [])][:5]
+    version = hashlib.sha256(json.dumps(ids).encode()).hexdigest()
+    if version == previous:
+        return {"version": version, "unchanged": True}
+
+    def load(message_id):
+        try:
+            row = get(base + "/" + message_id, format="metadata", metadataHeaders=["From", "Subject"],
+                      fields="payload(headers),labelIds")
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return None
+            raise
+        if not {"INBOX", "UNREAD"}.issubset(row.get("labelIds", [])):
+            return None
+        return bubble_header(row, hashlib.sha256(message_id.encode()).hexdigest()[:24])
+
+    with ThreadPoolExecutor(5) as pool:
+        items = [item for item in pool.map(load, ids) if item]
+    return {"version": version, "items": items}
+
+
 def dispatch(service, account, query, config):
     try:
         if service == "dictate":
@@ -187,6 +237,8 @@ def dispatch(service, account, query, config):
             return consent.action(service, account, query, create)
         if service == "verify":
             return {"items": verify(account, config[account])}
+        if service == "mail-bubbles":
+            return mail_bubbles(account, query, config)
         source, items = lookup(service, account, query, config)
         return {"source": source, "items": items}
     except PermissionError:

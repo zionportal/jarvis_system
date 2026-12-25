@@ -97,6 +97,7 @@ window.jupiter = (() => {
 
   async function changeProfile() {
     window.desktopCards.clear();
+    window.dispatchEvent(new Event('studio-profile'));
     const current=++version;
     const selected=service.value;
     statuses={};checking=true;
@@ -130,7 +131,14 @@ window.jupiter = (() => {
   async function open() {
     if(question)return;
     window.desktopVoice?.cancelQuick();
-    if(!sessionStorage.getItem('aiStudioSession'))return signIn();
+    if(window.workspacePage()!=='account')window.workspaceNavigate('account');
+    try{
+      if(!await window.studioSession.ready())return signIn();
+    }catch{
+      el('account-status').textContent='Studio is offline. Check your connection and try again.';
+      return;
+    }
+    if(window.workspacePage()!=='account')return;
     resumeAfterLogin=false;
     if(!dialog.open)dialog.showModal();
     if(pending){render();return;}
@@ -271,7 +279,8 @@ window.jupiter = (() => {
   }
   async function desktopQuestion(input,signal,progress,onLevel){
     if(pending||question||dialog.open||window.vibeIsActive())throw Error('Finish the other voice or sign-in request first.');
-    if(!sessionStorage.getItem('aiStudioSession'))return false;
+    if(!await window.studioSession.ready())return false;
+    signal.throwIfAborted();
     await api('session',{},{signal});
     signal.throwIfAborted();
     const reads=typeof input==='string'?window.quickVoice.parse(input):
@@ -363,7 +372,12 @@ window.jupiter = (() => {
     voice.checked=false;profile.replaceChildren();service.replaceChildren();results.textContent='';
     cancelled.clear();dialog.close();
   }
+  async function unreadHeaders(version,signal){
+    if(!available('inbox'))throw Error('Gmail is unavailable on this profile.');
+    return request({service:'mail-bubbles',account:'workspace',query:version},signal);
+  }
   return {bind:fn=>{api=fn;},read,command,answer,respond,desktopQuestion,enabled:()=>voice.checked,
+    unreadHeaders,hasInbox:()=>available('inbox'),
     cancel:ids=>ids?.forEach(id=>cancelled.add(id)),reset,
     expired:()=>{
       const showing=dialog.open,asking=window.desktopVoice?.isAsking();

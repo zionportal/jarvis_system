@@ -25,11 +25,15 @@ def handle(route):
     if request.url == site+'api/workspace':
         body = request.post_data_json
         action = body['action']
+        if action=='restore':
+            return route.fulfill(json={'signedIn':not deny and 'authorization' in request.headers})
         calls.append((action, body.get('service'), body.get('account'), body.get('query') if action!='jupiter-dictate' else 'clip'))
         if deny:
             return route.fulfill(status=401, json={'error':'Sign in again.'})
         if action == 'session':
             return route.fulfill(json={'ok':True})
+        if action == 'account':
+            return route.fulfill(json={'email':'owner@example.test','role':'super_admin'})
         if action == 'jupiter-dictate':
             return route.fulfill(json={'text':phrase})
         if action == 'jupiter-remote':
@@ -86,6 +90,7 @@ with sync_playwright() as playwright:
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route('**/*',handle)
     page.add_init_script("""sessionStorage.setItem('aiStudioSession','owner-fixture');
+        localStorage.setItem('studio.mailBubbles','off');
         window.addEventListener('DOMContentLoaded',()=>{
           window.quickVoice.record=async(signal,listen)=>{
             window.started=(window.started||0)+1;
@@ -243,9 +248,12 @@ with sync_playwright() as playwright:
     ask('Check my calendar')
     expect(deck).to_contain_text('Jupiter is unavailable')
     offline=False
+    page.click('[data-page=account]')
+    expect(page.locator('#account-email')).to_have_text('owner@example.test')
     page.click('#jupiter-open')
     page.select_option('#j-profile','stacks')
     page.keyboard.press('Escape')
+    page.click('[data-page=overview]')
     before=len(calls)
     ask('Check my email')
     assert not any(c[1]=='inbox' for c in calls[before:])
@@ -264,6 +272,7 @@ with sync_playwright() as playwright:
     expect(page.locator('#vibe-signin')).to_be_visible()
     assert page.evaluate('started')==starts
     assert not errors,errors
-    assert {c[0] for c in calls}=={'session','jupiter-dictate','jupiter-remote'}
+    assert [c[0] for c in calls].count('account')==1
+    assert {c[0] for c in calls}=={'session','account','jupiter-dictate','jupiter-remote'}
     browser.close()
     print('PASS: one-click mic, inbox, calendar, combined inquiries, responsive layout, safe dismissal, grants, expired auth and no Gemini or history requests')

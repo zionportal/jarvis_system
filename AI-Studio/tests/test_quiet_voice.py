@@ -11,6 +11,7 @@ def handle(route):
     req=route.request;path=req.url.split('?',1)[0].split('https://studio.test',1)[-1]
     if path=='/api/workspace':
         action=json.loads(req.post_data or '{}').get('action');data={'session':{'ok':True},'history':{'messages':[]},'live-token':{'token':'test'}}.get(action,{'ok':True})
+        if action=='restore':data={'signedIn':'authorization' in req.headers}
         return route.fulfill(status=200,content_type='application/json',body=json.dumps(data))
     file=build/('index.html' if path=='/' else path.lstrip('/'))
     return route.fulfill(path=str(file)) if file.is_file() else route.fulfill(status=404)

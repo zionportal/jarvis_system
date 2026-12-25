@@ -1,9 +1,11 @@
 const relay = require('./_lib/relay');
+const {OWNER,supa,identity,authenticate}=require('./_lib/session');
 const {createHmac, randomUUID} = require('node:crypto');
 const services = new Map([
   ['calendar',['workspace','stacks','creator']],
   ['drive',['workspace','stacks','creator']],
   ['inbox',['workspace']],
+  ['mail-bubbles',['workspace']],
   ['youtube',['workspace','creator']],
   ['images',['vault']],
   ['profiles',['local']],
@@ -22,7 +24,7 @@ async function ticket(body,res,remote=false) {
     ? service==='dictate' && account==='local' && typeof query==='string' &&
       query.length>=6400 && query.length<=128000 && query.length%4===0 && /^[A-Za-z0-9+/]+={0,2}$/.test(query)
     : (isConsent?validConsent:services.get(service)?.includes(account)) && typeof query==='string' && query.length<=100;
-  if (!valid)
+  if (!valid || (service==='mail-bubbles' && query!=='' && !/^[a-f0-9]{64}$/.test(query)))
     return fail(res,400,'Unsupported read. No changes were made.');
   const key = process.env.AI_STUDIO_BRIDGE_KEY;
   if (!key) return fail(res,503,'Jupiter is unavailable on this deployment.');
@@ -49,24 +51,8 @@ const liveReads = {
   }]}]
 };
 
-const OWNER = () => (process.env.AI_STUDIO_OWNER_EMAIL || '').trim().toLowerCase();
-const sb = () => ({url:(process.env.SUPABASE_URL || '').replace(/\/$/,''), key:process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY});
 const originOk = req => req.headers.origin === `https://${req.headers.host}`;
 const fail = (res, status, error) => res.status(status).json({error});
-async function supa(path, token, init={}) {
-  const {url,key} = sb();
-  if (!url || !key) throw new Error('Database settings are not configured.');
-  return fetch(url + path, {...init, headers:{apikey:key, Authorization:`Bearer ${token || key}`, 'Content-Type':'application/json', ...(init.headers || {})}, signal:AbortSignal.timeout(15000)});
-}
-async function identity(req) {
-  const match = /^Bearer (.+)$/.exec(req.headers.authorization || '');
-  if (!match || !OWNER()) return null;
-  const response = await supa('/auth/v1/user',match[1]);
-  if (!response.ok) return null;
-  const user = await response.json();
-  if (!user.id || !user.email_confirmed_at || (user.email || '').trim().toLowerCase() !== OWNER() || user.app_metadata?.ai_studio_role !== 'super_admin') return null;
-  return {id:user.id, email:user.email, role:user.app_metadata.ai_studio_role, token:match[1]};
-}
 async function save(user,role,content) {
   const r = await supa('/rest/v1/ai_studio_vibe_messages',user.token,{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({user_id:user.id,role,content})});
   if (!r.ok) throw new Error('Could not save the conversation.');
@@ -85,19 +71,11 @@ module.exports = async function(req,res) {
     if (action === 'login') {
       if (!OWNER()) return fail(res,503,'Sign-in is not configured.');
       const redirect = 'https://jupiter-voice-studio.vercel.app/';
-      const r = await supa('/auth/v1/otp?redirect_to='+encodeURIComponent(redirect),null,{method:'POST',body:JSON.stringify({email:OWNER(),create_user:true})});
+      const r = await supa('/auth/v1/otp?redirect_to='+encodeURIComponent(redirect),null,{method:'POST',body:JSON.stringify({email:OWNER(),create_user:false})});
       if (!r.ok) return fail(res,502,'Could not send a sign-in link. Try again shortly.');
       return res.status(200).json({ok:true});
     }
-    if (action === 'password-login') {
-      const {email,password}=req.body;
-      if(typeof email!=='string' || typeof password!=='string' || email.length>254 || password.length>128 || email.trim().toLowerCase()!==OWNER()) return fail(res,401,'Email or password is incorrect.');
-      const r=await supa('/auth/v1/token?grant_type=password',null,{method:'POST',body:JSON.stringify({email:email.trim(),password})});
-      if(!r.ok) return fail(res,401,'Email or password is incorrect.');
-      const session=await r.json();
-      if(!session.access_token || !session.user?.email_confirmed_at || (session.user.email||'').trim().toLowerCase()!==OWNER() || session.user.app_metadata?.ai_studio_role!=='super_admin') return fail(res,401,'Email or password is incorrect.');
-      return res.status(200).json({access_token:session.access_token});
-    }
+    if (['password-login','restore','link-session','logout'].includes(action))return await authenticate(req,res);
     const user = await identity(req);
     if (!user) return fail(res,401,'Please sign in to use your account.');
     if (action === 'jupiter-oauth' || action === 'jupiter-dictate') return await ticket(req.body,res,req.body.mode!=='local');

@@ -1,17 +1,10 @@
 (() => {
   const el = id => document.getElementById(id);
-  let token = sessionStorage.getItem('aiStudioSession') || '', live = null, mic = null, inputCtx = null, outputCtx = null, processor = null, scheduled = 0, playing = new Set(), pendingUser = '', pendingAssistant = '', busy = false;
+  let live = null, mic = null, inputCtx = null, outputCtx = null, processor = null, scheduled = 0, playing = new Set(), pendingUser = '', pendingAssistant = '', busy = false;
   let voiceRun=0, voiceStarting=false, voiceActive=false, voiceAbort=null, voiceTimer=null, uiReady=false, uiLoading=null, lastLevelAt=0;
   function signal(state,microphone=Boolean(mic)){window.dispatchEvent(new CustomEvent('vibe-state',{detail:{state,microphone}}));}
   window.vibeIsActive=()=>voiceStarting||voiceActive;
-  const fragment = new URLSearchParams(location.hash.slice(1));
-  if (fragment.has('access_token')) { token = fragment.get('access_token'); sessionStorage.setItem('aiStudioSession',token); history.replaceState(null,'',location.pathname + location.search); }
-  async function api(action, params={}, options={}) {
-    const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({action,...params}),signal:options.signal});
-    const data=await r.json().catch(()=>({}));
-    if(!r.ok) { if(r.status===401 && action!=='login'){token='';uiReady=false;sessionStorage.removeItem('aiStudioSession');showAuth(false);window.jupiter.expired();} throw new Error(data.error || 'Something went wrong.'); }
-    return data;
-  }
+  const auth=window.studioSession, api=auth.request;
   window.jupiter.bind(api);
   function showAuth(signed) { el('vibe-signin').hidden=signed;el('vibe-workspace').hidden=!signed;el('vibe-logout').hidden=!signed; }
   function message(role,text) { const empty=el('vibe-messages').querySelector('.vibe-empty');if(empty)empty.remove();const div=document.createElement('div');div.className='vibe-message '+role;div.textContent=text;el('vibe-messages').append(div);el('vibe-messages').scrollTop=el('vibe-messages').scrollHeight;return div; }
@@ -21,7 +14,12 @@
     else data.messages.forEach(m=>message(m.role,m.content));
   }
   window.vibeOpen=async()=>{
-    if(!token){uiReady=false;showAuth(false);return;}
+    try{
+      if(!await auth.ready()){uiReady=false;showAuth(false);return;}
+    }catch{
+      el('vibe-login-status').textContent='Studio is offline. Check your connection and try again.';
+      return;
+    }
     if(uiReady)return;
     if(uiLoading)return uiLoading;
     el('vibe-workspace').hidden=true;el('vibe-signin').hidden=true;el('vibe-logout').hidden=true;
@@ -31,8 +29,35 @@
     return uiLoading;
   };
   el('vibe-login').onclick=async()=>{const b=el('vibe-login');b.disabled=true;el('vibe-login-status').textContent='Sending your sign-in link…';try{await api('login');el('vibe-login-status').textContent='Check your owner email for the sign-in link.';}catch(e){el('vibe-login-status').textContent=e.message;}finally{b.disabled=false;}};
-  el('password-login-form').onsubmit=async e=>{e.preventDefault();const button=el('password-login-button');button.disabled=true;el('vibe-login-status').textContent='Signing in…';try{const data=await api('password-login',{email:el('signin-email').value,password:el('signin-password').value});token=data.access_token;uiReady=false;sessionStorage.setItem('aiStudioSession',token);el('signin-password').value='';el('vibe-login-status').textContent='';await window.vibeOpen();}catch(err){el('signin-password').value='';el('vibe-login-status').textContent=err.message;}finally{button.disabled=false;}};
-  el('vibe-logout').onclick=()=>{window.vibeStop();window.jupiter.reset();token='';uiReady=false;sessionStorage.removeItem('aiStudioSession');showAuth(false);};
+  el('password-login-form').onsubmit=async event=>{
+    event.preventDefault();
+    const button=el('password-login-button'),status=el('vibe-login-status');
+    button.disabled=true;status.textContent='Signing in…';
+    try{
+      await auth.login({email:el('signin-email').value,password:el('signin-password').value});
+      el('signin-password').value='';status.textContent='';
+      await window.vibeOpen();
+    }catch(err){status.textContent=err.message;}
+    finally{button.disabled=false;}
+  };
+  window.addEventListener('studio-session',({detail})=>{
+    if(detail.signedIn){
+      if(!el('vibe-page').hidden)window.vibeOpen();
+      return;
+    }
+    if(!detail.wasSignedIn)return;
+    window.vibeStop();
+    pendingUser=pendingAssistant='';
+    el('vibe-messages').replaceChildren();
+    el('vibe-text').value='';
+    uiReady=false;showAuth(false);
+    if(detail.reason==='logout')window.jupiter.reset();
+    else window.jupiter.expired();
+  });
+  el('vibe-logout').onclick=async()=>{
+    try{await auth.logout();}
+    catch{el('vibe-voice-status').textContent='Sign-out could not be confirmed. Check your connection and try again.';}
+  };
   async function send() {
     const text=el('vibe-text').value.trim();if(!text||busy)return;busy=true;if(!window.vibeIsActive())signal('thinking',false);el('vibe-send').disabled=true;el('vibe-text').value='';message('user',text);const thinking=message('assistant','Thinking…');
     try{
@@ -42,8 +67,8 @@
         el('vibe-messages').scrollTop=el('vibe-messages').scrollHeight;
         return;
       }
-      const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'chat',text})});
-      if(!r.ok){const data=await r.json().catch(()=>({}));if(r.status===401){token='';sessionStorage.removeItem('aiStudioSession');showAuth(false);window.jupiter.expired();}throw new Error(data.error||'Could not send your message.');}
+      const r=await auth.post('chat',{text});
+      if(!r.ok){const data=await r.json().catch(()=>({}));throw new Error(data.error||'Could not send your message.');}
       if(!r.body)throw new Error('The response did not start.');
       const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',output='';
       while(true){const {done,value}=await reader.read();buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});const lines=buffer.split('\n');buffer=lines.pop();for(const line of lines){if(!line)continue;const event=JSON.parse(line);if(event.error)throw new Error(event.error);if(event.delta){if(!window.vibeIsActive())signal('responding',false);output+=event.delta;thinking.textContent=output;el('vibe-messages').scrollTop=el('vibe-messages').scrollHeight;}}if(done)break;}

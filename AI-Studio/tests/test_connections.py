@@ -21,12 +21,14 @@ def route(r):
         body = r.request.post_data_json
         action = body['action']
         actions.append(action)
+        if action=='restore':
+            return r.fulfill(json={'signedIn':'authorization' in r.request.headers})
         if action=='jupiter-dictate':
             assert body['service']=='dictate' and body['account']=='local'
             assert 4800<=len(base64.b64decode(body['query'],validate=True))<=96000
             return r.fulfill(json={'text':question})
         if action == 'password-login':
-            return r.fulfill(json={'access_token':'session-fixture'})
+            return r.fulfill(json={'signedIn':True})
         if action == 'live-token':
             assert body['jupiter']
             return r.fulfill(json={'token':'test','extras':{'tools':[{}]}})
@@ -54,7 +56,7 @@ def route(r):
     return r.fulfill(path=str(f)) if f.is_file() else r.fulfill(status=404)
 
 init = """
-sessionStorage.setItem('aiStudioSession','test');
+sessionStorage.setItem('aiStudioSession','test');localStorage.setItem('studio.mailBubbles','off');
 Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>new AudioContext().createMediaStreamDestination().stream}});
 window.WebSocket=class {
  static OPEN=1;
@@ -75,6 +77,8 @@ with sync_playwright() as p:
     page.add_init_script(init)
     page.route('**/*',route)
     page.goto('https://studio.test/')
+    assert not page.locator('.sidebar #jupiter-open').count()
+    page.click('[data-page=account]')
     page.click('#jupiter-open')
     expect(page.locator('#j-access')).to_have_text('Connected')
     assert not consent
@@ -161,6 +165,7 @@ with sync_playwright() as p:
     assert not errors,errors
     page.set_viewport_size({'width':390,'height':844})
     offline=True
+    page.click('[data-page=account]')
     page.click('#jupiter-open')
     expect(page.locator('#j-local')).to_be_visible()
     page.click('#j-local')

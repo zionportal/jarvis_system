@@ -3,7 +3,7 @@
   const button=el('desktop-voice'), chat=el('desktop-chat'), label=el('desktop-voice-label');
   const status=el('desktop-voice-status'), toggle=el('desktop-options'), menu=el('desktop-voice-menu');
   const question=el('desktop-question');
-  let request=0, preparing=false, quick=null;
+  let request=0, preparing=false, quick=null, typing=false;
 
   function options(open){
     menu.hidden=!open;
@@ -32,12 +32,13 @@
     quick=null;
     reflect();
   }
-  function signIn(typed=false){
+  function signIn(typed=typing){
     window.dotShowConversation?.();
     status.textContent=typed?'Sign in to ask Ava.':'Sign in to start voice.';
   }
   async function ask(input){
     if(quick||preparing||window.vibeIsActive())return;
+    typing=typeof input==='string';
     const controller=quick=new AbortController();
     window.desktopCards.clear();
     reflect();
@@ -55,7 +56,7 @@
       if(quick!==controller)return;
       quick=null;
       reflect();
-      if(!signedIn)signIn(typeof input==='string');
+      if(!signedIn)signIn();
     }catch(error){
       if(quick!==controller)return;
       quick=null;
@@ -67,6 +68,7 @@
   // Live conversation always starts explicitly. A failed short question never starts Gemini.
   async function startLive(){
     if(quick||preparing||window.vibeIsActive())return;
+    typing=false;
     const pending=++request;
     window.desktopCards.clear();
     preparing=true;

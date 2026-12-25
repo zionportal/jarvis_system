@@ -20,6 +20,12 @@ async function call(body,authorization='Bearer test'){
   assert.equal((await call(req,'')).code,401);
   assert.equal((await call({...req,service:'send'})).code,400);
   assert.equal((await call({...req,account:'creator'})).code,400);
+  const bubbles={...req,service:'mail-bubbles'};
+  assert.equal((await call(bubbles,'')).code,401);
+  assert.equal((await call(bubbles)).code,200);
+  assert.equal((await call({...bubbles,account:'creator'})).code,400);
+  assert.equal((await call({...bubbles,query:'is:unread'})).code,400);
+  assert.equal((await call({...bubbles,query:'a'.repeat(64)})).code,200);
   const oauth={action:'jupiter-oauth',service:'oauth-start',account:'workspace',query:'inbox',mode:'local'};
   assert.equal((await call(oauth,'')).code,401);
   assert.equal((await call({...oauth,account:'creator'})).code,400);

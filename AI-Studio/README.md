@@ -30,9 +30,17 @@ Keep actual values in an approved secret store, never in Git, client code or cha
 
 The current email sign-in link redirects to the existing production URL in `api/workspace.js`. Moving the app to another hostname requires reviewing that redirect, the Supabase allowed redirect URLs, and the endpoint origin checks. Do not reuse this configuration unchanged for a different host.
 
+## Settings and sign-in
+
+Use the gear in the dock for **Settings**. The owner can sign in with a password or an email link. The server checks the confirmed email and trusted role. It keeps the current browser session in Secure, HttpOnly, SameSite=Strict host cookies. The renewal cookie lasts up to 30 days from the last renewal, subject to Supabase session limits and revocation. Reloading the page and opening another tab on the same site can restore the session. Clearing site data or ending a private browsing session removes it.
+
+The old app kept only a short-lived access grant. A valid old tab can migrate until that grant expires. Sign in once with this version to enable renewal. **Sign out** in Settings or Vibe clears this browser's session and alerts other open Studio tabs on the same origin. Other devices keep their own sessions.
+
+`session.js` removes email credentials from the URL fragment and serializes renewal across tabs where Web Locks are available. `api/_lib/session.js` checks the owner for every protected operation. Only a pre-dispatch 401 can trigger a single retry. Keep both files in the deployment and never cache workspace API responses.
+
 ## Jupiter connections
 
-Open [Connections](https://jupiter-voice-studio.vercel.app/#connections) or choose the chain icon in the dock. Sign in as the Studio owner. Select a profile and service. Studio checks existing Google grants automatically. **Connected** means the provider answered a read for that profile. Choose **Check now** for results. A working grant needs no new consent.
+Choose **Settings → Connections** or open [Connections](https://jupiter-voice-studio.vercel.app/#connections). Sign in as the Studio owner. Select a profile and service. Studio checks existing Google grants automatically. **Connected** means the provider answered a read for that profile. Choose **Check now** for results. A working grant needs no new consent.
 
 | Service | Available read | Example Vibe input |
 | --- | --- | --- |
@@ -43,6 +51,12 @@ Open [Connections](https://jupiter-voice-studio.vercel.app/#connections) or choo
 | Cloud Storage | Eight objects in the shared image library by case-sensitive prefix, independent of profile | `/images roofing/` |
 
 The default profile is Workspace. Choose a different one before a lookup. Profile and voice selections last until logout or reload. Only the selected profile is used for Google reads. The storage library is shared. No send, edit, delete or publish tools exist. Any future write must preview its exact target and content and require separate owner approval before execution.
+
+### New mail bubbles
+
+While the signed-in Overview desktop is visible, the Workspace profile checks for the five newest unread Gmail inbox messages about once a minute. It also checks when the desktop reopens. Each envelope opens just the sender name, sender address and subject. Select it again, click outside or press Escape to close. This does not mark mail read. **Settings → New mail bubbles** switches the feature off for this browser.
+
+The read-only `mail-bubbles` request uses the existing Workspace Gmail grant. Jupiter compares the latest unread IDs and skips the header fetch if the list is unchanged. A change requests only From, Subject and label metadata. Messages never go to Gemini or saved history. Headers stay in memory and clear when leaving the desktop, changing profile, hiding the tab or signing out. There is no background notification service. Deploy the compatible `bridge/jupiter.py` before the web UI and include `mail-bubbles.js` in the site.
 
 ### Ask by voice or text
 
@@ -101,8 +115,11 @@ node tests/test_vibe_workspace.js
 node tests/test_tickets.js
 node tests/test_relay.js
 node tests/test_voice_commands.js
+node tests/test_sessions.js
 python tests/test_google_consent.py
 python tests/test_dictation.py
+python tests/test_mail_headers.py
+python tests/test_mail_bubbles.py
 python tests/test_quiet_voice.py
 python tests/test_connections.py
 python tests/test_desktop_cards.py
