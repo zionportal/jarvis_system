@@ -102,6 +102,16 @@ with sync_playwright() as playwright:
     page.clock.fast_forward(125000)
     expect(pane).to_be_hidden()
     assert not polls and not opens
+    def check_voice_copy():
+        # Include inactive views and accessible names without rewriting user content.
+        assert page.evaluate("""()=>!(/gemini/i.test(document.body.textContent) ||
+          [...document.querySelectorAll('[title],[aria-label],[aria-description],[placeholder]')]
+            .some(e=>['title','aria-label','aria-description','placeholder'].some(k=>/gemini/i.test(e.getAttribute(k)||''))))""")
+    page.click("#desktop-options")
+    expect(page.locator("#desktop-live")).to_contain_text("Start live voice")
+    expect(page.locator("#desktop-live")).to_contain_text("May use credits")
+    check_voice_copy()
+    page.keyboard.press("Escape")
     call_inbox()
     assert page.locator(".sidebar #jupiter-open").count()==0
     expect(reader.locator("strong")).to_have_text("Maya Chen")
@@ -153,6 +163,9 @@ with sync_playwright() as playwright:
     capture("settings")
     page.click("#jupiter-open")
     expect(page.locator("#j-access")).to_have_text("Connected")
+    expect(page.locator("#j-voice-note")).to_contain_text("Google receives the results you request")
+    expect(page.locator("#j-voice-note")).to_contain_text("saved history")
+    check_voice_copy()
     page.select_option("#j-profile","stacks")
     page.keyboard.press("Escape")
     page.click("[data-page=overview]")

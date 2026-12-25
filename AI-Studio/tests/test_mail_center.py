@@ -7,6 +7,10 @@ from playwright.sync_api import sync_playwright, expect
 root=Path(__file__).resolve().parents[1]
 site=os.environ.get('STUDIO_TEST_SITE','https://studio.test/')
 requests=[]
+opened=[]
+held=[]
+last_filters=[]
+deferred_id=None
 failed=False
 utterance=''
 names=['Maya Chen','Eli Brooks','Nora Ellis','Sam Rivera','Avery Park']
@@ -40,6 +44,7 @@ def handle(route):
         if act=='jupiter-remote':
             assert body['account']=='workspace'
             if service=='unread-list':
+                last_filters.append(json.loads(body['query'])['filters'])
                 return route.fulfill(json={'ids':keys,'next':''})
             if service=='inbox':
                 return route.fulfill(json={'source':'Inbox','items':names,'headers':list(map(item,keys))})
@@ -48,7 +53,12 @@ def handle(route):
                     return route.fulfill(status=503,json={'error':'Jupiter is unavailable.'})
                 query=json.loads(body['query'])
                 assert set(query)=={'id','unread','ahead'} and query['id'] not in query['ahead']
-                return route.fulfill(json={'message':item(query['id'],True),'ahead':list(map(item,query['ahead']))})
+                opened.append(query['id'])
+                reply={'message':item(query['id'],True),'ahead':list(map(item,query['ahead']))}
+                if query['id']==deferred_id:
+                    held.append((route,reply))
+                    return
+                return route.fulfill(json=reply)
             if service=='calendar':
                 return route.fulfill(json={'source':'Calendar','items':['Design review · '+body['query']]})
         return route.fulfill(status=400,json={'error':'Unexpected action'})
@@ -148,7 +158,72 @@ with sync_playwright() as pw:
     page.keyboard.press('Escape')
     expect(active).to_be_visible()
     fits(1440,810)
+    # A wheel turn has the same meaning as next/previous; it keeps a pin in
+    # place. Coalesced ticks seek by position, fetching only the landing body.
+    def landed(i):
+        expect(active.locator('.mail-body')).to_contain_text('Body '+str(i))
+        expect(active.locator('strong')).to_have_text(names[i])
+        expect(center).not_to_have_attribute('aria-busy','true')
+
+    def wheels(events):
+        return center.evaluate("""(el,events)=>events.map(options=>el.dispatchEvent(
+            new WheelEvent('wheel',{bubbles:true,cancelable:true,...options})))""",events)
+
     pin.locator('.mail-copy').evaluate('el=>el.scrollTop=95')
+    active.locator('.mail-copy').hover()
+    page.mouse.wheel(0,100)
+    landed(2)
+    expect(pin.locator('strong')).to_have_text(names[0])
+    assert pin.locator('.mail-copy').evaluate('el=>el.scrollTop')==95
+    peeks.first.hover()
+    page.mouse.wheel(0,-100)
+    landed(1)
+    # A wheel-up over the queue wraps past the pinned item.
+    assert wheels([dict(deltaY=-3,deltaMode=1)])==[False]
+    landed(4)
+    wheels([dict(deltaY=1,deltaMode=2)])
+    landed(1)
+    before=len(opened)
+    wheels([dict(deltaY=120)]*3)
+    landed(4)
+    assert opened[before:]==['4']
+    wheels([dict(deltaY=-16)]*5)
+    landed(3)
+    assert wheels([dict(deltaY=120,ctrlKey=True),dict(deltaY=-120,metaKey=True),dict(deltaX=50,deltaY=1)])==[True]*3
+    # A tiny movement or a reversal during the debounce does not fetch a body.
+    before=len(opened)
+    wheels([dict(deltaY=2),dict(deltaY=100),dict(deltaY=-100)])
+    landed(3)
+    assert len(opened)==before
+    active.locator('.mail-draft').click()
+    expect(dialog).to_contain_text('sam@example.test')
+    assert wheels([dict(deltaY=120)])==[True]
+    page.keyboard.press('Escape')
+    failed=True
+    wheels([dict(deltaY=100)])
+    expect(page.locator('#mail-status')).to_contain_text('unavailable')
+    landed(3)
+    failed=False
+    # Pick the latest requested position even when an older network reply is late.
+    deferred_id='4'
+    y=page.locator('#mail-index').bounding_box()['y']
+    page.mouse.move(2,2)
+    page.mouse.wheel(0,100)
+    expect(active.locator('strong')).to_have_text(names[4])
+    expect(active.locator('.mail-draft')).to_be_disabled()
+    page.wait_for_timeout(230)
+    assert len(held)==1
+    expect(peeks).to_have_count(3)
+    assert abs(page.locator('#mail-index').bounding_box()['y']-y)<2
+    deferred_id=None
+    wheels([dict(deltaY=100)])
+    landed(1)
+    stale,reply=held.pop()
+    stale.fulfill(json=reply)
+    landed(1)
+    expect(pin.locator('strong')).to_have_text(names[0])
+    assert pin.locator('.mail-copy').evaluate('el=>el.scrollTop')==95
+
     page.keyboard.press('ArrowRight')
     expect(active.locator('strong')).to_have_text(names[2])
     assert pin.locator('.mail-copy').evaluate('el=>el.scrollTop')==95
@@ -236,9 +311,38 @@ with sync_playwright() as pw:
     ask('Close emails',True)
     expect(center).to_be_hidden()
     assert not page.evaluate("/maya|local draft|outline.pdf/i.test(JSON.stringify([localStorage,sessionStorage]))")
+    ask('Check my emails')
+    body=active.locator('.mail-copy')
+    body.hover()
+    page.keyboard.down('Shift')
+    page.mouse.wheel(0,100)
+    page.keyboard.up('Shift')
+    expect(body).not_to_have_js_property('scrollTop',0)
+    landed(0)
+    active.locator('.mail-expand').click()
+    body.evaluate('el=>el.scrollTop=0')
+    body.hover()
+    page.mouse.wheel(0,120)
+    expect(body).not_to_have_js_property('scrollTop',0)
+    landed(0)
+    page.keyboard.press('Escape')
+    # Follow-up voice commands use the wheel selection, even while it loads.
+    wheels([dict(deltaY=100)])
+    ask('Only this sender',True)
+    assert last_filters[-1]=={'from':'eli@example.test'}
+    before=len(opened)
+    center.evaluate("""el=>{
+      el.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:100}));
+      document.getElementById('mail-close').click();
+    }""")
+    expect(center).to_be_hidden()
+    expect(page.locator('#mail-panes')).to_be_empty()
+    page.wait_for_timeout(200)
+    assert len(opened)==before
     keys[:]=['0']
     ask('Show me my emails')
     expect(page.locator('#mail-split')).to_be_disabled()
+    assert wheels([dict(deltaY=100)])==[True]
     expect(page.locator('#mail-next')).to_be_disabled()
     ask('Pin this and show the next one')
     expect(active.locator('strong')).to_have_text(names[0])
@@ -249,4 +353,4 @@ with sync_playwright() as pw:
     assert not errors,errors
     assert set(requests)<={'restore','session','inbox','unread-list','mail-focus','calendar','jupiter-dictate'}
     browser.close()
-    print('PASS voice and text focus, pin and cycle, layouts, privacy, safe tools and error recovery')
+    print('PASS voice and text focus, wheel input, rapid navigation and pinning, layouts, privacy, safe tools and error recovery')

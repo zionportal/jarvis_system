@@ -152,7 +152,7 @@ Guest: Smarter energy systems could make a real difference in how our communitie
       </form>
       <button id="desktop-live" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4"/></svg>
-        <span>Start Gemini Live<small>Continuous voice · May use credits</small></span>
+        <span>Start live voice<small>Continuous voice · May use credits</small></span>
       </button>
       <button id="desktop-clip" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11 11 20a6 6 0 0 1-8-8l9-9a4 4 0 0 1 6 6l-9 9a2 2 0 0 1-3-3l8-8"/></svg>
@@ -211,7 +211,7 @@ Guest: Smarter energy systems could make a real difference in how our communitie
           </span>
           <span id="desktop-voice-label">Ask Ava</span>
         </button>
-        <button id="desktop-options" type="button" aria-label="More voice options" aria-controls="desktop-voice-menu" aria-expanded="false" title="Type a question, start Gemini Live or use a recording">
+        <button id="desktop-options" type="button" aria-label="More voice options" aria-controls="desktop-voice-menu" aria-expanded="false" title="Type a question, start live voice or use a recording">
           <span class="ava-options-label"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/></svg>Text &amp; voice</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
         </button>
@@ -242,7 +242,7 @@ Guest: Smarter energy systems could make a real difference in how our communitie
       <div id="mail-panes"></div>
       <aside id="mail-rail" aria-label="More messages">
         <div id="mail-queue" role="group" aria-label="Next emails"></div>
-        <div class="mail-cycle" role="group" aria-label="Cycle through emails">
+        <div class="mail-cycle" role="group" aria-label="Cycle through emails" title="Wheel to browse · Shift + wheel to scroll the message">
           <button type="button" id="mail-back" data-icon="back" aria-label="Previous email" title="Previous email (←)"></button>
           <span id="mail-index" aria-live="polite"></span>
           <button type="button" id="mail-next" data-icon="next" aria-label="Next email" title="Next email (→)"></button>
@@ -266,7 +266,7 @@ Guest: Smarter energy systems could make a real difference in how our communitie
         <button type="button" class="mail-pin" data-icon="pin"><span>Pinned</span></button>
         <button type="button" class="mail-expand" data-icon="expand" aria-label="Expand email" title="Expand email"></button>
       </header>
-      <div class="mail-copy" tabindex="0" role="region" aria-label="Message text">
+      <div class="mail-copy" tabindex="0" role="region" aria-label="Message text" aria-description="Wheel to browse emails. Shift plus wheel to scroll the text, or expand to read.">
         <div class="mail-heading"><h3 dir="auto"></h3><span class="mail-important" hidden>Important</span></div>
         <div class="mail-body" dir="auto"></div>
         <small class="mail-partial" hidden>Showing a shortened version.</small>
@@ -324,8 +324,8 @@ Guest: Smarter energy systems could make a real difference in how our communitie
       </div>
       <div id="j-results" aria-live="polite"></div>
       <div class="j-voice">
-        <label class="j-toggle"><input type="checkbox" id="j-voice"> Allow Gemini Live to read these services</label>
-        <p id="j-voice-note">For voice sessions in this tab, Gemini receives requested results. Spoken summaries can enter saved history.</p>
+        <label class="j-toggle"><input type="checkbox" id="j-voice"> Allow live voice to read these services</label>
+        <p id="j-voice-note">During live voice sessions in this tab, Google receives the results you request. Spoken summaries can appear in saved history.</p>
         <button id="j-talk" class="outline" hidden>Start voice</button>
       </div>
     </div>

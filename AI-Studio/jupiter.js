@@ -4,7 +4,7 @@ window.jupiter = (() => {
   const query=el('j-query'), voice=el('j-voice'), results=el('j-results');
   const state=el('j-state'), access=el('j-access'), note=el('j-note');
   const connect=el('j-google'), cancel=el('j-cancel'), check=el('j-read');
-  const ask=el('j-ask');
+  const ask=el('j-ask'),voiceNotice=el('j-voice-note').textContent;
   let question=null;
   const options = {
     calendar:['Calendar','Today, tomorrow or week','calendar events'],
@@ -66,11 +66,10 @@ window.jupiter = (() => {
     el('j-clip').disabled=running||busy;
     ask.dataset.active=String(!!question);
     el('j-ask-label').textContent=question?'Cancel':'Ask Jupiter';
-    el('j-ask-note').textContent=running?'Stop Gemini Live first.':
+    el('j-ask-note').textContent=running?'Stop live voice first.':
       (account()==='workspace'?'Ask about your calendar or inbox. ':'Ask about your calendar. ')+
-      'Up to 6 seconds of audio go through Studio to Jupiter. On-screen answers, no Gemini credits.';
-    el('j-voice-note').textContent=running?'Stop voice before changing the profile or voice permissions.':
-      'For voice sessions in this tab, Gemini receives requested results. Spoken summaries can enter saved history.';
+      'Studio sends up to 6 seconds of audio to Jupiter. Answers appear on screen without using AI credits.';
+    el('j-voice-note').textContent=running?'Stop voice before changing the profile or voice permissions.':voiceNotice;
     if(!name)return;
     const storage=name==='images';
     const status=statuses[name]||(checking&&!storage?'pending':'unknown');

@@ -16,7 +16,7 @@ window.mailCenter=(()=>{
       filters:{},history:[],pages:[''],next:'',light:null,agenda:null};
   }
   const ids=v=>v.ids.filter(id=>!v.snoozed.has(id));
-  const split=v=>v.pin&&v.current&&v.current.id!==v.pin.id;
+  const split=(v,message=v.current)=>v.pin&&message&&message.id!==v.pin.id;
   const key=msg=>msg?.id;
   const paths={
     pin:'M8 3h8l-1 8 4 4H5l4-4-1-8M12 15v6',
@@ -109,10 +109,19 @@ window.mailCenter=(()=>{
       if(missing.length)v.ids=v.ids.filter(id=>!missing.includes(id));
       if(!data.message){target=following;continue;}
       if(data.message.id!==target)throw Error('The selected message changed. Try again.');
+      if(v.all&&v.current&&v.ids.includes(v.current.id)){
+        const {id,name,email,subject,at,unread,important}=v.current;
+        v.headers.set(id,{id,name,email,subject,at,unread,important});
+      }
       v.current=data.message;
       if(key(v.pin)===target)v.pin=v.current;
-      // Unread requests can contain 500 IDs. Keep only visible previews.
-      if(v.all)v.headers=new Map(ahead.filter(id=>v.headers.has(id)).map(id=>[id,v.headers.get(id)]));
+      // A small in-memory window makes reversing direction immediate.
+      // Only the active reader and its pin retain message text.
+      if(v.all){
+        const recent=[...v.headers].filter(([id])=>v.ids.includes(id)&&!ahead.includes(id)&&id!==target).slice(-8);
+        for(const id of ahead)if(v.headers.has(id))recent.push([id,v.headers.get(id)]);
+        v.headers=new Map(recent);
+      }
       return;
     }
     throw Error('The inbox changed. Ask for your emails again.');
@@ -128,6 +137,8 @@ window.mailCenter=(()=>{
     clearTimeout(timer);
     pending?.abort();pending=null;
     stopTool();
+    turn=null;wheelPixels=0;
+    document.body.removeEventListener('wheel',wheel);
     view=null;expanded=null;failures=0;drafts.clear();
     center.hidden=restore.hidden=true;
     center.removeAttribute('aria-busy');
@@ -140,6 +151,8 @@ window.mailCenter=(()=>{
     pending?.abort();pending=null;
     center.removeAttribute('aria-busy');
     stopTool();
+    if(turn){turn=null;render();}
+    wheelPixels=0;
     center.hidden=true;
     restore.textContent='Show email · '+ids(view).length;
     restore.hidden=false;
@@ -180,6 +193,7 @@ window.mailCenter=(()=>{
       view=result;
       if(!old||key(old.current)!==key(view.current))expanded=null;
       center.hidden=false;restore.hidden=true;
+      if(!old)document.body.addEventListener('wheel',wheel,{passive:false});
       render();
     }catch(error){
       if(request.signal.aborted||pending!==request)return;
@@ -280,10 +294,88 @@ window.mailCenter=(()=>{
     return v;
   }
 
+  // Keep the last confirmed view until a roll settles. A fast series of
+  // notches can use the visible headers without requesting skipped bodies.
+  let turn=null,wheelPixels=0,wheelTime=0;
+  function browse(target,step){
+    const trip={id:target};
+    turn=trip;
+    trip.done=change(async signal=>{
+      if(target===key(view.current))return view;
+      const header=view.headers.get(target);
+      if(!header?.limited&&!view.live){
+        const preview=header||{id:target,name:'Email '+(ids(view).indexOf(target)+1),subject:'Opening email…'};
+        render({...preview,loading:true,step});
+        await new Promise(resolve=>{
+          const settle=setTimeout(resolve,125);
+          signal.addEventListener('abort',()=>{clearTimeout(settle);resolve();},{once:true});
+        });
+        signal.throwIfAborted();
+      }
+      const next=copy(view);
+      await select(next,target,signal,false,step);
+      return next;
+    }).catch(error=>{
+      trip.failed=true;
+      if(turn!==trip||!view)return;
+      render();
+      report(error);
+    }).finally(()=>{if(turn===trip)turn=null;});
+  }
+  function wheelSteps(event){
+    const delta=event.deltaY,amount=Math.abs(delta);
+    const now=performance.now();
+    if(now-wheelTime>180||Math.sign(wheelPixels)!==Math.sign(delta))wheelPixels=0;
+    wheelTime=now;
+    // Firefox can report lines or pages. Most mouse wheels report 100–120
+    // pixels per notch. Accumulate small trackpad movements into steps.
+    if(event.deltaMode!==0||amount>=60){
+      wheelPixels=0;
+      const unit=event.deltaMode===1?3:event.deltaMode===2?1:110;
+      return Math.sign(delta)*Math.min(8,Math.max(1,Math.round(amount/unit)));
+    }
+    wheelPixels+=delta;
+    const steps=Math.trunc(wheelPixels/72);
+    wheelPixels-=steps*72;
+    return steps;
+  }
+  function wheel(event){
+    if(!active()||!view.current||!permitted()||expanded||event.defaultPrevented||
+       (event.target!==document.body&&!event.target.closest('#overview-page,#mail-center'))||
+       event.ctrlKey||event.metaKey||event.altKey||!el('desktop-voice-menu').hidden||
+       window.desktopVoice?.isAsking()||event.target.closest('input,textarea,[contenteditable],.mail-facets,#mail-agenda'))return;
+    if(event.shiftKey){
+      const body=event.target.closest('.mail-reader')?.querySelector('.mail-copy')||panes.querySelector('.current .mail-copy');
+      if(body){
+        event.preventDefault();
+        const unit=event.deltaMode===1?20:event.deltaMode===2?body.clientHeight:1;
+        body.scrollTop+=(event.deltaY||event.deltaX)*unit;
+      }
+      return;
+    }
+    if(!event.deltaY||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
+    const current=turn?.id||key(view.current);
+    const step=Math.sign(event.deltaY),others=neighbors(view,current,step);
+    if(!others.length)return;
+    event.preventDefault();
+    if(pending&&!turn)return;
+    const steps=Math.abs(wheelSteps(event));
+    if(!steps)return;
+    const cycle=current===key(view.pin)?others:[...others,current];
+    const target=cycle[(steps-1)%cycle.length];
+    if(target!==current)browse(target,step);
+  }
+
   async function run(action,signal){
     signal?.throwIfAborted();
     if(action.kind==='dismiss'){clear();return;}
     if(action.kind==='gather'){gather();return;}
+    if(turn){
+      const selection=turn;
+      await selection.done;
+      signal?.throwIfAborted();
+      if(selection.failed||!view||center.hidden||turn)return;
+    }
     if(action.kind==='navigate'&&['up','down'].includes(action.value)){
       const box=panes.querySelector(expanded?'.mail-reader:not([hidden]) .mail-copy':'.current .mail-copy');
       box?.scrollBy({top:box.clientHeight*.82*(action.value==='up'?-1:1)});return;
@@ -320,10 +412,11 @@ window.mailCenter=(()=>{
       return updateList(v,action,token);
     },signal,action.kind==='refresh');
   }
+  function report(error){
+    if(view)status.textContent=error.name==='TypeError'?'Couldn’t reach Studio. Try again.':error.message;
+  }
   function command(action){
-    run(action).catch(error=>{
-      if(view)status.textContent=error.name==='TypeError'?'Couldn’t reach Studio. Try again.':error.message;
-    });
+    run(action).catch(report);
   }
 
   function stamp(ms){
@@ -362,7 +455,12 @@ window.mailCenter=(()=>{
     find('h3').textContent=subject(msg);
     find('.mail-important').hidden=!msg.important;
     const body=find('.mail-body');
-    if(msg.limited)body.textContent='Only the header is available from this connector.';
+    if(msg.loading){
+      panel.dataset.turn=msg.step>0?'forward':'back';
+      if(msg.email)body.textContent='Opening email…';
+      else find('.mail-from span').textContent='';
+      for(const control of panel.querySelectorAll('button'))control.disabled=true;
+    }else if(msg.limited)body.textContent='Only the header is available from this connector.';
     else if(msg.text===undefined)body.append(button('Read email',()=>command({kind:'go',value:msg.id})));
     else if(msg.text){
       for(const paragraph of msg.text.split(/\n(?:[ \t]*\n)+/))body.append(node('p','',paragraph));
@@ -388,7 +486,7 @@ window.mailCenter=(()=>{
   function expand(){
     center.classList.toggle('maximized',!!expanded);
     for(const panel of panes.querySelectorAll('.mail-reader')){
-      const id=key(panel.classList.contains('current')?view.current:view.pin);
+      const id=key(panel.message);
       panel.hidden=!!expanded&&expanded!==id;
       const toggle=panel.querySelector('.mail-expand');
       label(toggle,expanded?'Restore email size':'Expand email');
@@ -396,8 +494,8 @@ window.mailCenter=(()=>{
     }
   }
 
-  function showPanes(){
-    if(!view.current){
+  function showPanes(message){
+    if(!message){
       const empty=node('div','mail-empty');
       empty.append(node('h3','',view.snoozed.size?'All messages set aside':Object.keys(view.filters).length?'No unread messages match':'No unread messages'));
       if(view.history.length)empty.append(button('Undo filter',()=>command({kind:'undo'})));
@@ -405,9 +503,9 @@ window.mailCenter=(()=>{
     }
     const focusPin=panes.contains(document.activeElement)&&document.activeElement.classList.contains('mail-pin');
     const previous=[...panes.children];
-    const visible=split(view)?[view.pin,view.current]:[view.current];
+    const visible=split(view,message)?[view.pin,message]:[message];
     const next=visible.map((msg,i)=>{
-      const current=msg===view.current;
+      const current=msg===message;
       const pinned=msg===view.pin;
       const existing=previous.find(p=>p.message===msg&&p.classList.contains('current')===current&&
         p.classList.contains('pinned')===pinned);
@@ -416,6 +514,7 @@ window.mailCenter=(()=>{
       panel.classList.toggle('lit',!!view.light?.matches.has(msg.id));
       if(!existing){
         const prior=previous.find(p=>p.message?.id===msg.id);
+        if(prior?.message?.loading&&!msg.loading)panel.classList.add('mail-arrived');
         const offset=prior?.querySelector('.mail-copy').scrollTop||0;
         panes.insertBefore(panel,panes.children[i]||null);
         panel.querySelector('.mail-copy').scrollTop=offset;
@@ -460,10 +559,10 @@ window.mailCenter=(()=>{
     wake.textContent='Restore '+view.snoozed.size+' snoozed here';
     el('mail-pages').hidden=view.pages.length===1&&!view.next;
   }
-  function render(){
-    const available=ids(view),current=key(view.current),count=available.length;
+  function render(message=view.current){
+    const available=ids(view),current=key(message),count=available.length;
     const others=neighbors(view,current);
-    const separate=!!split(view);
+    const separate=!!split(view,message);
     center.classList.toggle('split',separate);
     center.classList.toggle('highlighting',!!view.light);
     el('mail-count').textContent=count+(view.next?'+':'')+(view.unread?' unread':count===1?' email':' emails');
@@ -472,11 +571,21 @@ window.mailCenter=(()=>{
     layout.disabled=count<2;
     label(layout,action);
     facets();
-    showPanes();
+    showPanes(message);
     queue.replaceChildren();
     for(const id of others.slice(0,3)){
-      const msg=view.headers.get(id);
-      if(!msg)continue;
+      const msg=key(view.current)===id?view.current:view.headers.get(id);
+      if(!msg){
+        // Keep the cycle controls still while uncached previews arrive.
+        if(message.loading){
+          const slot=node('button','mail-peek waiting');
+          slot.disabled=true;
+          slot.setAttribute('aria-hidden','true');
+          slot.append(node('strong'),node('time'),node('span'));
+          queue.append(slot);
+        }
+        continue;
+      }
       const item=button('',()=>command({kind:'go',value:id}),'mail-peek');
       item.classList.toggle('unread',!!msg.unread);
       item.classList.toggle('lit',!!view.light?.matches.has(id));

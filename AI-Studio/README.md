@@ -68,6 +68,8 @@ Home opens quietly. Sign in as the owner, select **Workspace** in **Settings →
 | “Check my calendar and my unread emails” | Show a calendar summary beside a short mail queue |
 | “Minimize email” or “Close my inbox” | Pause updates or clear mail from this tab |
 
+Roll the mouse wheel down for the next email or up for the previous one. The wheel cycles through the current selection, skipping a pinned message. When you roll quickly, the reader previews available headers and loads the body where you stop. Follow-ups such as “Only this sender” use the email you land on. Hold **Shift** while rolling to scroll text inside a message. You can also expand a message and scroll normally.
+
 Use the arrow keys, arrows beside the count or a preview to change the active message. **Split view** pins the current email and advances. On narrow screens the pinned email becomes a compact header above the active email. Tap its expand control to read it. Escape restores the layout, clears a highlight or closes the reader.
 
 **Draft reply** is a temporary local note per email. Copy the text before closing the reader or leaving the tab. **Check calendar** reads the selected period. **Snooze** sets a message aside locally for ten minutes. Restore it early with the on-screen control. These actions leave Gmail and Calendar unchanged. Opening a message does not mark it read. Attachment names are shown for reference.
@@ -80,19 +82,19 @@ Each page holds up to 500 IDs. A plus after the count means another page is avai
 
 #### What the reader uses
 
-`unread-list` returns inbox IDs and a page cursor. `mail-focus` uses the existing Workspace Gmail read grant. Jupiter checks inbox labels again, retrieves one message and requests only headers for up to three upcoming previews. The reader displays inert text, limited to 20,000 UTF-8 bytes or a shorter preview for oversized messages. It does not load remote images, open attachments or execute incoming markup. Mail content and pins stay in memory. The pin is local to the current selection.
+`unread-list` returns inbox IDs and a page cursor. `mail-focus` uses the existing Workspace Gmail read grant. Jupiter checks inbox labels again, retrieves one message and requests only headers for up to three upcoming previews. The reader keeps a small window of recent headers in memory for backward navigation. It displays inert text, limited to 20,000 UTF-8 bytes or a shorter preview for oversized messages. It does not load remote images, open attachments or execute incoming markup. Mail content and pins stay in memory. The pin is local to the current selection.
 
 Deploy `bridge/jupiter.py` and `bridge/mail_content.py` together before the web UI. The older header and bubble reads remain available for rollback. The reader uses `mail-center.js` and `mail-center.css`. Calendar-only questions keep their event cards.
 
 ### Ask by voice or text
 
-The main **Ask Ava** button uses Jupiter's local recognizer. The nearby menu also offers **Start Gemini Live** and **Ask with a recording**. The short commands above work without Gemini and never fall back to it. A typed question skips microphone capture and transcription. The full unread view and its navigation commands belong to the desktop. Vibe and Connections keep their short results. Opt-in Gemini Live receives short Gmail results and shows headers in the reader. Use **Read email** to load the focused message privately on the desktop.
+The main **Ask Ava** button uses Jupiter's local recognizer. The nearby menu also offers **Start live voice** and **Ask with a recording**. The short commands above work without Gemini and never fall back to it. A typed question skips microphone capture and transcription. The full unread view and its navigation commands belong to the desktop. Vibe and Connections keep their short results. Opt-in Gemini Live receives short Gmail results and shows headers in the reader. Use **Read email** to load the focused message privately on the desktop.
 
 **Ask Jupiter** in Connections listens for one short English question and shows the answer on screen. For example, ask “What’s on my calendar today?”, “Check my emails”, “Any new emails in my inbox?” or “Check my calendar tomorrow and my unread emails.” Calendar defaults to today. “This week” covers the next seven days. New or unread means up to five unread inbox headers. Only the Workspace profile offers Gmail. Other profiles never fall back to another mailbox.
 
 Allow the microphone and speak after “Listening” appears. Recording stops after a short silence or six seconds. Cancel, close the panel or leave the tab to stop recording. The paperclip accepts a WAV question lasting 0.3 to 6 seconds, up to 2 MB. The browser sends only normalized mono samples through the authenticated Studio server and encrypted relay to Jupiter. The adapter transcribes them in memory using an existing local English model. The browser matches a limited set of phrases before making a separate read. An unsupported phrase shows a retry prompt. This path makes no Gemini requests and writes no audio, questions or answers to Studio history. Supported questions also work when typed in Vibe. Other free-form Vibe chat can use Gemini and save history.
 
-**Gemini Live** remains available for conversational voice and spoken answers. Enable Gemini Live reads in Connections and select **Start voice**. Try “What’s on my calendar tomorrow?” or “Find Drive files with invoice in the name.” Stop voice before changing profiles. Gemini Live has separate provider usage and privacy terms. Keep this option off to use Ask Jupiter alone.
+**Live voice** remains available for conversation and spoken answers. In Connections, enable **Allow live voice to read these services** and select **Start voice**. Try “What’s on my calendar tomorrow?” or “Find Drive files with invoice in the name.” Stop voice before changing profiles. Gemini Live has separate provider usage and privacy terms. Keep this option off to use Ask Jupiter alone.
 
 ### Connect or renew Google access
 
