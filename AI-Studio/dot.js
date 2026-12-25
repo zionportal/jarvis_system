@@ -14,8 +14,7 @@
     panel.style.setProperty('--dot-fly-x',(dot.left+dot.width/2-left-w/2)+'px');panel.style.setProperty('--dot-fly-y',(dot.top+dot.height/2-top-h/2)+'px');
   }
   function refreshButton(){document.body.classList.toggle('dot-available',floating);orb.setAttribute('aria-expanded',String(visible));orb.setAttribute('aria-label',visible?'Minimize DOT conversation':'Open DOT conversation');orb.title=visible?'Minimize DOT conversation':'Open DOT conversation';}
-  function openFloat(force=false){
-    if(!force&&window.workspacePage?.()==='vibe'&&!floating){$('vibe-text')?.focus();return;}
+  function openFloat(){
     floating=true;visible=true;panel.classList.add('vibe-floating');panel.hidden=false;refreshButton();placeCard();
     window.vibeOpen?.();requestAnimationFrame(placeCard);
   }
@@ -24,10 +23,9 @@
   function full(){floating=false;visible=false;panel.classList.remove('vibe-floating');panel.style.removeProperty('left');panel.style.removeProperty('top');panel.style.removeProperty('right');panel.style.removeProperty('bottom');refreshButton();}
   window.dotIsVisible=()=>floating&&visible;
   window.dotShowConversation=()=>openFloat();
-  window.dotBeforeNavigate=next=>{if(next==='vibe')full();};
+  window.dotBeforeNavigate=()=>{panel.hidden=true;full();};
   orb.addEventListener('click',event=>{if(suppressClick){suppressClick=false;event.preventDefault();return;}if(floating&&visible)minimize();else openFloat();});
   $('dot-minimize').addEventListener('click',minimize);$('dot-close').addEventListener('click',close);
-  $('dot-full').addEventListener('click',()=>window.workspaceNavigate('vibe'));
   document.querySelectorAll('[data-dot-open]').forEach(button=>button.addEventListener('click',()=>openFloat()));
   function begin(event,fromBar=false){if(event.button!==0||innerWidth<=760)return;if(fromBar&&event.target.closest('button'))return;const r=anchor.getBoundingClientRect();drag={x:event.clientX,y:event.clientY,left:r.left,top:r.top,moved:false,target:event.currentTarget,fromBar};event.currentTarget.setPointerCapture(event.pointerId);}
   function moving(event){if(!drag||!drag.target.hasPointerCapture(event.pointerId))return;const dx=event.clientX-drag.x,dy=event.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)drag.moved=true;if(drag.moved)move(drag.left+dx,drag.top+dy);}

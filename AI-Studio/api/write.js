@@ -1,7 +1,9 @@
+const {allowAudio}=require('./_lib/session');
 module.exports = async function(req,res) {
   res.setHeader("Cache-Control","no-store");
   if (req.method !== "POST") return res.status(405).json({error:"Method not allowed."});
   if (!req.headers.origin || req.headers.origin !== `https://${req.headers.host}`) return res.status(403).json({error:"Invalid request origin."});
+  if (!await allowAudio(req,res)) return;
   const {idea,format,tone,length,speakers}=req.body||{};
   if(typeof idea!=="string" || !idea.trim() || idea.length>5000 || !["single","podcast"].includes(format) || typeof tone!=="string" || !tone.trim() || tone.length>100 || !["short","medium","long"].includes(length) || !Number.isInteger(speakers) || speakers<2 || speakers>5) return res.status(400).json({error:"Check the idea and creative settings."});
   if(!process.env.GEMINI_API_KEY) return res.status(503).json({error:"The AI service key is not configured."});

@@ -3,7 +3,7 @@
   const button=el('desktop-voice'), chat=el('desktop-chat'), label=el('desktop-voice-label');
   const status=el('desktop-voice-status'), toggle=el('desktop-options'), menu=el('desktop-voice-menu');
   const question=el('desktop-question');
-  let request=0, preparing=false, quick=null, typing=false;
+  let request=0, preparing=false, quick=null, typing=false, switching=false;
 
   const clock=el('ava-clock');
   let clockTimer;
@@ -30,14 +30,14 @@
     const active=live||!!quick;
     button.classList.toggle('active',active);
     button.setAttribute('aria-pressed',String(active||preparing));
-    button.setAttribute('aria-label',quick?'Cancel question':live||preparing?'Stop or cancel voice conversation':'Ask Ava about your calendar or email');
+    button.setAttribute('aria-label',quick?'Cancel question':live||preparing?'Stop or cancel voice conversation':'Speak to Ava');
     toggle.hidden=active||preparing;
     chat.hidden=!live;
     if(toggle.hidden)options(false);
     if(quick)return;
     delete button.dataset.stage;
     button.style.removeProperty('--voice-level');
-    label.textContent=preparing?'Cancel':live?(state==='connecting'?'Cancel voice':'Stop voice'):'Ask Ava';
+    label.textContent=preparing?'Cancel':live?(state==='connecting'?'Cancel voice':'Stop voice'):'Ava';
     status.textContent=preparing?'Opening voice…':live&&microphone?'Microphone on':
       state==='error'?el('vibe-voice-status').textContent:'';
   }
@@ -52,8 +52,9 @@
     status.textContent=typed?'Sign in to ask Ava.':'Sign in to start voice.';
   }
   async function ask(input){
-    if(quick||preparing||window.vibeIsActive())return;
+    if(quick||preparing||window.vibeIsActive()&&typeof input!=='string')return;
     typing=typeof input==='string';
+    if(!typing)window.audioStudio.pause();
     const controller=quick=new AbortController();
     window.desktopCards.clear();
     reflect();
@@ -61,7 +62,7 @@
       if(quick!==controller)return;
       button.dataset.stage=stage;
       label.textContent=stage==='listening'?'Listening…':'Cancel';
-      status.textContent=stage==='listening'?'Calendar or Gmail · Tap to cancel':message;
+      status.textContent=stage==='listening'?'Listening… Tap to cancel':message;
     }
     progress('session','Checking sign-in…');
     try{
@@ -108,7 +109,11 @@
   window.voiceCancelPendingStart=()=>{
     request++;preparing=false;cancelQuick();reflect();
   };
-  window.desktopVoice={startLive,cancelQuick,signIn,isAsking:()=>!!quick};
+  function showDesktop(){
+    switching=true;
+    try{window.workspaceNavigate('overview');}finally{switching=false;}
+  }
+  window.desktopVoice={startLive,cancelQuick,signIn,isAsking:()=>!!quick,ask,showDesktop};
   window.addEventListener('studio-session',({detail})=>{
     if(detail.signedIn&&!quick&&!preparing&&!window.vibeIsActive())status.textContent='';
   });
@@ -131,7 +136,8 @@
   chat.onclick=()=>window.dotShowConversation?.();
   toggle.onclick=()=>{
     options(menu.hidden);
-    if(!menu.hidden&&!matchMedia('(pointer: coarse)').matches)question.focus();
+    if(!menu.hidden&&window.workspacePage()==='studio')el('desktop-history').focus();
+    else if(!menu.hidden&&!matchMedia('(pointer: coarse)').matches)question.focus();
   };
   el('desktop-ask-form').onsubmit=event=>{
     event.preventDefault();
@@ -139,6 +145,16 @@
     if(!text){question.focus();return;}
     options(false);
     button.focus();
+    ask(text);
+  };
+  el('desktop-history').onclick=()=>{options(false);window.dotShowConversation();};
+  el('audio-help').addEventListener('click',()=>options(false));
+  el('direction-form').onsubmit=event=>{
+    event.preventDefault();
+    const field=el('direction'),text=field.value.trim();
+    if(!text||quick||preparing)return;
+    field.value='';
+    options(false);
     ask(text);
   };
   el('desktop-live').onclick=()=>{options(false);button.focus();startLive();};
@@ -160,7 +176,7 @@
       button.focus();
     }
   },true);
-  function leave(){options(false);cancelQuick();}
+  function leave(){options(false);if(!switching)cancelQuick();}
   window.addEventListener('workspace-page',leave);
   window.addEventListener('pagehide',leave);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();});

@@ -77,6 +77,10 @@
   async function send() {
     const text=el('vibe-text').value.trim();if(!text||busy)return;busy=true;if(!window.vibeIsActive())signal('thinking',false);el('vibe-send').disabled=true;el('vibe-text').value='';message('user',text);const thinking=message('assistant','Thinking…');
     try{
+      if(window.audioStudio.command(text)){
+        thinking.textContent='Opened the requested Audio controls.';
+        return;
+      }
       const read=window.jupiter.command(text);
       if(read){
         thinking.textContent=await window.jupiter.answer(read);
@@ -129,7 +133,9 @@
         const content=d.serverContent;if(!content)return;if(content.interrupted){stopPlayback();if(voiceActive)signal('listening');}
         if(content.inputTranscription?.text)pendingUser+=content.inputTranscription.text;if(content.outputTranscription?.text)pendingAssistant+=content.outputTranscription.text;
         for(const part of content.modelTurn?.parts||[])if(part.inlineData?.data && (part.inlineData.mimeType||'').startsWith('audio/pcm')){const match=/rate=(\d+)/.exec(part.inlineData.mimeType||'');playPcm(part.inlineData.data,match?Number(match[1]):24000);}
-        if(content.turnComplete){const u=pendingUser.trim(),a=pendingAssistant.trim();if(u)message('user',u);if(a)message('assistant',a);saveVoice();}
+        if(content.turnComplete){const u=pendingUser.trim(),a=pendingAssistant.trim();if(u)message('user',u);if(a)message('assistant',a);saveVoice();
+          if(u)window.audioStudio.command(u);
+        }
       };
       ws.onerror=()=>{if(run===voiceRun)el('vibe-voice-status').textContent='Live voice could not connect.';};
       ws.onclose=()=>{if(run===voiceRun&&live===ws){window.vibeStop();el('vibe-voice-status').textContent=connected?'Live voice ended.':'Live voice could not connect.';signal(connected?'attention':'error',false);}};

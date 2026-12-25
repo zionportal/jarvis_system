@@ -24,8 +24,17 @@ async function ticket(body,res,remote=false,user=null) {
     (service==='oauth-start' && ['calendar','drive','inbox','contacts','youtube'].includes(query) && services.get(query).includes(account)) ||
     (['oauth-status','oauth-cancel'].includes(service) && typeof query==='string' && /^[0-9a-f]{32}$/.test(query))
   );
+  const speech=body.action==='jupiter-speech';
+  let validSpeech=false;
+  if(speech && service==='speech' && account==='local' && typeof query==='string' && query.length<=1200){
+    let args;
+    try {args=JSON.parse(query);} catch {}
+    validSpeech=!!args && Object.keys(args).length===3 && ['Zira','David'].includes(args.voice) &&
+      typeof args.text==='string' && !!args.text.trim() && args.text.length<=155 &&
+      typeof args.speed==='number' && args.speed>=.6 && args.speed<=1.5;
+  }
   const dictation=body.action==='jupiter-dictate';
-  const valid=dictation
+  const valid=speech ? validSpeech : dictation
     ? service==='dictate' && account==='local' && typeof query==='string' &&
       query.length>=6400 && query.length<=128000 && query.length%4===0 && /^[A-Za-z0-9+/]+={0,2}$/.test(query)
     : (isConsent?validConsent:services.get(service)?.includes(account)) && typeof query==='string' &&
@@ -111,10 +120,16 @@ module.exports = async function(req,res) {
     if (['password-login','restore','link-session','logout'].includes(action))return await authenticate(req,res);
     const user = await identity(req);
     if (!user) return fail(res,401,'Please sign in to use your account.');
-    if (action === 'jupiter-oauth' || action === 'jupiter-dictate') return await ticket(req.body,res,req.body.mode!=='local');
+    if (action === 'jupiter-oauth' || action === 'jupiter-dictate' || action === 'jupiter-speech') return await ticket(req.body,res,req.body.mode!=='local');
     if (action === 'jupiter-read' || action === 'jupiter-remote')
       return await ticket(req.body,res,action==='jupiter-remote',user);
     if (action === 'session') return res.status(200).json({ok:true});
+    if (action === 'audio-library') {
+      // Only this verified owner can unlock their local index, even on a shared browser.
+      // The dedicated subkey cannot be used to sign tickets or open relay envelopes.
+      const material = relay.derive(relay.secret(), 'audio-library/v1/' + user.id);
+      return res.status(200).json({material:material.toString('base64')});
+    }
     if (action === 'account') return res.status(200).json({email:user.email,role:user.role});
     if (action === 'set-password') {
       const password=req.body.password;
@@ -164,5 +179,5 @@ module.exports = async function(req,res) {
 
     }
     return fail(res,400,'Unknown operation.');
-  } catch (_) { return fail(res,503,'Vibe could not complete that request. Please try again.'); }
+  } catch (_) { return fail(res,503,'Studio could not complete that request. Please try again.'); }
 };

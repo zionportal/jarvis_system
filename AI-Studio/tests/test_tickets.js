@@ -16,6 +16,11 @@ async function call(body,authorization='Bearer test'){
   return res;
 }
 (async()=>{
+  const library = {action:'audio-library'};
+  assert.equal((await call(library,'')).code,401);
+  const access = (await call(library)).data.material;
+  assert.ok(Buffer.from(access,'base64').length===32 && access!==key.toString('base64'));
+  assert.ok(access===(await call({...library,id:'different'})).data.material);
   const req={action:'jupiter-read',service:'inbox',account:'workspace'};
   assert.equal((await call(req,'')).code,401);
   assert.equal((await call({...req,service:'send'})).code,400);

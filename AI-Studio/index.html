@@ -8,9 +8,18 @@
   <link rel="stylesheet" href="/os.css">
   <link rel="stylesheet" href="/hud.css">
   <link rel="stylesheet" href="/mail-center.css">
+  <link rel="stylesheet" href="/audio-studio.css">
 </head>
 <body class="overview-mode">
-  <aside class="sidebar" aria-label="Application dock"><div class="dock-brand" aria-label="AI Studio"><span>AI</span></div><div class="dock-rule"></div><nav aria-label="Workspace tools"><button class="nav active" type="button" data-page="overview" aria-label="Overview" title="Overview"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="dock-label">Overview</span></button><button class="nav " type="button" data-page="vibe" aria-label="Vibe box" title="Vibe box"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10m-4-6v5a4 4 0 0 0 8 0V7m-9 5a5 5 0 0 0 10 0M12 17v4m-3 0h6"/></svg><span class="dock-label">Vibe box</span></button><button class="nav " type="button" data-page="home" aria-label="Write a script" title="Write a script"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6"/></svg><span class="dock-label">Write a script</span></button><button class="nav " type="button" data-page="studio" aria-label="Studio" title="Studio"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2m4-6v10m4-14v18m4-14v10m4-6v2"/></svg><span class="dock-label">Studio</span></button><button class="nav " type="button" data-page="podcast" aria-label="Podcast" title="Podcast"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="11" r="3"/><path d="M8.5 17 7 21h10l-1.5-4M5.5 15a8 8 0 0 1 0-8m13 0a8 8 0 0 1 0 8"/></svg><span class="dock-label">Podcast</span></button><button class="nav " type="button" data-page="library" aria-label="Audio library" title="Audio library"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="dock-label">Audio library</span></button><button class="nav " type="button" data-page="voices" aria-label="Voices" title="Voices"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 5 9H2v6h3l4 4zM13 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg><span class="dock-label">Voices</span></button></nav><div class="sidebar-footer"><div class="dock-rule"></div><button class="nav " type="button" data-page="account" aria-label="Settings" title="Settings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.12-1.29l1.53-1.18-1.5-2.6-1.8.7a7 7 0 0 0-2.22-1.29L14.6 4h-3.2l-.29 2.34a7 7 0 0 0-2.22 1.29l-1.8-.7-1.5 2.6 1.53 1.18a7 7 0 0 0 0 2.58l-1.53 1.18 1.5 2.6 1.8-.7a7 7 0 0 0 2.22 1.29L11.4 20h3.2l.29-2.34a7 7 0 0 0 2.22-1.29l1.8.7 1.5-2.6-1.53-1.18A7 7 0 0 0 19 12z"/></svg><span class="dock-label">Settings</span></button></div></aside>
+  <aside class="sidebar" aria-label="Application dock">
+    <nav aria-label="Workspace tools">
+      <button class="nav active" type="button" data-page="overview" aria-label="Overview" title="Overview"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="dock-label">Overview</span></button>
+      <button class="nav" type="button" data-request="Show all unread emails" aria-label="Email" title="Email"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 6l10 7 10-7"/></svg><span class="dock-label">Email</span></button>
+      <button class="nav" type="button" data-request="Check my calendar today" aria-label="Calendar" title="Calendar"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v16H3ZM3 10h18M8 3v4m8-4v4"/></svg><span class="dock-label">Calendar</span></button>
+      <button class="nav " type="button" data-page="studio" aria-label="Audio" title="Audio"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2m4-6v10m4-14v18m4-14v10m4-6v2"/></svg><span class="dock-label">Audio</span></button>
+      <button class="nav " type="button" data-page="account" aria-label="Settings" title="Settings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.12-1.29l1.53-1.18-1.5-2.6-1.8.7a7 7 0 0 0-2.22-1.29L14.6 4h-3.2l-.29 2.34a7 7 0 0 0-2.22 1.29l-1.8-.7-1.5 2.6 1.53 1.18a7 7 0 0 0 0 2.58l-1.53 1.18 1.5 2.6 1.8-.7a7 7 0 0 0 2.22 1.29L11.4 20h3.2l.29-2.34a7 7 0 0 0 2.22-1.29l1.8.7 1.5-2.6-1.53-1.18A7 7 0 0 0 19 12z"/></svg><span class="dock-label">Settings</span></button>
+    </nav>
+  </aside>
   <main>
     <header class="topbar"><div class="top-brand"><span class="top-mark">✦</span><strong>AI STUDIO</strong><span class="top-divider"></span><span id="crumb">Overview</span></div><div class="top-status"><span class="status-dot"></span><span id="engine-status">Checking status</span></div></header>
     <div class="content">
@@ -20,14 +29,14 @@
           <time id="ava-clock"></time>
         </div>
       </section>
-      <section id="vibe-page" class="vibe-page" hidden><div class="dot-card-bar" id="dot-card-bar"><div class="dot-card-title"><span class="dot-card-indicator"></span><strong>DOT</strong><small>YOUR AI ASSISTANT</small></div><div class="dot-card-actions"><button id="dot-full" type="button" aria-label="Open full Vibe box" title="Open full Vibe box">↗</button><button id="dot-minimize" type="button" aria-label="Minimize conversation" title="Minimize conversation">−</button><button id="dot-close" type="button" aria-label="Close conversation and stop voice" title="Close conversation and stop voice">×</button></div></div>
-        <div class="vibe-heading"><div><div class="eyebrow">YOUR SPACE TO THINK OUT LOUD</div><h1>Vibe box <span>✧</span></h1><p>Talk through ideas, ask questions, and create together.</p></div><button id="vibe-logout" class="outline" type="button" hidden>Sign out</button></div>
+      <section id="vibe-page" class="vibe-page" hidden><div class="dot-card-bar" id="dot-card-bar"><div class="dot-card-title"><span class="dot-card-indicator"></span><strong>DOT</strong><small>YOUR AI ASSISTANT</small></div><div class="dot-card-actions"><button id="dot-minimize" type="button" aria-label="Minimize conversation" title="Minimize conversation">−</button><button id="dot-close" type="button" aria-label="Close conversation and stop voice" title="Close conversation and stop voice">×</button></div></div>
+        <div class="vibe-heading"><div><div class="eyebrow">YOUR SPACE TO THINK OUT LOUD</div><h1>Ava</h1><p>Talk through ideas, ask questions, and create together.</p></div><button id="vibe-logout" class="outline" type="button" hidden>Sign out</button></div>
         <div id="vibe-recovery" class="vibe-signin" hidden>
           <p id="vibe-recovery-status" role="status"></p>
           <button type="button" class="outline" id="vibe-retry">Try again</button>
         </div>
         <div id="vibe-signin" class="vibe-signin" hidden><div class="vibe-orb">✧</div><h2>Your conversations, in one place</h2><p>Sign in to chat and save your ideas. We'll send a secure link to your owner email.</p><button class="primary" id="vibe-login" type="button">Email me a sign-in link</button><div id="vibe-login-status" class="vibe-status" role="status" aria-live="polite"></div><div class="account-divider"><span>or sign in with a password</span></div><form id="password-login-form" class="password-login-form"><label for="signin-email">Email</label><input id="signin-email" type="email" autocomplete="username" required><label for="signin-password">Password</label><input id="signin-password" type="password" autocomplete="current-password" maxlength="128" required><button class="outline" type="submit" id="password-login-button">Sign in</button></form></div>
-        <div id="vibe-workspace" class="vibe-workspace" hidden><div class="vibe-workspace-head"><div><strong>Conversation</strong><small>Saved privately to your account</small></div><div class="vibe-live-label" id="vibe-live-label">● Ready</div></div><div id="vibe-messages" class="vibe-messages" aria-live="polite"></div><div class="vibe-composer"><textarea id="vibe-text" maxlength="5000" rows="2" placeholder="What’s on your mind?" aria-label="Message Vibe"></textarea><div class="vibe-composer-actions"><button id="vibe-talk" class="outline" type="button">◉ Start talking</button><span id="vibe-voice-status" class="vibe-status" role="status"></span><button id="vibe-send" class="primary" type="button">Send →</button></div></div><p class="vibe-disclosure">Live voice uses your microphone and your AI account. Stop talking to end the session.</p></div>
+        <div id="vibe-workspace" class="vibe-workspace" hidden><div class="vibe-workspace-head"><div><strong>Conversation</strong><small>Saved privately to your account</small></div><div class="vibe-live-label" id="vibe-live-label">● Ready</div></div><div id="vibe-messages" class="vibe-messages" aria-live="polite"></div><div class="vibe-composer"><textarea id="vibe-text" maxlength="5000" rows="2" placeholder="What’s on your mind?" aria-label="Message Ava"></textarea><div class="vibe-composer-actions"><button id="vibe-talk" class="outline" type="button">◉ Start talking</button><span id="vibe-voice-status" class="vibe-status" role="status"></span><button id="vibe-send" class="primary" type="button">Send →</button></div></div><p class="vibe-disclosure">Live voice uses your microphone and your AI account. Stop talking to end the session.</p></div>
       </section>
       <section id="account-page" class="account-page" hidden>
         <div class="vibe-heading"><h1>Settings</h1></div>
@@ -68,58 +77,181 @@
         </div>
         <div id="account-status" class="vibe-status" role="status" aria-live="polite"></div>
       </section>
-      <section id="home-page" hidden><div class="hero"><div><div class="eyebrow">✦ YOUR CREATIVE WORKSPACE</div><h1>What shall we create?</h1><p>Turn an idea into a script, then bring it to life.</p></div><div class="podcast-symbol" aria-hidden="true">✦ ∿</div></div><div class="workspace-grid"><section class="panel editor"><div class="section-tag">01 / YOUR IDEA</div><h2>What is it about?</h2><p class="hint">Describe the subject, audience, key points, or anything you want included.</p><textarea id="idea" maxlength="5000" placeholder="For example, explain how to start a small garden in a friendly and practical way…" aria-label="Content prompt"></textarea><div class="editor-foot"><span id="idea-count">0 / 5,000 characters</span></div></section><section class="panel settings"><div class="section-tag">02 / CREATIVE DIRECTION</div><h2>Shape the story</h2><label class="field-label" for="content-format">Format</label><select class="voice-search" id="content-format"><option value="single">Single voice narration</option><option value="podcast">Podcast conversation</option></select><label class="field-label" for="content-tone">Tone</label><select class="voice-search" id="content-tone"><option>Professional</option><option>Playful</option><option>Exciting</option><option>Sales-focused</option><option>Conversational</option><option>Educational</option><option>Inspirational</option><option>Other</option></select><input class="voice-search" id="custom-tone" maxlength="100" placeholder="Describe your tone" aria-label="Custom tone" hidden><label class="field-label" for="content-length">Length</label><select class="voice-search" id="content-length"><option value="short">Short · about 100 words</option><option value="medium" selected>Medium · about 250 words</option><option value="long">Long · about 500 words</option></select><label class="field-label" id="content-speaker-label" for="content-speakers" hidden>Podcast voices</label><select class="voice-search" id="content-speakers" hidden><option>2</option><option>3</option><option>4</option><option>5</option></select><button class="primary" id="write-content">✦ Write my script</button><div id="write-message" role="status" aria-live="polite"></div><div class="progress-wrap" id="write-progress" hidden><progress aria-label="Writing script"></progress></div></section></div><section class="panel preview" id="draft-panel" hidden><div class="panel-head"><div><div class="section-tag">03 / YOUR DRAFT</div><h2>Review your script</h2></div></div><p class="hint">Review and edit the script below. No audio will be generated until you choose a voice and select Generate on the next page.</p><textarea class="draft-area" id="draft" aria-label="Generated script" maxlength="10000"></textarea><button class="primary continue-button" id="use-draft">Approve script & choose voices →</button></section></section>
-      <section id="studio-page" hidden>
-        <div class="hero">
-          <div class="hero-copy"><div class="eyebrow"><span class="spark">✦</span> AI NARRATION STUDIO</div><h1>AI STUDIO</h1><p>Turn your faceless video scripts into polished narration.</p></div>
-          <svg class="hero-wave" viewBox="0 0 455 110" aria-hidden="true"><defs><linearGradient id="wave"><stop stop-color="#2e9fa7" stop-opacity=".15"/><stop offset=".48" stop-color="#93e9df"/><stop offset="1" stop-color="#c9a45c" stop-opacity=".3"/></linearGradient></defs><rect x="2" y="51" width="2.6" height="8" rx="1.3" fill="url(#wave)" opacity="0.45"/><rect x="7" y="50.90329451316779" width="2.6" height="8.193410973664415" rx="1.3" fill="url(#wave)" opacity="0.46744974835125047"/><rect x="12" y="50.815229844496244" width="2.6" height="8.36954031100751" rx="1.3" fill="url(#wave)" opacity="0.48487823687206266"/><rect x="17" y="49.93803882264474" width="2.6" height="10.123922354710512" rx="1.3" fill="url(#wave)" opacity="0.5022642316338267"/><rect x="22" y="49.5028059694442" width="2.6" height="10.994388061111591" rx="1.3" fill="url(#wave)" opacity="0.5195865504800328"/><rect x="27" y="48.001417179899136" width="2.6" height="13.997165640201725" rx="1.3" fill="url(#wave)" opacity="0.5368240888334652"/><rect x="32" y="45.71487912146759" width="2.6" height="18.570241757064814" rx="1.3" fill="url(#wave)" opacity="0.5539558454088797"/><rect x="37" y="46.72049023714182" width="2.6" height="16.55901952571637" rx="1.3" fill="url(#wave)" opacity="0.5709609477998339"/><rect x="42" y="40.85160365729362" width="2.6" height="28.296792685412758" rx="1.3" fill="url(#wave)" opacity="0.5878186779084996"/><rect x="47" y="46.78869444164441" width="2.6" height="16.422611116711188" rx="1.3" fill="url(#wave)" opacity="0.6045084971874737"/><rect x="52" y="39.61377156209602" width="2.6" height="30.77245687580796" rx="1.3" fill="url(#wave)" opacity="0.6210100716628344"/><rect x="57" y="47.26138262324666" width="2.6" height="15.477234753506671" rx="1.3" fill="url(#wave)" opacity="0.637303296707956"/><rect x="62" y="43.59051534929951" width="2.6" height="22.818969301400976" rx="1.3" fill="url(#wave)" opacity="0.6533683215379"/><rect x="67" y="48.22020445935439" width="2.6" height="13.559591081291224" rx="1.3" fill="url(#wave)" opacity="0.6691855733945387"/><rect x="72" y="48.47963952526196" width="2.6" height="13.040720949476075" rx="1.3" fill="url(#wave)" opacity="0.6847357813929454"/><rect x="77" y="49.87390457366139" width="2.6" height="10.25219085267722" rx="1.3" fill="url(#wave)" opacity="0.7"/><rect x="82" y="50.67905047878857" width="2.6" height="8.64189904242287" rx="1.3" fill="url(#wave)" opacity="0.7149596321166025"/><rect x="87" y="50.892729131355054" width="2.6" height="8.214541737289887" rx="1.3" fill="url(#wave)" opacity="0.7295964517353735"/><rect x="92" y="50.99729390272854" width="2.6" height="8.005412194542918" rx="1.3" fill="url(#wave)" opacity="0.7438926261462366"/><rect x="97" y="50.99999923108148" width="2.6" height="8.000001537837035" rx="1.3" fill="url(#wave)" opacity="0.757830737662829"/><rect x="102" y="50.994548921877936" width="2.6" height="8.010902156244136" rx="1.3" fill="url(#wave)" opacity="0.7713938048432696"/><rect x="107" y="50.79748066621536" width="2.6" height="8.405038667569292" rx="1.3" fill="url(#wave)" opacity="0.7845653031794291"/><rect x="112" y="50.58748681572667" width="2.6" height="8.825026368546654" rx="1.3" fill="url(#wave)" opacity="0.7973291852294986"/><rect x="117" y="48.69729294656418" width="2.6" height="12.605414106871638" rx="1.3" fill="url(#wave)" opacity="0.8096699001693255"/><rect x="122" y="47.391297796199645" width="2.6" height="15.217404407600712" rx="1.3" fill="url(#wave)" opacity="0.8215724127386971"/><rect x="127" y="44.17069649379643" width="2.6" height="21.658607012407153" rx="1.3" fill="url(#wave)" opacity="0.833022221559489"/><rect x="132" y="37.62326102793929" width="2.6" height="34.75347794412141" rx="1.3" fill="url(#wave)" opacity="0.8440053768033611"/><rect x="137" y="40.619332937535134" width="2.6" height="28.76133412492974" rx="1.3" fill="url(#wave)" opacity="0.8545084971874737"/><rect x="142" y="23.747053034681457" width="2.6" height="62.505893930637086" rx="1.3" fill="url(#wave)" opacity="0.8645187862775209"/><rect x="147" y="39.49764900577209" width="2.6" height="31.00470198845582" rx="1.3" fill="url(#wave)" opacity="0.874024048078213"/><rect x="152" y="17.409220823379698" width="2.6" height="75.1815583532406" rx="1.3" fill="url(#wave)" opacity="0.8830127018922194"/><rect x="157" y="38.7065196450624" width="2.6" height="32.5869607098752" rx="1.3" fill="url(#wave)" opacity="0.8914737964294634"/><rect x="162" y="25.37632897846526" width="2.6" height="59.24734204306948" rx="1.3" fill="url(#wave)" opacity="0.8993970231495836"/><rect x="167" y="39.29809303106285" width="2.6" height="31.40381393787431" rx="1.3" fill="url(#wave)" opacity="0.9067727288213004"/><rect x="172" y="39.34036433031159" width="2.6" height="31.319271339376826" rx="1.3" fill="url(#wave)" opacity="0.9135919272833937"/><rect x="177" y="43.7571089584154" width="2.6" height="22.485782083169198" rx="1.3" fill="url(#wave)" opacity="0.9198463103929542"/><rect x="182" y="48.18341234720609" width="2.6" height="13.633175305587834" rx="1.3" fill="url(#wave)" opacity="0.9255282581475768"/><rect x="187" y="48.958433493915386" width="2.6" height="12.083133012169224" rx="1.3" fill="url(#wave)" opacity="0.9306308479691594"/><rect x="192" y="50.74273944545949" width="2.6" height="8.514521109081018" rx="1.3" fill="url(#wave)" opacity="0.9351478631379982"/><rect x="197" y="50.90046812453745" width="2.6" height="8.19906375092511" rx="1.3" fill="url(#wave)" opacity="0.9390738003669028"/><rect x="202" y="50.999350713741485" width="2.6" height="8.001298572517031" rx="1.3" fill="url(#wave)" opacity="0.942403876506104"/><rect x="207" y="50.99945892335336" width="2.6" height="8.001082153293286" rx="1.3" fill="url(#wave)" opacity="0.9451340343707851"/><rect x="212" y="50.968957501221475" width="2.6" height="8.06208499755705" rx="1.3" fill="url(#wave)" opacity="0.9472609476841367"/><rect x="217" y="50.55282081318583" width="2.6" height="8.89435837362833" rx="1.3" fill="url(#wave)" opacity="0.9487820251299122"/><rect x="222" y="49.725205427880645" width="2.6" height="10.549589144238709" rx="1.3" fill="url(#wave)" opacity="0.9496954135095479"/><rect x="227" y="47.92819378541165" width="2.6" height="14.143612429176695" rx="1.3" fill="url(#wave)" opacity="0.95"/><rect x="232" y="42.831890172378614" width="2.6" height="24.336219655242775" rx="1.3" fill="url(#wave)" opacity="0.9496954135095479"/><rect x="237" y="43.963931296628445" width="2.6" height="22.07213740674311" rx="1.3" fill="url(#wave)" opacity="0.9487820251299122"/><rect x="242" y="28.364222761056123" width="2.6" height="53.271554477887754" rx="1.3" fill="url(#wave)" opacity="0.9472609476841367"/><rect x="247" y="40.4040557275511" width="2.6" height="29.191888544897797" rx="1.3" fill="url(#wave)" opacity="0.9451340343707852"/><rect x="252" y="15.937868306426275" width="2.6" height="78.12426338714745" rx="1.3" fill="url(#wave)" opacity="0.942403876506104"/><rect x="257" y="36.04673877592604" width="2.6" height="37.906522448147925" rx="1.3" fill="url(#wave)" opacity="0.9390738003669028"/><rect x="262" y="17.828101442008837" width="2.6" height="74.34379711598233" rx="1.3" fill="url(#wave)" opacity="0.9351478631379982"/><rect x="267" y="32.570713065072596" width="2.6" height="44.858573869854816" rx="1.3" fill="url(#wave)" opacity="0.9306308479691594"/><rect x="272" y="31.49666627431327" width="2.6" height="47.00666745137346" rx="1.3" fill="url(#wave)" opacity="0.9255282581475768"/><rect x="277" y="35.44189602038093" width="2.6" height="39.11620795923814" rx="1.3" fill="url(#wave)" opacity="0.9198463103929542"/><rect x="282" y="44.02621483154607" width="2.6" height="21.94757033690786" rx="1.3" fill="url(#wave)" opacity="0.9135919272833937"/><rect x="287" y="43.59532462533804" width="2.6" height="22.809350749323933" rx="1.3" fill="url(#wave)" opacity="0.9067727288213006"/><rect x="292" y="49.551390597167746" width="2.6" height="10.897218805664512" rx="1.3" fill="url(#wave)" opacity="0.8993970231495835"/><rect x="297" y="49.554853451215614" width="2.6" height="10.890293097568769" rx="1.3" fill="url(#wave)" opacity="0.8914737964294636"/><rect x="302" y="50.87375947277376" width="2.6" height="8.252481054452478" rx="1.3" fill="url(#wave)" opacity="0.8830127018922194"/><rect x="307" y="50.96794547578157" width="2.6" height="8.064109048436856" rx="1.3" fill="url(#wave)" opacity="0.8740240480782131"/><rect x="312" y="50.99997774607334" width="2.6" height="8.000044507853321" rx="1.3" fill="url(#wave)" opacity="0.8645187862775209"/><rect x="317" y="50.99635213629169" width="2.6" height="8.00729572741662" rx="1.3" fill="url(#wave)" opacity="0.8545084971874737"/><rect x="322" y="50.91744512877763" width="2.6" height="8.165109742444745" rx="1.3" fill="url(#wave)" opacity="0.8440053768033611"/><rect x="327" y="50.59627399227925" width="2.6" height="8.807452015441491" rx="1.3" fill="url(#wave)" opacity="0.833022221559489"/><rect x="332" y="49.20321713610266" width="2.6" height="11.593565727794687" rx="1.3" fill="url(#wave)" opacity="0.8215724127386972"/><rect x="337" y="49.073555598038396" width="2.6" height="11.852888803923207" rx="1.3" fill="url(#wave)" opacity="0.8096699001693257"/><rect x="342" y="42.96430899217644" width="2.6" height="24.07138201564712" rx="1.3" fill="url(#wave)" opacity="0.7973291852294986"/><rect x="347" y="46.65144966746535" width="2.6" height="16.697100665069303" rx="1.3" fill="url(#wave)" opacity="0.7845653031794292"/><rect x="352" y="34.616051850257264" width="2.6" height="40.76789629948547" rx="1.3" fill="url(#wave)" opacity="0.7713938048432698"/><rect x="357" y="42.81191444153562" width="2.6" height="24.376171116928756" rx="1.3" fill="url(#wave)" opacity="0.7578307376628293"/><rect x="362" y="32.04177923251591" width="2.6" height="45.91644153496819" rx="1.3" fill="url(#wave)" opacity="0.7438926261462366"/><rect x="367" y="38.4995621665125" width="2.6" height="33.000875666975006" rx="1.3" fill="url(#wave)" opacity="0.7295964517353735"/><rect x="372" y="37.54779766325314" width="2.6" height="34.904404673493715" rx="1.3" fill="url(#wave)" opacity="0.7149596321166025"/><rect x="377" y="38.06917018501525" width="2.6" height="33.861659629969495" rx="1.3" fill="url(#wave)" opacity="0.7"/><rect x="382" y="44.91807771895424" width="2.6" height="20.163844562091526" rx="1.3" fill="url(#wave)" opacity="0.6847357813929456"/><rect x="387" y="42.91102516820804" width="2.6" height="24.17794966358391" rx="1.3" fill="url(#wave)" opacity="0.6691855733945387"/><rect x="392" y="49.11801242436991" width="2.6" height="11.76397515126019" rx="1.3" fill="url(#wave)" opacity="0.6533683215379003"/><rect x="397" y="48.345875427738484" width="2.6" height="13.308249144523028" rx="1.3" fill="url(#wave)" opacity="0.6373032967079562"/><rect x="402" y="50.59245778983112" width="2.6" height="8.815084420337758" rx="1.3" fill="url(#wave)" opacity="0.6210100716628344"/><rect x="407" y="50.685623912150746" width="2.6" height="8.628752175698502" rx="1.3" fill="url(#wave)" opacity="0.6045084971874738"/><rect x="412" y="50.97061636973895" width="2.6" height="8.058767260522107" rx="1.3" fill="url(#wave)" opacity="0.5878186779084998"/><rect x="417" y="50.9978790475179" width="2.6" height="8.004241904964209" rx="1.3" fill="url(#wave)" opacity="0.5709609477998339"/><rect x="422" y="50.99999980727857" width="2.6" height="8.000000385442858" rx="1.3" fill="url(#wave)" opacity="0.5539558454088797"/><rect x="427" y="50.9976378599838" width="2.6" height="8.004724280032413" rx="1.3" fill="url(#wave)" opacity="0.5368240888334651"/><rect x="432" y="50.96186505888371" width="2.6" height="8.07626988223258" rx="1.3" fill="url(#wave)" opacity="0.5195865504800329"/><rect x="437" y="50.942018538360216" width="2.6" height="8.11596292327957" rx="1.3" fill="url(#wave)" opacity="0.5022642316338268"/><rect x="442" y="50.73643623928828" width="2.6" height="8.527127521423434" rx="1.3" fill="url(#wave)" opacity="0.4848782368720628"/><rect x="447" y="50.90192803754715" width="2.6" height="8.196143924905702" rx="1.3" fill="url(#wave)" opacity="0.46744974835125036"/></svg>
-        </div>
-        <div class="workspace-grid">
-          <section class="panel editor">
-            <div class="panel-head"><div><div class="section-tag">01 / INPUT</div><h2>Script editor</h2></div><button class="outline" id="import-btn">↑ Import .txt</button><input id="file" type="file" accept=".txt,text/plain" hidden></div>
-            <p class="hint">Paste your narration script below. Paragraphs help shape the delivery.</p>
-            <textarea id="script" maxlength="10000" aria-label="Narration script" placeholder="Write or paste your script here…">Imagine waking up in a city where every building produces its own energy.
+      <section id="studio-page" aria-label="Audio" hidden>
+        <header class="audio-head">
+          <h1><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4"/></svg>Audio</h1>
+          <div class="audio-tabs" role="group" aria-label="Audio editor">
+            <button id="narration-tab" data-mode="narration" aria-pressed="false">Narration</button>
+            <button id="podcast-tab" data-mode="podcast" aria-pressed="false">Podcast</button>
+          </div>
+          <div class="audio-window">
+            <button id="audio-library" data-mode="library" aria-label="Library" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 20V5a1 1 0 0 1 1-1h6l3 3h9a1 1 0 0 1 1 1v12H2ZM2 10h20"/></svg><span>Library</span></button>
+            <button id="audio-minimize" aria-label="Minimize Audio" title="Minimize Audio"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
+            <button id="audio-close" aria-label="Close Audio" title="Close Audio"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+          </div>
+        </header>
 
-The technology already exists. Solar glass, smart grids, and efficient storage are changing how our cities could work.
-
-The question is what happens when these ideas become the everyday standard.</textarea>
-            <div class="editor-foot"><span id="count"></span><span id="estimate"></span></div>
-          </section>
-          <section class="panel settings">
-            <div class="section-tag">02 / CONFIGURE</div><h2>Voice settings</h2>
-            <div class="field-label">Narrator voice</div><input id="voice-search" class="voice-search" type="search" placeholder="Search voices or styles" aria-label="Search voices"><button class="outline sample-selected" id="sample-selected" type="button">▶ Preview selected voice</button><div id="voice-options" class="voice-options"></div>
-            <div class="speed-label"><label for="speed">Speaking speed</label><output id="speed-value">1.0×</output></div>
-            <input id="speed" type="range" min="0.6" max="1.5" step="0.1" value="1">
-            <div class="range-labels"><span>Slower</span><span>Faster</span></div>
-            <button id="generate" class="primary">✦ Generate narration</button>
-            <div id="message" role="status" aria-live="polite"></div><div class="progress-wrap" id="narration-progress" hidden><progress aria-label="Generating narration"></progress><small>Generating audio…</small></div>
-          </section>
+        <section id="library-page" aria-labelledby="library-heading">
+          <div class="library-index">
+            <div class="audio-line">
+              <h2 id="library-heading">Previously created</h2>
+              <span id="library-count"></span>
+              <label class="index-create" title="Start a new script">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>
+                <select id="library-new" aria-label="Start a new script">
+                  <option value="" disabled selected>New</option>
+                  <option value="narration">New narration</option><option value="podcast">New podcast</option>
+                </select>
+              </label>
+            </div>
+            <div class="library-filter">
+              <label><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17.5 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0Zm-2 5.5 6 6"/></svg><input id="library-search" type="search" aria-label="Search library" placeholder="Search titles and scripts" maxlength="120"></label>
+              <select id="library-kind" aria-label="Filter by type">
+                <option value="">All types</option><option value="narration">Narration</option><option value="podcast">Podcast</option>
+              </select>
+            </div>
+            <div id="library-list" role="list" aria-label="Previous creations"><p class="index-empty">Opening Library…</p></div>
+          </div>
+          <div class="library-preview">
+            <div class="audio-line">
+              <h2>Excerpt</h2><span id="library-state"></span>
+            </div>
+            <article id="library-detail" aria-live="polite" hidden>
+              <h3 id="library-title"></h3>
+              <div id="library-meta"></div>
+              <div id="library-excerpt" tabindex="0"></div>
+            </article>
+            <div class="library-actions">
+              <button class="a-bright" id="library-open" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16 17 3l4 4L8 20l-5 1Zm10-10 4 4"/></svg><span>Open script</span></button>
+              <button class="a-outline" id="library-listen" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3 21 12 6 21Z"/></svg>Listen</button>
+              <button class="a-quiet" id="library-export" aria-label="Download script" title="Download script as .txt" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4"/></svg>.txt</button>
+              <button class="a-quiet" id="library-remove" hidden>Remove</button>
+            </div>
+          </div>
+        </section>
+        <div id="audio-workbench" hidden>
+          <div id="audio-editor">
+            <div class="audio-line editor-actions">
+              <h2 id="editor-kind">Script</h2>
+              <button id="import-btn"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M3 14v6h18v-6"/></svg><span>Import .txt</span></button>
+              <input type="file" id="file" accept=".txt,text/plain" hidden>
+              <button id="draft-btn"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 12-12-3-3L1 17l3 3Zm5-11 3 3M19 2v5m-2.5-2.5h5M18 13v7m-3.5-3.5h7M5 2v4M3 4h4"/></svg><span>Draft with Ava</span></button>
+              <button id="audio-save" title="Save script to Library" aria-label="Save script to Library"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V3h12l4 4v14H4Zm4 0v-8h8v8M8 3v5h7V3"/></svg></button>
+            </div>
+            <label class="audio-title">
+              <input id="script-title" aria-label="Script title" maxlength="110" placeholder="Untitled script" autocomplete="off">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16 17 3l4 4L8 20l-5 1Zm10-10 4 4"/></svg>
+            </label>
+            <div id="narration-editor">
+              <textarea id="script" maxlength="10000" placeholder="Write or paste your script…" aria-label="Narration script" spellcheck="true"></textarea>
+            </div>
+            <div id="podcast-editor" hidden>
+              <div id="speaking-turns"></div>
+              <button id="add-turn" class="a-quiet"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Add turn</button>
+            </div>
+            <div id="script-info"><span id="count"></span><span id="estimate"></span></div>
+            <div id="narration-controls" class="audio-controls">
+              <button id="sample-selected" class="a-round" aria-label="Preview selected voice" title="Preview selected voice"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3 21 12 6 21Z"/></svg></button>
+              <div class="a-divider"></div>
+              <button id="voice-picker" class="a-outline" aria-label="Choose narrator voice"><span>Kore · Firm</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+              <div class="a-divider"></div>
+              <label class="speed-picker a-outline">
+                <select id="speed" aria-label="Speaking speed"><option value="0.6">0.6×</option><option value="0.7">0.7×</option><option value="0.8">0.8×</option><option value="0.9">0.9×</option><option value="1" selected>1.0×</option><option value="1.1">1.1×</option><option value="1.2">1.2×</option><option value="1.3">1.3×</option><option value="1.4">1.4×</option><option value="1.5">1.5×</option></select>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </label>
+              <button id="generate" class="a-bright"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4"/></svg>Generate audio</button>
+            </div>
+            <div id="podcast-controls" class="audio-controls" hidden>
+              <div id="cast" aria-label="Podcast voices"></div>
+              <button id="add-speaker" class="a-round" aria-label="Add speaker" title="Add speaker"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg></button>
+              <button id="podcast-generate" class="a-bright"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4"/></svg>Generate podcast</button>
+            </div>
+          </div>
+          <div id="audio-console"></div>
         </div>
-        <section class="panel preview">
-          <div class="panel-head"><div><div class="section-tag">03 / OUTPUT</div><h2>Audio preview</h2></div><a id="download" class="outline disabled" aria-disabled="true">↓ Download WAV</a></div>
-          <div id="empty-preview" class="empty-preview"><span class="empty-icon">∿</span><div><strong>No audio generated yet</strong><small>Your narration and waveform will appear here.</small></div></div>
-          <div id="active-preview" hidden><div id="audio-meta" class="hint"></div><div id="waveform" class="waveform" aria-label="Audio waveform"></div><button class="ts-control" id="audio-ts" title="Show timestamped transcript" aria-label="Show timestamped transcript">◷ TS</button><div id="audio-transcript" class="transcript-box" hidden><div class="transcript-header"><strong>Transcript</strong><span class="transcript-dial" id="audio-dial">0:00</span></div><p class="hint">Scroll to see its position in the audio. Select text to play from there.</p><div class="transcript-scroll" id="audio-transcript-scroll" tabindex="0"></div><div class="transcript-status" id="audio-transcript-status" role="status"></div></div><audio id="audio" controls preload="metadata"></audio></div>
+        <div id="audio-footer">
+          <div id="library-foot">
+            <div><strong id="library-location">Saved in this browser</strong><small id="library-note">Scripts stay here. Download WAVs within 30 minutes or before leaving this tab.</small></div>
+            <div id="library-console"></div>
+          </div>
+          <div id="audio-player" hidden>
+            <button class="a-round" id="player-toggle" aria-label="Play audio" disabled>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3 21 12 6 21Z"/></svg><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>
+            </button>
+            <div id="player-wave">
+              <div id="podcast-timeline" hidden></div>
+              <canvas id="waveform" aria-hidden="true"></canvas>
+              <input id="scrub" type="range" aria-label="Playback position" min="0" max="1" step="0.001" value="0" disabled>
+              <span id="playhead" hidden></span>
+            </div>
+            <output id="player-time">0:00 / 0:00</output>
+            <button id="timestamps" class="a-quiet" aria-label="Timestamps" title="Timestamps" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 21V3h9l5 5v13H5Zm9-18v6h5M8.5 13h7M8.5 17H14"/></svg></button>
+            <a class="a-outline" id="download" aria-disabled="true" aria-label="Download WAV"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4"/></svg><span>Download WAV</span></a>
+            <audio id="audio" preload="metadata" hidden></audio>
+          </div>
+        </div>
+        <div id="audio-feedback" role="status" aria-live="polite"></div>
+        <section id="audio-tools" aria-labelledby="audio-tool-name" hidden>
+          <header class="audio-line">
+            <h2 id="audio-tool-name"></h2>
+            <button id="audio-tools-close" aria-label="Back to Audio"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+          </header>
+          <div id="audio-tool-body">
+            <div id="voice-tool" hidden>
+              <div id="speaker-details" hidden>
+                <label>Speaker name<input id="speaker-name" maxlength="30" autocomplete="off"></label>
+                <button id="remove-speaker" class="a-quiet">Remove speaker</button>
+              </div>
+              <input id="voice-search" type="search" placeholder="Search voices or styles" aria-label="Search voices">
+              <div id="voice-options"></div>
+            </div>
+            <form id="draft-tool" hidden>
+              <label>What should this be about?
+                <textarea id="idea" aria-label="Content prompt" maxlength="5000" placeholder="Topic, audience and key points…" rows="3" required></textarea>
+              </label>
+              <div class="draft-options">
+                <label>Tone<select id="content-tone"><option>Conversational</option><option>Professional</option><option>Playful</option><option>Exciting</option><option>Sales-focused</option><option>Educational</option><option>Inspirational</option><option>Other</option></select></label>
+                <label>Length<select id="content-length"><option value="short">Short · 100 words</option><option value="medium" selected>Medium · 250 words</option><option value="long">Long · 500 words</option></select></label>
+                <label id="content-speaker-label">Speakers<select id="content-speakers"><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+              </div>
+              <input id="custom-tone" maxlength="100" placeholder="Describe your tone" aria-label="Custom tone" hidden>
+              <div class="a-row">
+                <button class="a-outline" id="write-content" type="submit">Write draft</button>
+                <small>Uses the connected AI account. May use credits.</small>
+              </div>
+              <div id="draft-panel" hidden>
+                <label>Review your draft<textarea id="draft" maxlength="10000" rows="5" aria-label="Generated script"></textarea></label>
+                <button id="use-draft" type="button" class="a-bright">Use draft</button>
+              </div>
+            </form>
+            <div id="review-tool" hidden>
+              <h3 id="review-title"></h3>
+              <p id="review-text"></p>
+              <div id="review-extra"></div>
+              <div class="a-row">
+                <button id="review-confirm" class="a-bright"></button>
+                <button id="review-cancel" class="a-outline">Cancel</button>
+              </div>
+              <audio id="sample-audio" controls hidden></audio>
+            </div>
+            <section id="time-tool" hidden>
+              <div id="transcript-info"></div>
+              <div id="transcript-words"></div>
+            </section>
+            <div id="command-tool" hidden>
+              <h3>Say it or type it</h3>
+              <p>Open library · Find scripts about energy · Next creation · Open this script · Save script</p>
+              <p>Switch to podcast · Switch to narration · Set the speed to 1.2 · Use Kore · Set guest voice to Charon · Add a speaker</p>
+              <p>Title it Solar glass · Append a final thought · Draft about city lights · Generate audio · Play · Pause · Download WAV</p>
+              <small>Short directions run without AI credits. Generation shows you the voice and cost choice first.</small>
+            </div>
+          </div>
+          <progress id="audio-progress" aria-label="Audio progress" hidden></progress>
+          <div id="tool-status" role="status"></div>
         </section>
       </section>
-      <section id="podcast-page" hidden>
-        <div class="hero podcast-hero"><div><div class="eyebrow">✦ MULTI-VOICE AUDIO</div><h1>Podcast Studio</h1><p>Bring a conversation to life with two to five AI voices.</p></div><div class="podcast-symbol" aria-hidden="true">◉<span> ∿ </span>◉</div></div>
-        <div class="workspace-grid">
-          <section class="panel editor"><div class="panel-head"><div><div class="section-tag">01 / CONVERSATION</div><h2>Podcast script</h2></div></div><p class="hint">Start each turn with a speaker name followed by a colon. You can use multiple lines for a turn.</p><textarea id="podcast-script" maxlength="10000" aria-label="Podcast script">Host: Welcome to the show. Today we're talking about the future of our cities.
-
-Guest: Thanks for having me. It's exciting to see how technology is changing everyday life.
-
-Host: What's one idea you think people should keep an eye on?
-
-Guest: Smarter energy systems could make a real difference in how our communities grow.</textarea><div class="editor-foot"><span id="podcast-count"></span><span>Up to 10,000 characters</span></div></section>
-          <section class="panel settings"><div class="section-tag">02 / CAST</div><h2>Choose your hosts</h2><p class="hint">Name each speaker and choose a voice. Use those names in your script.</p><label class="field-label" for="speaker-count">Number of voices</label><select class="voice-search" id="speaker-count"><option>2</option><option>3</option><option>4</option><option>5</option></select><div id="speaker-config"></div><button id="podcast-generate" class="primary">✦ Generate podcast</button><div id="podcast-message" role="status" aria-live="polite"></div><div class="progress-wrap" id="podcast-progress-wrap" hidden><progress id="podcast-progress" max="100" value="0"></progress><small id="podcast-progress-label"></small></div><p class="hint podcast-note">Audio expires after 30 minutes or when this tab closes. Download your WAV to keep it.</p></section>
-        </div>
-        <section class="panel preview"><div class="panel-head"><div><div class="section-tag">03 / OUTPUT</div><h2>Podcast preview</h2></div><a id="podcast-download" class="outline disabled" aria-disabled="true">↓ Download WAV</a></div><div id="podcast-empty" class="empty-preview"><span class="empty-icon">∿</span><div><strong>Your conversation starts here</strong><small>Generate a podcast to preview it.</small></div></div><div id="podcast-output" hidden><div id="podcast-meta" class="hint"></div><div id="podcast-waveform" class="waveform" aria-label="Podcast audio waveform"></div><div id="podcast-timeline" class="timeline" aria-label="Podcast timeline"></div><button class="ts-control" id="podcast-ts" title="Show timestamped transcript" aria-label="Show timestamped transcript">◷ TS</button><div id="podcast-transcript" class="transcript-box" hidden><div class="transcript-header"><strong>Transcript</strong><span class="transcript-dial" id="podcast-dial">0:00</span></div><p class="hint">Scroll to see its position in the audio. Select a turn to play it.</p><div class="transcript-scroll" id="podcast-transcript-scroll" tabindex="0"></div><div class="transcript-status" id="podcast-transcript-status" role="status"></div></div><audio id="podcast-audio" controls preload="metadata"></audio></div></section>
-      </section>
-      <section id="library-page" hidden><div class="page-heading"><div class="eyebrow">WORKSPACE</div><h1>Audio library</h1><p>Audio expires after 30 minutes or when this tab closes. Download files to keep them.</p></div><div id="library-list" class="panel"></div></section>
-      <section id="voices-page" hidden><div class="page-heading"><div class="eyebrow">VOICE LIBRARY</div><h1>Voices</h1><p>Voices available for narration.</p></div><div id="voice-list" class="panel"></div></section>
     </div>
   </main>
-  <dialog id="voice-sample-dialog" class="sample-dialog" aria-labelledby="sample-heading"><div class="sample-top"><div><div class="section-tag">VOICE PREVIEW</div><h2 id="sample-heading">Voice sample</h2></div><button class="outline" id="sample-close" type="button" aria-label="Close voice sample">✕</button></div><p class="hint" id="sample-description"></p><p class="sample-script">“Welcome to AI STUDIO. Every great story begins with a voice.”</p><button class="primary" id="sample-play" type="button">▶ Generate sample</button><div id="sample-status" role="status" aria-live="polite"></div><audio id="sample-audio" controls hidden preload="metadata"></audio><p class="hint">Samples use your AI account and may incur usage charges.</p></dialog>
 <div id="dot-anchor" class="dot-anchor" data-state="idle"><div class="dot-mic-indicator" id="dot-mic-indicator" hidden><span></span> MIC ON</div><button id="dot-orb" class="dot-orb" type="button" aria-label="Open DOT conversation" aria-controls="vibe-page" aria-expanded="false" title="Open DOT conversation"><span class="dot-orb-art" aria-hidden="true"></span><span class="dot-orb-halo" aria-hidden="true"></span></button><div id="dot-state-label" class="dot-state-label" aria-live="polite">DOT <span>READY</span></div></div>
   <section id="desktop-results" aria-labelledby="cards-title" hidden>
     <header class="cards-heading">
@@ -137,19 +269,23 @@ Guest: Smarter energy systems could make a real difference in how our communitie
     </header>
     <div id="cards-grid" role="list" aria-label="Results"></div>
   </section>
+  <div id="voice-home"></div>
   <div id="voice-control" class="voice-control">
     <button id="mail-restore" type="button" aria-controls="mail-center" hidden></button>
     <button id="cards-restore" type="button" aria-controls="desktop-results" hidden></button>
     <div id="desktop-voice-menu" hidden>
       <form id="desktop-ask-form" autocomplete="off">
-        <label for="desktop-question">Type a question <span>Calendar or Gmail</span></label>
+        <label for="desktop-question">Type a direction <span>Audio, Calendar or Gmail</span></label>
         <div>
           <input id="desktop-question" type="text" maxlength="180" placeholder="Show all unread emails" enterkeyhint="go" spellcheck="false" required>
-          <button type="submit" aria-label="Ask Ava by text" title="Ask Ava by text">
+          <button type="submit" aria-label="Ask Ava by text" title="Submit direction">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
           </button>
         </div>
       </form>
+      <button id="desktop-history" type="button">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 21V3h9l5 5v13H5Zm9-18v6h5M8.5 13h7M8.5 17H14"/></svg><span>Conversation<small>Saved messages · AI chat may use credits</small></span>
+      </button>
       <button id="desktop-live" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4"/></svg>
         <span>Start live voice<small>Continuous voice · May use credits</small></span>
@@ -158,11 +294,12 @@ Guest: Smarter energy systems could make a real difference in how our communitie
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11 11 20a6 6 0 0 1-8-8l9-9a4 4 0 0 1 6 6l-9 9a2 2 0 0 1-3-3l8-8"/></svg>
         <span>Ask with a recording<small>WAV · Up to 6 seconds on Jupiter</small></span>
       </button>
+      <button id="audio-help" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4"/></svg><span>Audio commands</span></button>
     </div>
     <input id="desktop-recording" type="file" accept=".wav,audio/wav" hidden>
     <div class="voice-buttons">
       <div class="voice-split">
-        <button id="desktop-voice" type="button" aria-label="Ask Ava about your calendar or email" aria-pressed="false" title="Ask about Calendar or Gmail · Up to 6 seconds on Jupiter">
+        <button id="desktop-voice" type="button" aria-label="Speak to Ava" aria-pressed="false" title="Speak to Ava · Up to 6 seconds on Jupiter">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4m-3 0h6"/></svg>
           <span class="ava-core" aria-hidden="true">
             <svg class="ava-rings" viewBox="0 0 440 440">
@@ -209,7 +346,7 @@ Guest: Smarter energy systems could make a real difference in how our communitie
               </g>
             </svg>
           </span>
-          <span id="desktop-voice-label">Ask Ava</span>
+          <span id="desktop-voice-label" hidden>Ava</span>
         </button>
         <button id="desktop-options" type="button" aria-label="More voice options" aria-controls="desktop-voice-menu" aria-expanded="false" title="Type a question, start live voice or use a recording">
           <span class="ava-options-label"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/></svg>Text &amp; voice</span>
@@ -218,6 +355,10 @@ Guest: Smarter energy systems could make a real difference in how our communitie
       </div>
       <button id="desktop-chat" type="button" aria-label="Open conversation" title="Open conversation" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h6"/></svg></button>
     </div>
+    <form id="direction-form" autocomplete="off">
+      <input id="direction" type="text" maxlength="520" placeholder="Give a direction…" aria-label="Give a direction" enterkeyhint="go" required>
+      <button type="submit" aria-label="Apply direction"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 5v10H3m5-5-5 5 5 5"/></svg></button>
+    </form>
     <span id="desktop-voice-status" role="status" aria-live="polite"></span>
   </div>
   <section id="mail-center" aria-labelledby="mail-title" hidden>
@@ -301,6 +442,8 @@ Guest: Smarter energy systems could make a real difference in how our communitie
     <div id="mail-tool-content"></div>
   </dialog>
   <script src="/session.js"></script>
+  <script src="/audio-library.js"></script>
+  <script src="/audio-engine.js"></script>
   <script src="/app.js"></script>
   <dialog id="jupiter" aria-labelledby="j-title">
     <form method="dialog"><button class="outline" aria-label="Close connections">×</button></form>

@@ -37,7 +37,7 @@ window.jupiter = (() => {
   }
 
   async function request(params,signal,oauth=false) {
-    const action=oauth?'jupiter-oauth':params.service==='dictate'?'jupiter-dictate':local?'jupiter-read':'jupiter-remote';
+    const action=oauth?'jupiter-oauth':params.service==='speech'?'jupiter-speech':params.service==='dictate'?'jupiter-dictate':local?'jupiter-read':'jupiter-remote';
     const direct=local;
     const data=await api(action,{...params,mode:direct?'local':'remote'},{signal});
     if(!direct) return data;
@@ -278,14 +278,17 @@ window.jupiter = (() => {
     return {text,reads:window.quickVoice.parse(text||'')};
   }
   async function desktopQuestion(input,signal,progress,onLevel){
-    if(pending||question||dialog.open||window.vibeIsActive())throw Error('Finish the other voice or sign-in request first.');
+    if(typeof input==='string' && window.audioStudio.command(input))return true;
+    if(pending||question||dialog.open||(window.vibeIsActive()&&typeof input!=='string'))throw Error('Finish the other voice or sign-in request first.');
     if(!await window.studioSession.ready())return false;
     signal.throwIfAborted();
     await api('session',{},{signal});
     signal.throwIfAborted();
     const {text,reads}=typeof input==='string'?{text:input,reads:window.quickVoice.parse(input)}:
       await recognize(input,signal,progress,onLevel);
+    if(typeof input!=='string' && window.audioStudio.command(text))return true;
     const action=window.quickVoice.field(text||'',window.mailCenter.active);
+    if((action||reads) && window.workspacePage()==='studio')window.desktopVoice.showDesktop();
     if(action&&available('inbox')&&(window.workspacePage()==='overview'||window.mailCenter.active)){
       progress('reading',action.kind==='contacts'?'Opening contacts…':action.kind==='navigate'?'Opening email…':'Checking unread mail…');
       await window.mailCenter.run(action,signal);
@@ -293,7 +296,8 @@ window.jupiter = (() => {
     }
     if(action?.kind==='contacts')throw Error(available('contacts')?'Open Home to see your contacts.':'Select the Workspace profile in Connections to see contacts.');
     if(action&&!reads)throw Error(available('inbox')?'Open Home to check unread mail.':'For Gmail, select the workspace profile in Connections.');
-    if(!reads)throw Error('Try “Check my calendar” or “Check my emails.”');
+    if(!reads)throw Error(window.workspacePage()==='studio'?
+      'Try “Open library,” “Switch to podcast” or “Audio commands.”':'Try “Open audio,” “Check my calendar” or “Check my emails.”');
     progress('reading',reads.length===2?'Checking Calendar and Gmail…':reads[0].service==='inbox'?'Checking Gmail…':'Checking Calendar…');
     const groups=[];
     await answer(reads,signal,group=>groups.push(group));
@@ -376,7 +380,10 @@ window.jupiter = (() => {
       if(!cancelled.has(id)&&!signal.aborted)replies.push({name,id,response});
     }
     const visible=groups.filter(item=>!cancelled.has(item.id)).map(item=>item.group);
-    if(!signal.aborted && !document.hidden && visible.length)await window.desktopCards.show(visible,signal,true);
+    if(!signal.aborted && !document.hidden && visible.length){
+      if(window.workspacePage()==='studio')window.desktopVoice.showDesktop();
+      await window.desktopCards.show(visible,signal,true);
+    }
     return replies;
   }
   function reset(){
@@ -399,6 +406,7 @@ window.jupiter = (() => {
     return request({service,account:'workspace',query,prepared},signal);
   }
   return {bind:fn=>{api=fn;},contacts,read,command,answer,respond,desktopQuestion,enabled:()=>voice.checked,
+    speak:(params,signal)=>request({service:'speech',account:'local',query:JSON.stringify(params)},signal),
     unreadList:(filters,page,signal,revision=0)=>fieldRead('unread-list',JSON.stringify({filters,page}),signal,revision),
     mailFocus:(id,ahead,unread,signal)=>fieldRead('mail-focus',JSON.stringify({id,ahead,unread}),signal),
     hasInbox:()=>available('inbox'),

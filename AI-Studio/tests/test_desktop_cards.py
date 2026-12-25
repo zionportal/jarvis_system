@@ -1,4 +1,5 @@
 """Desktop voice UI, read-only result cards, permissions and privacy with test data."""
+import base64
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -34,6 +35,8 @@ def handle(route):
         calls.append((action, body.get('service'), body.get('account'), body.get('query') if action!='jupiter-dictate' else 'clip'))
         if deny:
             return route.fulfill(status=401, json={'error':'Sign in again.'})
+        if action == 'audio-library':
+            return route.fulfill(json={'material':base64.b64encode(bytes(32)).decode()})
         if action == 'session':
             return route.fulfill(json={'ok':True})
         if action == 'account':
@@ -291,6 +294,7 @@ with sync_playwright() as playwright:
     ask('Check my calendar')
     page.click('[data-page=studio]')
     expect(page.locator('#cards-grid')).to_be_empty()
+    expect(page.locator('#library-title')).to_contain_text('city')
     page.click('[data-page=overview]')
     deny=True
     starts=page.evaluate('started')
@@ -299,6 +303,7 @@ with sync_playwright() as playwright:
     assert page.evaluate('started')==starts
     assert not errors,errors
     assert [c[0] for c in calls].count('account')==1
-    assert {c[0] for c in calls}=={'session','account','jupiter-dictate','jupiter-remote'}
+    assert [c[0] for c in calls].count('audio-library')==1
+    assert {c[0] for c in calls}=={'session','account','jupiter-dictate','jupiter-remote','audio-library'}
     browser.close()
     print('PASS: one-click mic, inbox, calendar, combined inquiries, responsive layout, safe dismissal, grants, expired auth and no Gemini or history requests')

@@ -1,5 +1,7 @@
 """Offline tests of signed voice requests. No local accounts, model or network needed."""
 import base64
+import io
+import wave
 import hashlib
 import hmac
 import json
@@ -38,6 +40,36 @@ class Dictation(unittest.TestCase):
                        self.ticket(query="!" * 6400), self.ticket(service="profiles")]:
             with self.assertRaises(ValueError):
                 jupiter.authorize(signed, self.key)
+
+    def test_signed_render(self):
+        args = dict(voice="Zira", text="A short test.", speed=1)
+        data = json.dumps(args)
+        signed = self.ticket(service="speech", query=data)
+        self.assertEqual(jupiter.authorize(signed, self.key), ("speech", "local", data))
+        with self.assertRaises(ValueError):
+            jupiter.authorize(signed, self.key)
+        with self.assertRaises(ValueError):
+            jupiter.authorize(self.ticket(service="speech", account="workspace", query=data), self.key)
+        for change in ({"voice": "Kore"}, {"speed": True}, {"speed": 1.6}, {"text": ""},
+                       {"text": "x" * 156}, {"extra": 1}):
+            bad = self.ticket(service="speech", query=json.dumps({**args, **change}))
+            with self.assertRaises(ValueError):
+                jupiter.authorize(bad, self.key)
+
+        synth = jupiter.local_speech
+        with patch.dict(os.environ, {"SystemRoot": "."}), patch.object(
+                subprocess, "CREATE_NO_WINDOW", 0, create=True), patch.object(subprocess, "run") as run:
+            run.return_value.stdout = bytes(32000)
+            result = jupiter.dispatch("speech", "local", data, {})
+            self.assertNotIn(args["text"], str(run.call_args.args))
+            self.assertEqual(json.loads(run.call_args.kwargs["input"])["text"], args["text"])
+            with wave.open(io.BytesIO(base64.b64decode(result["audio"]))) as f:
+                self.assertEqual((f.getnchannels(), f.getframerate(), f.getnframes()), (1, 16000, 16000))
+            run.return_value.stdout = bytes(480002)
+            self.assertEqual(synth.speak(data), {"split": True})
+            run.side_effect = subprocess.TimeoutExpired("synthetic", 15)
+            self.assertIn("error", synth.speak(data))
+            self.assertFalse(synth.slot.locked())
 
     def test_worker_isolation(self):
         args = jupiter.authorize(self.ticket(), self.key)

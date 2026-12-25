@@ -23,6 +23,8 @@ def route(r):
         body = r.request.post_data_json
         action = body['action']
         actions.append(action)
+        if action=='audio-library':
+            return r.fulfill(json={'material':base64.b64encode(bytes(32)).decode()})
         if action=='restore':
             saved=r.request.frame.page.context in signed_contexts
             return r.fulfill(json={'signedIn':saved or 'authorization' in r.request.headers,'renewable':saved})
@@ -167,7 +169,9 @@ with sync_playwright() as p:
             assert 'error' in reply
     page.click('#desktop-voice')
     page.click('#mail-close')
-    page.click('[data-page=vibe]')
+    page.click('[data-page=overview]')
+    page.click('#desktop-options')
+    page.click('#desktop-history')
     for question in ['What’s on my calendar tomorrow?', 'Check my emails', 'Show me my top five emails', '/inbox is:unread']:
         page.fill('#vibe-text',question)
         page.click('#vibe-send')
@@ -175,13 +179,19 @@ with sync_playwright() as p:
     assert 'chat' not in actions and 'save' not in actions
     assert lookups[-4:]==[('workspace','calendar','tomorrow'),('workspace','inbox',''),('workspace','inbox',''),('workspace','inbox','is:unread')]
     page.click('[data-page=studio]')
+    expect(page.locator('#library-page')).to_be_visible()
+    page.click('#narration-tab')
     page.click('#generate')
-    expect(page.locator('#active-preview')).to_be_visible()
+    expect(page.locator('#review-text')).to_contain_text('credits')
+    page.click('#review-confirm')
+    expect(page.locator('#player-toggle')).to_be_enabled()
     assert page.locator('#download').get_attribute('href').startswith('blob:')
-    page.click('[data-page=podcast]')
+    page.click('#podcast-tab')
     page.click('#podcast-generate')
-    expect(page.locator('#podcast-output')).to_be_visible()
-    assert page.locator('#podcast-download').get_attribute('href').startswith('blob:')
+    expect(page.locator('#review-text')).to_contain_text('credits')
+    page.click('#review-confirm')
+    expect(page.locator('#player-toggle')).to_be_enabled()
+    assert page.locator('#download').get_attribute('href').startswith('blob:')
     assert page.locator('#podcast-timeline button').count()>=2
     assert not errors,errors
     page.set_viewport_size({'width':390,'height':844})

@@ -1,9 +1,11 @@
+const {allowAudio}=require('./_lib/session');
 const voices = new Set(["Zephyr","Puck","Charon","Kore","Fenrir","Leda","Orus","Aoede","Callirrhoe","Autonoe","Enceladus","Iapetus","Umbriel","Algieba","Despina","Erinome","Algenib","Rasalgethi","Laomedeia","Achernar","Alnilam","Schedar","Gacrux","Pulcherrima","Achird","Zubenelgenubi","Vindemiatrix","Sadachbia","Sadaltager","Sulafat"]);
 module.exports = async function(req,res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({error:"Method not allowed"});
   const origin = req.headers.origin;
   if (!origin || origin !== `https://${req.headers.host}`) return res.status(403).json({error:"Invalid request origin"});
+  if (!await allowAudio(req,res)) return;
   const {text,voice,speed,turns,hostVoice,guestVoice} = req.body || {};
   const isPodcast = Array.isArray(turns);
   if (isPodcast) {

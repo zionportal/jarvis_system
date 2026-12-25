@@ -50,6 +50,8 @@ function call(ticket) {
   const config=publicConfig();
   const topic='realtime:'+derive(key,'topic').toString('hex');
   const request=JSON.parse(ticket.payload);
+  // The speech adapter bounds PCM at 480 kB before WAV and envelope encoding.
+  const maxReply=request.service==='speech' ? 860000 : 65536;
   const url=config.url.replace('https:','wss:')+'/realtime/v1/websocket?vsn=1.0.0&apikey='+encodeURIComponent(config.key);
   return new Promise((resolve,reject)=>{
     const socket=new WebSocket(url);
@@ -73,7 +75,7 @@ function call(ticket) {
       broadcast:{ack:false,self:false},presence:{enabled:false},private:false
     }});
     socket.onmessage=event=>{
-      if(done || typeof event.data!=='string'||event.data.length>70000) return;
+      if(done || typeof event.data!=='string'||event.data.length>maxReply+4464) return;
       try {
         const msg=JSON.parse(event.data);
         if(msg.topic!==topic) return;
@@ -85,7 +87,7 @@ function call(ticket) {
           return;
         }
         if(msg.event!=='broadcast'||msg.payload.event!=='reply') return;
-        const answer=open(key,'reply',msg.payload.payload.box);
+        const answer=open(key,'reply',msg.payload.payload.box,maxReply);
         if(answer.id!==request.nonce||Date.now()/1000>=request.expires) return;
         if(answer.pending) {limit(25000);return;}
         if(answer.result) finish(answer.result);

@@ -101,7 +101,11 @@ window.studioSession=(()=>{
     if(action==='login')return send(action);
     if(!await ready(false))throw Error('Please sign in to use your account.');
     const version=generation;
-    const attempt=()=>send(action,params,options.signal);
+    const media = /^audio-(generate|write|transcribe)$/.exec(action);
+    const attempt=()=> media ? fetch('/api/'+media[1], {
+      method:'POST',credentials:'same-origin',cache:'no-store',signal:options.signal,
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify(params)
+    }) : send(action,params,options.signal);
     let response=await attempt();
     // The API returns 401 before dispatch. Never replay a provider failure,
     // a timeout or an interrupted write.

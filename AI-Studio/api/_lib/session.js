@@ -101,4 +101,14 @@ async function authenticate(req,res) {
   if(action==='restore')return res.status(200).json({signedIn:true,renewable:!!session.refresh_token});
   return result(true);
 }
-module.exports={OWNER,supa,identity,authenticate};
+// Like the workspace routes, never dispatch usage-bearing work before owner verification.
+async function allowAudio(req,res) {
+  try {
+    if(await identity(req))return true;
+    res.status(401).json({error:'Sign in as the Studio owner to use audio.'});
+  } catch {
+    res.status(503).json({error:'Could not check your sign-in. No audio request was sent.'});
+  }
+  return false;
+}
+module.exports={OWNER,supa,identity,authenticate,allowAudio};

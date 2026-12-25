@@ -1,7 +1,9 @@
+const {allowAudio}=require('./_lib/session');
 module.exports = async function(req,res) {
   res.setHeader("Cache-Control","no-store");
   if(req.method!=="POST")return res.status(405).json({error:"Method not allowed."});
   if(!req.headers.origin || req.headers.origin!==`https://${req.headers.host}`)return res.status(403).json({error:"Invalid request origin."});
+  if (!await allowAudio(req,res)) return;
   const audio=req.body?.audio;
   if(typeof audio!=="string" || audio.length>4000000 || !/^[A-Za-z0-9+/]+=*$/.test(audio))return res.status(400).json({error:"Audio is too large or invalid for transcription."});
   if(!process.env.GEMINI_API_KEY)return res.status(503).json({error:"The audio service key is not configured."});

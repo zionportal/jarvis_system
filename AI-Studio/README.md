@@ -2,11 +2,12 @@
 
 The existing AI Studio web app, packaged alongside—but separate from—the original desktop DOT application in this repository. The current production site is <https://jupiter-voice-studio.vercel.app/>.
 
-The application provides a minimal workspace, a floating dock, the DOT conversation interface, Gemini Live voice, script writing, narration, podcasts, voice samples, audio downloads and an owner account. Vibe conversation history is stored in Supabase. Browser-generated audio is temporary and must be downloaded to retain it.
+Audio opens to Library, with Narration and Podcast in the same window. The desktop also keeps the existing DOT conversation, Live voice, owner settings, inbox and calendar. Saved conversations stay in Supabase. The audio index is local to the browser.
 
 ## Project layout
 
-- `index.html`, `style.css`, `os.css`, `hud.css` and the JavaScript files provide the browser interface and audio tools.
+- `index.html`, `style.css`, `os.css` and `hud.css` provide the desktop interface.
+- `app.js` and `audio-studio.css` provide the shared Audio window. Include `audio-library.js` and `audio-engine.js` before `app.js` on every deployment.
 - `api/`: Vercel serverless endpoints for Gemini and the owner workspace.
 - `orb-states.png`: the original DOT orb artwork.
 - `database/ai-studio-vibe-schema.example.sql`: a redacted reference template, not an automatic migration.
@@ -27,23 +28,43 @@ The application reads the following server-side environment variables. `.env.exa
 - `AI_STUDIO_BRIDGE_KEY` for production Jupiter access with the existing Supabase publishable key
 - `SUPABASE_SECRET_KEY` from the existing server integration for the signed inbox sync only. Keep it off Jupiter and out of client scripts.
 
-Keep actual values in an approved secret store, never in Git, client code or chat. The production project already has its own configuration. Vibe expects an authenticated, confirmed Supabase user whose email matches the configured owner and whose trusted app metadata contains the `super_admin` role. The example SQL contains an owner placeholder: review the current database and its policies before using it, and never blindly apply it to an existing database.
+Keep actual values in an approved secret store, never in Git, client code or chat. The production project already has its own configuration. Studio expects an authenticated, confirmed Supabase user whose email matches the configured owner and whose trusted app metadata contains the `super_admin` role. The example SQL contains an owner placeholder: review the current database and its policies before using it, and never blindly apply it to an existing database.
 
 The current email sign-in link redirects to the existing production URL in `api/workspace.js`. Moving the app to another hostname requires reviewing that redirect, the Supabase allowed redirect URLs, and the endpoint origin checks. Do not reuse this configuration unchanged for a different host.
 
 ## Settings and sign-in
 
-Use the gear in the dock for **Settings**. The owner can sign in with a password or an email link. The server checks the confirmed email and trusted role. It keeps the current browser session in Secure, HttpOnly, SameSite=Strict host cookies. The renewal cookie lasts up to 30 days from the last renewal, subject to Supabase session limits and revocation. After sign-in Studio verifies that the browser kept the session. On refresh or in another tab, Studio checks for an existing session. If a tab missed a login notification, Ask Ava checks again before showing the sign-in form. Failure to load the conversation offers a retry without asking for a new password. Clearing site data or ending a private browsing session removes it.
+Use the gear in the dock for **Settings**. The owner can sign in with a password or an email link. The server checks the confirmed email and trusted role. It keeps the current browser session in Secure, HttpOnly, SameSite=Strict host cookies. The renewal cookie lasts up to 30 days from the last renewal, subject to Supabase session limits and revocation. After sign-in Studio verifies that the browser kept the session. On refresh or in another tab, Studio checks for an existing session. If a tab missed a login notification, Ava checks again before showing the sign-in form. Failure to load the conversation offers a retry without asking for a new password. Clearing site data or ending a private browsing session removes it.
 
-The old app kept only a short-lived access grant. A valid old tab can migrate until that grant expires. Sign in once with this version to enable renewal. **Sign out** in Settings or Vibe clears this browser's session and alerts other open Studio tabs on the same origin. Other devices keep their own sessions.
+The old app kept only a short-lived access grant. A valid old tab can migrate until that grant expires. Sign in once with this version to enable renewal. **Sign out** in Settings clears this browser's session and alerts other open Studio tabs on the same origin. Other devices keep their own sessions.
 
 `session.js` removes email credentials from the URL fragment and serializes renewal across tabs where Web Locks are available. `api/_lib/session.js` checks the owner for every protected operation. Only a pre-dispatch 401 can trigger a single retry. Keep both files in the deployment and never cache workspace API responses.
+
+## Audio
+
+Choose the waveform in the dock or say or type “Open audio studio.” Library opens first. A minimized window resumes the editor. Use the microphone's keyboard menu for **Conversation**, saved messages, **Start live voice** and recording input. Short directions use the same parser from the microphone, a WAV question and the text field.
+
+### Library and editing
+
+- The left index filters saved titles, scripts and voices. Selecting a row shows the excerpt on the right or below the index on phones. Examples are labeled separately and never counted as saved work. Choose **New** for a blank script, **Open script** to resume, or **.txt** for a portable text copy.
+- Save the script with the disk icon or say “Save script.” A successful render also saves the script, voices, pace and speaker turns. Editing a saved item creates a separate version when saved. **Remove** requires review and affects that browser's entry and tab audio only.
+- The owner opens the encrypted IndexedDB index through an authenticated, non-cacheable workspace operation. The server derives a separate subkey for this owner and purpose. It never sends the connector secret. The browser imports the subkey for AES-GCM and clears its working state on sign-out. Each item uses a fresh IV and its ID as authenticated data. Library records never enter conversation history.
+- The index is specific to the site, signed-in owner and browser profile. Clearing site data, ending a private session or changing the owner or connector key can make the old index unavailable. Export important scripts before rotation. Earlier versions kept no durable index, so expired recordings cannot be imported automatically.
+- WAVs stay in memory for 30 minutes in the current tab. Use **Download WAV** before reloading or closing the tab. After expiration, open the indexed script to render again. If browser storage is unavailable the UI reports tab-only storage.
+- Narration supports 0.6× to 1.5× and 10,000 characters. For podcasts, select each speaker's name or voice, add up to five speakers and edit up to 40 turns. Press Enter for another turn or Shift+Enter within a turn. Import plain text with a speaker name and colon at the beginning of each turn. Use the matching names in the cast. The timeline seeks to the actual speaker boundaries.
+- Try “Find scripts about solar glass,” “Next creation,” “Open this script,” “New podcast,” “Set guest voice to David,” “Switch to narration,” “Set the speed to 1.2,” “Generate audio,” “Play audio” and “Download WAV.” Generation opens a review. Approval stays on the screen so an unrelated phrase cannot spend credits.
+
+### Speech and cost
+
+**Use Jupiter · Free** uses the installed Microsoft Zira Desktop and David Desktop voices. The review shows the assigned voices. The existing signed connection sends short passages to `bridge/local_speech.py`, which supplies plain text on stdin to Windows speech synthesis. No new service or software is required on this Jupiter installation. Each reply carries at most 15 seconds of mono PCM in a WAV. Longer text splits into smaller passages, and the browser assembles one 24 kHz WAV. Update the existing adapter with both `bridge/jupiter.py` and `bridge/local_speech.py` before production. A failed local request stops without calling a cloud model.
+
+Studio voices, cloud voice samples, script writing and optional narration word timestamps can use AI credits. The server verifies the owner before dispatch. Repeated identical turns can reuse audio for up to 30 minutes in the current tab, including completed turns after an interruption. A changed line needs only its own new request while the others remain cached. Podcast timestamps come directly from the rendered clips. Connecting Live voice remains a separate explicit choice. The chat and provider services have their own usage terms.
 
 ## Jupiter connections
 
 Choose **Settings → Connections** or open [Connections](https://jupiter-voice-studio.vercel.app/#connections). Sign in as the Studio owner. Select a profile and service. Studio checks existing Google grants automatically. **Connected** means the provider answered a read for that profile. Choose **Check now** for results. A working grant needs no new consent.
 
-| Service | Available read | Example Vibe input |
+| Service | Available read | Example conversation input |
 | --- | --- | --- |
 | Calendar | First ten primary calendar events today, tomorrow or over the next seven days in Jupiter local time | `/calendar tomorrow` |
 | Drive | Eight recently modified matching names | `/drive invoice` |
@@ -107,7 +128,7 @@ Contact details stay in memory while the reader or standalone address book is op
 
 ### Ask by voice or text
 
-The main **Ask Ava** button uses Jupiter's local recognizer. The nearby menu also offers **Start live voice** and **Ask with a recording**. The short commands above work without Gemini and never fall back to it. A typed question skips microphone capture and transcription. The full unread view and its navigation commands belong to the desktop. Vibe and Connections keep their short results. Opt-in Gemini Live receives short Gmail results and shows headers in the reader. Use **Read email** to load the focused message privately on the desktop.
+The icon-only microphone uses Jupiter's local recognizer. The nearby menu also offers **Start live voice** and **Ask with a recording**. The short commands above work without Gemini and never fall back to it. A typed question skips microphone capture and transcription. The full unread view and its navigation commands belong to the desktop. Conversation and Connections keep their short results. Opt-in Gemini Live receives short Gmail results and shows headers in the reader. Use **Read email** to load the focused message privately on the desktop.
 
 **Ask Jupiter** in Connections listens for one short English question and shows the answer on screen. For example, ask “What’s on my calendar today?”, “Check my emails”, “Any new emails in my inbox?” or “Check my calendar tomorrow and my unread emails.” Calendar defaults to today. “This week” covers the next seven days. New or unread means up to five unread inbox headers. Only the Workspace profile offers Gmail. Other profiles never fall back to another mailbox.
 
@@ -163,6 +184,7 @@ node tests/test_prepared_inbox.js
 node tests/test_relay.js
 node tests/test_voice_commands.js
 node tests/test_sessions.js
+node tests/test_audio_owner.js
 python tests/test_google_consent.py
 python tests/test_dictation.py
 python tests/test_mail_headers.py
@@ -173,6 +195,9 @@ python tests/test_mail_center.py
 python tests/test_quiet_voice.py
 python tests/test_connections.py
 python tests/test_desktop_cards.py
+python tests/test_audio_studio.py
 ```
+
+The audio browser suite can use the installed desktop voices by setting `STUDIO_TEST_SPEECH` to `windows`. It also accepts `STUDIO_TEST_SITE` to check deployed static assets. All cloud operations still use fixtures. Preview deployments intentionally omit production credentials.
 
 These tests mock network services and microphone input. They do not establish that a physical microphone, speakers or a real provider session works on another machine. For a live check, sign in as the owner, select the Workspace profile, and use Ask Jupiter to compare today's calendar and unread mail to Check now. Verify that the recording indicator clears, that an unrecognized question performs no read, and that no results appear in saved history. Use only authorized speech samples and keep test recordings out of Git.

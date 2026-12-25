@@ -42,13 +42,22 @@ async function post(body,authorization='Bearer test'){
       assert(!data.includes('tomorrow'));
       const ticket=relay.open(key,'request',payload.payload.box);
       const read=JSON.parse(ticket.payload);
-      assert.equal(read.service,'calendar');
+      assert.ok(['speech','calendar'].includes(read.service));
       const send=answer=>receive('broadcast',{event:'reply',payload:{box:relay.seal(key,'reply',answer)}});
       send({id:'unrelated',result:{source:'wrong'}});
       send({id:read.nonce,pending:true});
+      if(read.service==='speech')return send({id:read.nonce,result:{audio:'a'.repeat(640060)}});
       send({id:read.nonce,result:{source:'fixture',items:['one']}});
     }
   };
   assert.deepEqual((await post(req)).value,{source:'fixture',items:['one']});
+  const local={voice:'David',text:'Test passage',speed:1};
+  const speech={action:'jupiter-speech',service:'speech',account:'local',query:JSON.stringify(local)};
+  assert.equal((await post(speech,'')).code,401);
+  assert.equal((await post({...speech,account:'workspace'})).code,400);
+  assert.equal((await post({...speech,action:'jupiter-read'})).code,400);
+  for(const edit of [{speed:2},{voice:'Kore'},{text:' '},{text:'a'.repeat(156)},{unknown:1}])
+    assert.equal((await post({...speech,query:JSON.stringify({...local,...edit})})).code,400);
+  assert.equal((await post(speech)).value.audio.length,640060);
   console.log('PASS: connector bootstrap, owner and profile gates, encrypted messages, reply correlation');
 })().catch(e=>{console.error(e.name);process.exitCode=1;});

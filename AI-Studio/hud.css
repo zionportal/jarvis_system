@@ -1,4 +1,4 @@
-/* The Home screen reuses the single Ask Ava button and its live mic states. */
+/* The desktop shares the same microphone and live states across tools. */
 body{--ice:#8cf4ff;--line:#45c6ff40;--hud-font:"Cascadia Mono",Consolas,monospace}
 body.overview-mode{background:
   radial-gradient(ellipse at 50% 48%,#08365788,transparent 46%),
@@ -80,7 +80,7 @@ body{--text:#e3f5ff;--accent:var(--ice);--muted:#94adbf;--border:#244056;
 }
 
 /* Place the text menu over the dial so the toggle stays under the pointer. */
-body.overview-mode:not(:has(#mail-center:not([hidden]),#mail-restore:not([hidden]),#desktop-results:not([hidden]),#cards-restore:not([hidden]),#vibe-page:not([hidden]),#desktop-chat:not([hidden]),dialog[open])){
+body.overview-mode:not(.audio-mode):not(:has(#mail-center:not([hidden]),#mail-restore:not([hidden]),#desktop-results:not([hidden]),#cards-restore:not([hidden]),#vibe-page:not([hidden]),#desktop-chat:not([hidden]),dialog[open])){
   --dial:min(54dvh,52vw,488px);
   --center:50%;
   @media(max-width:760px){--center:55%;--dial:min(46dvh,78vw,396px)}
@@ -95,7 +95,6 @@ body.overview-mode:not(:has(#mail-center:not([hidden]),#mail-restore:not([hidden
     }
     & #desktop-voice:focus-visible{outline:1px solid #77f6ff80;box-shadow:none}
     & #desktop-voice>svg{width:calc(var(--dial)*.115);height:calc(var(--dial)*.115);color:#bcfcff;stroke-width:1.45;filter:drop-shadow(0 0 9px #00c3ffb0)}
-    & #desktop-voice-label{color:#e5fcff;text-transform:uppercase;letter-spacing:.21em;font-weight:600;padding-left:.21em;text-shadow:0 0 12px #1db6fec4}
     & .ava-core{display:block;position:absolute;inset:0;pointer-events:none;z-index:-1}
     & .ava-core svg.ava-rings{width:100%;height:100%;transform:none;fill:none;stroke:none;stroke-linecap:butt;overflow:visible}
     & .ava-core:before,& .ava-core:after{content:"";position:absolute;height:37px;top:calc(50% - 18px);width:min(16vw,205px);right:100%;

@@ -14,6 +14,7 @@ import tempfile
 import urllib.error
 import google_consent
 import mail_content
+import local_speech
 import urllib.parse as parse
 import urllib.request as http
 from concurrent.futures import ThreadPoolExecutor
@@ -31,7 +32,7 @@ import account_store
 import cloud_storage
 
 GROUPS = {"workspace": "Workspace", "stacks": "CaptainMorganStacks", "creator": "CaptainZeus"}
-ALLOWED = {"profiles": ("local",), "dictate": ("local",), "calendar": GROUPS, "drive": GROUPS, "inbox": ("workspace",),
+ALLOWED = {"profiles": ("local",), "speech": ("local",), "dictate": ("local",), "calendar": GROUPS, "drive": GROUPS, "inbox": ("workspace",),
            "contacts": ("workspace",), "youtube": ("workspace", "creator"), "images": ("vault",), "mail-bubbles": ("workspace",),
            "unread-list": ("workspace",), "unread-header": ("workspace",), "mail-focus": ("workspace",)}
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
@@ -56,6 +57,8 @@ def authorize(body, key):
     if service == "dictate":
         if not 6400 <= len(query) <= 128000 or not 4800 <= len(base64.b64decode(query, validate=True)) <= 96000:
             raise ValueError()
+    elif service == "speech":
+        local_speech.params(query)
     elif service == "contacts":
         if not CONTACT_PAGE.fullmatch(query):
             raise ValueError()
@@ -450,6 +453,8 @@ def dispatch(service, account, query, config):
     try:
         if service == "dictate":
             return dictate(query)
+        if service == "speech":
+            return local_speech.speak(query)
         if service.startswith("oauth-"):
             def create(alias, target):
                 identity = config[alias]
