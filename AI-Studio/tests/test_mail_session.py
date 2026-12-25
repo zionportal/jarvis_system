@@ -54,10 +54,14 @@ def handle(route):
                 assert data["account"]=="workspace"
                 polls.append(json.loads(data["query"]))
                 return route.fulfill(json={"ids":[row["id"] for row in rows],"next":""})
-            if data["service"]=="unread-header":
+            if data["service"]=="mail-focus":
                 assert data["account"]=="workspace"
-                opens.append(data["query"])
-                return route.fulfill(json={"header":next((row for row in rows if row["id"]==data["query"]),None)})
+                params=json.loads(data["query"])
+                opens.append(params["id"])
+                return route.fulfill(json={
+                    "message":next(({**r,"text":"Notes <img src=x>"} for r in rows if r["id"]==params["id"]),None),
+                    "ahead":[r for r in rows if r["id"] in params["ahead"]]
+                })
             if data["service"]=="inbox":
                 return route.fulfill(json={"items":["Maya <m@example.test> — Hi"],"source":"Test"})
             if data["service"]=="profiles":
@@ -78,29 +82,6 @@ def capture(name):
         page.screenshot(path=str(Path(os.environ["STUDIO_LAYOUT_DIR"])/(name+".png")),animations="disabled")
 
 
-def settled(pill):
-    # The pills start outside the group at the selected envelope.
-    pill.evaluate("el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})))")
-    assert pill.evaluate("""el=>{
-      const parts=[...el.querySelectorAll('dd')];
-      const boxes=parts.map(e=>e.getBoundingClientRect());
-      return getComputedStyle(el).backgroundColor==='rgba(0, 0, 0, 0)' && parts.length===3
-        && parts.every(e=>getComputedStyle(e).backgroundImage!=='none' && parseFloat(getComputedStyle(e).borderRadius)>=20)
-        && boxes.every((a,i)=>a.left>=0 && a.right<=innerWidth+1 && a.height>30
-          && boxes.every((b,j)=>i===j||a.bottom+5<=b.top||b.bottom+5<=a.top||a.right+5<=b.left||b.right+5<=a.left));
-    }""")
-
-
-def fits():
-    settled(pill)
-    assert page.evaluate("""()=>{
-      const box=id=>document.getElementById(id).getBoundingClientRect();
-      const p=box('mail-pill'),b=document.querySelector('#mail-icons [aria-expanded=true]').getBoundingClientRect(),v=box('desktop-voice');
-      return p.left>=0 && p.top>=0 && p.right<=innerWidth && b.left>=0 && b.right<=innerWidth
-        && p.bottom<v.top && (p.right<=b.left || p.left>=b.right || p.top>=b.bottom || p.bottom<=b.top) && p.width>225;
-    }""")
-
-
 with sync_playwright() as playwright:
     browser=playwright.chromium.launch()
     context=browser.new_context(viewport={"width":1280,"height":780})
@@ -110,67 +91,52 @@ with sync_playwright() as playwright:
     errors=[]
     page.on("pageerror",lambda error:errors.append(str(error)))
     page.goto(site)
-    icons=page.locator("#mail-icons button")
-    pill=page.locator("#mail-pill")
+    pane=page.locator("#mail-center")
+    count_text=page.locator("#mail-count")
+    reader=page.locator("#mail-panes .current")
     def call_inbox():
         page.click("#desktop-options")
         page.fill("#desktop-question","Show all unread emails")
         page.press("#desktop-question","Enter")
-        expect(icons).to_have_count(5)
+        expect(count_text).to_have_text("5 unread")
     page.clock.fast_forward(125000)
-    expect(page.locator("#mail-bubbles")).to_be_hidden()
+    expect(pane).to_be_hidden()
     assert not polls and not opens
     call_inbox()
-    expect(pill).to_be_hidden()
     assert page.locator(".sidebar #jupiter-open").count()==0
-    assert not opens and "Maya" not in page.locator("#mail-bubbles").inner_text()
-    expect(page.locator("#field-count")).to_have_text("5")
+    expect(reader.locator("strong")).to_have_text("Maya Chen")
+    expect(reader.locator(".mail-from span")).to_have_text("maya@example.test")
+    expect(reader.locator("h3")).to_have_text("A few notes for the winter issue")
+    assert opens==["0"] and len(polls)==1
     capture("mail-desktop")
-    icons.first.click()
-    expect(pill).to_be_visible()
-    assert pill.locator("dd").all_text_contents()==["Maya Chen","maya@example.test","A few notes for the winter issue"]
-    assert len(polls)==1
-    fits()
-    capture("mail-open")
-    icons.last.click()
-    fits()
-    assert pill.evaluate("""el=>{
-      const [name,email,subject]=[...el.querySelectorAll('dd')].map(e=>e.getBoundingClientRect());
-      const button=document.querySelector('#mail-icons [aria-expanded=true]').getBoundingClientRect();
-      return name.top>button.bottom && name.bottom<email.top && email.bottom<subject.top
-        && Math.abs(email.left+email.width/2-button.left-button.width/2)<2;
-    }""")
-    capture("mail-bottom")
-    icons.nth(2).click()
-    fits()
-    capture("mail-middle")
-    expect(page.locator("#mail-name")).to_have_text("Nina Shah")
-    expect(page.locator("#mail-icons [aria-expanded=true]")).to_have_count(1)
+    page.click("#mail-next")
+    expect(reader.locator("strong")).to_have_text("Luis Reyes")
     page.clock.fast_forward(61000)
-    page.wait_for_function("document.querySelector('#mail-name').textContent==='Nina Shah'")
-    assert polls==[{"filters":{},"page":""}]*2 and opens==["0","4","2"]
+    expect(pane).not_to_have_attribute("aria-busy","true")
+    assert polls==[{"filters":{},"page":""}]*2 and opens==["0","1"]
     rows.insert(0,{"id":"new","name":"A. Harper","email":"harper@example.test","subject":"Notes for Monday"})
-    rows.pop()
-    state["version"]=2
+    rows.append(rows[0])
     page.clock.fast_forward(61000)
-    expect(icons.nth(3)).to_have_attribute("aria-expanded","true")
-    assert len(opens)==3
-    expect(page.locator("#mail-name")).to_have_text("Nina Shah")
+    expect(count_text).to_have_text("6 unread")
+    expect(reader.locator("strong")).to_have_text("Luis Reyes")
+    assert opens==["0","1"]
+    page.click("#mail-gather")
+    expect(pane).to_be_hidden()
+    page.clock.fast_forward(125000)
+    assert len(polls)==3
+    page.click("#mail-restore")
+    expect(reader.locator("strong")).to_have_text("Luis Reyes")
     page.keyboard.press("Escape")
-    expect(pill).to_be_hidden()
-    expect(page.locator("#mail-name")).to_be_empty()
-    icons.first.click()
-    expect(page.locator("#mail-name")).to_have_text("A. Harper")
-    for width,height in [(1024,620),(820,600),(390,844),(320,568)]:
-        page.set_viewport_size({"width":width,"height":height})
-        page.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
-        fits()
-        if width==390:
-            capture("mail-mobile")
-    icons.first.click()
-    expect(pill).to_be_hidden()
+    expect(pane).to_be_hidden()
+    expect(page.locator("#mail-panes")).to_be_empty()
+    rows.pop()
+    rows.pop()
+    call_inbox()
+    expect(reader.locator("strong")).to_have_text("A. Harper")
+    page.set_viewport_size({"width":390,"height":844})
+    capture("mail-mobile")
     page.click("[data-page=account]")
-    expect(icons).to_have_count(0)
+    expect(page.locator("#mail-panes")).to_be_empty()
     expect(page.locator("#account-email")).to_have_text("owner@example.test")
     count=len(polls)
     page.clock.fast_forward(125000)
@@ -193,45 +159,30 @@ with sync_playwright() as playwright:
     page.clock.fast_forward(61000)
     assert len(polls)==count
     page.click("[data-page=account]")
-    page.uncheck("#mail-bubbles-enabled")
+    page.uncheck("#mail-refresh")
     page.reload()
     page.clock.fast_forward(61000)
-    expect(icons).to_have_count(0)
+    expect(page.locator("#mail-panes")).to_be_empty()
     assert len(polls)==count
     page.click("[data-page=account]")
-    page.check("#mail-bubbles-enabled")
+    page.check("#mail-refresh")
     page.click("[data-page=overview]")
     page.clock.fast_forward(125000)
-    expect(icons).to_have_count(0)
+    expect(page.locator("#mail-panes")).to_be_empty()
     assert len(polls)==count
     call_inbox()
-    page.click("#desktop-options")
-    page.fill("#desktop-question","Show me my top five emails")
-    page.press("#desktop-question","Enter")
-    expect(page.locator("#desktop-results")).to_be_visible()
-    expect(page.locator(".result-envelope")).to_have_count(1)
-    page.click(".result-envelope")
-    expect(page.locator("#result-pill dd")).to_have_text(["Maya","m@example.test","Hi"])
-    settled(page.locator("#result-pill"))
-    expect(page.locator("#mail-bubbles")).to_be_hidden()
-    page.click("#cards-close")
-    expect(page.locator("#mail-bubbles")).to_be_visible()
     rows[:]=[{"id":"one","name":"<img src=x>","email":"a@example.test","subject":"<script>bad()</script>"+"x"*240}]
-    state["version"]=3
     page.clock.fast_forward(61000)
-    expect(icons).to_have_count(1)
-    icons.first.click()
-    expect(pill).to_be_visible()
-    assert pill.locator("script,img").count()==0
-    assert "<script>" in pill.inner_text()
-    settled(pill)
-    assert page.evaluate("document.querySelector('#mail-pill').scrollWidth<=document.querySelector('#mail-pill').clientWidth")
+    expect(count_text).to_have_text("1 unread")
+    assert reader.locator("script,img").count()==0
+    assert "<script>" in reader.inner_text()
+    assert reader.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
     assert page.evaluate("!JSON.stringify([localStorage,sessionStorage]).includes('example.test')")
     rows.clear()
-    state["version"]=4
     page.clock.fast_forward(61000)
-    expect(page.locator("#mail-bubbles")).to_be_hidden()
-    expect(page.locator("#mail-subject")).to_be_empty()
+    expect(count_text).to_have_text("0 unread")
+    expect(reader).to_have_count(0)
+    expect(page.locator(".mail-empty")).to_be_visible()
     state["expires"]=True
     page.click("[data-page=account]")
     expect(page.locator("#account-email")).to_have_text("owner@example.test")
@@ -276,8 +227,8 @@ with sync_playwright() as playwright:
     page.click("#desktop-options")
     page.fill("#desktop-question","Check my email")
     page.press("#desktop-question","Enter")
-    expect(page.locator("#field-count")).to_have_text("0")
-    expect(page.locator("#mail-field")).to_be_visible()
+    expect(count_text).to_have_text("0 unread")
+    expect(page.locator("#mail-center")).to_be_visible()
     expect(page.locator("#vibe-signin")).to_be_hidden()
     page.click("[data-page=account]")
     page.click("#account-logout")
@@ -290,4 +241,4 @@ with sync_playwright() as playwright:
     assert not {"chat","save","live-token","jupiter-oauth","jupiter-dictate"} & set(actions)
     assert not errors,errors
     browser.close()
-    print("PASS settings, mail arrival, deduplication, header privacy, responsive view, session recovery and cross-tab logout")
+    print("PASS settings, mail arrival, deduplication, mail privacy, on-demand refresh, session recovery and cross-tab logout")

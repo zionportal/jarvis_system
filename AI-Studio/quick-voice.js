@@ -53,13 +53,25 @@ window.quickVoice = (() => {
       .replace(/^(?:can|would|could|will) you /,'').replace(/^please /,'')
       .replace(/ (?:please|thanks|for me)$/,'');
     if(active){
-      const camera=/^(?:pan|move|fly) (?:the view )?(left|right|up|down)$/.exec(words);
-      const zoom=/^zoom (in|out)(?: (?:a bit|on (?:the )?bubbles))?$/.exec(words);
-      const view=camera?.[1]||zoom?.[1]||
-        (/^(?:fit(?: all| the bubbles)?|reset (?:the )?(?:view|zoom)|recenter|centre the view|zoom to fit)$/.test(words)?'fit':
-         /^(?:freeze|stop|pause) (?:floating|the bubbles|motion|the motion)$/.test(words)?'pause':
-         /^(?:start|resume) (?:floating|the bubbles|motion|the motion)$/.test(words)?'play':'');
-      if(view)return {kind:'view',value:view};
+      // These phrases only change the open reader. Match the entire command
+      // before considering filters so extra instructions cannot slip through.
+      const local=words.replace(/^(?:go ahead and |now )/,'').replace(/[.?!]+ /g,' ')
+        .replace(/^(?:please )?(?:could|would|can|will) you /,'')
+        .replace(/\bside[- ]by[- ]side\b/g,'beside it').replace(/\s+/g,' ').trim();
+      const pin=/^(?:pin|keep) (?:this|that|it|one|the current)(?: (?:email|message|one|mail))?(?: (?:here|on the left|open|in place))?(?: (?:and )?(?:then )?(.+))?$/.exec(local);
+      const step=/^(?:(?:bring up|pull up|show(?: me)?|read(?: me)?|open|go to|move to|display|bring|put|give me|load) )?(?:the )?(next|previous|prior)(?: (?:one|email|message|mail))?(?: up)?(?: (?:right )?((?:beside|next to|alongside) (?:it|this|that|this one|that one|this email|that email)|on the right|in split view))?$/;
+      if(pin&&pin[1]&&step.test(pin[1]))return {kind:'navigate',value:step.exec(pin[1])[1]==='next'?'pin-next':'pin-previous'};
+      if((pin&&!pin[1]&&local.startsWith('pin '))||local==='pin')return {kind:'navigate',value:'pin'};
+      if(/^(?:unpin|un pin)(?: (?:it|this|that|the|my|the first|the pinned)(?: (?:email|message|one|mail))?)?$/.test(local)||
+         /^(?:(?:go back to|switch to|show|use) )?(?:single|focus) view$/.test(local))return {kind:'navigate',value:'single'};
+      if(/^(?:(?:open|switch to|show|use) )?split (?:screen|view)$/.test(local))return {kind:'navigate',value:'split'};
+      if(/^(?:scroll|page) (?:this (?:email|message) )?(up|down)$/.test(local))return {kind:'navigate',value:local.endsWith('up')?'up':'down'};
+      const direction=step.exec(local);
+      if(direction){
+        const action={kind:'navigate',value:direction[1]==='next'?'forward':'back'};
+        if(direction[2])action.beside=true;
+        return action;
+      }
     }
     if(!words || /\b(?:delete|send|reply|forward|archive|mark|trash|unsubscribe|publish|remove|move|spam)\b/.test(words))return null;
     const read=parse(text);

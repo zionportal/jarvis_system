@@ -8,6 +8,7 @@ const services = new Map([
   ['mail-bubbles',['workspace']],
   ['unread-list',['workspace']],
   ['unread-header',['workspace']],
+  ['mail-focus',['workspace']],
   ['youtube',['workspace','creator']],
   ['images',['vault']],
   ['profiles',['local']],
@@ -26,7 +27,16 @@ async function ticket(body,res,remote=false) {
     ? service==='dictate' && account==='local' && typeof query==='string' &&
       query.length>=6400 && query.length<=128000 && query.length%4===0 && /^[A-Za-z0-9+/]+={0,2}$/.test(query)
     : (isConsent?validConsent:services.get(service)?.includes(account)) && typeof query==='string' &&
-      query.length<=(service==='unread-list'?1400:100);
+      query.length<=(service==='unread-list'?1400:service==='mail-focus'?512:100);
+  if(service==='mail-focus'){
+    let args;
+    try {args=JSON.parse(query);} catch {}
+    const key=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,96}$/.test(id);
+    if(!valid||!args||Object.keys(args).length!==3||!key(args.id)||typeof args.unread!=='boolean'||
+       !Array.isArray(args.ahead)||args.ahead.length>3||!args.ahead.every(key)||
+       new Set([args.id,...args.ahead]).size!==args.ahead.length+1)
+      return fail(res,400,'Invalid email selection.');
+  }
   if(service==='unread-list' && valid){
     let args;
     try {args=JSON.parse(query);} catch {}

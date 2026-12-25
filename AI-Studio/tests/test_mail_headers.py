@@ -141,8 +141,78 @@ class Headers(unittest.TestCase):
             self.assertEqual(result["source"], "Test · Inbox")
             self.assertEqual([s.startswith("Unread · ") for s in result["items"]], [False, True])
             self.assertEqual(result["headers"], [
-                dict(name=name,email="test@example.test",subject=subject,unread=flag) for flag in [False,True]])
+                dict(name=name,email="test@example.test",subject=subject,unread=flag,id=key)
+                for key,flag in [("first",False),("second",True)]])
             self.assertIn("error", jupiter.dispatch("inbox", "creator", "", {}))
+
+    def test_focus_and_preview(self):
+        def provider(path, **params):
+            self.assertTrue(path.startswith("gmail.googleapis.com/gmail/v1/users/me/messages/"))
+            key = path.split("/")[-1]
+            self.assertEqual(params["format"], "full" if key == "one" else "metadata")
+            if key != "one":
+                self.assertEqual(params["metadataHeaders"], ["From", "Subject"])
+            labels = ["INBOX", "UNREAD"]
+            if key == "read":
+                labels = ["INBOX"]
+            if key == "gone":
+                labels = ["TRASH"]
+            return {"labelIds": labels, "internalDate": "1234", "payload": {
+                "headers": [{"name":"From", "value":"Jo <jo@example.test>"}],
+                "mimeType": "multipart/mixed", "parts": [
+                    {"mimeType":"text/plain","body":{"data":"SGVsbG8"}},
+                    {"mimeType":"text/plain","filename":"notes.txt","body":{"data":"U2VjcmV0"}}]}}
+        get = Mock(side_effect=provider)
+        with patch.object(jupiter, "google", return_value=get) as google:
+            params = dict(id="one", ahead=["two", "read", "gone"], unread=True)
+            def focus(**changes):
+                return jupiter.mail_focus("workspace", json.dumps(params | changes), {"workspace": {}})
+            result = focus()
+            google.assert_called_once_with("workspace", "inbox", {})
+            self.assertEqual(result["message"]["text"], "Hello")
+            self.assertEqual(result["message"]["files"], ["notes.txt"])
+            self.assertEqual(result["message"]["at"], "1234")
+            self.assertEqual([p["id"] for p in result["ahead"]], ["two"])
+            self.assertNotIn("text", result["ahead"][0])
+            self.assertNotIn("files", result["ahead"][0])
+            self.assertEqual([p["id"] for p in focus(unread=False)["ahead"]], ["two", "read"])
+            get.side_effect = lambda *args, **kwargs: {"labelIds":["INBOX"]}
+            self.assertIsNone(focus()["message"])
+            get.side_effect = jupiter.urllib.error.HTTPError("test", 404, "Missing", {}, None)
+            self.assertIsNone(focus()["message"])
+            google.reset_mock()
+            with self.assertRaises(PermissionError):
+                jupiter.mail_focus("creator", json.dumps(params), {})
+            for changes in ({"id": "../all"}, {"id": 3}, {"ahead": ["one"]}, {"ahead": ["a"]*4},
+                            {"ahead": "two"}, {"ahead": ["../"]}, {"unread": "yes"}, {"send": True}):
+                with self.assertRaises(ValueError):
+                    focus(**changes)
+            google.assert_not_called()
+
+    def test_safe_content(self):
+        def part(mime, text):
+            data = jupiter.base64.urlsafe_b64encode(text.encode()).decode()
+            return {"mimeType":mime,"body":{"data":data}}
+        def view(payload):
+            return jupiter.mail_content.content({"payload":payload})
+        plain = part("text/plain", "Hi Dana,\n\nCan we meet?")
+        html = part("text/html", '<style>hidden{}</style><p>Friday &amp; Monday</p><br>'
+                    '<img src="https://invalid.example"><script>send()</script><span hidden>skip</span>'
+                    '<div style="display: none;">no</div><a href="https://invalid.example">Yes</a>')
+        self.assertEqual(view(html)["text"], "Friday & Monday\n\nYes")
+        self.assertEqual(view({"mimeType":"multipart/alternative","parts":[html, plain]})["text"],
+                         "Hi Dana,\n\nCan we meet?")
+        self.assertEqual(view({"mimeType":"text/plain", "body":{"data":"!"}})["text"], "")
+        report = view(part("text/plain", "界"*20000))
+        self.assertTrue(report["partial"])
+        self.assertLessEqual(len(report["text"].encode()), 20000)
+        self.assertNotIn("\ufffd",report["text"])
+        unusual = {**plain,"headers":[{"name":"Content-Type","value":"text/plain; charset=x-broken"}]}
+        self.assertIn("Hi Dana",view(unusual)["text"])
+        broken = part("text/html","<![broken]>")
+        safe = jupiter.mail_content.content({"payload":broken,"snippet":"Useful &amp; safe"})
+        self.assertEqual(safe["text"],"Useful & safe")
+        self.assertTrue(safe["partial"])
 
     def test_missing_headers(self):
         row = jupiter.bubble_header({}, "1")

@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/os.css">
   <link rel="stylesheet" href="/hud.css">
+  <link rel="stylesheet" href="/mail-center.css">
 </head>
 <body class="overview-mode">
   <aside class="sidebar" aria-label="Application dock"><div class="dock-brand" aria-label="AI Studio"><span>AI</span></div><div class="dock-rule"></div><nav aria-label="Workspace tools"><button class="nav active" type="button" data-page="overview" aria-label="Overview" title="Overview"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="dock-label">Overview</span></button><button class="nav " type="button" data-page="vibe" aria-label="Vibe box" title="Vibe box"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10m-4-6v5a4 4 0 0 0 8 0V7m-9 5a5 5 0 0 0 10 0M12 17v4m-3 0h6"/></svg><span class="dock-label">Vibe box</span></button><button class="nav " type="button" data-page="home" aria-label="Write a script" title="Write a script"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6"/></svg><span class="dock-label">Write a script</span></button><button class="nav " type="button" data-page="studio" aria-label="Studio" title="Studio"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2m4-6v10m4-14v18m4-14v10m4-6v2"/></svg><span class="dock-label">Studio</span></button><button class="nav " type="button" data-page="podcast" aria-label="Podcast" title="Podcast"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="11" r="3"/><path d="M8.5 17 7 21h10l-1.5-4M5.5 15a8 8 0 0 1 0-8m13 0a8 8 0 0 1 0 8"/></svg><span class="dock-label">Podcast</span></button><button class="nav " type="button" data-page="library" aria-label="Audio library" title="Audio library"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="dock-label">Audio library</span></button><button class="nav " type="button" data-page="voices" aria-label="Voices" title="Voices"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 5 9H2v6h3l4 4zM13 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg><span class="dock-label">Voices</span></button></nav><div class="sidebar-footer"><div class="dock-rule"></div><button class="nav " type="button" data-page="account" aria-label="Settings" title="Settings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.12-1.29l1.53-1.18-1.5-2.6-1.8.7a7 7 0 0 0-2.22-1.29L14.6 4h-3.2l-.29 2.34a7 7 0 0 0-2.22 1.29l-1.8-.7-1.5 2.6 1.53 1.18a7 7 0 0 0 0 2.58l-1.53 1.18 1.5 2.6 1.8-.7a7 7 0 0 0 2.22 1.29L11.4 20h3.2l.29-2.34a7 7 0 0 0 2.22-1.29l1.8.7 1.5-2.6-1.53-1.18A7 7 0 0 0 19 12z"/></svg><span class="dock-label">Settings</span></button></div></aside>
@@ -36,10 +37,10 @@
             <span>Connections<small>Google accounts and cloud storage</small></span>
             <svg class="row-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
           </button>
-          <label class="settings-row" for="mail-bubbles-enabled">
+          <label class="settings-row" for="mail-refresh">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
-            <span>Refresh open inbox<small>Check for new mail only while your requested field is open</small></span>
-            <input type="checkbox" id="mail-bubbles-enabled" role="switch" checked>
+            <span>Refresh open inbox<small>Check for new mail while your unread inbox is open</small></span>
+            <input type="checkbox" id="mail-refresh" role="switch" checked>
           </label>
         </div>
         <div id="account-signed-out" class="settings-group" hidden>
@@ -134,17 +135,10 @@ Guest: Smarter energy systems could make a real difference in how our communitie
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
       </button>
     </header>
-    <div id="result-mail" hidden>
-      <div id="result-envelopes" role="group" aria-label="Email, newest first"></div>
-      <div id="result-pill" class="mail-preview" role="region" aria-label="Email details" aria-live="polite" hidden>
-        <button type="button" id="result-dismiss" aria-label="Dismiss this email from the desktop" title="Dismiss from desktop">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-        </button>
-      </div>
-    </div>
     <div id="cards-grid" role="list" aria-label="Results"></div>
   </section>
   <div id="voice-control" class="voice-control">
+    <button id="mail-restore" type="button" aria-controls="mail-center" hidden></button>
     <button id="cards-restore" type="button" aria-controls="desktop-results" hidden></button>
     <div id="desktop-voice-menu" hidden>
       <form id="desktop-ask-form" autocomplete="off">
@@ -226,58 +220,69 @@ Guest: Smarter energy systems could make a real difference in how our communitie
     </div>
     <span id="desktop-voice-status" role="status" aria-live="polite"></span>
   </div>
-  <aside id="mail-bubbles" aria-label="Unread mail" hidden>
-    <button type="button" id="mail-restore" aria-label="Show unread emails" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>
-      <span></span>
-    </button>
-    <div id="mail-field">
-      <header class="field-heading">
-        <h2>Unread <span id="field-count"></span></h2>
-        <div id="field-filters" aria-label="Active filters"></div>
-        <div id="mail-camera" role="group" aria-label="Email view" hidden>
-          <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out (−)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
-          </button>
-          <button type="button" id="view-fit" aria-label="Reset view" title="Reset view (0)">
-            <span id="view-scale">100%</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.5"/></svg>
-          </button>
-          <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
-          </button>
-          <button type="button" id="drift-toggle" aria-label="Pause floating" title="Pause floating" aria-pressed="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M8 5v14m8-14v14"/><path class="play" d="m7 4 12 8-12 8z"/></svg>
-          </button>
+  <section id="mail-center" aria-labelledby="mail-title" hidden>
+    <header class="mail-bar">
+      <h2 id="mail-title">Email</h2>
+      <span id="mail-count"></span>
+      <div class="mail-rule"></div>
+      <button id="mail-split" type="button" data-icon="split"><span>Split view</span></button>
+      <button id="mail-gather" type="button" data-icon="minimize" aria-label="Minimize email" title="Minimize email"></button>
+      <button id="mail-close" type="button" data-icon="close" aria-label="Close inbox" title="Close inbox (Esc)"></button>
+    </header>
+    <div class="mail-facets">
+      <div id="mail-filters"></div>
+      <button id="mail-undo" type="button" hidden>Undo</button>
+      <button id="mail-reset" type="button" hidden>Show all</button>
+      <span id="mail-matches" hidden></span>
+      <button id="mail-keep" type="button" hidden>Keep those</button>
+      <button id="mail-unlight" type="button" hidden>Clear lights</button>
+      <button id="mail-unsnooze" type="button" hidden></button>
+    </div>
+    <div class="mail-layout">
+      <div id="mail-panes"></div>
+      <aside id="mail-rail" aria-label="More messages">
+        <div id="mail-queue" role="group" aria-label="Next emails"></div>
+        <div class="mail-cycle" role="group" aria-label="Cycle through emails">
+          <button type="button" id="mail-back" data-icon="back" aria-label="Previous email" title="Previous email (←)"></button>
+          <span id="mail-index" aria-live="polite"></span>
+          <button type="button" id="mail-next" data-icon="next" aria-label="Next email" title="Next email (→)"></button>
         </div>
-        <div class="field-actions">
-          <button id="field-undo" type="button" hidden>Undo</button>
-          <button id="field-reset" type="button" hidden>Show all</button>
-          <button id="field-gather" type="button" aria-label="Gather email bubbles" title="Gather email bubbles">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
-          </button>
-          <button id="field-close" type="button" title="Close inbox" aria-label="Close inbox">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-          </button>
+        <div id="mail-pages">
+          <button type="button" id="mail-prev-page" hidden>Previous page</button>
+          <button type="button" id="mail-next-page" hidden>Next page</button>
         </div>
+        <div id="mail-agenda" hidden></div>
+      </aside>
+    </div>
+    <div id="mail-status" role="status" aria-live="polite"></div>
+  </section>
+  <template id="mail-reader">
+    <article class="mail-reader">
+      <div class="mail-trim" aria-hidden="true"></div>
+      <header>
+        <span class="mail-avatar" aria-hidden="true"></span>
+        <div class="mail-from"><strong dir="auto"></strong><span dir="auto"></span></div>
+        <time></time>
+        <button type="button" class="mail-pin" data-icon="pin"><span>Pinned</span></button>
+        <button type="button" class="mail-expand" data-icon="expand" aria-label="Expand email" title="Expand email"></button>
       </header>
-      <div id="field-scroll" role="group" aria-label="Email space. Drag to move, scroll or pinch to zoom. Use arrow keys to pan, plus or minus to zoom, and zero to reset." tabindex="0"><div id="mail-stars" aria-hidden="true"><canvas id="mail-sky"></canvas></div><div id="mail-icons" role="group" aria-label="Unread email, newest first"></div></div>
-      <div id="field-footer">
-        <button id="field-prev" type="button" hidden>Previous</button>
-        <span id="field-status" role="status" aria-live="polite"></span>
-        <button id="field-keep" type="button" hidden>Keep those</button>
-        <button id="field-unlight" type="button" hidden>Clear lights</button>
-        <button id="field-next" type="button" hidden>Next</button>
+      <div class="mail-copy" tabindex="0" role="region" aria-label="Message text">
+        <div class="mail-heading"><h3 dir="auto"></h3><span class="mail-important" hidden>Important</span></div>
+        <div class="mail-body" dir="auto"></div>
+        <small class="mail-partial" hidden>Showing a shortened version.</small>
+        <div class="mail-files"></div>
       </div>
-    </div>
-    <div id="mail-pill" class="mail-preview" role="region" aria-label="Email details" aria-live="polite" hidden>
-      <dl>
-        <div><dt>Sender name</dt><dd class="mail-name" id="mail-name" dir="auto"></dd></div>
-        <div><dt>Sender email</dt><dd class="mail-address" id="mail-address" dir="auto"></dd></div>
-        <div><dt>Subject</dt><dd class="mail-subject" id="mail-subject" dir="auto"></dd></div>
-      </dl>
-    </div>
-  </aside>
+      <footer>
+        <button type="button" class="mail-draft" data-icon="reply">Draft reply</button>
+        <button type="button" class="mail-calendar" data-icon="calendar">Check calendar</button>
+        <button type="button" class="mail-snooze" data-icon="clock" title="Hide here for 10 minutes. Gmail stays unchanged.">Snooze</button>
+      </footer>
+    </article>
+  </template>
+  <dialog id="mail-tool" aria-labelledby="mail-tool-title">
+    <header><h2 id="mail-tool-title"></h2><button type="button" data-icon="close" aria-label="Close tool"></button></header>
+    <div id="mail-tool-content"></div>
+  </dialog>
   <script src="/session.js"></script>
   <script src="/app.js"></script>
   <dialog id="jupiter" aria-labelledby="j-title">
@@ -332,7 +337,6 @@ Guest: Smarter energy systems could make a real difference in how our communitie
   <script src="/account.js"></script>
   <script src="/dot.js"></script>
   <script src="/voice-control.js"></script>
-  <script src="/mail-space.js"></script>
-  <script src="/mail-bubbles.js"></script>
+  <script src="/mail-center.js"></script>
 </body>
 </html>

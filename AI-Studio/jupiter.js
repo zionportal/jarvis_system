@@ -285,18 +285,18 @@ window.jupiter = (() => {
     signal.throwIfAborted();
     const {text,reads}=typeof input==='string'?{text:input,reads:window.quickVoice.parse(input)}:
       await recognize(input,signal,progress,onLevel);
-    const action=window.quickVoice.field(text||'',window.mailField?.active);
-    if(action&&available('inbox')&&window.workspacePage()==='overview'){
-      progress('reading',action.kind==='view'?'Adjusting view…':'Checking unread mail…');
-      await window.mailField.run(action,signal);
+    const action=window.quickVoice.field(text||'',window.mailCenter.active);
+    if(action&&available('inbox')&&(window.workspacePage()==='overview'||window.mailCenter.active)){
+      progress('reading',action.kind==='navigate'?'Opening email…':'Checking unread mail…');
+      await window.mailCenter.run(action,signal);
       return true;
     }
-    if(action&&!reads)throw Error(available('inbox')?'Open Home for the unread field.':'For Gmail, select the workspace profile in Connections.');
+    if(action&&!reads)throw Error(available('inbox')?'Open Home to check unread mail.':'For Gmail, select the workspace profile in Connections.');
     if(!reads)throw Error('Try “Check my calendar” or “Check my emails.”');
     progress('reading',reads.length===2?'Checking Calendar and Gmail…':reads[0].service==='inbox'?'Checking Gmail…':'Checking Calendar…');
     const groups=[];
     await answer(reads,signal,group=>groups.push(group));
-    if(!signal.aborted && !document.hidden)window.desktopCards.show(groups);
+    if(!signal.aborted && !document.hidden)await window.desktopCards.show(groups,signal);
     return true;
   }
   async function askQuestion(file){
@@ -366,12 +366,13 @@ window.jupiter = (() => {
       if(!cancelled.has(id)&&!signal.aborted)replies.push({name,id,response});
     }
     const visible=groups.filter(item=>!cancelled.has(item.id)).map(item=>item.group);
-    if(!signal.aborted && !document.hidden && visible.length)window.desktopCards.show(visible);
+    if(!signal.aborted && !document.hidden && visible.length)await window.desktopCards.show(visible,signal,true);
     return replies;
   }
   function reset(){
     cancelQuestion();
     window.desktopCards.clear();
+    window.mailCenter?.clear();
     window.desktopVoice?.cancelQuick();
     ++version;
     clearTimeout(pending?.timer);
@@ -385,7 +386,7 @@ window.jupiter = (() => {
   }
   return {bind:fn=>{api=fn;},read,command,answer,respond,desktopQuestion,enabled:()=>voice.checked,
     unreadList:(filters,page,signal)=>fieldRead('unread-list',JSON.stringify({filters,page}),signal),
-    unreadHeader:(id,signal)=>fieldRead('unread-header',id,signal),
+    mailFocus:(id,ahead,unread,signal)=>fieldRead('mail-focus',JSON.stringify({id,ahead,unread}),signal),
     hasInbox:()=>available('inbox'),
     cancel:ids=>ids?.forEach(id=>cancelled.add(id)),reset,
     expired:()=>{

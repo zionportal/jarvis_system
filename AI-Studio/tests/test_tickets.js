@@ -41,6 +41,15 @@ async function call(body,authorization='Bearer test'){
   for(const query of ['','../send','a'.repeat(97)]){
     assert.equal((await call({...header,query})).code,400);
   }
+  const selection={id:'first',ahead:['second','third','fourth'],unread:true};
+  const focus={...req,service:'mail-focus',query:JSON.stringify(selection)};
+  assert.equal((await call(focus,'')).code,401);
+  assert.equal((await call(focus)).code,200);
+  assert.equal((await call({...focus,account:'creator'})).code,400);
+  for(const invalid of [{id:'../sent'},{id:null},{ahead:['first']},{ahead:['second','second']},{ahead:'third'},
+    {ahead:['one','two','three','four']},{ahead:['%2F']},{unread:1},{write:true}]){
+    assert.equal((await call({...focus,query:JSON.stringify({...selection,...invalid})})).code,400);
+  }
   const oauth={action:'jupiter-oauth',service:'oauth-start',account:'workspace',query:'inbox',mode:'local'};
   assert.equal((await call(oauth,'')).code,401);
   assert.equal((await call({...oauth,account:'creator'})).code,400);

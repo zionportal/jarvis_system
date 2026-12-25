@@ -46,56 +46,47 @@ Choose **Settings → Connections** or open [Connections](https://jupiter-voice-
 | --- | --- | --- |
 | Calendar | First ten primary calendar events today, tomorrow or over the next seven days in Jupiter local time | `/calendar tomorrow` |
 | Drive | Eight recently modified matching names | `/drive invoice` |
-| Gmail | Five inbox senders, subjects and unread flags. Supports Gmail search syntax | `/inbox is:unread` |
+| Gmail | Desktop focus and split reading. Manual search returns up to five headers and supports Gmail search syntax | `/inbox is:unread` |
 | YouTube | Selected channel's public video count and five recent owner-visible uploads | `/youtube` |
 | Cloud Storage | Eight objects in the shared image library by case-sensitive prefix, independent of profile | `/images roofing/` |
 
 The default profile is Workspace. Choose a different one before a lookup. Profile and voice selections last until logout or reload. Only the selected profile is used for Google reads. The storage library is shared. No send, edit, delete or publish tools exist. Any future write must preview its exact target and content and require separate owner approval before execution.
 
-### Unread email field
+### Email focus view
 
-Home starts with a quiet desktop and the **Ask Ava** microphone. Signing in, reloading, returning to Home and checking the calendar leave the unread field closed. Ask “Check my emails” by voice or text on the Workspace profile. One colored sphere flies out for each unread inbox message on the current page. The microphone moves to the bottom for follow-up questions.
+Home opens quietly. Sign in as the owner, select **Workspace** in **Settings → Connections**, and press the main **Ask Ava** microphone. Speak after “Listening” appears. You can also open the text control by the microphone and press Enter. These two inputs share the same short-command parser.
 
-- Drag through the field. Scroll over it or pinch to zoom. Nearer messages move farther as you travel. Use **+**, **−** or **Reset view** in the toolbar, or say “Zoom in,” “Zoom out,” “Pan left,” “Pan right,” “Move up,” “Move down” or “Reset the view.”
-- The envelopes float slowly. Hover to steady a target or select it to pause the field and see three individual pills for sender name, email address and subject. Select it again, click away or press Escape to close the preview. Choose **Pause floating** or say “Pause floating” or “Resume floating” to save a motion preference on this browser. The system reduced motion setting takes priority.
-- With keyboard focus on the field, arrow keys pan, plus and minus zoom and zero resets the view. Tab to an envelope and use arrows, Home or End to navigate messages. Enter or Space opens a preview.
-
-`mail-space.js` handles movement locally. Moving the view, opening a preview and narrowing the field leave Gmail unchanged.
-
-Use **Ask Ava** or its text box on Home to narrow the field. Try these in order.
-
-| Say or type | Result |
+| Ask Ava | On the desktop |
 | --- | --- |
-| “Check my emails” or “Show all unread” | Open the full unread inbox and clear filters |
-| “Hide promotions” | Keep the other inbox categories |
-| “Light up emails from Nina” | Highlight matching circles in place |
-| “Keep those” or “Clear lights” | Focus on the lit messages or turn off highlighting |
-| “Just today” | Add a time filter to the current view |
-| “Undo” | Go back one filter |
-| “Gather” | Minimize to an envelope count and pause refresh while minimized |
-| “Close my inbox” | Clear the field and stop checking for mail |
+| “Check my emails” | Open the newest unread inbox message and preview the next three |
+| “Show my top five emails” | Limit the queue to the newest five inbox messages, including read mail |
+| “Pin this email” | Hold this message in place for the next selection |
+| “Pin this one and bring up the next one beside it” | Pin and open the next message together |
+| “Next email” or “Previous email” | Cycle through the queue, skipping the pin |
+| “Unpin” or “Single view” | Keep the current message and release the pin |
+| “Scroll down” or “Scroll up” | Move through the current message |
+| “Check my calendar and my unread emails” | Show a calendar summary beside a short mail queue |
+| “Minimize email” or “Close my inbox” | Pause updates or clear mail from this tab |
 
-After opening a bubble, try “Light up this sender,” “Only this sender” or “Hide this sender.” Other filters include “Only important ones,” “With attachments,” “Only starred,” “About invoices,” “Primary,” “Yesterday,” “This week” and “Last ten days.” Time filters use Jupiter's clock. This week starts on Monday. Filters for different fields combine. Select a filter chip to clear it. Each circle represents one message. The order for keyboard navigation starts with the newest. Color helps you follow a bubble through filters. It does not indicate category or priority.
+Use the arrow keys, arrows beside the count or a preview to change the active message. **Split view** pins the current email and advances. On narrow screens the pinned email becomes a compact header above the active email. Tap its expand control to read it. Escape restores the layout, clears a highlight or closes the reader.
 
-Drag vertically to reach more bubbles on small screens. Each page has up to 500 envelopes. A plus beside the count means there is another page. Use **Next** and **Previous** or say “Next page” or “Previous page.” A filter searches the unread inbox across pages. Highlighting compares the displayed page with up to the first 500 matches and signals when there are more. A changed inbox clears the temporary highlights.
+**Draft reply** is a temporary local note per email. Copy the text before closing the reader or leaving the tab. **Check calendar** reads the selected period. **Snooze** sets a message aside locally for ten minutes. Restore it early with the on-screen control. These actions leave Gmail and Calendar unchanged. Opening a message does not mark it read. Attachment names are shown for reference.
 
-**Settings → Refresh open inbox** controls updates to an already open view. A check runs about once a minute on the first page while the field is visible and slows down on errors. With refresh off, you can still ask for unread mail and Gather closes it. Use **×** or say “Close my inbox” to clear the field. Escape dismisses an open preview or highlights first. Leaving Home, changing profile, hiding the tab and signing out also clear the view. Only another mail request opens it again.
+#### Narrow the unread inbox
 
-The read-only `unread-list` request uses the existing Workspace Gmail grant with both INBOX and UNREAD labels. Jupiter builds searches from a fixed set of filters. Only message IDs and a page cursor go to the field. On selection, `unread-header` fetches From, Subject and labels for one message and checks that it is still in the unread inbox. No bodies, saved mail cache, background notification service or Gemini requests are involved. Deploy the compatible `bridge/jupiter.py` before the web UI. The earlier `mail-bubbles` operation stays available for rollback.
+Try “Hide promotions”, “Only from Nina”, “Just today”, then “Undo”. Select a filter to clear it. “Light up this sender” counts matches and highlights visible matches. “Keep those” applies the filter. “Clear lights” removes the highlight. Other choices include “Only this sender”, “Hide this sender”, “Only important ones”, “With attachments”, “Only starred”, “About invoices”, “Primary”, “Yesterday”, “This week” and “Last ten days”. Time filters use Jupiter's clock. The email week starts on Monday.
+
+Each page holds up to 500 IDs. A plus after the count means another page is available. Say “Next page” or “Previous page”. A numbered request can ask for one to five emails. **Settings → Refresh open inbox** controls minute-by-minute checks while the first unread page is open on the visible desktop. Minimizing pauses checks. Closing the reader, changing page or profile, leaving the tab or signing out clears the reader and local drafts. A new session starts without mail on screen.
+
+#### What the reader uses
+
+`unread-list` returns inbox IDs and a page cursor. `mail-focus` uses the existing Workspace Gmail read grant. Jupiter checks inbox labels again, retrieves one message and requests only headers for up to three upcoming previews. The reader displays inert text, limited to 20,000 UTF-8 bytes or a shorter preview for oversized messages. It does not load remote images, open attachments or execute incoming markup. Mail content and pins stay in memory. The pin is local to the current selection.
+
+Deploy `bridge/jupiter.py` and `bridge/mail_content.py` together before the web UI. The older header and bubble reads remain available for rollback. The reader uses `mail-center.js` and `mail-center.css`. Calendar-only questions keep their event cards.
 
 ### Ask by voice or text
 
-Press the main **Ask Ava** microphone on the desktop and speak when it says **Listening**. Try “Check my calendar and my unread emails.” There is no need to open Connections first. This uses the same short, locally recognized questions as Ask Jupiter. The default profile is Workspace. Other profiles can be selected in Connections.
-
-Ask “Show me my top 5 emails.” Up to five envelope bubbles fly out from the microphone, newest on the left. A mint dot means unread. Select a bubble to drop three separate pills from that envelope. The sender name and email address appear side by side above the subject, stacking on narrow screens. Choose another bubble to switch messages, or select the same one, click outside or press Escape to close the pill. This works even when **Refresh open inbox** is off. Calendar events still appear on individual cards.
-
-For numbered and combined results, **Gather** hides the results. Use **Show** above the microphone to bring them back. The × in the sender name pill or an event card dismisses that item from the desktop. The × beside Gather clears all results. These controls only affect the display. Switching tabs, profiles or workspace pages, starting a new question, and signing out also clear the desktop results. The layout stacks on small screens and respects reduced motion.
-
-For a silent check, open **Text & voice** under the microphone or use the arrow on the compact control, type “Show me the top 5 emails from my inbox” and press Enter or tap the send arrow. The text goes through the same command parser and displays the same bubbles and cards as a spoken request. It skips microphone capture and transcription. The desktop sends only the lookup parameters to Studio and never falls back to Gemini or saves the question to history. The unread field and its follow-up commands belong to Home. Vibe, Connections, combined Calendar and Gmail questions, and Gemini Live keep their existing short result lists.
-
-“Top” means newest first. You can ask for one to five results, including “Show my last two unread emails.” Studio limits the display to the requested count from the existing five-header Gmail read. Checking the inbox leaves read status unchanged.
-
-The arrow also offers **Start Gemini Live** and **Ask with a recording**. Short questions never automatically switch to Gemini. Gemini Live uses the existing voice session and only receives Jupiter lookups if the owner has enabled them. Those voice tools show Calendar cards and Gmail bubbles on the same desktop.
+The main **Ask Ava** button uses Jupiter's local recognizer. The nearby menu also offers **Start Gemini Live** and **Ask with a recording**. The short commands above work without Gemini and never fall back to it. A typed question skips microphone capture and transcription. The full unread view and its navigation commands belong to the desktop. Vibe and Connections keep their short results. Opt-in Gemini Live receives short Gmail results and shows headers in the reader. Use **Read email** to load the focused message privately on the desktop.
 
 **Ask Jupiter** in Connections listens for one short English question and shows the answer on screen. For example, ask “What’s on my calendar today?”, “Check my emails”, “Any new emails in my inbox?” or “Check my calendar tomorrow and my unread emails.” Calendar defaults to today. “This week” covers the next seven days. New or unread means up to five unread inbox headers. Only the Workspace profile offers Gmail. Other profiles never fall back to another mailbox.
 
@@ -107,7 +98,7 @@ Allow the microphone and speak after “Listening” appears. Recording stops af
 
 **Connect with Google** and **Reconnect with Google** initiate consent for the selected service. The installed client opens the Windows default browser **on Jupiter**, even if you pressed the button on another device. Choose the matching identity and channel. Complete consent within five minutes or select **Cancel sign-in**. Studio owner sign-in is separate. Voice tools cannot start OAuth.
 
-The adapter uses a random loopback callback, state, PKCE S256 and the selected service's read scope plus OpenID and email. Drive requests metadata, Calendar requests event reads, YouTube requests channel reads and Gmail requests read access for search. Gmail results include headers only. The adapter checks the new grant, identity, provider response and applicable channel before saving a Windows-protected Studio grant. Existing DOT grants remain intact. Denied, mismatched or expired attempts leave the previous grant in place. Shared images use the existing Vault connector.
+The adapter uses a random loopback callback, state, PKCE S256 and the selected service's read scope plus OpenID and email. Drive requests metadata, Calendar requests event reads, YouTube requests channel reads and Gmail requests read access for search. The manual Gmail search returns headers. The owner’s desktop reader can also retrieve message text. The adapter checks the new grant, identity, provider response and applicable channel before saving a Windows-protected Studio grant. Existing DOT grants remain intact. Denied, mismatched or expired attempts leave the previous grant in place. Shared images use the existing Vault connector.
 
 ### Transport and privacy
 
@@ -146,9 +137,9 @@ node tests/test_sessions.js
 python tests/test_google_consent.py
 python tests/test_dictation.py
 python tests/test_mail_headers.py
-python tests/test_mail_bubbles.py
-python tests/test_unread_field.py
-python tests/test_mail_space.py
+python tests/test_mail_session.py
+python tests/test_unread_inbox.py
+python tests/test_mail_center.py
 python tests/test_quiet_voice.py
 python tests/test_connections.py
 python tests/test_desktop_cards.py

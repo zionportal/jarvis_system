@@ -144,11 +144,11 @@ with sync_playwright() as p:
         if name=='read_jupiter' and service in ('calendar','inbox'):
             assert 'Sample '+service in reply['result']
             assert lookups[-1]==('workspace',service,query)
-            expect(page.locator('.result-envelope' if service=='inbox' else '.result-card.calendar')).to_be_visible()
+            expect(page.locator('#mail-center .current' if service=='inbox' else '.result-card.calendar')).to_be_visible()
         else:
             assert 'error' in reply
     page.click('#desktop-voice')
-    page.click('#cards-close')
+    page.click('#mail-close')
     page.click('[data-page=vibe]')
     for question in ['What’s on my calendar tomorrow?', 'Check my emails', 'Show me my top five emails', '/inbox is:unread']:
         page.fill('#vibe-text',question)

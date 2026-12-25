@@ -85,11 +85,10 @@ def fits():
     assert page.evaluate("""() => {
       const deck=document.querySelector('#desktop-results');
       const cards=[...deck.querySelectorAll('.result-card')].map(e=>e.getBoundingClientRect());
-      const bubbles=[...deck.querySelectorAll('.result-envelope')].map(e=>e.getBoundingClientRect());
-      const boxes=cards.concat(bubbles);
+      const boxes=cards;
       const mic=document.querySelector('#desktop-voice').getBoundingClientRect();
       return deck.scrollWidth<=deck.clientWidth+1 && deck.getBoundingClientRect().bottom<mic.top
-        && cards.every(b=>b.width>=240) && bubbles.every(b=>b.width>=44 && b.width<=68 && b.width===b.height)
+        && cards.every(b=>b.width>=240)
         && boxes.every((b,i)=>b.left>=0 && b.right<=innerWidth &&
           boxes.every((a,j)=>j===i||a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom));
     }""")
@@ -115,65 +114,37 @@ with sync_playwright() as playwright:
     deck=page.locator('#desktop-results')
     expect(deck).to_be_hidden()
     capture('idle')
-    bubbles=page.locator('#result-envelopes .envelope')
-    pill=page.locator('#result-pill')
-    fields=pill.locator('dd')
+    center=page.locator('#mail-center')
+    reader=page.locator('#mail-panes .current')
+    count=page.locator('#mail-count')
+    name=reader.locator('strong')
+    expect(center).to_be_hidden()
     ask('Ava, show me my top five emails')
-    expect(bubbles).to_have_count(5)
-    expect(deck.locator('.result-card')).to_have_count(0)
-    expect(deck.locator('.envelope.unread')).to_have_count(3)
-    expect(pill).to_be_hidden()
-    expect(deck).not_to_contain_text('Maya Chen')
-    assert calls[-1]==('jupiter-remote','inbox','workspace','')
-    assert not page.evaluate('document.getAnimations().some(a=>a.effect?.target?.classList.contains("result-envelope"))')
-    fits()
-    capture('inbox')
-    positions=bubbles.evaluate_all("els=>els.map(e=>e.getBoundingClientRect().y)")
-    for i,row in enumerate(mail):
-        sender,subject=row.removeprefix('Unread · ').split(' — ')
-        name,address=sender.rstrip('>').split(' <')
-        bubbles.nth(i).click()
-        expect(fields).to_have_text([name,address,subject])
-        expect(deck.locator('.envelope[aria-expanded=true]')).to_have_count(1)
-        assert pill.evaluate("""el=>{
-          const [name,email,subject]=[...el.querySelectorAll('dd')].map(e=>e.getBoundingClientRect());
-          const button=document.querySelector('#result-envelopes [aria-expanded=true]').getBoundingClientRect();
-          const x=button.left+button.width/2;
-          return name.right<x && email.left>x && subject.top>Math.max(name.bottom,email.bottom)
-            && Math.abs(subject.left+subject.width/2-x)<2 && name.left>0 && email.right<innerWidth;
-        }""")
-        assert positions==bubbles.evaluate_all("els=>els.map(e=>e.getBoundingClientRect().y)")
-        if i==2:capture('request-open')
-    bubbles.last.click()
-    expect(pill).to_be_hidden()
-    expect(fields).to_have_text(['','',''])
-    bubbles.first.click()
-    page.keyboard.press('Escape')
-    expect(pill).to_be_hidden()
-    expect(bubbles.first).to_be_focused()
-    bubbles.first.click()
-    page.mouse.click(9,9)
-    expect(pill).to_be_hidden()
-    bubbles.first.focus()
-    page.keyboard.press('Enter')
-    expect(pill).to_be_visible()
-    page.click('#result-dismiss')
-    expect(bubbles).to_have_count(4)
-    expect(page.locator('#cards-source')).to_contain_text('4 messages')
-    expect(pill).to_be_hidden()
-    bubbles.first.click()
-    expect(fields.first).to_have_text('Luis Reyes')
-    page.click('#cards-gather')
+    expect(count).to_have_text('5 emails')
     expect(deck).to_be_hidden()
-    expect(page.locator('#cards-restore')).to_have_text('Show 4 emails')
-    page.click('#cards-restore')
-    expect(deck).to_be_visible()
-    expect(bubbles).to_have_count(4)
-    expect(pill).to_be_hidden()
+    expect(name).to_have_text('Maya Chen')
+    expect(reader.locator('.mail-from span')).to_have_text('maya@example.test')
+    expect(reader.locator('.mail-body')).to_contain_text('Only the header')
+    assert calls[-1]==('jupiter-remote','inbox','workspace','')
+    expect(page.locator('.mail-peek')).to_have_count(3)
+    page.click('#mail-back')
+    expect(name).to_have_text('Aaron Ellis')
+    page.click('#mail-next')
+    expect(name).to_have_text('Maya Chen')
+    page.locator('.mail-peek').nth(1).focus()
+    page.keyboard.press('Enter')
+    expect(name).to_have_text('The Workshop')
+    capture('request-open')
+    page.click('#mail-gather')
+    expect(center).to_be_hidden()
+    expect(page.locator('#mail-restore')).to_have_text('Show email · 5')
+    page.click('#mail-restore')
+    expect(name).to_have_text('The Workshop')
     page.keyboard.press('Escape')
-    expect(bubbles).to_have_count(0)
+    expect(reader).to_have_count(0)
+    expect(page.locator('#desktop-voice')).to_be_focused()
     assert len(calls)==3
-    # Typed and spoken questions use identical commands and bubbles. No dictation,
+    # Typed and spoken questions use identical commands. No dictation,
     # Gemini, saved chat or microphone for a typed question.
     def type_question(text,submit='Enter'):
         page.click('#desktop-options')
@@ -190,20 +161,18 @@ with sync_playwright() as playwright:
     starts=page.evaluate('started')
     before=len(calls)
     type_question("Show me the top 5 emails from my inbox")
-    expect(bubbles).to_have_count(5)
-    expect(page.locator('#cards-source')).to_contain_text('Latest 5 messages')
+    expect(count).to_have_text('5 emails')
     assert calls[before:]==[('session',None,None,None),('jupiter-remote','inbox','workspace','')]
-    typed=deck.inner_text()
+    typed=reader.inner_text()
     capture('typed-inbox')
     type_question('Show my top two unread emails','click')
-    expect(bubbles).to_have_count(2)
-    expect(deck.locator('.envelope.unread')).to_have_count(2)
-    bubbles.last.click()
-    expect(fields.first).to_have_text('Luis Reyes')
+    expect(count).to_have_text('2 unread')
+    page.click('#mail-next')
+    expect(name).to_have_text('Luis Reyes')
     assert calls[-1]==('jupiter-remote','inbox','workspace','is:unread')
     type_question('Check my calendar and my last three emails')
-    expect(bubbles).to_have_count(3)
-    expect(page.locator('.result-card.calendar')).to_have_count(3)
+    expect(count).to_have_text('3 emails')
+    expect(page.locator('#mail-agenda p')).to_have_count(3)
     before=len(calls)
     type_question('Delete the top five emails')
     expect(deck).to_be_hidden()
@@ -211,19 +180,9 @@ with sync_playwright() as playwright:
     assert not any(c[0]!='session' for c in calls[before:])
     assert page.evaluate('started')==starts
     ask("Show me the top five emails from my inbox")
-    expect(bubbles).to_have_count(5)
-    assert deck.inner_text()==typed
-    for width,height in [(1024,768),(768,640),(390,844),(320,568),(1280,800)]:
-        resize(width,height)
-        bubbles.first.click()
-        expect(fields.first).to_have_text('Maya Chen')
-        fits()
-        box=pill.bounding_box()
-        assert box['x']>=0 and box['x']+box['width']<=width
-        assert box['y']>bubbles.first.bounding_box()['y'] and box['y']+box['height']<page.locator('#desktop-voice').bounding_box()['y']
-        if width==390:capture('request-mobile')
-        bubbles.first.click()
-    page.click('#cards-close')
+    expect(count).to_have_text('5 emails')
+    assert reader.inner_text()==typed
+    page.click('#mail-close')
     ask("What's on my calendar?")
     expect(page.locator('.result-card.calendar')).to_have_count(3)
     expect(page.locator('.card-heading').first).to_have_text('9:30 AM')
@@ -231,10 +190,12 @@ with sync_playwright() as playwright:
     fits()
     capture('calendar')
     ask('Check my calendar and my unread emails')
-    expect(page.locator('.result-card.calendar')).to_have_count(3)
-    expect(bubbles).to_have_count(3)
+    expect(page.locator('#mail-agenda p')).to_have_count(3)
+    expect(count).to_have_text('3 unread')
     assert calls[-1]==('jupiter-remote','inbox','workspace','is:unread')
     capture('both')
+    ask("What's on my calendar?")
+    expect(center).to_be_hidden()
     for width,height in [(1024,700),(768,680),(390,844),(320,568)]:
         resize(width,height)
         expect(deck).to_have_css('--columns','2' if width>=768 else '1')
@@ -255,40 +216,6 @@ with sync_playwright() as playwright:
     expect(field).to_have_value('')
     page.evaluate("document.body.classList.remove('keyboard-open');document.documentElement.style.removeProperty('--keyboard-inset')")
     resize(1280,800)
-    page.emulate_media(reduced_motion='no-preference')
-    page.evaluate("""()=>{
-        window.fly=[];
-        const animate=Element.prototype.animate;
-        Element.prototype.animate=function(frames,opts){
-          if(this.classList.contains('result-envelope')){
-            // The options arrow returns after the request, moving the mic.
-            // Sample both centers at launch, before that layout change.
-            const mic=document.getElementById('desktop-voice').getBoundingClientRect();
-            const box=this.getBoundingClientRect();
-            const offset=new DOMMatrix(frames[0].transform);
-            fly.push([frames[0].transform,opts.delay,
-              box.left+box.width/2+offset.m41-(mic.left+mic.width/2),
-              box.top+box.height/2+offset.m42-(mic.top+mic.height/2)]);
-          }
-          return animate.call(this,frames,opts);
-        };
-    }""")
-    ask('Show me my top 5 emails')
-    animation=page.evaluate('fly')
-    assert [item[1] for item in animation]==[0,42,84,126,168]
-    assert all('translate(' in item[0] for item in animation)
-    assert all(abs(dx)<1 and abs(dy)<1 for _,_,dx,dy in animation),animation
-    page.evaluate("""async()=>{await Promise.all(document.getAnimations()
-        .filter(a=>a.effect?.target?.classList.contains('result-envelope')).map(a=>a.finished))}""")
-    fits()
-    bubbles.first.click()
-    expect(fields.first).to_have_text('Maya Chen')
-    page.evaluate("()=>Promise.all(document.getAnimations().map(a=>a.finished))")
-    capture('first-pills')
-    page.emulate_media(reduced_motion='reduce')
-    bubbles.last.click()
-    assert pill.evaluate('el=>el.getAnimations({subtree:true}).length===0')
-    page.click('#cards-close')
     page.click('#desktop-options')
     expect(page.locator('#desktop-live')).to_be_visible()
     capture('voice-menu')
@@ -318,25 +245,24 @@ with sync_playwright() as playwright:
     capture('empty')
     mail[:]=['Unread · <script>bad</script> — <img src=x onerror=alert(1)>']
     ask('Show my last five emails')
-    bubbles.first.click()
-    expect(deck).to_contain_text('<img')
-    assert deck.locator('img,script').count()==0
+    expect(reader).to_contain_text('<img')
+    assert reader.locator('img,script').count()==0
     headers[:]=[{'name':'Example — Team','email':'mail@example.test',
                  'subject':'<img> — '+'x'*350,'unread':False}]
     ask('Show me my top 5 emails')
-    expect(bubbles).to_have_count(1)
-    bubbles.first.click()
-    expect(fields).to_have_text(['Example — Team','mail@example.test','<img> — '+'x'*350])
-    assert pill.locator('img').count()==0 and pill.evaluate('p=>p.scrollWidth<=p.clientWidth')
-    expect(deck.locator('.envelope.unread')).to_have_count(0)
-    page.click('#result-dismiss')
-    expect(deck).to_be_hidden()
-    expect(fields).to_have_text(['','',''])
+    expect(count).to_have_text('1 email')
+    expect(name).to_have_text('Example — Team')
+    expect(reader.locator('.mail-from span')).to_have_text('mail@example.test')
+    expect(reader.locator('h3')).to_have_text('<img> — '+'x'*350)
+    assert reader.locator('img').count()==0 and reader.locator('.mail-copy').evaluate('p=>p.scrollWidth<=p.clientWidth')
+    page.click('#mail-close')
+    expect(center).to_be_hidden()
+    expect(reader).to_have_count(0)
     headers.clear()
     mail.clear()
     ask('Check my last 5 emails')
     expect(deck).to_contain_text('No matching mail')
-    expect(bubbles).to_have_count(0)
+    expect(reader).to_have_count(0)
     ask('Check my emails and then delete them')
     expect(deck).to_be_hidden()
     expect(page.locator('#desktop-voice-status')).to_contain_text('Try')

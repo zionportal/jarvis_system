@@ -46,16 +46,7 @@ body.overview-mode::after{inset:24px;opacity:.55;
 #desktop-ask-form button svg{color:#04162a}
 #desktop-voice-menu small,#desktop-ask-form label span{color:#95afc2}
 #desktop-voice-status{font:12px/1.5 var(--hud-font)}
-#mail-bubbles .field-heading h2,#desktop-results .cards-heading h2{font:500 clamp(21px,2vw,28px)/1.25 "Segoe UI",sans-serif;letter-spacing:.01em;color:#e4fbff}
-#field-count,#field-filters button,#mail-restore,#mail-field .field-actions button,#field-footer button{font-family:var(--hud-font);font-weight:500;color:#acefff;border-color:var(--line);background:#0b2639cc}
-#mail-field button#field-close{background:transparent;border-color:transparent}
-#mail-field .field-actions button:hover,#mail-field button#field-close:hover,#field-filters button:hover,#field-footer button:hover{background:#14517380;color:#fff}
-#field-status{color:#a0bdcd;font:12px/1.35 var(--hud-font)}
-#mail-pill dd,#result-pill dd{background:linear-gradient(105deg,#10314b,#071b2c);border-color:#54dcff63;color:#dcf8ff}
-#mail-pill .mail-address,#result-pill .mail-address{color:#7cefff}
-#mail-field.spotlight #field-keep{background:#116182;color:#fff;border-color:#64edff99}
-#mail-field .field-actions button{font-size:12px}
-#mail-field .field-actions svg{color:#aeefff}
+#desktop-results .cards-heading h2{font:500 clamp(21px,2vw,28px)/1.25 "Segoe UI",sans-serif;letter-spacing:.01em;color:#e4fbff}
 
 /* Carry the same palette through Studio without changing DOT's floating panel. */
 body{--text:#e3f5ff;--accent:var(--ice);--muted:#94adbf;--border:#244056;
@@ -69,7 +60,7 @@ body{--text:#e3f5ff;--accent:var(--ice);--muted:#94adbf;--border:#244056;
 .settings-row svg,.settings-row .row-arrow{stroke:var(--ice)}
 .settings-row small,#jupiter p,.page-heading p,.hero p,.overview-panel p,.account-role{color:#aac2d2}
 .settings-row:hover{background:#249cff0e}
-#mail-bubbles-enabled:checked{background:#167c9f}
+#mail-refresh:checked{background:#167c9f}
 #jupiter::backdrop{background:#030a14bb}
 #jupiter select,#j-query,.editor textarea,.draft-area,.voice-search,.account-card input,
 .voice-choice,.empty-preview,.transcript-box{background:#061322;color:var(--text);border-color:var(--line)}
@@ -77,8 +68,6 @@ body{--text:#e3f5ff;--accent:var(--ice);--muted:#94adbf;--border:#244056;
 #jupiter #j-ask,#jupiter #j-clip,.outline:not(.vibe-page *){color:#cdf6ff;background:#0b263b;border-color:#51cdff52}
 .outline:hover:not(.disabled,.vibe-page *){border-color:#69edff}
 .primary:not(.vibe-page *){background:linear-gradient(110deg,#70f2ff,#57c5ff);color:#031627;box-shadow:0 4px 20px #2cafff14}
-#result-envelopes .envelope{background:radial-gradient(circle at 33% 24%,#195575,#072133 77%);border-color:#65dfff7a;color:#c3f8ff}
-#result-envelopes .envelope:is(:hover,[aria-expanded=true]){background:#145575;border-color:#82f6ff;color:#fff}
 #cards-source,#desktop-results .cards-heading button,#desktop-results .card-dismiss{color:#b3d9ea}
 #desktop-results .result-card.calendar{--tone:#7eeeff;--tint:#0c3a56;border-color:var(--line);background:linear-gradient(135deg,#0e3149,#071728)}
 #desktop-results .cards-heading #cards-gather{border-color:var(--line);background:#102941a6}
@@ -87,12 +76,11 @@ body{--text:#e3f5ff;--accent:var(--ice);--muted:#94adbf;--border:#244056;
 #desktop-voice:not(.active):focus-visible,#desktop-options:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--ice)}
 @media(max-width:760px){
   body.dot-available .ava-header{right:76px}
-  body.overview-mode.dot-available #mail-bubbles{top:64px}
   body.overview-mode.dot-available #desktop-results{top:58px}
 }
 
 /* Place the text menu over the dial so the toggle stays under the pointer. */
-body.overview-mode:not(:has(#mail-bubbles:not([hidden]),#desktop-results:not([hidden]),#cards-restore:not([hidden]),#vibe-page:not([hidden]),#desktop-chat:not([hidden]),dialog[open])){
+body.overview-mode:not(:has(#mail-center:not([hidden]),#mail-restore:not([hidden]),#desktop-results:not([hidden]),#cards-restore:not([hidden]),#vibe-page:not([hidden]),#desktop-chat:not([hidden]),dialog[open])){
   --dial:min(54dvh,52vw,488px);
   --center:50%;
   @media(max-width:760px){--center:55%;--dial:min(46dvh,78vw,396px)}
@@ -148,58 +136,8 @@ body.overview-mode:not(:has(#mail-bubbles:not([hidden]),#desktop-results:not([hi
   .ava-brand span{display:none}
   #ava-clock{font-size:10px;letter-spacing:.04em}
   .ava-core:before,.ava-core:after{display:none}
-  #mail-bubbles .field-heading h2{font-size:20px}
-  #mail-field .field-actions button{font-size:11px}
-  #field-status{font-size:11px}
-}
-@media(max-width:365px){
-  #mail-bubbles .field-heading h2{font-size:17px}
-  #mail-field .field-actions button{padding-inline:6px}
 }
 @media(max-height:540px){
-  #mail-pill dl{gap:5px}
-  #mail-pill dd{padding:5px 12px}
   .ava-header{visibility:hidden}
   body.overview-mode::after{display:none}
-}
-
-/* The viewport clips the projected field without covering the dock or mic. */
-#field-scroll{overflow:hidden;touch-action:none;cursor:grab;user-select:none;overflow-anchor:none}
-#field-scroll:focus-visible{outline:1px solid #76eaff63;outline-offset:3px}
-#field-scroll.travelling,#field-scroll.travelling #mail-icons button{cursor:grabbing}
-#mail-stars{position:absolute;inset:0 0 auto;overflow:clip;pointer-events:none}
-#mail-icons{overflow:clip}
-#mail-icons button svg{pointer-events:none}
-#mail-icons button:is(:hover,:focus-visible,[aria-expanded=true],[aria-busy=true]){z-index:600!important}
-#mail-camera{display:flex;align-items:center;gap:0;margin-left:auto;border:1px solid #51dcff4f;border-radius:24px;background:#071926d9;pointer-events:auto}
-#mail-camera:not([hidden])+.field-actions{margin-left:0}
-#mail-camera button,#field-gather,#field-close{display:grid;place-items:center;min-height:0;width:36px;height:36px;padding:0;color:#aceaff}
-#mail-camera button{background:none;border:0}
-#mail-camera button:hover,#field-gather:hover,#field-close:hover{background:#42d9ff1f;color:white}
-#mail-camera button:disabled{opacity:.42;cursor:default}
-#mail-camera svg,#field-close svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#mail-camera #view-fit{width:72px;display:flex;justify-content:center;gap:6px;font:12px 'Cascadia Mono',Consolas,monospace}
-#view-fit svg{color:#77d8ee;width:16px}
-#drift-toggle{position:relative;margin:0 1px 0 4px}
-#drift-toggle:before{content:'';height:16px;width:1px;background:#4eaac955;position:absolute;left:-2px}
-#drift-toggle[aria-pressed=false] .play,#drift-toggle[aria-pressed=true] .pause{display:none}
-#drift-toggle[aria-pressed=true]{color:#ffcc80}
-#field-close{border-color:transparent}
-#field-footer{flex-wrap:wrap}
-@media(max-width:760px){
-  #mail-camera button,#field-close,#field-gather{width:32px;height:32px}
-  #mail-camera #view-fit{width:32px}
-  #view-scale{display:none}
-  .field-heading{row-gap:5px}
-  .field-actions{gap:2px}
-  .field-heading:has(#field-reset:not([hidden]),#field-undo:not([hidden])) #mail-camera{order:2;margin:0}
-  #mail-camera+.field-actions{margin-left:auto}
-  .field-heading:has(#field-reset:not([hidden]),#field-undo:not([hidden])) #field-filters{flex:1}
-  #field-footer button{font-size:12px;padding:4px 8px}
-}
-@media(max-width:375px){
-  .field-heading h2{font-size:19px;gap:4px}
-  #field-count{font-size:11px;padding:2px 5px}
-  #mail-camera button,#mail-camera #view-fit,#field-close,#field-gather{width:29px;height:31px}
-  .field-heading{gap:4px;margin:0}
 }

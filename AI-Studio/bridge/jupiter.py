@@ -13,6 +13,7 @@ import time
 import tempfile
 import urllib.error
 import google_consent
+import mail_content
 import urllib.parse as parse
 import urllib.request as http
 from concurrent.futures import ThreadPoolExecutor
@@ -32,7 +33,7 @@ import cloud_storage
 GROUPS = {"workspace": "Workspace", "stacks": "CaptainMorganStacks", "creator": "CaptainZeus"}
 ALLOWED = {"profiles": ("local",), "dictate": ("local",), "calendar": GROUPS, "drive": GROUPS, "inbox": ("workspace",),
            "youtube": ("workspace", "creator"), "images": ("vault",), "mail-bubbles": ("workspace",),
-           "unread-list": ("workspace",), "unread-header": ("workspace",)}
+           "unread-list": ("workspace",), "unread-header": ("workspace",), "mail-focus": ("workspace",)}
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
 consent = google_consent.Consent()
 lock = threading.Lock()
@@ -59,6 +60,8 @@ def authorize(body, key):
         if len(query) > 1400:
             raise ValueError()
         field_params(query)
+    elif service == "mail-focus":
+        mail_content.focus_params(query)
     elif service == "unread-header":
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,96}", query):
             raise ValueError()
@@ -131,6 +134,14 @@ def google(account, service, identity, refresh=None):
             # Gmail may return HTTP 204 when a projected list has no matches.
             if response.status == 204 and path.endswith("/messages"):
                 return {}
+            if params.get("format") == "full":
+                limit = 4 * 1024 * 1024
+                raw = response.read(limit + 1)
+                if len(raw) > limit:
+                    if "payload," not in params["fields"]:
+                        raise ValueError()
+                    return get(path, format="full", fields="internalDate,labelIds,payload(headers),snippet")
+                return json.loads(raw)
             return json.load(response)
 
     profile = get("openidconnect.googleapis.com/v1/userinfo")
@@ -202,8 +213,8 @@ def bubble_header(row, item_key=None):
             address = sender.addr_spec
     except (ValueError, AttributeError, IndexError):
         pass
-    header = {"name": name[:160], "email": address[:320],
-              "subject": str(headers["Subject"]).strip()[:500]}
+    header = {"name": mail_content.clean(name)[:160], "email": mail_content.clean(address)[:320],
+              "subject": mail_content.clean(str(headers["Subject"])).strip()[:500]}
     if item_key is not None:
         header["id"] = item_key
     return header
@@ -244,7 +255,7 @@ def inbox(account, query, config, *, previous=None):
             return None
         if passive:
             return bubble_header(row, hashlib.sha256(message_id.encode()).hexdigest()[:24])
-        header = bubble_header(row)
+        header = bubble_header(row, message_id)
         header["unread"] = "UNREAD" in row["labelIds"]
         return header
 
@@ -341,6 +352,44 @@ def unread_field(service, account, query, config):
     return {"header": bubble_header(row)}
 
 
+def mail_focus(account, query, config):
+    """One visible message, plus headers only for the upcoming queue."""
+    if account != "workspace":
+        raise PermissionError()
+    keys, unread = mail_content.focus_params(query)
+    get = google(account, "inbox", config[account])
+
+    def load(key):
+        path = "gmail.googleapis.com/gmail/v1/users/me/messages/" + key
+        try:
+            if key == keys[0]:
+                row = get(path, format="full", fields="internalDate,labelIds,payload,snippet")
+            else:
+                row = get(path, format="metadata", metadataHeaders=["From", "Subject"],
+                          fields="internalDate,labelIds,payload(headers)")
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return None
+            raise
+        labels = set(row.get("labelIds", []))
+        if "INBOX" not in labels or labels & {"SPAM", "TRASH"} or (unread and "UNREAD" not in labels):
+            return None
+        message = bubble_header(row, key)
+        message.update(unread="UNREAD" in labels, important="IMPORTANT" in labels, at=row.get("internalDate"))
+        if key == keys[0]:
+            message.update(mail_content.content(row))
+        return message
+
+    with ThreadPoolExecutor(len(keys)) as pool:
+        message, *upcoming = pool.map(load, keys)
+    result = {"message": message, "ahead": [item for item in upcoming if item]}
+    # Account for escaping as well as multibyte characters in a relay reply.
+    if message and len(json.dumps(result, ensure_ascii=False).encode()) > 45_000:
+        message["text"] = message["text"][:3500]
+        message["partial"] = True
+    return result
+
+
 def dispatch(service, account, query, config):
     try:
         if service == "dictate":
@@ -356,6 +405,8 @@ def dispatch(service, account, query, config):
             return consent.action(service, account, query, create)
         if service == "verify":
             return {"items": verify(account, config[account])}
+        if service == "mail-focus":
+            return mail_focus(account, query, config)
         if service in ("unread-list", "unread-header"):
             return unread_field(service, account, query, config)
         if service == "mail-bubbles":

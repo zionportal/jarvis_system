@@ -45,10 +45,17 @@ for(const text of ['Show me all my unread emails','All unread','Show me all of m
   assert.deepEqual(field(text),{kind:'all'},text);
 }
 for(const [text,expected] of [
-  ['Zoom in',{kind:'view',value:'in'}],['Zoom out',{kind:'view',value:'out'}],
-  ['Move left',{kind:'view',value:'left'}],['Pan up',{kind:'view',value:'up'}],
-  ['Reset the view',{kind:'view',value:'fit'}],['Pause floating',{kind:'view',value:'pause'}],
-  ['Resume motion',{kind:'view',value:'play'}],['Close my inbox',{kind:'dismiss'}],
+  ['Pin it',{kind:'navigate',value:'pin'}],
+  ['Show the next email beside this one',{kind:'navigate',value:'forward',beside:true}],
+  ['Bring up the previous email next to it',{kind:'navigate',value:'back',beside:true}],
+  ['Pin this email and bring up the next one beside it.',{kind:'navigate',value:'pin-next'}],
+  ['Pin one and bring up the next one beside it',{kind:'navigate',value:'pin-next'}],
+  ['Hey Ava, pin this one and then show me the next email.',{kind:'navigate',value:'pin-next'}],
+  ['Pin this. Bring up the next one.',{kind:'navigate',value:'pin-next'}],
+  ['Next one',{kind:'navigate',value:'forward'}],['Previous email',{kind:'navigate',value:'back'}],
+  ['Unpin this message',{kind:'navigate',value:'single'}],['Unpin',{kind:'navigate',value:'single'}],
+  ['Split view',{kind:'navigate',value:'split'}],['Single view',{kind:'navigate',value:'single'}],
+  ['Scroll down',{kind:'navigate',value:'down'}],['Close my inbox',{kind:'dismiss'}],
   ['Only from Nina',view('from','nina')],
   ['Dwindle it down to important emails',view('important',true)],
   ['Narrow them down to the last ten days',view('during','10d')],
@@ -66,7 +73,8 @@ for(const [text,expected] of [
   ['Show me unread mail about winter',view('subject','winter')],['Only this sender',{kind:'sender',exclude:false}],
   ['Undo that',{kind:'undo'}],['show all unread',{kind:'all'}],['Next page',{kind:'next'}],['Gather',{kind:'gather'}]
 ]) assert.deepEqual(field(text,true),expected,text);
-for(const text of ['Just today','Only from Nina','Undo','Keep those','Light up this sender','Zoom in','Move up','Pause floating'])assert.equal(field(text),null,text);
+for(const text of ['Just today','Only from Nina','Undo','Keep those','Light up this sender','Pin it','Pin this email','Split view','Next email','Unpin','Scroll down'])assert.equal(field(text),null,text);
 for(const text of ['Mark everything read','delete emails','email Fred','archive mail','show emails and delete them',
+  'Pin this and send the next message','Pin this and delete it','Next email and mark it read',
   'reply to all','from a OR in:trash','Show my top five emails','Check my calendar'])assert.equal(field(text,true),null,text);
 console.log('PASS: calendar and inbox questions, combined reads, ambiguous and unsupported requests');
