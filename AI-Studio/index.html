@@ -91,6 +91,15 @@ Guest: Smarter energy systems could make a real difference in how our communitie
   <div id="voice-control" class="voice-control">
     <button id="cards-restore" type="button" aria-controls="desktop-results" hidden></button>
     <div id="desktop-voice-menu" hidden>
+      <form id="desktop-ask-form" autocomplete="off">
+        <label for="desktop-question">Type a question <span>Calendar or Gmail</span></label>
+        <div>
+          <input id="desktop-question" type="text" maxlength="180" placeholder="Show my top 5 emails" enterkeyhint="go" spellcheck="false" required>
+          <button type="submit" aria-label="Ask Ava by text" title="Ask Ava by text">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
+          </button>
+        </div>
+      </form>
       <button id="desktop-live" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4"/></svg>
         <span>Start Gemini Live<small>Continuous voice · May use credits</small></span>
@@ -107,7 +116,7 @@ Guest: Smarter energy systems could make a real difference in how our communitie
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4m-3 0h6"/></svg>
           <span id="desktop-voice-label">Ask Ava</span>
         </button>
-        <button id="desktop-options" type="button" aria-label="More voice options" aria-controls="desktop-voice-menu" aria-expanded="false" title="Gemini Live and voice recordings">
+        <button id="desktop-options" type="button" aria-label="More voice options" aria-controls="desktop-voice-menu" aria-expanded="false" title="Type a question, start Gemini Live or use a recording">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
         </button>
       </div>

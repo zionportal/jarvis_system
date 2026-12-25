@@ -13,6 +13,14 @@ for(const [question,expected] of [
   ['Can you check my calendar for the next seven days?', [calendar('week')]],
   ['Show me my schedule this week.', [calendar('week')]],
   ['Check my emails', [inbox]],
+  ['Now, let see what the top 5 emails from my inbox look like.', [{...inbox,limit:5}]],
+  ["Let's see what the top five emails from my inbox look like.", [{...inbox,limit:5}]],
+  ['Show me the five most recent emails in my inbox', [{...inbox,limit:5}]],
+  ['What do my top five emails look like?', [{...inbox,limit:5}]],
+  ['What are the top five emails in my inbox?', [{...inbox,limit:5}]],
+  ['Show my top 5 emails', [{...inbox,limit:5}]],
+  ['Show my latest three unread emails', [{...unread,limit:3}]],
+  ['Check my calendar and my last two emails', [calendar('today'),{...inbox,limit:2}]],
   ['Ava, go ahead and check on my emails for me.', [inbox]],
   ['Can you pull up my calendar and my emails?', [calendar('today'),inbox]],
   ['Check my calendar and emails.', [calendar('today'),inbox]],
@@ -27,6 +35,8 @@ for(const unsupported of [
   '', 'Today', 'What do I have?', 'What do I have for dinner?', 'Email him now',
   'Remove the next event on my calendar', 'Delete emails', 'Read my calendar and email it to me',
   'Check Gmail and delete the oldest email', 'Check my emails and publish a video', 'Check my email from Tom',
+  'Delete my top 5 emails', 'Show my top 5 emails and reply', 'Show me my top 10 emails',
+  'Show the last 0 emails', 'Show my latest 5 emails from Sam', 'Send my top 5 emails to Fred',
   'Check my calendar on Saturday', 'What is a meeting?', '/inbox is:unread', 'Start OAuth', 'Check my files'
 ]) assert.equal(parse(unsupported),null,unsupported);
 console.log('PASS: calendar and inbox questions, combined reads, ambiguous and unsupported requests');

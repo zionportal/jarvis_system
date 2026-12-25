@@ -2,10 +2,12 @@
   const el=id=>document.getElementById(id);
   const button=el('desktop-voice'), chat=el('desktop-chat'), label=el('desktop-voice-label');
   const status=el('desktop-voice-status'), toggle=el('desktop-options'), menu=el('desktop-voice-menu');
+  const question=el('desktop-question');
   let request=0, preparing=false, quick=null;
 
   function options(open){
     menu.hidden=!open;
+    if(!open)question.value='';
     toggle.setAttribute('aria-expanded',String(open));
   }
   function reflect(state,microphone){
@@ -30,11 +32,11 @@
     quick=null;
     reflect();
   }
-  function signIn(){
+  function signIn(typed=false){
     window.dotShowConversation?.();
-    status.textContent='Sign in to start voice.';
+    status.textContent=typed?'Sign in to ask Ava.':'Sign in to start voice.';
   }
-  async function ask(file){
+  async function ask(input){
     if(quick||preparing||window.vibeIsActive())return;
     const controller=quick=new AbortController();
     window.desktopCards.clear();
@@ -47,13 +49,13 @@
     }
     progress('session','Checking sign-in…');
     try{
-      const signedIn=await window.jupiter.desktopQuestion(file,controller.signal,progress,level=>{
+      const signedIn=await window.jupiter.desktopQuestion(input,controller.signal,progress,level=>{
         if(quick===controller)button.style.setProperty('--voice-level',String(level));
       });
       if(quick!==controller)return;
       quick=null;
       reflect();
-      if(!signedIn)signIn();
+      if(!signedIn)signIn(typeof input==='string');
     }catch(error){
       if(quick!==controller)return;
       quick=null;
@@ -104,7 +106,15 @@
   chat.onclick=()=>window.dotShowConversation?.();
   toggle.onclick=()=>{
     options(menu.hidden);
-    if(!menu.hidden)el('desktop-live').focus();
+    if(!menu.hidden&&!matchMedia('(pointer: coarse)').matches)question.focus();
+  };
+  el('desktop-ask-form').onsubmit=event=>{
+    event.preventDefault();
+    const text=question.value.trim();
+    if(!text){question.focus();return;}
+    options(false);
+    button.focus();
+    ask(text);
   };
   el('desktop-live').onclick=()=>{options(false);button.focus();startLive();};
   el('desktop-clip').onclick=()=>{options(false);button.focus();el('desktop-recording').click();};

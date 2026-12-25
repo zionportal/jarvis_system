@@ -44,13 +44,17 @@ Open [Connections](https://jupiter-voice-studio.vercel.app/#connections) or choo
 
 The default profile is Workspace. Choose a different one before a lookup. Profile and voice selections last until logout or reload. Only the selected profile is used for Google reads. The storage library is shared. No send, edit, delete or publish tools exist. Any future write must preview its exact target and content and require separate owner approval before execution.
 
-### Ask by voice
+### Ask by voice or text
 
 Press the main **Ask Ava** microphone on the desktop and speak when it says **Listening**. Try “Check my calendar and my unread emails.” There is no need to open Connections first. This uses the same short, locally recognized questions as Ask Jupiter. The default profile is Workspace. Other profiles can be selected in Connections.
 
 Each event or inbox header flies out from the microphone on its own card. Select a card for the full available text. **Gather** hides the cards and **Show cards** restores them. Use **×** on one card, **Dismiss all cards**, or Escape to clear results. These controls only affect the display. Switching tabs, profiles or workspace pages, starting a new question, and signing out also clear the desktop results. The layout stacks on small screens and respects reduced motion.
 
-The arrow beside **Ask Ava** offers **Start Gemini Live** and **Ask with a recording**. Short questions never automatically switch to Gemini. Gemini Live uses the existing voice session and only receives Jupiter lookups if the owner has enabled them. Calendar and Gmail results from those voice tools also appear as cards.
+For a silent check, open the arrow beside **Ask Ava**, type “Show me the top 5 emails from my inbox” and press Enter or tap the send arrow. The text goes through the same command parser and displays the same cards as a spoken request. It skips microphone capture and transcription. The desktop sends only the lookup parameters to Studio and never falls back to Gemini or saves the question to history. Vibe also recognizes these requests and shows a text list in the conversation.
+
+“Top” means newest first. You can ask for one to five results, including “Show my last two unread emails.” Studio limits the display to the requested count from the existing five-header Gmail read. Checking the inbox leaves read status unchanged.
+
+The arrow also offers **Start Gemini Live** and **Ask with a recording**. Short questions never automatically switch to Gemini. Gemini Live uses the existing voice session and only receives Jupiter lookups if the owner has enabled them. Calendar and Gmail results from those voice tools also appear as cards.
 
 **Ask Jupiter** in Connections listens for one short English question and shows the answer on screen. For example, ask “What’s on my calendar today?”, “Check my emails”, “Any new emails in my inbox?” or “Check my calendar tomorrow and my unread emails.” Calendar defaults to today. “This week” covers the next seven days. New or unread means up to five unread inbox headers. Only the Workspace profile offers Gmail. Other profiles never fall back to another mailbox.
 

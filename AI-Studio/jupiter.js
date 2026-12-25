@@ -199,7 +199,7 @@ window.jupiter = (() => {
     results.textContent='';render();authorize('start');
   };
   cancel.onclick=()=>{if(pending?.id)authorize('cancel');};
-  async function read({service,query=''},signal,onResult){
+  async function read({service,query='',limit},signal,onResult){
     if(!available(service)) throw Error('This profile does not support that read. Choose another in Connections.');
     if(typeof query!=='string')throw Error('Use a short text query.');
     if(service==='calendar'){
@@ -215,12 +215,13 @@ window.jupiter = (() => {
       if(selected===account()&&!signal?.aborted){statuses[service]='unknown';render();}
       throw e;
     }
+    const items=service==='inbox'&&Number.isInteger(limit)&&limit>0?data.items.slice(0,limit):data.items;
     if(selected===account()&&!signal?.aborted){
       statuses[service]='connected';render();
-      onResult?.({service,query,source:data.source,items:data.items});
+      onResult?.({service,query,source:data.source,items});
     }
     const empty=service==='calendar'?'No events in this range.':service==='inbox'?'No matching emails.':'No results.';
-    return data.source+'\n'+(data.items.length?data.items.join('\n'):empty);
+    return data.source+'\n'+(items.length?items.join('\n'):empty);
   }
   async function answer(reads,signal,onResult) {
     const current=account();
@@ -268,12 +269,13 @@ window.jupiter = (() => {
     signal.throwIfAborted();
     return {text,reads:window.quickVoice.parse(text||'')};
   }
-  async function desktopQuestion(file,signal,progress,onLevel){
+  async function desktopQuestion(input,signal,progress,onLevel){
     if(pending||question||dialog.open||window.vibeIsActive())throw Error('Finish the other voice or sign-in request first.');
     if(!sessionStorage.getItem('aiStudioSession'))return false;
     await api('session',{},{signal});
     signal.throwIfAborted();
-    const {reads}=await recognize(file,signal,progress,onLevel);
+    const reads=typeof input==='string'?window.quickVoice.parse(input):
+      (await recognize(input,signal,progress,onLevel)).reads;
     if(!reads)throw Error('Try “Check my calendar” or “Check my emails.”');
     progress('reading',reads.length===2?'Checking Calendar and Gmail…':reads[0].service==='inbox'?'Checking Gmail…':'Checking Calendar…');
     const groups=[];

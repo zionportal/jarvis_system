@@ -117,6 +117,45 @@ with sync_playwright() as playwright:
     page.keyboard.press('Escape')
     expect(page.locator('.result-card')).to_have_count(0)
     assert len(calls)==3
+    # Typed and spoken questions use identical commands and cards. No dictation,
+    # Gemini, saved chat or microphone for a typed question.
+    def type_question(text,submit='Enter'):
+        page.click('#desktop-options')
+        field=page.locator('#desktop-question')
+        field.fill(text)
+        if submit=='Enter':
+            field.press('Enter')
+        else:
+            page.get_by_role('button',name='Ask Ava by text').click()
+        expect(page.locator('#desktop-voice-menu')).to_be_hidden()
+        expect(field).to_have_value('')
+        expect(page.locator('#desktop-voice')).to_have_attribute('aria-pressed','false')
+
+    starts=page.evaluate('started')
+    before=len(calls)
+    type_question("Show me the top 5 emails from my inbox")
+    expect(page.locator('.result-card.inbox')).to_have_count(5)
+    expect(page.locator('#cards-source')).to_contain_text('Latest 5 messages')
+    assert calls[before:]==[('session',None,None,None),('jupiter-remote','inbox','workspace','')]
+    typed=deck.inner_text()
+    capture('typed-inbox')
+    type_question('Show my top two unread emails','click')
+    expect(page.locator('.result-card')).to_have_count(2)
+    expect(page.locator('.card-unread')).to_have_count(2)
+    expect(page.locator('.card-heading').last).to_have_text('Luis Reyes')
+    assert calls[-1]==('jupiter-remote','inbox','workspace','is:unread')
+    type_question('Check my calendar and my last three emails')
+    expect(page.locator('.result-card.inbox')).to_have_count(3)
+    expect(page.locator('.result-card.calendar')).to_have_count(3)
+    before=len(calls)
+    type_question('Delete the top five emails')
+    expect(deck).to_be_hidden()
+    expect(page.locator('#desktop-voice-status')).to_contain_text('Try')
+    assert not any(c[0]!='session' for c in calls[before:])
+    assert page.evaluate('started')==starts
+    ask("Show me the top five emails from my inbox")
+    assert deck.inner_text()==typed
+    page.click('#cards-close')
     ask("What's on my calendar?")
     expect(page.locator('.result-card.calendar')).to_have_count(3)
     expect(page.locator('.card-heading').first).to_have_text('9:30 AM')
@@ -136,6 +175,16 @@ with sync_playwright() as playwright:
     expect(page.locator('.card-detail').last).to_be_visible()
     page.locator('#cards-close').click()
     expect(deck).to_be_hidden()
+    page.click('#desktop-options')
+    field=page.locator('#desktop-question')
+    field.fill('Check my emails')
+    page.evaluate("document.body.classList.add('keyboard-open');document.documentElement.style.setProperty('--keyboard-inset','245px')")
+    expect(field).to_be_visible()
+    assert field.bounding_box()['y']+field.bounding_box()['height']<568-245
+    capture('phone-type')
+    page.keyboard.press('Escape')
+    expect(field).to_have_value('')
+    page.evaluate("document.body.classList.remove('keyboard-open');document.documentElement.style.removeProperty('--keyboard-inset')")
     page.set_viewport_size({'width':1280,'height':800})
     page.emulate_media(reduced_motion='no-preference')
     page.evaluate("""()=>{

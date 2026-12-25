@@ -1,10 +1,22 @@
-// One explicit question, transcribed on Jupiter. No model chat or saved history.
+// One explicit question, typed or transcribed on Jupiter. No model chat or saved history.
 window.quickVoice = (() => {
   const calendar = /^(?:(?:whats(?: on| in)?|what (?:on|do i have on|have i got on)|check|show|read|show me|tell me|look at|open|do i have(?: any)?) )?(?:my |the )?(?:calendar|schedule|agenda|appointments|meetings|events)$/;
   const schedule = /^(?:what (?:do i have|have i got)(?: scheduled| planned| going on)?|whats (?:scheduled|planned))$/;
   const range = / (?:for )?(today|tomorrow|this week|(?:the )?next (?:7|seven) days)$/;
-  const mail = /^(?:my |the )?(?:(new|unread|latest|recent) )?(?:emails?|mail|gmail|inbox|email messages?)(?: in my inbox| do i have| lately)?$/;
-  const askMail = /^(?:check(?: for)?|show(?: me)?|read(?: me)?|list|open|do i have|have i (?:got|gotten|received)|are there|any|whats in|what|tell me about)(?: any)? /;
+  const mail = /^(?:(new|unread|latest|recent|most recent|newest) )?(?:(?:emails?|mail|gmail|inbox|email messages?)(?: (?:in|from) my inbox| do i have| lately)?|messages? (?:from|in) my inbox)$/;
+  const askMail = /^(?:check(?: for)?|show(?: me)?|read(?: me)?|list|open|do i have|have i (?:got|gotten|received)|are there|any|whats(?: in)?|what(?: are| do| does)?|tell me about)(?: any)? /;
+  const numbers = ['one','two','three','four','five'];
+
+  function inboxRequest(phrase) {
+    const subject=phrase.replace(/^(?:now )?(?:lets?|let me|let us) see (?:what )?/,'')
+      .replace(askMail,'').replace(/^(?:my|the) /,'').replace(/ looks? like$/,'');
+    const count=/^(?:(?:top|last|latest|recent|most recent|newest) )?([1-5]|one|two|three|four|five) /.exec(subject);
+    const email=mail.exec(count?subject.slice(count[0].length):subject);
+    if(!email)return null;
+    const read={service:'inbox',query:['new','unread'].includes(email[1])?'is:unread':''};
+    if(count)read.limit=Number(count[1])||numbers.indexOf(count[1])+1;
+    return read;
+  }
 
   function parse(text) {
     const normalized = text.toLowerCase().replace(/['’]/g,'').replace(/[.?!,]/g,' ')
@@ -19,13 +31,14 @@ window.quickVoice = (() => {
       const phrase=part.replace(/^(?:pull up|bring up|take a look at) /,'show ').replace(/^check on /,'check ');
       const when=range.exec(phrase);
       const subject=phrase.replace(range,'');
-      const email=mail.exec(phrase.replace(askMail,''));
       if(calendar.test(subject)||(when&&schedule.test(subject))){
         const date=when?.[1]||'today';
         reads.push({service:'calendar',query:/week|days/.test(date)?'week':date});
-      } else if(email) {
-        reads.push({service:'inbox',query:['new','unread'].includes(email[1])?'is:unread':''});
-      } else return null;
+      } else {
+        const email=inboxRequest(phrase);
+        if(!email)return null;
+        reads.push(email);
+      }
     }
     if(reads.length===2&&reads[0].service===reads[1].service)return null;
     return reads;

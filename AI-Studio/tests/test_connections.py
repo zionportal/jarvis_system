@@ -143,12 +143,12 @@ with sync_playwright() as p:
     page.click('#desktop-voice')
     page.click('#cards-close')
     page.click('[data-page=vibe]')
-    for question in ['What’s on my calendar tomorrow?', 'Check my emails', '/inbox is:unread']:
+    for question in ['What’s on my calendar tomorrow?', 'Check my emails', 'Show me my top five emails', '/inbox is:unread']:
         page.fill('#vibe-text',question)
         page.click('#vibe-send')
         expect(page.locator('#vibe-send')).to_be_enabled()
     assert 'chat' not in actions and 'save' not in actions
-    assert lookups[-3:]==[('workspace','calendar','tomorrow'),('workspace','inbox',''),('workspace','inbox','is:unread')]
+    assert lookups[-4:]==[('workspace','calendar','tomorrow'),('workspace','inbox',''),('workspace','inbox',''),('workspace','inbox','is:unread')]
     page.click('[data-page=studio]')
     page.click('#generate')
     expect(page.locator('#active-preview')).to_be_visible()
