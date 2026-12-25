@@ -5,7 +5,7 @@
     if(!token)throw new Error('Please sign in to view your account.');
     const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action,...params})});
     const data=await r.json().catch(()=>({}));
-    if(!r.ok){if(r.status===401)sessionStorage.removeItem('aiStudioSession');throw new Error(data.error||'Unable to update your account.');}
+    if(!r.ok){if(r.status===401){sessionStorage.removeItem('aiStudioSession');window.jupiter.expired();}throw new Error(data.error||'Unable to update your account.');}
     return data;
   }
   window.accountOpen=async()=>{

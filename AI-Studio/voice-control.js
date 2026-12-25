@@ -1,49 +1,132 @@
 (() => {
-  const button = document.getElementById('desktop-voice');
-  const chat = document.getElementById('desktop-chat');
-  const label = document.getElementById('desktop-voice-label');
-  const status = document.getElementById('desktop-voice-status');
-  let request = 0, preparing = false;
+  const el=id=>document.getElementById(id);
+  const button=el('desktop-voice'), chat=el('desktop-chat'), label=el('desktop-voice-label');
+  const status=el('desktop-voice-status'), toggle=el('desktop-options'), menu=el('desktop-voice-menu');
+  let request=0, preparing=false, quick=null;
 
-  function reflect(state, microphone) {
-    const active = Boolean(window.vibeIsActive?.());
-    button.classList.toggle('active', active);
-    button.setAttribute('aria-pressed', String(active));
-    button.setAttribute('aria-label', active || preparing ? 'Stop or cancel voice conversation' : 'Start a live voice conversation');
-    label.textContent = preparing ? 'Cancel' : active ? (state === 'connecting' ? 'Cancel voice' : 'Stop voice') : 'Talk to AI';
-    chat.hidden = !active;
-    status.textContent = preparing ? 'Opening voice…' : active && microphone ? 'Microphone on' : state === 'error' ? document.getElementById('vibe-voice-status').textContent : '';
+  function options(open){
+    menu.hidden=!open;
+    toggle.setAttribute('aria-expanded',String(open));
   }
-  window.voiceCancelPendingStart = () => { request++; preparing = false; reflect(); };
-  window.addEventListener('vibe-state', event => reflect(event.detail?.state, event.detail?.microphone));
-  document.getElementById('vibe-logout').addEventListener('click', () => window.voiceCancelPendingStart());
-  chat.addEventListener('click', () => window.dotShowConversation?.());
-  button.addEventListener('click', async () => {
-    if (preparing) { window.voiceCancelPendingStart(); return; }
-    if (window.vibeIsActive?.()) {
-      window.voiceCancelPendingStart();
-      window.vibeStop();
-      document.getElementById('vibe-voice-status').textContent = 'Voice session stopped.';
-      return;
-    }
-    const pending = ++request;
-    preparing = true;
+  function reflect(state,microphone){
+    const live=window.vibeIsActive();
+    const active=live||!!quick;
+    button.classList.toggle('active',active);
+    button.setAttribute('aria-pressed',String(active||preparing));
+    button.setAttribute('aria-label',quick?'Cancel question':live||preparing?'Stop or cancel voice conversation':'Ask Ava about your calendar or email');
+    toggle.hidden=active||preparing;
+    chat.hidden=!live;
+    if(toggle.hidden)options(false);
+    if(quick)return;
+    delete button.dataset.stage;
+    button.style.removeProperty('--voice-level');
+    label.textContent=preparing?'Cancel':live?(state==='connecting'?'Cancel voice':'Stop voice'):'Ask Ava';
+    status.textContent=preparing?'Opening voice…':live&&microphone?'Microphone on':
+      state==='error'?el('vibe-voice-status').textContent:'';
+  }
+  function cancelQuick(){
+    if(!quick)return;
+    quick.abort();
+    quick=null;
     reflect();
-    try { await window.vibeOpen?.(); }
-    catch (_) {
-      if (pending !== request) return;
-      preparing = false; reflect(); status.textContent = 'Could not open voice. Try again.';
-      return;
+  }
+  function signIn(){
+    window.dotShowConversation?.();
+    status.textContent='Sign in to start voice.';
+  }
+  async function ask(file){
+    if(quick||preparing||window.vibeIsActive())return;
+    const controller=quick=new AbortController();
+    window.desktopCards.clear();
+    reflect();
+    function progress(stage,message){
+      if(quick!==controller)return;
+      button.dataset.stage=stage;
+      label.textContent=stage==='listening'?'Listening…':'Cancel';
+      status.textContent=stage==='listening'?'Calendar or Gmail · Tap to cancel':message;
     }
-    if (pending !== request) return;
-    preparing = false;
-    if (document.getElementById('vibe-workspace').hidden) {
+    progress('session','Checking sign-in…');
+    try{
+      const signedIn=await window.jupiter.desktopQuestion(file,controller.signal,progress,level=>{
+        if(quick===controller)button.style.setProperty('--voice-level',String(level));
+      });
+      if(quick!==controller)return;
+      quick=null;
       reflect();
-      window.dotShowConversation?.();
-      status.textContent = 'Sign in to start voice.';
+      if(!signedIn)signIn();
+    }catch(error){
+      if(quick!==controller)return;
+      quick=null;
+      reflect();
+      status.textContent=error.name==='TypeError'?'Could not reach Studio. Check your connection.':error.message;
+    }
+  }
+
+  // Live conversation always starts explicitly. A failed short question never starts Gemini.
+  async function startLive(){
+    if(quick||preparing||window.vibeIsActive())return;
+    const pending=++request;
+    window.desktopCards.clear();
+    preparing=true;
+    reflect();
+    try{await window.vibeOpen();}
+    catch(_){
+      if(pending!==request)return;
+      preparing=false;reflect();status.textContent='Could not open voice. Try again.';
       return;
     }
-    if (!window.vibeIsActive?.()) document.getElementById('vibe-talk').click();
+    if(pending!==request)return;
+    preparing=false;
+    if(el('vibe-workspace').hidden){reflect();signIn();return;}
+    if(!window.vibeIsActive())el('vibe-talk').click();
     else reflect();
+  }
+  window.voiceCancelPendingStart=()=>{
+    request++;preparing=false;cancelQuick();reflect();
+  };
+  window.desktopVoice={startLive,cancelQuick,signIn,isAsking:()=>!!quick};
+  window.addEventListener('vibe-state',event=>{
+    if(window.vibeIsActive())cancelQuick();
+    reflect(event.detail?.state,event.detail?.microphone);
   });
+  el('vibe-logout').addEventListener('click',window.voiceCancelPendingStart);
+  button.onclick=()=>{
+    options(false);
+    if(quick)return cancelQuick();
+    if(preparing)return window.voiceCancelPendingStart();
+    if(window.vibeIsActive()){
+      window.vibeStop();
+      el('vibe-voice-status').textContent='Voice session stopped.';
+      return;
+    }
+    ask();
+  };
+  chat.onclick=()=>window.dotShowConversation?.();
+  toggle.onclick=()=>{
+    options(menu.hidden);
+    if(!menu.hidden)el('desktop-live').focus();
+  };
+  el('desktop-live').onclick=()=>{options(false);button.focus();startLive();};
+  el('desktop-clip').onclick=()=>{options(false);button.focus();el('desktop-recording').click();};
+  el('desktop-recording').onchange=event=>{
+    const [file]=event.target.files;
+    event.target.value='';
+    if(file)ask(file);
+  };
+  function dismissOptions(e){if(!el('voice-control').contains(e.target))options(false);}
+  document.addEventListener('pointerdown',dismissOptions);
+  document.addEventListener('focusin',dismissOptions);
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||document.querySelector('dialog[open]'))return;
+    if(!menu.hidden||quick||preparing){
+      event.stopImmediatePropagation();
+      options(false);
+      window.voiceCancelPendingStart();
+      button.focus();
+    }
+  },true);
+  function leave(){options(false);cancelQuick();}
+  window.addEventListener('workspace-page',leave);
+  window.addEventListener('pagehide',leave);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();});
 })();

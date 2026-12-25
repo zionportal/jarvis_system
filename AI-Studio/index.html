@@ -72,7 +72,49 @@ Guest: Smarter energy systems could make a real difference in how our communitie
   </main>
   <dialog id="voice-sample-dialog" class="sample-dialog" aria-labelledby="sample-heading"><div class="sample-top"><div><div class="section-tag">VOICE PREVIEW</div><h2 id="sample-heading">Voice sample</h2></div><button class="outline" id="sample-close" type="button" aria-label="Close voice sample">✕</button></div><p class="hint" id="sample-description"></p><p class="sample-script">“Welcome to AI STUDIO. Every great story begins with a voice.”</p><button class="primary" id="sample-play" type="button">▶ Generate sample</button><div id="sample-status" role="status" aria-live="polite"></div><audio id="sample-audio" controls hidden preload="metadata"></audio><p class="hint">Samples use your AI account and may incur usage charges.</p></dialog>
 <div id="dot-anchor" class="dot-anchor" data-state="idle"><div class="dot-mic-indicator" id="dot-mic-indicator" hidden><span></span> MIC ON</div><button id="dot-orb" class="dot-orb" type="button" aria-label="Open DOT conversation" aria-controls="vibe-page" aria-expanded="false" title="Open DOT conversation"><span class="dot-orb-art" aria-hidden="true"></span><span class="dot-orb-halo" aria-hidden="true"></span></button><div id="dot-state-label" class="dot-state-label" aria-live="polite">DOT <span>READY</span></div></div>
-  <div id="voice-control" class="voice-control"><div class="voice-buttons"><button id="desktop-voice" type="button" aria-label="Start a live voice conversation" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4m-3 0h6"/></svg><span id="desktop-voice-label">Talk to AI</span></button><button id="desktop-chat" type="button" aria-label="Open conversation" title="Open conversation" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h6"/></svg></button></div><span id="desktop-voice-status" role="status" aria-live="polite"></span></div>
+  <section id="desktop-results" aria-labelledby="cards-title" hidden>
+    <header class="cards-heading">
+      <div class="cards-caption" role="status" aria-live="polite" aria-atomic="true">
+        <h2 id="cards-title"></h2>
+        <p id="cards-source"></p>
+      </div>
+      <button type="button" id="cards-gather" title="Gather cards">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
+        Gather
+      </button>
+      <button type="button" id="cards-close" aria-label="Dismiss all cards" title="Dismiss all cards">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div id="cards-grid" role="list" aria-label="Results"></div>
+  </section>
+  <div id="voice-control" class="voice-control">
+    <button id="cards-restore" type="button" aria-controls="desktop-results" hidden></button>
+    <div id="desktop-voice-menu" hidden>
+      <button id="desktop-live" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4"/></svg>
+        <span>Start Gemini Live<small>Continuous voice · May use credits</small></span>
+      </button>
+      <button id="desktop-clip" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11 11 20a6 6 0 0 1-8-8l9-9a4 4 0 0 1 6 6l-9 9a2 2 0 0 1-3-3l8-8"/></svg>
+        <span>Ask with a recording<small>WAV · Up to 6 seconds on Jupiter</small></span>
+      </button>
+    </div>
+    <input id="desktop-recording" type="file" accept=".wav,audio/wav" hidden>
+    <div class="voice-buttons">
+      <div class="voice-split">
+        <button id="desktop-voice" type="button" aria-label="Ask Ava about your calendar or email" aria-pressed="false" title="Ask about Calendar or Gmail · Up to 6 seconds on Jupiter">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4m-3 0h6"/></svg>
+          <span id="desktop-voice-label">Ask Ava</span>
+        </button>
+        <button id="desktop-options" type="button" aria-label="More voice options" aria-controls="desktop-voice-menu" aria-expanded="false" title="Gemini Live and voice recordings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+        </button>
+      </div>
+      <button id="desktop-chat" type="button" aria-label="Open conversation" title="Open conversation" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h6"/></svg></button>
+    </div>
+    <span id="desktop-voice-status" role="status" aria-live="polite"></span>
+  </div>
   <script src="/app.js"></script>
   <dialog id="jupiter" aria-labelledby="j-title">
     <form method="dialog"><button class="outline" aria-label="Close connections">×</button></form>
@@ -120,6 +162,7 @@ Guest: Smarter energy systems could make a real difference in how our communitie
     </div>
   </dialog>
   <script src="/quick-voice.js"></script>
+  <script src="/desktop-cards.js"></script>
   <script src="/jupiter.js"></script>
   <script src="/vibe.js"></script>
   <script src="/account.js"></script>

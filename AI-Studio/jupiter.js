@@ -96,6 +96,7 @@ window.jupiter = (() => {
   }
 
   async function changeProfile() {
+    window.desktopCards.clear();
     const current=++version;
     const selected=service.value;
     statuses={};checking=true;
@@ -128,6 +129,7 @@ window.jupiter = (() => {
 
   async function open() {
     if(question)return;
+    window.desktopVoice?.cancelQuick();
     if(!sessionStorage.getItem('aiStudioSession'))return signIn();
     resumeAfterLogin=false;
     if(!dialog.open)dialog.showModal();
@@ -163,7 +165,7 @@ window.jupiter = (() => {
   window.addEventListener('hashchange',deepLink);
   el('j-again').onclick=()=>{local=false;open();};
   el('j-local').onclick=()=>{local=true;open();};
-  el('j-talk').onclick=()=>{dialog.close();el('desktop-voice').click();};
+  el('j-talk').onclick=()=>{dialog.close();window.desktopVoice.startLive();};
   voice.onchange=render;
   window.addEventListener('vibe-state',()=>{if(dialog.open)render();});
 
@@ -197,7 +199,7 @@ window.jupiter = (() => {
     results.textContent='';render();authorize('start');
   };
   cancel.onclick=()=>{if(pending?.id)authorize('cancel');};
-  async function read({service,query=''},signal){
+  async function read({service,query=''},signal,onResult){
     if(!available(service)) throw Error('This profile does not support that read. Choose another in Connections.');
     if(typeof query!=='string')throw Error('Use a short text query.');
     if(service==='calendar'){
@@ -213,22 +215,28 @@ window.jupiter = (() => {
       if(selected===account()&&!signal?.aborted){statuses[service]='unknown';render();}
       throw e;
     }
-    if(selected===account()){statuses[service]='connected';render();}
+    if(selected===account()&&!signal?.aborted){
+      statuses[service]='connected';render();
+      onResult?.({service,query,source:data.source,items:data.items});
+    }
     const empty=service==='calendar'?'No events in this range.':service==='inbox'?'No matching emails.':'No results.';
     return data.source+'\n'+(data.items.length?data.items.join('\n'):empty);
   }
-  async function answer(reads,signal) {
+  async function answer(reads,signal,onResult) {
     const current=account();
     const output=[];
     for(const item of reads){
       if(signal?.aborted || current!==account())break;
-      if(item.service==='inbox'&&!available('inbox')){
-        const workspace=profile.querySelector('option[value=workspace]')?.textContent||'the workspace profile';
-        output.push('For Gmail, select '+workspace+' in Connections.');
-        continue;
+      try{
+        if(item.service==='inbox'&&!available('inbox')){
+          const workspace=profile.querySelector('option[value=workspace]')?.textContent||'the workspace profile';
+          throw Error('For Gmail, select '+workspace+' in Connections.');
+        }
+        output.push(await read(item,signal,onResult));
+      }catch(e){
+        output.push(e.message);
+        if(!signal?.aborted)onResult?.({...item,error:e.message});
       }
-      try{output.push(await read(item,signal));}
-      catch(e){output.push(e.message);}
     }
     return output.join('\n\n');
   }
@@ -249,21 +257,38 @@ window.jupiter = (() => {
     event.target.value='';
     if(file)askQuestion(file);
   };
+  async function recognize(file,signal,progress,onLevel){
+    progress(file?'file':'permission',file?'Checking recording…':'Waiting for microphone access…');
+    const clip=file?await window.quickVoice.fromFile(file):await window.quickVoice.record(signal,()=>{
+      progress('listening','Listening… Try “What’s on my calendar today?”');
+    },onLevel);
+    signal.throwIfAborted();
+    progress('recognizing','Recognizing on Jupiter…');
+    const {text}=await request({service:'dictate',account:'local',query:clip},signal);
+    signal.throwIfAborted();
+    return {text,reads:window.quickVoice.parse(text||'')};
+  }
+  async function desktopQuestion(file,signal,progress,onLevel){
+    if(pending||question||dialog.open||window.vibeIsActive())throw Error('Finish the other voice or sign-in request first.');
+    if(!sessionStorage.getItem('aiStudioSession'))return false;
+    await api('session',{},{signal});
+    signal.throwIfAborted();
+    const {reads}=await recognize(file,signal,progress,onLevel);
+    if(!reads)throw Error('Try “Check my calendar” or “Check my emails.”');
+    progress('reading',reads.length===2?'Checking Calendar and Gmail…':reads[0].service==='inbox'?'Checking Gmail…':'Checking Calendar…');
+    const groups=[];
+    await answer(reads,signal,group=>groups.push(group));
+    if(!signal.aborted && !document.hidden)window.desktopCards.show(groups);
+    return true;
+  }
   async function askQuestion(file){
     if(ask.disabled||!dialog.open||question)return;
     const controller=question=new AbortController();
     const {signal}=controller;
     render();
-    results.textContent=file?'Checking recording…':'Waiting for microphone access…';
     try{
-      const clip=file?await window.quickVoice.fromFile(file):await window.quickVoice.record(signal,()=>{
-        results.textContent='Listening… Try “What’s on my calendar today?”';
-      });
+      const {text,reads}=await recognize(file,signal,(_,message)=>{results.textContent=message;});
       if(signal.aborted)return;
-      results.textContent='Recognizing on Jupiter…';
-      const {text}=await request({service:'dictate',account:'local',query:clip},signal);
-      if(signal.aborted)return;
-      const reads=window.quickVoice.parse(text||'');
       if(!reads){
         results.textContent=(text?'I heard “'+text+'”\n':'')+
           'Try “What’s on my calendar tomorrow?”'+(available('inbox')?' or “Check my emails.”':'');
@@ -307,29 +332,42 @@ window.jupiter = (() => {
     return [{service:name==='gmail'?'inbox':name,query:match[2]||''}];
   }
   async function respond(calls,signal){
-    const replies=[];
+    const replies=[],groups=[];
     for(const {name,id,args} of calls){
       if(signal.aborted || cancelled.has(id))continue;
       let response;
       try{
         if(name!=='read_jupiter'||!voice.checked||active)throw Error('Only one approved read at a time is available.');
         active=true;
-        try {response={result:await read(args,signal)};} finally {active=false;}
+        try {
+          response={result:await read(args,signal,group=>{
+            if(['inbox','calendar'].includes(group.service))groups.push({id,group});
+          })};
+        } finally {active=false;}
       }catch(e){response={error:e.message};}
       if(!cancelled.has(id)&&!signal.aborted)replies.push({name,id,response});
     }
+    const visible=groups.filter(item=>!cancelled.has(item.id)).map(item=>item.group);
+    if(!signal.aborted && !document.hidden && visible.length)window.desktopCards.show(visible);
     return replies;
   }
   function reset(){
     cancelQuestion();
+    window.desktopCards.clear();
+    window.desktopVoice?.cancelQuick();
     ++version;
     clearTimeout(pending?.timer);
     pending=null;statuses={};checking=reading=local=resumeAfterLogin=false;
     voice.checked=false;profile.replaceChildren();service.replaceChildren();results.textContent='';
     cancelled.clear();dialog.close();
   }
-  return {bind:fn=>{api=fn;},read,command,answer,respond,enabled:()=>voice.checked,
+  return {bind:fn=>{api=fn;},read,command,answer,respond,desktopQuestion,enabled:()=>voice.checked,
     cancel:ids=>ids?.forEach(id=>cancelled.add(id)),reset,
-    expired:()=>{const showing=dialog.open;reset();if(showing)signIn();},
+    expired:()=>{
+      const showing=dialog.open,asking=window.desktopVoice?.isAsking();
+      reset();
+      if(showing)signIn();
+      else if(asking)window.desktopVoice.signIn();
+    },
     resume:()=>{if(resumeAfterLogin)open();}};
 })();

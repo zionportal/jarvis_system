@@ -43,7 +43,7 @@
         return;
       }
       const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'chat',text})});
-      if(!r.ok){const data=await r.json().catch(()=>({}));if(r.status===401){token='';sessionStorage.removeItem('aiStudioSession');showAuth(false);}throw new Error(data.error||'Could not send your message.');}
+      if(!r.ok){const data=await r.json().catch(()=>({}));if(r.status===401){token='';sessionStorage.removeItem('aiStudioSession');showAuth(false);window.jupiter.expired();}throw new Error(data.error||'Could not send your message.');}
       if(!r.body)throw new Error('The response did not start.');
       const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',output='';
       while(true){const {done,value}=await reader.read();buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});const lines=buffer.split('\n');buffer=lines.pop();for(const line of lines){if(!line)continue;const event=JSON.parse(line);if(event.error)throw new Error(event.error);if(event.delta){if(!window.vibeIsActive())signal('responding',false);output+=event.delta;thinking.textContent=output;el('vibe-messages').scrollTop=el('vibe-messages').scrollHeight;}}if(done)break;}

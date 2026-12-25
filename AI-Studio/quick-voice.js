@@ -10,12 +10,13 @@ window.quickVoice = (() => {
     const normalized = text.toLowerCase().replace(/['’]/g,'').replace(/[.?!,]/g,' ')
       .replace(/\be[- ]mail/g,'email').replace(/\s+/g,' ').trim()
       .replace(/^(?:hey |okay |ok )?(?:ava|jupiter) /,'')
-      .replace(/^(?:can|would|could|will) you /,'').replace(/^please /,'')
+      .replace(/^(?:can|would|could|will) you /,'').replace(/^please /,'').replace(/^go ahead and /,'')
       .replace(/ (?:please|thanks|thank you|for me)$/,'').replace(/\bwhat is\b/g,'whats');
     const parts=normalized.split(/ and (?:then )?/);
     if(parts.length>2)return null;
     const reads=[];
-    for(const phrase of parts){
+    for(const part of parts){
+      const phrase=part.replace(/^(?:pull up|bring up|take a look at) /,'show ').replace(/^check on /,'check ');
       const when=range.exec(phrase);
       const subject=phrase.replace(range,'');
       const email=mail.exec(phrase.replace(askMail,''));
@@ -40,7 +41,7 @@ window.quickVoice = (() => {
     return btoa(bytes);
   }
 
-  function record(signal,onListening) {
+  function record(signal,onListening,onLevel) {
     return new Promise((resolve,reject)=>{
       let context,stream,source,processor,timer,closed=false;
       const samples=new Float32Array(96000);
@@ -82,6 +83,7 @@ window.quickVoice = (() => {
           size+=data.length;
           let power=0;
           for(const v of data)power+=v*v;
+          onLevel?.(Math.min(1,Math.sqrt(power/data.length)*9));
           if(power>data.length*0.000064){lastVoice=size;voiced+=data.length;}
           if(size===samples.length || (voiced>=3200 && size-lastVoice>=14400))finish();
         };
