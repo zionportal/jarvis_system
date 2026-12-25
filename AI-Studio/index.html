@@ -6,13 +6,19 @@
   <title>AI STUDIO</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/os.css">
+  <link rel="stylesheet" href="/hud.css">
 </head>
 <body class="overview-mode">
   <aside class="sidebar" aria-label="Application dock"><div class="dock-brand" aria-label="AI Studio"><span>AI</span></div><div class="dock-rule"></div><nav aria-label="Workspace tools"><button class="nav active" type="button" data-page="overview" aria-label="Overview" title="Overview"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="dock-label">Overview</span></button><button class="nav " type="button" data-page="vibe" aria-label="Vibe box" title="Vibe box"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10m-4-6v5a4 4 0 0 0 8 0V7m-9 5a5 5 0 0 0 10 0M12 17v4m-3 0h6"/></svg><span class="dock-label">Vibe box</span></button><button class="nav " type="button" data-page="home" aria-label="Write a script" title="Write a script"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6"/></svg><span class="dock-label">Write a script</span></button><button class="nav " type="button" data-page="studio" aria-label="Studio" title="Studio"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2m4-6v10m4-14v18m4-14v10m4-6v2"/></svg><span class="dock-label">Studio</span></button><button class="nav " type="button" data-page="podcast" aria-label="Podcast" title="Podcast"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="11" r="3"/><path d="M8.5 17 7 21h10l-1.5-4M5.5 15a8 8 0 0 1 0-8m13 0a8 8 0 0 1 0 8"/></svg><span class="dock-label">Podcast</span></button><button class="nav " type="button" data-page="library" aria-label="Audio library" title="Audio library"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="dock-label">Audio library</span></button><button class="nav " type="button" data-page="voices" aria-label="Voices" title="Voices"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 5 9H2v6h3l4 4zM13 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg><span class="dock-label">Voices</span></button></nav><div class="sidebar-footer"><div class="dock-rule"></div><button class="nav " type="button" data-page="account" aria-label="Settings" title="Settings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.12-1.29l1.53-1.18-1.5-2.6-1.8.7a7 7 0 0 0-2.22-1.29L14.6 4h-3.2l-.29 2.34a7 7 0 0 0-2.22 1.29l-1.8-.7-1.5 2.6 1.53 1.18a7 7 0 0 0 0 2.58l-1.53 1.18 1.5 2.6 1.8-.7a7 7 0 0 0 2.22 1.29L11.4 20h3.2l.29-2.34a7 7 0 0 0 2.22-1.29l1.8.7 1.5-2.6-1.53-1.18A7 7 0 0 0 19 12z"/></svg><span class="dock-label">Settings</span></button></div></aside>
   <main>
     <header class="topbar"><div class="top-brand"><span class="top-mark">✦</span><strong>AI STUDIO</strong><span class="top-divider"></span><span id="crumb">Overview</span></div><div class="top-status"><span class="status-dot"></span><span id="engine-status">Checking status</span></div></header>
     <div class="content">
-      <section id="overview-page" class="overview-page" aria-label="Workspace"></section>
+      <section id="overview-page" class="overview-page" aria-label="Workspace">
+        <div class="ava-header">
+          <div class="ava-brand"><svg viewBox="0 0 36 30" aria-hidden="true"><path d="M2 27 17 2h2l15 25H22l-4-7-4 7H9l9-15 6 10h2L18 8 6 27Z"/></svg>AVA <span>AI STUDIO</span></div>
+          <time id="ava-clock"></time>
+        </div>
+      </section>
       <section id="vibe-page" class="vibe-page" hidden><div class="dot-card-bar" id="dot-card-bar"><div class="dot-card-title"><span class="dot-card-indicator"></span><strong>DOT</strong><small>YOUR AI ASSISTANT</small></div><div class="dot-card-actions"><button id="dot-full" type="button" aria-label="Open full Vibe box" title="Open full Vibe box">↗</button><button id="dot-minimize" type="button" aria-label="Minimize conversation" title="Minimize conversation">−</button><button id="dot-close" type="button" aria-label="Close conversation and stop voice" title="Close conversation and stop voice">×</button></div></div>
         <div class="vibe-heading"><div><div class="eyebrow">YOUR SPACE TO THINK OUT LOUD</div><h1>Vibe box <span>✧</span></h1><p>Talk through ideas, ask questions, and create together.</p></div><button id="vibe-logout" class="outline" type="button" hidden>Sign out</button></div>
         <div id="vibe-recovery" class="vibe-signin" hidden>
@@ -32,7 +38,7 @@
           </button>
           <label class="settings-row" for="mail-bubbles-enabled">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
-            <span>Unread email field<small>Float unread email bubbles on Home</small></span>
+            <span>Refresh open inbox<small>Check for new mail only while your requested field is open</small></span>
             <input type="checkbox" id="mail-bubbles-enabled" role="switch" checked>
           </label>
         </div>
@@ -164,9 +170,55 @@ Guest: Smarter energy systems could make a real difference in how our communitie
       <div class="voice-split">
         <button id="desktop-voice" type="button" aria-label="Ask Ava about your calendar or email" aria-pressed="false" title="Ask about Calendar or Gmail · Up to 6 seconds on Jupiter">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4m-3 0h6"/></svg>
+          <span class="ava-core" aria-hidden="true">
+            <svg class="ava-rings" viewBox="0 0 440 440">
+              <defs>
+                <radialGradient id="signal">
+                  <stop stop-color="#103f59"/><stop offset=".38" stop-color="#071d34"/>
+                  <stop offset=".5" stop-color="#0a334d"/><stop offset=".61" stop-color="#0367a1" stop-opacity=".35"/>
+                  <stop offset=".8" stop-color="#03598f" stop-opacity=".08"/><stop offset="1" stop-color="#00bfff" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="ion" x1="0" x2=".86" y1=".2" y2="1">
+                  <stop stop-color="#168bff"/><stop offset=".32" stop-color="#58f4ff"/><stop offset=".67" stop-color="#1687ff"/><stop offset="1" stop-color="#84fcff"/>
+                </linearGradient>
+                <g id="dial-notch"><path d="M220 10v9m0 12v7M209 21h22"/><path d="m216 25 4 4 4-4" stroke="#c5faff"/></g>
+              </defs>
+              <circle cx="220" cy="220" r="216" fill="url(#signal)" stroke="none"/>
+              <g stroke="#2adaff" stroke-width=".9" opacity=".8">
+                <use href="#dial-notch"/><use href="#dial-notch" transform="rotate(90 220 220)"/>
+                <use href="#dial-notch" transform="rotate(180 220 220)"/><use href="#dial-notch" transform="rotate(270 220 220)"/>
+              </g>
+              <g class="dial dial-outer">
+                <circle cx="220" cy="220" r="198" stroke="#63ddff" opacity=".33" stroke-width="1" pathLength="360" stroke-dasharray="51 4 2 22 29 9 1 2"/>
+                <circle cx="220" cy="220" r="194" stroke="#5fd9ff" opacity=".56" stroke-width="4" pathLength="360" stroke-dasharray=".24 1.76"/>
+                <circle cx="220" cy="220" r="188" stroke="#1f8dbc" stroke-width="1.1" pathLength="360" stroke-dasharray="48 23 80 29"/>
+                <circle cx="220" cy="220" r="188" stroke="#6afaff" stroke-width="2" pathLength="360" stroke-dasharray="17 131 1 4 1 26"/>
+              </g>
+              <circle cx="220" cy="220" r="174" stroke="#5cc8ef" stroke-width=".6" opacity=".65"/>
+              <g class="dial dial-inner">
+                <circle cx="220" cy="220" r="168" stroke="url(#ion)" stroke-width="4" pathLength="360" stroke-dasharray="32 4 7 4 2 23 70 32 4 2"/>
+                <circle cx="220" cy="220" r="161" stroke="#41dcff" opacity=".68" stroke-width="6" pathLength="360" stroke-dasharray="1 1.5 1 1.5 1 1.5 1 21.5"/>
+                <circle cx="220" cy="220" r="155" stroke="#6dcbff" stroke-width=".8" opacity=".6" pathLength="360" stroke-dasharray="74 25 1 20"/>
+                <circle cx="220" cy="220" r="146" stroke="#3795df" stroke-width="12" opacity=".17" pathLength="360" stroke-dasharray="33 6 47 4"/>
+                <circle cx="220" cy="220" r="146" stroke="#89fbff" stroke-width="10" opacity=".75" pathLength="360" stroke-dasharray=".22 2.78"/>
+              </g>
+              <g class="dial dial-light">
+                <circle cx="220" cy="220" r="135" stroke="url(#ion)" stroke-width="2.5" pathLength="360" stroke-dasharray="66 9 12 3"/>
+                <circle cx="220" cy="220" r="131" stroke="#80edff" stroke-width="1.4" pathLength="360" stroke-dasharray="29 61"/>
+                <circle cx="220" cy="220" r="118" stroke="#3de5ff" stroke-width="1" opacity=".6"/>
+                <circle cx="220" cy="220" r="111" stroke="#337db5" stroke-width="2" pathLength="360" stroke-dasharray=".4 2.6"/>
+                <circle cx="220" cy="220" r="102" stroke="#81f8ff" stroke-width="3" pathLength="360" stroke-dasharray="19 12 3 2 1 53"/>
+                <circle cx="220" cy="220" r="97" fill="#041826" fill-opacity=".68" stroke="#2ca3eb" stroke-width="1"/>
+              </g>
+              <g stroke="#ffbf6c" stroke-width="2" stroke-linecap="round">
+                <path d="M42 131l4 2m-1-8 4 2m-1-8 4 2M398 309l-4-2m1 8-4-2m1 8-4-2"/>
+              </g>
+            </svg>
+          </span>
           <span id="desktop-voice-label">Ask Ava</span>
         </button>
         <button id="desktop-options" type="button" aria-label="More voice options" aria-controls="desktop-voice-menu" aria-expanded="false" title="Type a question, start Gemini Live or use a recording">
+          <span class="ava-options-label"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/></svg>Text &amp; voice</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
         </button>
       </div>
@@ -183,15 +235,33 @@ Guest: Smarter energy systems could make a real difference in how our communitie
       <header class="field-heading">
         <h2>Unread <span id="field-count"></span></h2>
         <div id="field-filters" aria-label="Active filters"></div>
+        <div id="mail-camera" role="group" aria-label="Email view" hidden>
+          <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out (−)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+          <button type="button" id="view-fit" aria-label="Reset view" title="Reset view (0)">
+            <span id="view-scale">100%</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.5"/></svg>
+          </button>
+          <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+          </button>
+          <button type="button" id="drift-toggle" aria-label="Pause floating" title="Pause floating" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M8 5v14m8-14v14"/><path class="play" d="m7 4 12 8-12 8z"/></svg>
+          </button>
+        </div>
         <div class="field-actions">
           <button id="field-undo" type="button" hidden>Undo</button>
           <button id="field-reset" type="button" hidden>Show all</button>
           <button id="field-gather" type="button" aria-label="Gather email bubbles" title="Gather email bubbles">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
           </button>
+          <button id="field-close" type="button" title="Close inbox" aria-label="Close inbox">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
         </div>
       </header>
-      <div id="field-scroll"><canvas id="mail-sky" aria-hidden="true"></canvas><div id="mail-icons" role="group" aria-label="Unread email, newest first"></div></div>
+      <div id="field-scroll" role="group" aria-label="Email space. Drag to move, scroll or pinch to zoom. Use arrow keys to pan, plus or minus to zoom, and zero to reset." tabindex="0"><div id="mail-stars" aria-hidden="true"><canvas id="mail-sky"></canvas></div><div id="mail-icons" role="group" aria-label="Unread email, newest first"></div></div>
       <div id="field-footer">
         <button id="field-prev" type="button" hidden>Previous</button>
         <span id="field-status" role="status" aria-live="polite"></span>
@@ -262,6 +332,7 @@ Guest: Smarter energy systems could make a real difference in how our communitie
   <script src="/account.js"></script>
   <script src="/dot.js"></script>
   <script src="/voice-control.js"></script>
+  <script src="/mail-space.js"></script>
   <script src="/mail-bubbles.js"></script>
 </body>
 </html>

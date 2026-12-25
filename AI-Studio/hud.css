@@ -1,0 +1,205 @@
+/* The Home screen reuses the single Ask Ava button and its live mic states. */
+body{--ice:#8cf4ff;--line:#45c6ff40;--hud-font:"Cascadia Mono",Consolas,monospace}
+body.overview-mode{background:
+  radial-gradient(ellipse at 50% 48%,#08365788,transparent 46%),
+  radial-gradient(ellipse at 49% 103%,#082b462e,transparent 62%),
+  linear-gradient(146deg,#060f1c,#020812 49%,#030d19);isolation:isolate}
+body.overview-mode::before,body.overview-mode::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
+body.overview-mode::before{background-image:linear-gradient(#2bbcff0b 1px,transparent 1px),linear-gradient(90deg,#2bbcff0b 1px,transparent 1px),radial-gradient(circle,#48bfff33 1px,transparent 1.3px);
+  background-size:52px 52px,52px 52px,104px 104px;background-position:center,center,calc(50% - 26px) calc(50% - 26px);mask-image:radial-gradient(ellipse at center,#000,transparent 89%)}
+body.overview-mode::after{inset:24px;opacity:.55;
+  background:linear-gradient(#55cffa,#55cffa) left top/24px 1px,linear-gradient(#55cffa,#55cffa) left top/1px 16px,
+    linear-gradient(#55cffa,#55cffa) right top/24px 1px,linear-gradient(#55cffa,#55cffa) right top/1px 16px,
+    linear-gradient(#55cffa,#55cffa) left bottom/24px 1px,linear-gradient(#55cffa,#55cffa) left bottom/1px 16px,
+    linear-gradient(#55cffa,#55cffa) right bottom/24px 1px,linear-gradient(#55cffa,#55cffa) right bottom/1px 16px;
+  background-repeat:no-repeat}
+.sidebar{border-color:var(--line);background:linear-gradient(155deg,#10283ad9,#061321eb);box-shadow:inset 0 1px #9cf0ff12,0 10px 40px #0005,0 0 32px #008ccd0c}
+.dock-brand{color:var(--ice)}
+.dock-brand span{border-color:#5bcfff47;background:#138abd18}
+.dock-rule{background:linear-gradient(90deg,transparent,#399fd766,transparent)}
+.sidebar .nav{color:#8eaaba}
+.sidebar .nav:is(:hover,:focus-visible){background:#3195d416;color:#d9faff}
+.sidebar .nav.active{background:linear-gradient(90deg,#14baff30,#188ddd0d);box-shadow:inset 2px 0 var(--ice);color:var(--ice)}
+.sidebar .nav.active svg{filter:drop-shadow(0 0 5px #0baaff88)}
+.sidebar>nav{scrollbar-color:#15516e transparent}
+.sidebar:is(:hover,:focus-within){z-index:99}
+.ava-header,.ava-core,.ava-options-label{display:none}
+.ava-header{position:fixed;top:42px;left:53px;right:53px;align-items:center;justify-content:space-between;pointer-events:none}
+.ava-brand,.ava-options-label{align-items:center;gap:10px}
+.ava-brand{display:flex;font:600 18px/1.1 "Segoe UI",sans-serif;color:#dcfaff;letter-spacing:.32em}
+.ava-brand svg{width:30px;fill:#74f5ff;filter:drop-shadow(0 0 9px #27bcff70)}
+.ava-brand span{font:11px/1.4 var(--hud-font);color:#839fb4;letter-spacing:.18em;border-left:1px solid #62bcd451;padding-left:16px}
+#ava-clock{font:12px/1.3 var(--hud-font);text-transform:uppercase;color:#93c1d7;letter-spacing:.1em;white-space:pre}
+#voice-control .voice-split{background:linear-gradient(#0c2435ee,#061524ee);border-color:#54daff61;box-shadow:0 0 25px #168ee622,inset 0 1px #aeebff1f}
+#voice-control .voice-split:has(.active){border-color:#90fcff;box-shadow:0 0 22px #24cdff4d}
+#desktop-voice,#desktop-options,#desktop-chat{color:#e7faff}
+#desktop-voice>svg,#desktop-options svg,#desktop-voice-menu button svg{color:var(--ice)}
+#desktop-options::before{background:var(--line)}
+#desktop-chat,#desktop-voice-menu,#desktop-voice-status{background:#081b2bf7;color:#cbf7ff;border-color:#60cff954}
+#desktop-voice-menu{box-shadow:0 12px 56px #000a,inset 0 1px 0 #b3ffff1f;z-index:2}
+#desktop-voice-menu button,#desktop-ask-form label{color:#e4f7ff}
+#desktop-voice-menu button:is(:hover,:focus-visible){background:#269bd21c}
+#desktop-ask-form>div{background:#031322;border-color:var(--line)}
+#desktop-ask-form>div:focus-within{border-color:#56d5ff}
+#desktop-ask-form button{background:#72e9ff}
+#desktop-ask-form button:is(:hover,:focus-visible){background:#c4f9ff}
+#desktop-ask-form button svg{color:#04162a}
+#desktop-voice-menu small,#desktop-ask-form label span{color:#95afc2}
+#desktop-voice-status{font:12px/1.5 var(--hud-font)}
+#mail-bubbles .field-heading h2,#desktop-results .cards-heading h2{font:500 clamp(21px,2vw,28px)/1.25 "Segoe UI",sans-serif;letter-spacing:.01em;color:#e4fbff}
+#field-count,#field-filters button,#mail-restore,#mail-field .field-actions button,#field-footer button{font-family:var(--hud-font);font-weight:500;color:#acefff;border-color:var(--line);background:#0b2639cc}
+#mail-field button#field-close{background:transparent;border-color:transparent}
+#mail-field .field-actions button:hover,#mail-field button#field-close:hover,#field-filters button:hover,#field-footer button:hover{background:#14517380;color:#fff}
+#field-status{color:#a0bdcd;font:12px/1.35 var(--hud-font)}
+#mail-pill dd,#result-pill dd{background:linear-gradient(105deg,#10314b,#071b2c);border-color:#54dcff63;color:#dcf8ff}
+#mail-pill .mail-address,#result-pill .mail-address{color:#7cefff}
+#mail-field.spotlight #field-keep{background:#116182;color:#fff;border-color:#64edff99}
+#mail-field .field-actions button{font-size:12px}
+#mail-field .field-actions svg{color:#aeefff}
+
+/* Carry the same palette through Studio without changing DOT's floating panel. */
+body{--text:#e3f5ff;--accent:var(--ice);--muted:#94adbf;--border:#244056;
+  background:radial-gradient(ellipse at 78% 10%,#0d2d424d,transparent 45%),#050e19}
+.topbar{border-color:var(--line);background:#06121eeb}
+.top-brand strong,.top-status,.top-brand #crumb{color:#a8d6e9}
+.top-brand .top-mark,.podcast-symbol,.podcast-symbol span{color:var(--ice)}
+.hero,.workspace-panel,.panel,.overview-panel,.account-card,.settings-group,.sample-dialog,#jupiter{
+  background:linear-gradient(135deg,#0e2639,#081522 75%);border-color:var(--line);color:var(--text)}
+.settings-row{color:#e7faff}
+.settings-row svg,.settings-row .row-arrow{stroke:var(--ice)}
+.settings-row small,#jupiter p,.page-heading p,.hero p,.overview-panel p,.account-role{color:#aac2d2}
+.settings-row:hover{background:#249cff0e}
+#mail-bubbles-enabled:checked{background:#167c9f}
+#jupiter::backdrop{background:#030a14bb}
+#jupiter select,#j-query,.editor textarea,.draft-area,.voice-search,.account-card input,
+.voice-choice,.empty-preview,.transcript-box{background:#061322;color:var(--text);border-color:var(--line)}
+.voice-choice.selected,.speed-label output{border-color:var(--ice);background:#0d354b;color:#b9fbff}
+#jupiter #j-ask,#jupiter #j-clip,.outline:not(.vibe-page *){color:#cdf6ff;background:#0b263b;border-color:#51cdff52}
+.outline:hover:not(.disabled,.vibe-page *){border-color:#69edff}
+.primary:not(.vibe-page *){background:linear-gradient(110deg,#70f2ff,#57c5ff);color:#031627;box-shadow:0 4px 20px #2cafff14}
+#result-envelopes .envelope{background:radial-gradient(circle at 33% 24%,#195575,#072133 77%);border-color:#65dfff7a;color:#c3f8ff}
+#result-envelopes .envelope:is(:hover,[aria-expanded=true]){background:#145575;border-color:#82f6ff;color:#fff}
+#cards-source,#desktop-results .cards-heading button,#desktop-results .card-dismiss{color:#b3d9ea}
+#desktop-results .result-card.calendar{--tone:#7eeeff;--tint:#0c3a56;border-color:var(--line);background:linear-gradient(135deg,#0e3149,#071728)}
+#desktop-results .cards-heading #cards-gather{border-color:var(--line);background:#102941a6}
+#desktop-results .cards-heading #cards-gather:hover{background:#164362}
+#desktop-results.scroll-cards .cards-heading{background:#071424f7;box-shadow:0 -22px 0 8px #071424f7,0 6px 14px #071424f7}
+#desktop-voice:not(.active):focus-visible,#desktop-options:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--ice)}
+@media(max-width:760px){
+  body.dot-available .ava-header{right:76px}
+  body.overview-mode.dot-available #mail-bubbles{top:64px}
+  body.overview-mode.dot-available #desktop-results{top:58px}
+}
+
+/* Place the text menu over the dial so the toggle stays under the pointer. */
+body.overview-mode:not(:has(#mail-bubbles:not([hidden]),#desktop-results:not([hidden]),#cards-restore:not([hidden]),#vibe-page:not([hidden]),#desktop-chat:not([hidden]),dialog[open])){
+  --dial:min(54dvh,52vw,488px);
+  --center:50%;
+  @media(max-width:760px){--center:55%;--dial:min(46dvh,78vw,396px)}
+  & .ava-header{display:flex}
+  &:not(.keyboard-open) #voice-control{
+    bottom:var(--center);transform:translate(-50%,50%);width:var(--dial);height:var(--dial);
+    & .voice-split{display:block;border:0;background:none;box-shadow:none}
+    & #desktop-voice{
+      width:var(--dial);height:var(--dial);font-size:clamp(12px,1.2vw,16px);padding:0;
+      position:relative;display:flex;flex-direction:column;gap:calc(var(--dial)*.025);
+      box-shadow:none;background:none;border-radius:50%;outline-offset:0;
+    }
+    & #desktop-voice:focus-visible{outline:1px solid #77f6ff80;box-shadow:none}
+    & #desktop-voice>svg{width:calc(var(--dial)*.115);height:calc(var(--dial)*.115);color:#bcfcff;stroke-width:1.45;filter:drop-shadow(0 0 9px #00c3ffb0)}
+    & #desktop-voice-label{color:#e5fcff;text-transform:uppercase;letter-spacing:.21em;font-weight:600;padding-left:.21em;text-shadow:0 0 12px #1db6fec4}
+    & .ava-core{display:block;position:absolute;inset:0;pointer-events:none;z-index:-1}
+    & .ava-core svg.ava-rings{width:100%;height:100%;transform:none;fill:none;stroke:none;stroke-linecap:butt;overflow:visible}
+    & .ava-core:before,& .ava-core:after{content:"";position:absolute;height:37px;top:calc(50% - 18px);width:min(16vw,205px);right:100%;
+      background:linear-gradient(90deg,transparent,#3dcfff8c) center/100% 1px no-repeat,repeating-linear-gradient(90deg,#4ae1ff73 0 1px,transparent 1px 7px) right center/83% 9px no-repeat;
+      mask-image:linear-gradient(90deg,transparent,#000);opacity:.75}
+    & .ava-core:after{transform:scaleX(-1);left:100%}
+    & #desktop-voice:is(:hover,:focus-visible) .ava-core{filter:brightness(1.24)}
+    & #desktop-options{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 18px);gap:10px;min-height:38px;font-size:12px;font-weight:500;letter-spacing:.03em;color:#c0e6f6;padding:0 15px;border-radius:25px;border:1px solid #55cfff52;background:#0a2639a1}
+    & #desktop-options:hover{background:#103550;border-color:#67e7ff9c}
+    & #desktop-options:before{display:none}
+    & .ava-options-label{display:flex}
+    & .ava-options-label svg{width:18px}
+    &:has(#desktop-voice-menu:not([hidden])){
+      & #desktop-voice{opacity:.45}
+      & #desktop-voice>svg,& #desktop-voice-label{visibility:hidden}
+      & #desktop-voice-menu{bottom:50%;transform:translateY(50%);max-height:min(calc(100dvh - 172px),var(--dial));background:#071a2cf7}
+    }
+    & #desktop-voice-status{top:calc(100% + 19px);bottom:auto;background:transparent;color:#aaeaff}
+    &:has(#desktop-options:not([hidden])) #desktop-voice-status{top:calc(100% + 58px)}
+  }
+}
+.ava-rings .dial{transform-origin:220px 220px}
+.ava-rings .dial-light{filter:drop-shadow(0 0 4px #199effa8)}
+#desktop-voice[data-stage=listening] .dial-light{scale:calc(1 + .10 * var(--voice-level,0));filter:drop-shadow(0 0 10px #35eaff)}
+@media(prefers-reduced-motion:no-preference){
+  .dial-outer{animation:dial-turn 90s linear infinite}
+  .dial-inner{animation:dial-turn 57s linear reverse infinite}
+  .dial-light{animation:dial-breathe 6s ease-in-out infinite}
+  #desktop-voice.active .dial-light{animation-duration:1.8s}
+}
+@keyframes dial-turn{to{transform:rotate(360deg)}}
+@keyframes dial-breathe{0%,100%{opacity:.75}50%{opacity:1}}
+@media(max-width:760px){
+  body.overview-mode::after{inset:12px 12px 76px}
+  .ava-header{left:26px;right:26px;top:30px}
+  .ava-brand{font-size:14px;gap:6px}
+  .ava-brand svg{width:22px}
+  .ava-brand span{display:none}
+  #ava-clock{font-size:10px;letter-spacing:.04em}
+  .ava-core:before,.ava-core:after{display:none}
+  #mail-bubbles .field-heading h2{font-size:20px}
+  #mail-field .field-actions button{font-size:11px}
+  #field-status{font-size:11px}
+}
+@media(max-width:365px){
+  #mail-bubbles .field-heading h2{font-size:17px}
+  #mail-field .field-actions button{padding-inline:6px}
+}
+@media(max-height:540px){
+  #mail-pill dl{gap:5px}
+  #mail-pill dd{padding:5px 12px}
+  .ava-header{visibility:hidden}
+  body.overview-mode::after{display:none}
+}
+
+/* The viewport clips the projected field without covering the dock or mic. */
+#field-scroll{overflow:hidden;touch-action:none;cursor:grab;user-select:none;overflow-anchor:none}
+#field-scroll:focus-visible{outline:1px solid #76eaff63;outline-offset:3px}
+#field-scroll.travelling,#field-scroll.travelling #mail-icons button{cursor:grabbing}
+#mail-stars{position:absolute;inset:0 0 auto;overflow:clip;pointer-events:none}
+#mail-icons{overflow:clip}
+#mail-icons button svg{pointer-events:none}
+#mail-icons button:is(:hover,:focus-visible,[aria-expanded=true],[aria-busy=true]){z-index:600!important}
+#mail-camera{display:flex;align-items:center;gap:0;margin-left:auto;border:1px solid #51dcff4f;border-radius:24px;background:#071926d9;pointer-events:auto}
+#mail-camera:not([hidden])+.field-actions{margin-left:0}
+#mail-camera button,#field-gather,#field-close{display:grid;place-items:center;min-height:0;width:36px;height:36px;padding:0;color:#aceaff}
+#mail-camera button{background:none;border:0}
+#mail-camera button:hover,#field-gather:hover,#field-close:hover{background:#42d9ff1f;color:white}
+#mail-camera button:disabled{opacity:.42;cursor:default}
+#mail-camera svg,#field-close svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#mail-camera #view-fit{width:72px;display:flex;justify-content:center;gap:6px;font:12px 'Cascadia Mono',Consolas,monospace}
+#view-fit svg{color:#77d8ee;width:16px}
+#drift-toggle{position:relative;margin:0 1px 0 4px}
+#drift-toggle:before{content:'';height:16px;width:1px;background:#4eaac955;position:absolute;left:-2px}
+#drift-toggle[aria-pressed=false] .play,#drift-toggle[aria-pressed=true] .pause{display:none}
+#drift-toggle[aria-pressed=true]{color:#ffcc80}
+#field-close{border-color:transparent}
+#field-footer{flex-wrap:wrap}
+@media(max-width:760px){
+  #mail-camera button,#field-close,#field-gather{width:32px;height:32px}
+  #mail-camera #view-fit{width:32px}
+  #view-scale{display:none}
+  .field-heading{row-gap:5px}
+  .field-actions{gap:2px}
+  .field-heading:has(#field-reset:not([hidden]),#field-undo:not([hidden])) #mail-camera{order:2;margin:0}
+  #mail-camera+.field-actions{margin-left:auto}
+  .field-heading:has(#field-reset:not([hidden]),#field-undo:not([hidden])) #field-filters{flex:1}
+  #field-footer button{font-size:12px;padding:4px 8px}
+}
+@media(max-width:375px){
+  .field-heading h2{font-size:19px;gap:4px}
+  #field-count{font-size:11px;padding:2px 5px}
+  #mail-camera button,#mail-camera #view-fit,#field-close,#field-gather{width:29px;height:31px}
+  .field-heading{gap:4px;margin:0}
+}

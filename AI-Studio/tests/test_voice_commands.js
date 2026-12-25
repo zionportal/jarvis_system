@@ -45,6 +45,10 @@ for(const text of ['Show me all my unread emails','All unread','Show me all of m
   assert.deepEqual(field(text),{kind:'all'},text);
 }
 for(const [text,expected] of [
+  ['Zoom in',{kind:'view',value:'in'}],['Zoom out',{kind:'view',value:'out'}],
+  ['Move left',{kind:'view',value:'left'}],['Pan up',{kind:'view',value:'up'}],
+  ['Reset the view',{kind:'view',value:'fit'}],['Pause floating',{kind:'view',value:'pause'}],
+  ['Resume motion',{kind:'view',value:'play'}],['Close my inbox',{kind:'dismiss'}],
   ['Only from Nina',view('from','nina')],
   ['Dwindle it down to important emails',view('important',true)],
   ['Narrow them down to the last ten days',view('during','10d')],
@@ -62,7 +66,7 @@ for(const [text,expected] of [
   ['Show me unread mail about winter',view('subject','winter')],['Only this sender',{kind:'sender',exclude:false}],
   ['Undo that',{kind:'undo'}],['show all unread',{kind:'all'}],['Next page',{kind:'next'}],['Gather',{kind:'gather'}]
 ]) assert.deepEqual(field(text,true),expected,text);
-for(const text of ['Just today','Only from Nina','Undo','Keep those','Light up this sender'])assert.equal(field(text),null,text);
+for(const text of ['Just today','Only from Nina','Undo','Keep those','Light up this sender','Zoom in','Move up','Pause floating'])assert.equal(field(text),null,text);
 for(const text of ['Mark everything read','delete emails','email Fred','archive mail','show emails and delete them',
   'reply to all','from a OR in:trash','Show my top five emails','Check my calendar'])assert.equal(field(text,true),null,text);
 console.log('PASS: calendar and inbox questions, combined reads, ambiguous and unsupported requests');

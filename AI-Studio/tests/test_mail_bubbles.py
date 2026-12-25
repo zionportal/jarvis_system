@@ -112,7 +112,15 @@ with sync_playwright() as playwright:
     page.goto(site)
     icons=page.locator("#mail-icons button")
     pill=page.locator("#mail-pill")
-    expect(icons).to_have_count(5)
+    def call_inbox():
+        page.click("#desktop-options")
+        page.fill("#desktop-question","Show all unread emails")
+        page.press("#desktop-question","Enter")
+        expect(icons).to_have_count(5)
+    page.clock.fast_forward(125000)
+    expect(page.locator("#mail-bubbles")).to_be_hidden()
+    assert not polls and not opens
+    call_inbox()
     expect(pill).to_be_hidden()
     assert page.locator(".sidebar #jupiter-open").count()==0
     assert not opens and "Maya" not in page.locator("#mail-bubbles").inner_text()
@@ -193,7 +201,10 @@ with sync_playwright() as playwright:
     page.click("[data-page=account]")
     page.check("#mail-bubbles-enabled")
     page.click("[data-page=overview]")
-    expect(icons).to_have_count(5)
+    page.clock.fast_forward(125000)
+    expect(icons).to_have_count(0)
+    assert len(polls)==count
+    call_inbox()
     page.click("#desktop-options")
     page.fill("#desktop-question","Show me my top five emails")
     page.press("#desktop-question","Enter")

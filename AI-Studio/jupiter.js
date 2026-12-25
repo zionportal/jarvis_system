@@ -287,7 +287,7 @@ window.jupiter = (() => {
       await recognize(input,signal,progress,onLevel);
     const action=window.quickVoice.field(text||'',window.mailField?.active);
     if(action&&available('inbox')&&window.workspacePage()==='overview'){
-      progress('reading','Checking unread mail…');
+      progress('reading',action.kind==='view'?'Adjusting view…':'Checking unread mail…');
       await window.mailField.run(action,signal);
       return true;
     }

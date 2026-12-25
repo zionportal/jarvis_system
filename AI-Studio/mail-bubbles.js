@@ -46,7 +46,7 @@ window.mailUI=(()=>{
   return {envelope,fill,fit,reveal};
 })();
 
-// One view for automatic arrivals and explicit desktop requests. IDs, cursor
+// Open only on request. Optional refresh runs inside the open field. IDs, cursor
 // and the selected header live only until the tab, account or page changes.
 window.mailField=(()=>{
   const el=id=>document.getElementById(id);
@@ -62,7 +62,7 @@ window.mailField=(()=>{
 
   function allowed(){
     return shown&&!document.hidden&&window.studioSession.signedIn&&
-      window.jupiter.hasInbox()&&window.workspacePage()==='overview'&&(setting.checked||requested);
+      window.jupiter.hasInbox()&&window.workspacePage()==='overview'&&requested;
   }
   function close(){
     detail?.abort();detail=null;
@@ -70,6 +70,7 @@ window.mailField=(()=>{
     selected.setAttribute('aria-expanded','false');
     selected.removeAttribute('aria-busy');
     selected=null;
+    camera.select(null);
     field.classList.remove('previewing');
     if(!spotlight)status.textContent=hint;
     window.mailUI.fill(pill,null);
@@ -78,6 +79,7 @@ window.mailField=(()=>{
     clearTimeout(timer);
     pending?.abort();pending=null;
     field.removeAttribute('aria-busy');
+    camera.clear();
     geometry='';places=null;sky.width=0;sky.height=0;
     close();
     root.hidden=true;
@@ -93,7 +95,7 @@ window.mailField=(()=>{
   function position(){
     if(!selected||pill.hidden||root.hidden||field.hidden)return;
     const box=selected.getBoundingClientRect(),bounds=scroll.getBoundingClientRect();
-    if(box.bottom<=bounds.top||box.top>=bounds.bottom){close();return;}
+    if(box.bottom<=bounds.top||box.top>=bounds.bottom||box.left>=bounds.right||box.right<=bounds.left){close();return;}
     const left=box.left-bounds.left-12,right=bounds.right-box.right-12;
     const above=box.top-bounds.top,below=bounds.bottom-box.bottom;
     const sparse=icons.classList.contains('sparse');
@@ -120,6 +122,7 @@ window.mailField=(()=>{
     for(const effect of button.getAnimations())effect.finish();
     lastSender='';
     selected=button;
+    camera.select(button);
     button.setAttribute('aria-busy','true');
     const current=detail=new AbortController();
     try{
@@ -264,7 +267,7 @@ window.mailField=(()=>{
     const scale=Math.min(devicePixelRatio,1.6,8192/height,Math.sqrt(3600000/(width*height)));
     sky.width=Math.ceil(width*scale);
     sky.height=Math.ceil(height*scale);
-    sky.style.height=height+'px';
+    sky.parentElement.style.height=sky.style.height=height+'px';
     const ctx=sky.getContext('2d');
     if(!ctx)return;
     ctx.scale(scale,scale);
@@ -335,6 +338,7 @@ window.mailField=(()=>{
       const mid=project((ox-x)/2+(y-oy)*curve,(oy-y)/2-(x-ox)*curve,box?(size+box.width)/2:size*.7,size);
       flights.push({button,box,mid,finish:project(0,0,size,size),start:project(ox-x,oy-y,box?box.width:12,size)});
     });
+    camera.place(places,refresh);
     position();
     flights.forEach(({button,box,start,mid,finish},i)=>{
       button.animate([
@@ -404,7 +408,7 @@ window.mailField=(()=>{
     el('field-reset').hidden=!tags.childElementCount;
     el('field-prev').hidden=pages.length===1;
     el('field-next').hidden=!next;
-    const prompt=tags.childElementCount?'Try “Undo” or “Show all unread”':'Try “Just today” or “Hide promotions”';
+    const prompt=tags.childElementCount?'Try “Undo” or “Show all unread”':matchMedia('(pointer:coarse)').matches?'Drag to move · Pinch to zoom':'Drag to move · Scroll to zoom';
     hint=pages.length>1?'Page '+pages.length:!ids.length?
       (tags.childElementCount?'No unread messages match.':'No unread messages in your inbox.'):prompt;
     light(null);
@@ -447,17 +451,18 @@ window.mailField=(()=>{
     if(fly)scroll.scrollTop=0;
     geometry='';
     sky.hidden=!ids.length;
-    if(!ids.length)places=null;
+    if(!ids.length){places=null;camera.clear();}
     layout(fly?[...icons.children]:added,previous,!fly);
   }
   function schedule(){
     clearTimeout(timer);
-    if(allowed()&&navigator.onLine&&pages.length===1&&!pending){
+    if(allowed()&&setting.checked&&!root.hidden&&!collapsed&&navigator.onLine&&pages.length===1&&!pending){
       timer=setTimeout(()=>load(),60000*2**failures);
     }
   }
   async function load(action,signal){
     if(!allowed())return;
+    if(!action&&(!setting.checked||collapsed||root.hidden||pages.length>1))return;
     if(!action&&(pending||!el('desktop-results').hidden||!el('vibe-page').hidden||el('jupiter').open)){
       schedule();return;
     }
@@ -526,6 +531,7 @@ window.mailField=(()=>{
         collapsed=false;
       }
       filters=updated;pages=cursor;next=data.next||'';
+      if(!action&&!data.ids.length&&!Object.keys(filters).length){clear();return;}
       if(!unchanged)display(data.ids,action?.kind==='all'&&unchangedList?'launch':!!action);
       else if(failures)caption();
       failures=0;
@@ -544,12 +550,21 @@ window.mailField=(()=>{
   function gather(){
     close();lastSender='';
     if(!setting.checked){clear();return;}
-    collapsed=true;requested=false;
+    clearTimeout(timer);
+    pending?.abort();pending=null;
+    field.removeAttribute('aria-busy');
+    collapsed=true;camera.stop();
     field.hidden=true;restore.hidden=false;
     restore.focus({preventScroll:true});
   }
   async function run(action,signal){
     signal?.throwIfAborted();
+    if(action.kind==='dismiss'){clear();return;}
+    if(action.kind==='view'){
+      if(!active()||!ids.length)throw Error('Open your unread mail first.');
+      camera.command(action.value);return;
+    }
+    if(action.kind==='gather'&&root.hidden)return;
     const alreadyRequested=requested;
     requested=true;
     try{
@@ -572,8 +587,10 @@ window.mailField=(()=>{
   restore.onclick=()=>{
     collapsed=false;requested=true;field.hidden=false;restore.hidden=true;caption();
     layout([...icons.children]);el('field-gather').focus({preventScroll:true});
+    sync();
   };
   el('field-gather').onclick=gather;
+  el('field-close').onclick=()=>{clear();el('desktop-voice').focus({preventScroll:true});};
   for(const [id,kind] of [['undo','undo'],['reset','all'],['prev','prev'],['next','next'],['keep','keep'],['unlight','unlight']]){
     el('field-'+id).onclick=()=>command({kind});
   }
@@ -609,7 +626,7 @@ window.mailField=(()=>{
       if(!root.hidden)status.textContent='Offline. Showing the previous check.';
       return;
     }
-    if(!pending)timer=setTimeout(()=>load(),450);
+    if(setting.checked&&!pending&&!root.hidden&&!collapsed&&pages.length===1)timer=setTimeout(()=>load(),450);
   }
   setting.onchange=()=>{
     try{localStorage.setItem(pref,setting.checked?'on':'off');}catch{}
@@ -624,6 +641,7 @@ window.mailField=(()=>{
   window.addEventListener('pagehide',()=>{shown=false;sync();});
   window.addEventListener('pageshow',()=>{shown=true;sync();});
   document.addEventListener('visibilitychange',sync);
+  const camera=window.createMailSpace({viewport:scroll,layer:icons,sky,active,close,position});
   let cameraFrame=0;
   const observer=new ResizeObserver(()=>layout());
   observer.observe(scroll);
@@ -637,7 +655,7 @@ window.mailField=(()=>{
     for(const animation of root.getAnimations({subtree:true}))animation.cancel();
     position();
   });
-  // Move the camera only in empty space. No animation loop while idle.
+  // Pointer parallax acts only over empty space, separate from the drift.
   scroll.addEventListener('pointermove',e=>{
     if(cameraFrame||reduced.matches||e.pointerType!=='mouse'||selected||e.buttons||e.target!==icons)return;
     cameraFrame=requestAnimationFrame(()=>{
@@ -656,12 +674,12 @@ window.mailField=(()=>{
     if(e.key!=='Escape'||!active()||!el('desktop-voice-menu').hidden||window.desktopVoice?.isAsking())return;
     if(selected){const button=selected;close();button.focus({preventScroll:true});}
     else if(spotlight)light(null);
-    else gather();
+    else clear();
     e.stopImmediatePropagation();
   },true);
   const overlay=new MutationObserver(changes=>{
     if(selected&&changes.some(change=>!change.target.hidden))close();
-    if(active())layout();
+    if(active()){layout();camera.wake();}else camera.stop();
   });
   for(const id of ['desktop-results','vibe-page','desktop-voice-menu']){
     overlay.observe(el(id),{attributes:true,attributeFilter:['hidden']});

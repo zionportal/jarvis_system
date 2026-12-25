@@ -5,6 +5,21 @@
   const question=el('desktop-question');
   let request=0, preparing=false, quick=null, typing=false;
 
+  const clock=el('ava-clock');
+  let clockTimer;
+  function desktopClock(){
+    clearTimeout(clockTimer);
+    if(document.hidden||!document.body.classList.contains('overview-mode'))return;
+    const now=new Date();
+    clock.dateTime=now.toISOString();
+    clock.textContent=now.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+
+      '  /  '+now.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+    clockTimer=setTimeout(desktopClock,60010-Date.now()%60000);
+  }
+  window.addEventListener('workspace-page',desktopClock);
+  document.addEventListener('visibilitychange',desktopClock);
+  desktopClock();
+
   function options(open){
     menu.hidden=!open;
     if(!open)question.value='';

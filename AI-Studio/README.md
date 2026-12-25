@@ -6,7 +6,7 @@ The application provides a minimal workspace, a floating dock, the DOT conversat
 
 ## Project layout
 
-- `index.html`, `style.css`, `os.css` and the JavaScript files: browser interface and audio tools.
+- `index.html`, `style.css`, `os.css`, `hud.css` and the JavaScript files provide the browser interface and audio tools.
 - `api/`: Vercel serverless endpoints for Gemini and the owner workspace.
 - `orb-states.png`: the original DOT orb artwork.
 - `database/ai-studio-vibe-schema.example.sql`: a redacted reference template, not an automatic migration.
@@ -54,7 +54,13 @@ The default profile is Workspace. Choose a different one before a lookup. Profil
 
 ### Unread email field
 
-On Home, the signed-in Workspace profile shows one envelope per unread Gmail inbox message. Colored spheres fly out from **Ask Ava** into open space. Move the pointer over empty space for a subtle change of perspective. The view stays still at rest and respects reduced motion. The field supports pointer, touch and keyboard. Press Tab to enter the group, use arrows, Home or End to navigate, and Enter or Space to select. Select an envelope to see three separate pills for sender name, email address and subject. Select it again, click outside or press Escape to close. Opening a pill or changing the view leaves Gmail untouched.
+Home starts with a quiet desktop and the **Ask Ava** microphone. Signing in, reloading, returning to Home and checking the calendar leave the unread field closed. Ask “Check my emails” by voice or text on the Workspace profile. One colored sphere flies out for each unread inbox message on the current page. The microphone moves to the bottom for follow-up questions.
+
+- Drag through the field. Scroll over it or pinch to zoom. Nearer messages move farther as you travel. Use **+**, **−** or **Reset view** in the toolbar, or say “Zoom in,” “Zoom out,” “Pan left,” “Pan right,” “Move up,” “Move down” or “Reset the view.”
+- The envelopes float slowly. Hover to steady a target or select it to pause the field and see three individual pills for sender name, email address and subject. Select it again, click away or press Escape to close the preview. Choose **Pause floating** or say “Pause floating” or “Resume floating” to save a motion preference on this browser. The system reduced motion setting takes priority.
+- With keyboard focus on the field, arrow keys pan, plus and minus zoom and zero resets the view. Tab to an envelope and use arrows, Home or End to navigate messages. Enter or Space opens a preview.
+
+`mail-space.js` handles movement locally. Moving the view, opening a preview and narrowing the field leave Gmail unchanged.
 
 Use **Ask Ava** or its text box on Home to narrow the field. Try these in order.
 
@@ -66,13 +72,14 @@ Use **Ask Ava** or its text box on Home to narrow the field. Try these in order.
 | “Keep those” or “Clear lights” | Focus on the lit messages or turn off highlighting |
 | “Just today” | Add a time filter to the current view |
 | “Undo” | Go back one filter |
-| “Gather” | Collapse the field to an envelope count |
+| “Gather” | Minimize to an envelope count and pause refresh while minimized |
+| “Close my inbox” | Clear the field and stop checking for mail |
 
 After opening a bubble, try “Light up this sender,” “Only this sender” or “Hide this sender.” Other filters include “Only important ones,” “With attachments,” “Only starred,” “About invoices,” “Primary,” “Yesterday,” “This week” and “Last ten days.” Time filters use Jupiter's clock. This week starts on Monday. Filters for different fields combine. Select a filter chip to clear it. Each circle represents one message. The order for keyboard navigation starts with the newest. Color helps you follow a bubble through filters. It does not indicate category or priority.
 
-Scroll to reach more bubbles on small screens. Each page has up to 500 envelopes. A plus beside the count means there is another page. Use **Next** and **Previous** or say “Next page” or “Previous page.” A filter searches the unread inbox across pages. Highlighting compares the displayed page with up to the first 500 matches and signals when there are more. A changed inbox clears the temporary highlights.
+Drag vertically to reach more bubbles on small screens. Each page has up to 500 envelopes. A plus beside the count means there is another page. Use **Next** and **Previous** or say “Next page” or “Previous page.” A filter searches the unread inbox across pages. Highlighting compares the displayed page with up to the first 500 matches and signals when there are more. A changed inbox clears the temporary highlights.
 
-**Settings → Unread email field** turns automatic checks on or off for this browser. Checks run about once a minute on a visible Home screen on the first page and slow down on errors. With automatic checks off, a direct request still opens the field. Gather then closes it. Leaving Home, changing profile, hiding the tab or signing out clears the view.
+**Settings → Refresh open inbox** controls updates to an already open view. A check runs about once a minute on the first page while the field is visible and slows down on errors. With refresh off, you can still ask for unread mail and Gather closes it. Use **×** or say “Close my inbox” to clear the field. Escape dismisses an open preview or highlights first. Leaving Home, changing profile, hiding the tab and signing out also clear the view. Only another mail request opens it again.
 
 The read-only `unread-list` request uses the existing Workspace Gmail grant with both INBOX and UNREAD labels. Jupiter builds searches from a fixed set of filters. Only message IDs and a page cursor go to the field. On selection, `unread-header` fetches From, Subject and labels for one message and checks that it is still in the unread inbox. No bodies, saved mail cache, background notification service or Gemini requests are involved. Deploy the compatible `bridge/jupiter.py` before the web UI. The earlier `mail-bubbles` operation stays available for rollback.
 
@@ -80,11 +87,11 @@ The read-only `unread-list` request uses the existing Workspace Gmail grant with
 
 Press the main **Ask Ava** microphone on the desktop and speak when it says **Listening**. Try “Check my calendar and my unread emails.” There is no need to open Connections first. This uses the same short, locally recognized questions as Ask Jupiter. The default profile is Workspace. Other profiles can be selected in Connections.
 
-Ask “Show me my top 5 emails.” Up to five envelope bubbles fly out from the microphone, newest on the left. A mint dot means unread. Select a bubble to drop three separate pills from that envelope. The sender name and email address appear side by side above the subject, stacking on narrow screens. Choose another bubble to switch messages, or select the same one, click outside or press Escape to close the pill. This works even when **Unread email field** is off. Calendar events still appear on individual cards.
+Ask “Show me my top 5 emails.” Up to five envelope bubbles fly out from the microphone, newest on the left. A mint dot means unread. Select a bubble to drop three separate pills from that envelope. The sender name and email address appear side by side above the subject, stacking on narrow screens. Choose another bubble to switch messages, or select the same one, click outside or press Escape to close the pill. This works even when **Refresh open inbox** is off. Calendar events still appear on individual cards.
 
 For numbered and combined results, **Gather** hides the results. Use **Show** above the microphone to bring them back. The × in the sender name pill or an event card dismisses that item from the desktop. The × beside Gather clears all results. These controls only affect the display. Switching tabs, profiles or workspace pages, starting a new question, and signing out also clear the desktop results. The layout stacks on small screens and respects reduced motion.
 
-For a silent check, open the arrow beside **Ask Ava**, type “Show me the top 5 emails from my inbox” and press Enter or tap the send arrow. The text goes through the same command parser and displays the same bubbles and cards as a spoken request. It skips microphone capture and transcription. The desktop sends only the lookup parameters to Studio and never falls back to Gemini or saves the question to history. The orbital field and its follow-up commands belong to Home. Vibe, Connections, combined Calendar and Gmail questions, and Gemini Live keep their existing short result lists.
+For a silent check, open **Text & voice** under the microphone or use the arrow on the compact control, type “Show me the top 5 emails from my inbox” and press Enter or tap the send arrow. The text goes through the same command parser and displays the same bubbles and cards as a spoken request. It skips microphone capture and transcription. The desktop sends only the lookup parameters to Studio and never falls back to Gemini or saves the question to history. The unread field and its follow-up commands belong to Home. Vibe, Connections, combined Calendar and Gmail questions, and Gemini Live keep their existing short result lists.
 
 “Top” means newest first. You can ask for one to five results, including “Show my last two unread emails.” Studio limits the display to the requested count from the existing five-header Gmail read. Checking the inbox leaves read status unchanged.
 
@@ -141,6 +148,7 @@ python tests/test_dictation.py
 python tests/test_mail_headers.py
 python tests/test_mail_bubbles.py
 python tests/test_unread_field.py
+python tests/test_mail_space.py
 python tests/test_quiet_voice.py
 python tests/test_connections.py
 python tests/test_desktop_cards.py

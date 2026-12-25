@@ -117,7 +117,12 @@ with sync_playwright() as pw:
     page.goto(site)
     buttons=page.locator('#mail-icons button')
     pill=page.locator('#mail-pill')
-    expect(buttons).to_have_count(122)
+    expect(page.locator('#mail-bubbles')).to_be_hidden()
+    assert not seen and not opened
+    ask('Check my emails',122)
+    settled()
+    page.click('#drift-toggle')
+    expect(page.locator('#drift-toggle')).to_have_attribute('aria-pressed','true')
     expect(page.locator('#field-count')).to_have_text('122')
     check_layout()
     assert page.evaluate('launch.length===122 && Math.max(...launch)>300')

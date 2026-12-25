@@ -52,6 +52,15 @@ window.quickVoice = (() => {
       .replace(/^(?:(?:hey|okay|ok) )?(?:ava|jupiter) /,'')
       .replace(/^(?:can|would|could|will) you /,'').replace(/^please /,'')
       .replace(/ (?:please|thanks|for me)$/,'');
+    if(active){
+      const camera=/^(?:pan|move|fly) (?:the view )?(left|right|up|down)$/.exec(words);
+      const zoom=/^zoom (in|out)(?: (?:a bit|on (?:the )?bubbles))?$/.exec(words);
+      const view=camera?.[1]||zoom?.[1]||
+        (/^(?:fit(?: all| the bubbles)?|reset (?:the )?(?:view|zoom)|recenter|centre the view|zoom to fit)$/.test(words)?'fit':
+         /^(?:freeze|stop|pause) (?:floating|the bubbles|motion|the motion)$/.test(words)?'pause':
+         /^(?:start|resume) (?:floating|the bubbles|motion|the motion)$/.test(words)?'play':'');
+      if(view)return {kind:'view',value:view};
+    }
     if(!words || /\b(?:delete|send|reply|forward|archive|mark|trash|unsubscribe|publish|remove|move|spam)\b/.test(words))return null;
     const read=parse(text);
     if(read?.length===1&&read[0].service==='inbox'&&!read[0].limit)return {kind:'all'};
@@ -67,7 +76,8 @@ window.quickVoice = (() => {
     if(/^(?:keep|only|just|show(?: me)? only) (?:those|these|the matches|the lit ones|them)$/.test(words))return {kind:'keep'};
     if(/^(?:clear (?:the )?(?:highlights?|lights)|lights off)$/.test(words))return {kind:'unlight'};
     if(/^(?:undo(?: (?:that|last filter|the last filter))?|go back)$/.test(words))return {kind:'undo'};
-    if(/^(?:gather|collapse|minimize|put away|close)(?: (?:the |my )?(?:emails?|bubbles|field|mail|inbox|unread))?$/.test(words))return {kind:'gather'};
+    if(/^(?:close|dismiss|hide|put away)(?: (?:the |my )?(?:emails?|bubbles|field|mail|inbox|unread|email field))?$/.test(words))return {kind:'dismiss'};
+    if(/^(?:gather|collapse|minimize)(?: (?:the |my )?(?:emails?|bubbles|field|mail|inbox|unread))?$/.test(words))return {kind:'gather'};
     if(/^(?:show more|next page|previous page)$/.test(words))return {kind:words==='previous page'?'prev':'next'};
     if(/^(?:(?:clear|reset) (?:the |my )?(?:mail |email )?filters?|start over|show (?:them all|everything|all)|reset)$/.test(words))return {kind:'all'};
     words=words.replace(/^(?:now |and )?/,'')
