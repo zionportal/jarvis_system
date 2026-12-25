@@ -1,18 +1,41 @@
 // Read-only Gmail headers live in this view only. No background service,
 // saved mail cache or conversation history is involved.
+window.mailUI=(()=>{
+  const details=document.querySelector('#mail-pill dl').cloneNode(true);
+  for(const field of details.querySelectorAll('dd'))field.removeAttribute('id');
+  document.getElementById('result-pill').append(details);
+
+  function envelope(pill,unread){
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='envelope';
+    button.classList.toggle('unread',unread);
+    button.setAttribute('aria-expanded','false');
+    button.setAttribute('aria-controls',pill.id);
+    button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>';
+    return button;
+  }
+  function fill(pill,mail){
+    const lines=mail?[mail.name||'Unknown sender',mail.email||'Address unavailable',mail.subject||'(no subject)']:[];
+    pill.querySelectorAll('dd').forEach((field,i)=>{field.textContent=lines[i]||'';});
+    pill.hidden=!mail;
+    pill.scrollTop=0;
+  }
+  return {envelope,fill};
+})();
+
 (()=>{
   const el=id=>document.getElementById(id);
   const root=el('mail-bubbles'),icons=el('mail-icons'),pill=el('mail-pill');
   const setting=el('mail-bubbles-enabled'),pref='studio.mailBubbles';
-  const fields=['name','address','subject'].map(id=>el('mail-'+id));
   const interval=60000;
   let timer,controller,version='',selected=null,failures=0,shown=true;
   try{setting.checked=localStorage.getItem(pref)!=='off';}catch{}
 
   function close(){
     if(selected)selected.setAttribute('aria-expanded','false');
-    selected=null;pill.hidden=true;
-    for(const field of fields)field.textContent='';
+    selected=null;
+    window.mailUI.fill(pill,null);
   }
   function position(){
     if(!selected)return;
@@ -26,22 +49,15 @@
     if(collapse)return;
     selected=button;
     button.setAttribute('aria-expanded','true');
-    const lines=[mail.name||'Unknown sender',mail.email||'Address unavailable',mail.subject||'(no subject)'];
-    lines.forEach((line,i)=>{fields[i].textContent=line;});
-    pill.hidden=false;
-    pill.scrollTop=0;
+    window.mailUI.fill(pill,mail);
     position();
   }
   function render(items){
     const buttons=new Map([...icons.children].map(button=>[button.dataset.id,button]));
     const next=items.map((mail,index)=>{
-      const button=buttons.get(mail.id)||document.createElement('button');
+      const button=buttons.get(mail.id)||window.mailUI.envelope(pill,true);
       if(!buttons.has(mail.id)){
-        button.type='button';
         button.dataset.id=mail.id;
-        button.setAttribute('aria-expanded','false');
-        button.setAttribute('aria-controls','mail-pill');
-        button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>';
         button.onclick=()=>toggle(button,mail);
       }
       button.setAttribute('aria-label','Unread email '+(index+1)+' of '+items.length);

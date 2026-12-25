@@ -46,6 +46,32 @@ class Headers(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 jupiter.mail_bubbles("creator", "", config)
 
+    def test_requested_mail(self):
+        # A real display name can itself contain the old summary delimiter.
+        name = "Example — " + "d" * 94
+        subject = "Update — " + "x" * 260
+        def read(path, **params):
+            if path.endswith("/messages"):
+                self.assertEqual(params, dict(labelIds=["INBOX"], maxResults=5, fields="messages(id)", q="from:test"))
+                return {"messages": [{"id": key} for key in ["first", "second", "moved"]]}
+            self.assertEqual(params, dict(format="metadata", metadataHeaders=["From", "Subject"],
+                                          fields="payload(headers),labelIds"))
+            labels = [] if path.endswith("moved") else ["INBOX"]
+            if path.endswith("second"):
+                labels.append("UNREAD")
+            return {"labelIds": labels, "payload": {"headers": [
+                {"name":"From", "value":f'"{name}" <test@example.test>'},
+                {"name":"Subject", "value":subject}]}}
+        get = Mock(side_effect=read)
+        with patch.object(jupiter, "google", return_value=get):
+            result = jupiter.dispatch("inbox", "workspace", "from:test", {"workspace":{"label":"Test"}})
+            self.assertEqual(get.call_count, 4)
+            self.assertEqual(result["source"], "Test · Inbox")
+            self.assertEqual([s.startswith("Unread · ") for s in result["items"]], [False, True])
+            self.assertEqual(result["headers"], [
+                dict(name=name,email="test@example.test",subject=subject,unread=flag) for flag in [False,True]])
+            self.assertIn("error", jupiter.dispatch("inbox", "creator", "", {}))
+
     def test_missing_headers(self):
         row = jupiter.bubble_header({}, "1")
         self.assertEqual(row, {"id":"1","name":"","email":"","subject":""})

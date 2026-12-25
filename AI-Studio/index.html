@@ -116,14 +116,22 @@ Guest: Smarter energy systems could make a real difference in how our communitie
         <h2 id="cards-title"></h2>
         <p id="cards-source"></p>
       </div>
-      <button type="button" id="cards-gather" title="Gather cards">
+      <button type="button" id="cards-gather" title="Gather results">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
         Gather
       </button>
-      <button type="button" id="cards-close" aria-label="Dismiss all cards" title="Dismiss all cards">
+      <button type="button" id="cards-close" aria-label="Dismiss all results" title="Dismiss all results">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
       </button>
     </header>
+    <div id="result-mail" hidden>
+      <div id="result-envelopes" role="group" aria-label="Email, newest first"></div>
+      <div id="result-pill" class="mail-preview" role="region" aria-label="Email details" aria-live="polite" hidden>
+        <button type="button" id="result-dismiss" aria-label="Dismiss this email from the desktop" title="Dismiss from desktop">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
     <div id="cards-grid" role="list" aria-label="Results"></div>
   </section>
   <div id="voice-control" class="voice-control">
@@ -164,11 +172,11 @@ Guest: Smarter energy systems could make a real difference in how our communitie
   </div>
   <aside id="mail-bubbles" aria-label="Unread mail" hidden>
     <div id="mail-icons"></div>
-    <div id="mail-pill" role="region" aria-label="Email details" aria-live="polite" hidden>
+    <div id="mail-pill" class="mail-preview" role="region" aria-label="Email details" aria-live="polite" hidden>
       <dl>
-        <div><dt>Sender name</dt><dd id="mail-name" dir="auto"></dd></div>
-        <div><dt>Sender email</dt><dd id="mail-address" dir="auto"></dd></div>
-        <div><dt>Subject</dt><dd id="mail-subject" dir="auto"></dd></div>
+        <div><dt>Sender name</dt><dd class="mail-name" id="mail-name" dir="auto"></dd></div>
+        <div><dt>Sender email</dt><dd class="mail-address" id="mail-address" dir="auto"></dd></div>
+        <div><dt>Subject</dt><dd class="mail-subject" id="mail-subject" dir="auto"></dd></div>
       </dl>
     </div>
   </aside>

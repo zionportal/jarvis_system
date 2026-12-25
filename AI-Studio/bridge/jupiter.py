@@ -176,7 +176,7 @@ def dictate(query):
         speech_lock.release()
 
 
-def bubble_header(row, item_key):
+def bubble_header(row, item_key=None):
     # HeaderRegistry decodes MIME words and handles quoted display names.
     fields = {h["name"].lower(): " ".join(h["value"].splitlines())
               for h in row.get("payload", {}).get("headers", []) if h["name"].lower() in ("from", "subject")}
@@ -190,20 +190,35 @@ def bubble_header(row, item_key):
             address = sender.addr_spec
     except (ValueError, AttributeError, IndexError):
         pass
-    return {"id": item_key, "name": name[:160], "email": address[:320],
-            "subject": str(headers["Subject"]).strip()[:500]}
+    header = {"name": name[:160], "email": address[:320],
+              "subject": str(headers["Subject"]).strip()[:500]}
+    if item_key is not None:
+        header["id"] = item_key
+    return header
 
 
 def mail_bubbles(account, previous, config):
+    return inbox(account, "", config, previous=previous)
+
+
+def inbox(account, query, config, *, previous=None):
+    """Share a single metadata read between desktop previews and text consumers."""
     if account != "workspace":
         raise PermissionError()
     get = google(account, "inbox", config[account])
     base = "gmail.googleapis.com/gmail/v1/users/me/messages"
-    result = get(base, labelIds=["INBOX", "UNREAD"], maxResults=5, fields="messages(id)")
+    # Only passive notifications use a version and restrict the list to unread.
+    passive = previous is not None
+    labels = ["INBOX", "UNREAD"] if passive else ["INBOX"]
+    params = dict(labelIds=labels, maxResults=5, fields="messages(id)")
+    if query:
+        params["q"] = query
+    result = get(base, **params)
     ids = [m["id"] for m in result.get("messages", [])][:5]
-    version = hashlib.sha256(json.dumps(ids).encode()).hexdigest()
-    if version == previous:
-        return {"version": version, "unchanged": True}
+    if passive:
+        version = hashlib.sha256(json.dumps(ids).encode()).hexdigest()
+        if version == previous:
+            return {"version": version, "unchanged": True}
 
     def load(message_id):
         try:
@@ -213,13 +228,29 @@ def mail_bubbles(account, previous, config):
             if exc.code == 404:
                 return None
             raise
-        if not {"INBOX", "UNREAD"}.issubset(row.get("labelIds", [])):
+        if not set(labels).issubset(row.get("labelIds", [])):
             return None
-        return bubble_header(row, hashlib.sha256(message_id.encode()).hexdigest()[:24])
+        if passive:
+            return bubble_header(row, hashlib.sha256(message_id.encode()).hexdigest()[:24])
+        header = bubble_header(row)
+        header["unread"] = "UNREAD" in row["labelIds"]
+        return header
 
     with ThreadPoolExecutor(5) as pool:
-        items = [item for item in pool.map(load, ids) if item]
-    return {"version": version, "items": items}
+        headers = [item for item in pool.map(load, ids) if item]
+    if passive:
+        return {"version": version, "items": headers}
+
+    # Preserve short text replies for Vibe and Live. The desktop uses separate
+    # fields so punctuation and long sender names cannot obscure the address.
+    def summary(header):
+        name, email = header["name"], header["email"]
+        sender = f"{name} <{email}>" if name and email else name or email or "Unknown sender"
+        flag = "Unread · " if header["unread"] else ""
+        return flag + sender[:85] + " — " + (header["subject"] or "(no subject)")[:160]
+
+    return {"source": config[account]["label"] + " · Inbox",
+            "items": [summary(header) for header in headers], "headers": headers}
 
 
 def dispatch(service, account, query, config):
@@ -239,6 +270,8 @@ def dispatch(service, account, query, config):
             return {"items": verify(account, config[account])}
         if service == "mail-bubbles":
             return mail_bubbles(account, query, config)
+        if service == "inbox":
+            return inbox(account, query, config)
         source, items = lookup(service, account, query, config)
         return {"source": source, "items": items}
     except PermissionError:
@@ -257,18 +290,12 @@ def lookup(service, account, query, config):
     if service == "images":
         rows = cloud_storage.connect().objects("published-images", prefix=query, limit=8)
         return "Cloud Storage · published-images", [i["name"][:220] for i in rows]
+    if service == "inbox":
+        result = inbox(account, query, config)
+        return result["source"], result["items"]
     identity = config[account]
     get = google(account, service, identity)
     label = identity["label"]
-    if service == "inbox":
-        base = "gmail.googleapis.com/gmail/v1/users/me/messages"
-        ids = get(base, labelIds="INBOX", maxResults=5, q=query, fields="messages(id)")
-        def preview(item):
-            row = get(base + "/" + item["id"], format="metadata", fields="payload(headers),labelIds")
-            headers = {h["name"].lower(): h["value"] for h in row["payload"]["headers"]}
-            return ("Unread · " if "UNREAD" in row["labelIds"] else "") + headers.get("from", "")[:85] + " — " + headers.get("subject", "(no subject)")[:160]
-        with ThreadPoolExecutor(5) as pool:
-            return label + " · Inbox", list(pool.map(preview, ids.get("messages", [])))
     if service == "drive":
         name = query.replace(chr(92), chr(92)*2).replace("'", chr(92)+"'")
         where = "trashed = false" + (" and name contains '" + name + "'" if name else "")

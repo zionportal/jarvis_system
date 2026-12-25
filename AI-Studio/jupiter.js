@@ -226,7 +226,7 @@ window.jupiter = (() => {
     const items=service==='inbox'&&Number.isInteger(limit)&&limit>0?data.items.slice(0,limit):data.items;
     if(selected===account()&&!signal?.aborted){
       statuses[service]='connected';render();
-      onResult?.({service,query,source:data.source,items});
+      onResult?.({service,query,source:data.source,items,headers:data.headers?.slice(0,items.length)});
     }
     const empty=service==='calendar'?'No events in this range.':service==='inbox'?'No matching emails.':'No results.';
     return data.source+'\n'+(items.length?items.join('\n'):empty);

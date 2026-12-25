@@ -141,7 +141,7 @@ with sync_playwright() as p:
         if name=='read_jupiter' and service in ('calendar','inbox'):
             assert 'Sample '+service in reply['result']
             assert lookups[-1]==('workspace',service,query)
-            expect(page.locator('#desktop-results .result-card.'+service)).to_be_visible()
+            expect(page.locator('.result-envelope' if service=='inbox' else '.result-card.calendar')).to_be_visible()
         else:
             assert 'error' in reply
     page.click('#desktop-voice')
