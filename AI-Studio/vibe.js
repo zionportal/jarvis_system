@@ -6,7 +6,19 @@
   window.vibeIsActive=()=>voiceStarting||voiceActive;
   const auth=window.studioSession, api=auth.request;
   window.jupiter.bind(api);
-  function showAuth(signed) { el('vibe-signin').hidden=signed;el('vibe-workspace').hidden=!signed;el('vibe-logout').hidden=!signed; }
+  function showAuth(signed){
+    el('vibe-recovery').hidden=true;
+    el('vibe-signin').hidden=signed;
+    el('vibe-workspace').hidden=el('vibe-logout').hidden=!signed;
+  }
+  function unavailable(message){
+    uiReady=false;
+    el('vibe-signin').hidden=el('vibe-workspace').hidden=true;
+    el('vibe-recovery-status').textContent=message;
+    el('vibe-recovery').hidden=false;
+    el('vibe-logout').hidden=!auth.signedIn;
+  }
+  el('vibe-retry').onclick=()=>window.vibeOpen();
   function message(role,text) { const empty=el('vibe-messages').querySelector('.vibe-empty');if(empty)empty.remove();const div=document.createElement('div');div.className='vibe-message '+role;div.textContent=text;el('vibe-messages').append(div);el('vibe-messages').scrollTop=el('vibe-messages').scrollHeight;return div; }
   async function refresh() {
     const data=await api('history');el('vibe-messages').replaceChildren();
@@ -17,14 +29,18 @@
     try{
       if(!await auth.ready()){uiReady=false;showAuth(false);return;}
     }catch{
-      el('vibe-login-status').textContent='Studio is offline. Check your connection and try again.';
+      unavailable('Couldn’t check your sign-in. Check your connection and try again.');
       return;
     }
     if(uiReady)return;
     if(uiLoading)return uiLoading;
-    el('vibe-workspace').hidden=true;el('vibe-signin').hidden=true;el('vibe-logout').hidden=true;
+    el('vibe-recovery').hidden=el('vibe-workspace').hidden=el('vibe-signin').hidden=el('vibe-logout').hidden=true;
     uiLoading=(async()=>{try {await api('session');await refresh();uiReady=true;showAuth(true);window.jupiter.resume();}
-      catch(e){uiReady=false;showAuth(false);el('vibe-login-status').textContent=e.message;}
+      catch(e){
+        uiReady=false;
+        if(auth.signedIn)unavailable('Couldn’t load your conversation. Try again in a moment.');
+        else{showAuth(false);el('vibe-login-status').textContent=e.message;}
+      }
       finally{uiLoading=null;}})();
     return uiLoading;
   };

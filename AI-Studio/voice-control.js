@@ -81,7 +81,12 @@
     }
     if(pending!==request)return;
     preparing=false;
-    if(el('vibe-workspace').hidden){reflect();signIn();return;}
+    if(el('vibe-workspace').hidden){
+      reflect();
+      if(!el('vibe-recovery').hidden)status.textContent='Couldn’t open Studio. Check your connection and try again.';
+      else signIn();
+      return;
+    }
     if(!window.vibeIsActive())el('vibe-talk').click();
     else reflect();
   }
@@ -89,6 +94,9 @@
     request++;preparing=false;cancelQuick();reflect();
   };
   window.desktopVoice={startLive,cancelQuick,signIn,isAsking:()=>!!quick};
+  window.addEventListener('studio-session',({detail})=>{
+    if(detail.signedIn&&!quick&&!preparing&&!window.vibeIsActive())status.textContent='';
+  });
   window.addEventListener('vibe-state',event=>{
     if(window.vibeIsActive())cancelQuick();
     reflect(event.detail?.state,event.detail?.microphone);

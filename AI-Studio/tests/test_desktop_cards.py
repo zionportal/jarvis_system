@@ -135,6 +135,13 @@ with sync_playwright() as playwright:
         bubbles.nth(i).click()
         expect(fields).to_have_text([name,address,subject])
         expect(deck.locator('.envelope[aria-expanded=true]')).to_have_count(1)
+        assert pill.evaluate("""el=>{
+          const [name,email,subject]=[...el.querySelectorAll('dd')].map(e=>e.getBoundingClientRect());
+          const button=document.querySelector('#result-envelopes [aria-expanded=true]').getBoundingClientRect();
+          const x=button.left+button.width/2;
+          return name.right<x && email.left>x && subject.top>Math.max(name.bottom,email.bottom)
+            && Math.abs(subject.left+subject.width/2-x)<2 && name.left>0 && email.right<innerWidth;
+        }""")
         assert positions==bubbles.evaluate_all("els=>els.map(e=>e.getBoundingClientRect().y)")
         if i==2:capture('request-open')
     bubbles.last.click()
@@ -206,7 +213,7 @@ with sync_playwright() as playwright:
     ask("Show me the top five emails from my inbox")
     expect(bubbles).to_have_count(5)
     assert deck.inner_text()==typed
-    for width,height in [(390,844),(320,568),(1280,800)]:
+    for width,height in [(1024,768),(768,640),(390,844),(320,568),(1280,800)]:
         resize(width,height)
         bubbles.first.click()
         expect(fields.first).to_have_text('Maya Chen')
@@ -274,7 +281,13 @@ with sync_playwright() as playwright:
     page.evaluate("""async()=>{await Promise.all(document.getAnimations()
         .filter(a=>a.effect?.target?.classList.contains('result-envelope')).map(a=>a.finished))}""")
     fits()
+    bubbles.first.click()
+    expect(fields.first).to_have_text('Maya Chen')
+    page.evaluate("()=>Promise.all(document.getAnimations().map(a=>a.finished))")
+    capture('first-pills')
     page.emulate_media(reduced_motion='reduce')
+    bubbles.last.click()
+    assert pill.evaluate('el=>el.getAnimations({subtree:true}).length===0')
     page.click('#cards-close')
     page.click('#desktop-options')
     expect(page.locator('#desktop-live')).to_be_visible()

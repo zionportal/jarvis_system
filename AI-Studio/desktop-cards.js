@@ -59,6 +59,13 @@ window.desktopCards=(()=>{
     [...grid.children].forEach((card,index)=>{
       card.classList.toggle('arc-peak',columns===3 && index%3===1 && index+1<count);
     });
+    if(selected){
+      const bubble=selected.getBoundingClientRect(), bounds=deck.getBoundingClientRect();
+      const center=bubble.left+bubble.width/2;
+      const left=Math.max(bounds.left+8,Math.min(center-pill.offsetWidth/2,bounds.right-8-pill.offsetWidth));
+      pill.style.left=(left-mailRow.getBoundingClientRect().left)+'px';
+      window.mailUI.fit(pill);
+    }
     deck.classList.toggle('scroll-cards',deck.scrollHeight>deck.clientHeight+1);
   }
   function spread(){
@@ -146,15 +153,7 @@ window.desktopCards=(()=>{
       layout();
       if(!selected)return;
       pill.scrollIntoView({block:'nearest'});
-      if(!reduced.matches&&pill.animate){
-        const box=button.getBoundingClientRect();
-        const x=box.left+box.width/2-pill.getBoundingClientRect().left;
-        pill.style.transformOrigin=x+'px top';
-        pill.animate([
-          {transform:'translateY(-12px) scale(.72)',opacity:0},
-          {transform:'none',opacity:1}
-        ],{duration:210,easing:'cubic-bezier(.2,.8,.2,1)'});
-      }
+      window.mailUI.reveal(pill,button);
     };
     return button;
   }

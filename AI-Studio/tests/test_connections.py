@@ -13,6 +13,7 @@ consent=[]
 question=''
 lookups=[]
 actions=[]
+signed_contexts=set()
 def route(r):
     path = r.request.url.split('studio.test/')[-1]
     if path == 'api/generate':
@@ -22,12 +23,14 @@ def route(r):
         action = body['action']
         actions.append(action)
         if action=='restore':
-            return r.fulfill(json={'signedIn':'authorization' in r.request.headers})
+            saved=r.request.frame.page.context in signed_contexts
+            return r.fulfill(json={'signedIn':saved or 'authorization' in r.request.headers,'renewable':saved})
         if action=='jupiter-dictate':
             assert body['service']=='dictate' and body['account']=='local'
             assert 4800<=len(base64.b64decode(body['query'],validate=True))<=96000
             return r.fulfill(json={'text':question})
         if action == 'password-login':
+            signed_contexts.add(r.request.frame.page.context)
             return r.fulfill(json={'signedIn':True})
         if action == 'live-token':
             assert body['jupiter']
@@ -184,6 +187,7 @@ with sync_playwright() as p:
     owner.fill('#signin-password','fixture-password')
     owner.click('#password-login-button')
     expect(owner.locator('#j-access')).to_have_text('Connected')
+    assert actions[actions.index('password-login')+1]=='restore'
     assert len(consent)==4
     browser.close()
     print('PASS: OAuth start/cancel/status, mobile fallback, profile filtering, lookup, simulated Live tool call and write rejection, silent WAV narration and podcast downloads')

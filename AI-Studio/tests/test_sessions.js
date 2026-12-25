@@ -58,6 +58,7 @@ function jar(r){
   let r=await call('restore',cookies);
   assert.equal(r.headers['Set-Cookie'],undefined);
   assert.equal(r.body.signedIn,true);
+  assert.equal(r.body.renewable,true);
   const count=()=>calls.filter(url=>url.endsWith('grant_type=refresh_token')).length;
   assert.equal(count(),0);
   expired=true;
@@ -72,6 +73,7 @@ function jar(r){
   assert.equal((await call('link-session','',{renewal:'bad'})).code,401);
   const migrated=await call('restore','',{},{authorization:'Bearer fixture-at'});
   assert.equal(migrated.body.signedIn,true);
+  assert.equal(migrated.body.renewable,false);
   assert.match(migrated.headers['Set-Cookie'][1],/Max-Age=0$/);
   down=true;
   for(const current of [cookies,'__Host-studio-renew=fixture-rt']){

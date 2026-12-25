@@ -86,7 +86,7 @@ async function authenticate(req,res) {
     if(!session)return reject('This sign-in link is invalid or expired. Request another link.');
   }else if(action==='restore'){
     const access=cookie(req,ACCESS), refresh=cookie(req,REFRESH);
-    if(await verify(access))return result(true);
+    if(await verify(access))return res.status(200).json({signedIn:true,renewable:!!refresh});
     if(refresh)session=await exchange('refresh_token',{refresh_token:refresh});
     // Migrate a still-valid older tab for the remainder of its access grant.
     if(!session && !refresh && !access && bearer(req) && await verify(bearer(req))){
@@ -98,6 +98,7 @@ async function authenticate(req,res) {
     }
   }else throw Error('Unsupported authentication action.');
   setCookies(res,session);
+  if(action==='restore')return res.status(200).json({signedIn:true,renewable:!!session.refresh_token});
   return result(true);
 }
 module.exports={OWNER,supa,identity,authenticate};

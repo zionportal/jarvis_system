@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1]
 site = os.environ.get("STUDIO_TEST_SITE", "https://studio.test/")
-state = {"signed": True, "version": 1, "offline": False, "expires": False}
+state = {"signed": True, "version": 1, "offline": False, "expires": False, "block": False, "history_down": False}
 actions = []
 polls = []
 rows = [
@@ -32,7 +32,7 @@ def handle(route):
             state["expires"]=False
             return route.fulfill(json={"signedIn":state["signed"]})
         if action in ("password-login","link-session"):
-            state["signed"]=True
+            state["signed"]=not state["block"]
             return route.fulfill(json={"signedIn":True})
         if action=="logout":
             state["signed"]=False
@@ -42,6 +42,8 @@ def handle(route):
         if action=="account":
             return route.fulfill(json={"email":"owner@example.test","role":"super_admin"})
         if action=="history":
+            if state["history_down"]:
+                return route.fulfill(status=503,json={"error":"History unavailable"})
             return route.fulfill(json={"messages":[]})
         if action=="session":
             return route.fulfill(json={"ok":True})
@@ -73,7 +75,21 @@ def capture(name):
         page.screenshot(path=str(Path(os.environ["STUDIO_LAYOUT_DIR"])/(name+".png")),animations="disabled")
 
 
+def settled(pill):
+    # The pills start outside the group at the selected envelope.
+    pill.evaluate("el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})))")
+    assert pill.evaluate("""el=>{
+      const parts=[...el.querySelectorAll('dd')];
+      const boxes=parts.map(e=>e.getBoundingClientRect());
+      return getComputedStyle(el).backgroundColor==='rgba(0, 0, 0, 0)' && parts.length===3
+        && parts.every(e=>getComputedStyle(e).backgroundImage!=='none' && parseFloat(getComputedStyle(e).borderRadius)>=20)
+        && boxes.every((a,i)=>a.left>=0 && a.right<=innerWidth+1 && a.height>30
+          && boxes.every((b,j)=>i===j||a.bottom+5<=b.top||b.bottom+5<=a.top||a.right+5<=b.left||b.right+5<=a.left));
+    }""")
+
+
 def fits():
+    settled(pill)
     assert page.evaluate("""()=>{
       const box=id=>document.getElementById(id).getBoundingClientRect();
       const p=box('mail-pill'),b=box('mail-icons'),v=box('desktop-voice');
@@ -104,7 +120,19 @@ with sync_playwright() as playwright:
     assert len(polls)==1
     fits()
     capture("mail-open")
+    icons.last.click()
+    fits()
+    assert pill.evaluate("""el=>{
+      const [name,email,subject]=[...el.querySelectorAll('dd')].map(e=>e.getBoundingClientRect());
+      const button=document.querySelector('#mail-icons [aria-expanded=true]').getBoundingClientRect();
+      const center=button.top+button.height/2;
+      return name.right<email.right && subject.right<email.right && name.bottom<center && subject.top>center
+        && Math.abs(email.top+email.height/2-center)<2;
+    }""")
+    capture("mail-bottom")
     icons.nth(2).click()
+    fits()
+    capture("mail-middle")
     expect(page.locator("#mail-name")).to_have_text("Nina Shah")
     expect(page.locator("#mail-icons [aria-expanded=true]")).to_have_count(1)
     page.clock.fast_forward(61000)
@@ -123,6 +151,7 @@ with sync_playwright() as playwright:
     expect(page.locator("#mail-name")).to_have_text("A. Harper")
     for width,height in [(1024,620),(820,600),(390,844),(320,568)]:
         page.set_viewport_size({"width":width,"height":height})
+        expect(page.locator('#mail-icons')).to_have_css('flex-direction','row-reverse' if width<=760 else 'column')
         fits()
         if width==390:
             capture("mail-mobile")
@@ -168,6 +197,7 @@ with sync_playwright() as playwright:
     expect(page.locator(".result-envelope")).to_have_count(1)
     page.click(".result-envelope")
     expect(page.locator("#result-pill dd")).to_have_text(["Maya","m@example.test","Hi"])
+    settled(page.locator("#result-pill"))
     expect(page.locator("#mail-bubbles")).to_be_hidden()
     page.click("#cards-close")
     expect(page.locator("#mail-bubbles")).to_be_visible()
@@ -178,6 +208,7 @@ with sync_playwright() as playwright:
     icons.first.click()
     assert pill.locator("script,img").count()==0
     assert "<script>" in pill.inner_text()
+    settled(pill)
     assert page.evaluate("document.querySelector('#mail-pill').scrollWidth<=document.querySelector('#mail-pill').clientWidth")
     assert page.evaluate("!JSON.stringify([localStorage,sessionStorage]).includes('example.test')")
     rows.clear()
@@ -204,12 +235,35 @@ with sync_playwright() as playwright:
     page.click("#account-signed-out [data-go=vibe]")
     page.fill("#signin-email","owner@example.test")
     page.fill("#signin-password","test-password")
+    # A successful login response alone cannot prove persistence.
+    state["block"]=True
     page.click("#password-login-button")
+    expect(page.locator("#vibe-login-status")).to_contain_text("Allow site data")
+    expect(page.locator("#vibe-workspace")).to_be_hidden()
+    state["block"]=False
+    state["history_down"]=True
+    page.click("#password-login-button")
+    expect(page.locator("#vibe-recovery")).to_be_visible()
+    expect(page.locator("#vibe-signin")).to_be_hidden()
+    state["history_down"]=False
+    page.click("#vibe-retry")
     expect(page.locator("#vibe-workspace")).to_be_visible()
     page.reload()
     page.click("[data-page=account]")
     expect(page.locator("#account-email")).to_have_text("owner@example.test")
     assert page.evaluate("!sessionStorage.getItem('aiStudioSession')")
+    page.click("#account-logout")
+    expect(page.locator("#account-signed-out")).to_be_visible()
+    # Simulate another tab saving a session while this tab misses its broadcast.
+    state["signed"]=True
+    page.click("[data-page=overview]")
+    page.click("#desktop-options")
+    page.fill("#desktop-question","Check my email")
+    page.press("#desktop-question","Enter")
+    expect(page.locator(".result-envelope")).to_have_count(1)
+    expect(page.locator("#vibe-signin")).to_be_hidden()
+    page.click("#cards-close")
+    page.click("[data-page=account]")
     page.click("#account-logout")
     expect(page.locator("#account-signed-out")).to_be_visible()
     # A magic link can be opened in an existing tab, triggering only hashchange.

@@ -3,7 +3,9 @@
 window.mailUI=(()=>{
   const details=document.querySelector('#mail-pill dl').cloneNode(true);
   for(const field of details.querySelectorAll('dd'))field.removeAttribute('id');
+  details.querySelector('.mail-name').append(document.createElement('span'),document.getElementById('result-dismiss'));
   document.getElementById('result-pill').append(details);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 
   function envelope(pill,unread){
     const button=document.createElement('button');
@@ -17,11 +19,31 @@ window.mailUI=(()=>{
   }
   function fill(pill,mail){
     const lines=mail?[mail.name||'Unknown sender',mail.email||'Address unavailable',mail.subject||'(no subject)']:[];
-    pill.querySelectorAll('dd').forEach((field,i)=>{field.textContent=lines[i]||'';});
+    pill.querySelectorAll('dd').forEach((field,i)=>{
+      for(const animation of field.getAnimations())animation.cancel();
+      (field.querySelector('span')||field).textContent=lines[i]||'';
+    });
+    pill.classList.remove('mail-overflow');
     pill.hidden=!mail;
     pill.scrollTop=0;
   }
-  return {envelope,fill};
+  function fit(pill){
+    pill.classList.toggle('mail-overflow',pill.querySelector('dl').offsetHeight>pill.clientHeight+1);
+  }
+  function reveal(pill,button){
+    if(reduced.matches)return;
+    const origin=button.getBoundingClientRect();
+    const fields=[...pill.querySelectorAll('dd')].map(field=>({field,box:field.getBoundingClientRect()}));
+    fields.forEach(({field,box},i)=>{
+      const x=origin.left+origin.width/2-box.left-box.width/2;
+      const y=origin.top+origin.height/2-box.top-box.height/2;
+      field.animate([
+        {transform:'translate('+x+'px,'+y+'px) scale(.16)',opacity:0},
+        {transform:'none',opacity:1}
+      ],{duration:265,delay:i*48,easing:'cubic-bezier(.18,.78,.24,1)',fill:'backwards'});
+    });
+  }
+  return {envelope,fill,fit,reveal};
 })();
 
 (()=>{
@@ -33,14 +55,18 @@ window.mailUI=(()=>{
   try{setting.checked=localStorage.getItem(pref)!=='off';}catch{}
 
   function close(){
-    if(selected)selected.setAttribute('aria-expanded','false');
+    if(!selected)return;
+    selected.setAttribute('aria-expanded','false');
     selected=null;
     window.mailUI.fill(pill,null);
   }
   function position(){
     if(!selected)return;
     const box=selected.getBoundingClientRect();
-    const top=Math.min(box.top+box.height/2-pill.offsetHeight/2,innerHeight-pill.offsetHeight-108);
+    window.mailUI.fit(pill);
+    const address=el('mail-address');
+    const middle=address.offsetTop+address.offsetHeight/2;
+    const top=Math.min(box.top+box.height/2-middle,innerHeight-pill.offsetHeight-108);
     pill.style.top=Math.max(12,top)+'px';
   }
   function toggle(button,mail){
@@ -51,6 +77,7 @@ window.mailUI=(()=>{
     button.setAttribute('aria-expanded','true');
     window.mailUI.fill(pill,mail);
     position();
+    window.mailUI.reveal(pill,button);
   }
   function render(items){
     const buttons=new Map([...icons.children].map(button=>[button.dataset.id,button]));

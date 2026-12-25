@@ -7,7 +7,8 @@ window.studioSession=(()=>{
     history.replaceState(null,'',location.pathname+location.search);
     return {renewal:hash.get('refresh_token')};
   }
-  let previous=sessionStorage.getItem('aiStudioSession');
+  let previous=null;
+  try{previous=sessionStorage.getItem('aiStudioSession');}catch{}
   let signedIn=false,known=false,restoring=null,generation=0;
   const channel=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('studio-session'):null;
   const exclusive=run=>navigator.locks?navigator.locks.request('studio-sign-in',run):run();
@@ -33,7 +34,7 @@ window.studioSession=(()=>{
   }
   function forgetLegacy(){
     previous=null;
-    sessionStorage.removeItem('aiStudioSession');
+    try{sessionStorage.removeItem('aiStudioSession');}catch{}
   }
   // Serialize renewal across tabs. The server checks the current access cookie
   // inside the lock before exchanging a single-use renewal grant.
@@ -51,7 +52,15 @@ window.studioSession=(()=>{
     return exclusive(async()=>{
       const data=await json(await send('renewal' in params?'link-session':'password-login',params));
       if(!data.signedIn)throw Error('Please sign in again.');
-      forgetLegacy();state(true,'login');
+      forgetLegacy();
+      // The password or link can be valid even if the browser discarded the
+      // Set-Cookie response. Confirm persistence before reporting success.
+      const saved=await json(await send('restore'));
+      if(!saved.signedIn||saved.renewable===false){
+        state(false,'missing-cookie');
+        throw Error('This browser didn’t save your sign-in. Allow site data for AI Studio and sign in again.');
+      }
+      state(true,'login');
       channel?.postMessage('login');
     });
   }
@@ -79,13 +88,18 @@ window.studioSession=(()=>{
     const link=takeLink();
     if(link)initial=begin(link);
   });
-  async function ready(){
+  async function ready(recheck=true){
+    // A suspended tab can miss another tab's login. Recheck a cached negative
+    // on user entry, without an extra request on the signed-in path.
+    const wasOut=known&&!signedIn;
     await initial;
-    return known?signedIn:restore();
+    if(restoring)return restoring;
+    if(!known||(recheck&&wasOut&&!signedIn))return restore();
+    return signedIn;
   }
   async function post(action,params={},options={}){
     if(action==='login')return send(action);
-    if(!await ready())throw Error('Please sign in to use your account.');
+    if(!await ready(false))throw Error('Please sign in to use your account.');
     const version=generation;
     const attempt=()=>send(action,params,options.signal);
     let response=await attempt();
@@ -102,6 +116,9 @@ window.studioSession=(()=>{
   const request=async(...args)=>json(await post(...args));
   window.addEventListener('online',()=>{
     if(!known)restore().catch(()=>{});
+  });
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&(!known||!signedIn||!channel))restore().catch(()=>{known=false;});
   });
   window.addEventListener('pageshow',event=>{
     if(event.persisted)restore().catch(()=>{known=false;});
