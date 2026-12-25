@@ -34,6 +34,16 @@ async function call(body,authorization='Bearer test'){
       JSON.stringify({page:'a'.repeat(513)}),JSON.stringify({filters:{from:'x'.repeat(1400)}})]){
     assert.equal((await call({...field,query})).code,400);
   }
+  const contacts={...req,service:'contacts',query:''};
+  assert.equal((await call(contacts,'')).code,401);
+  assert.equal((await call(contacts)).code,200);
+  assert.equal((await call({...contacts,query:'22:more.12+-='})).code,200);
+  for(const account of ['stacks','creator','vault']){
+    assert.equal((await call({...contacts,account})).code,400);
+  }
+  for(const query of ['0:?', '100:a', 'update', '0:'+'a'.repeat(1025)]){
+    assert.equal((await call({...contacts,query})).code,400);
+  }
   const header={...req,service:'unread-header',query:'m_123'};
   assert.equal((await call(header,'')).code,401);
   assert.equal((await call(header)).code,200);
@@ -57,6 +67,8 @@ async function call(body,authorization='Bearer test'){
   assert.equal((await call({...oauth,action:'jupiter-read'})).code,400);
   assert.equal((await call({...oauth,service:'oauth-status',query:'invalid'})).code,400);
   assert.equal((await call(oauth)).code,200);
+  assert.equal((await call({...oauth,query:'contacts'})).code,200);
+  assert.equal((await call({...oauth,query:'contacts',account:'stacks'})).code,400);
   const question={action:'jupiter-dictate',service:'dictate',account:'local',query:'A'.repeat(6400),mode:'local'};
   assert.equal((await call(question,'')).code,401);
   for(const invalid of [{service:'inbox'},{account:'workspace'},{action:'jupiter-read'},{action:'jupiter-oauth'},

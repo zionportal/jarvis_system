@@ -22,6 +22,9 @@ window.mailCenter=(()=>{
   const split=(v,message=v.current)=>v.pin&&message&&message.id!==v.pin.id;
   const key=msg=>msg?.id;
   const paths={
+    people:'M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 4a3.5 3.5 0 0 1 0 6.7M18 14a4 4 0 0 1 3 4v2',
+    search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6',
+    copy:'M8 8h13v13H8zM4 16H3V3h13v1',check:'M4 12l5 5L20 6',
     pin:'M8 3h8l-1 8 4 4H5l4-4-1-8M12 15v6',
     split:'M3 4h18v16H3zM12 4v16',single:'M3 4h18v16H3z',
     close:'M5 5l14 14M5 19 19 5',minimize:'M5 12h14',
@@ -136,9 +139,138 @@ window.mailCenter=(()=>{
     throw Error('The inbox changed. Ask for your emails again.');
   }
 
+  // Only the open reader and its expanded view share this short-lived list.
+  const slot=el('contacts-slot'),contacts=el('mail-contacts');
+  const list=el('contacts-list'),search=el('contacts-find'),count=el('contacts-count');
+  let saved=[],cursor='',contactRequest=null,contactError=false;
+  const fold=text=>text.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
+  const digits=text=>text.replace(/\D/g,'');
+
+  function contactRow({name,org,emails,phones}){
+    const title=name||org||emails[0]||phones[0];
+    const row=node('details'),summary=node('summary');
+    row.name='saved-contact';
+    const words=title.trim().split(/\s+/);
+    const initials=Array.from(words[0])[0]+(words.length>1?Array.from(words.at(-1))[0]:'');
+    const badge=node('span','contact-avatar',initials.toUpperCase());
+    badge.setAttribute('aria-hidden','true');
+    const detail=[...emails,...phones,org].find(value=>value&&value!==title);
+    const heading=node('strong','',title);
+    heading.title=title;
+    summary.append(badge,heading,node('span','contact-hint',detail||''),icon('next'));
+    row.append(summary);
+    if(org&&org!==title)row.append(node('div','contact-org',org));
+    if(!emails.length&&!phones.length)row.append(node('div','contact-org','No saved email or phone.'));
+    for(const value of [...emails,...phones]){
+      const line=node('div','contact-value');
+      line.append(node('span','',value));
+      if(value.length<=96&&/^[\w.+'’&-]+@[\w.-]+$/.test(value)){
+        line.append(button('Unread mail',()=>unreadFrom(value)));
+      }
+      if(navigator.clipboard){
+        const copy=button('',async()=>{
+          try{await navigator.clipboard.writeText(value);label(copy,'Copied');copy.replaceChildren(icon('check'));}
+          catch{label(copy,'Select the text to copy manually');}
+        });
+        label(copy,emails.includes(value)?'Copy email':'Copy number');
+        copy.append(icon('copy'));
+        line.append(copy);
+      }
+      row.append(line);
+    }
+    row.ontoggle=()=>{
+      if(!row.open)return;
+      const delta=row.getBoundingClientRect().bottom-list.getBoundingClientRect().bottom;
+      if(delta>0)list.scrollTop+=Math.min(delta,row.getBoundingClientRect().top-list.getBoundingClientRect().top);
+    };
+    return row;
+  }
+  function showContacts(){
+    const term=fold(search.value.trim());
+    const phone=/^[\d\s()+.-]+$/.test(term)&&digits(term);
+    const matches=saved.filter(({name,org,emails,phones})=>!term||
+      [name,org,...emails,...phones].some(v=>fold(v).includes(term))||
+      (phone&&phones.some(n=>digits(n).includes(phone))));
+    count.textContent=contactRequest&&!saved.length?'':String(matches.length)+(cursor?'+':'');
+    const rows=document.createDocumentFragment();
+    for(const person of matches)rows.append(contactRow(person));
+    if(contactRequest||contactError||!matches.length){
+      const state=node('div','contact-state',contactError?'Contacts unavailable.':
+        contactRequest?'Loading contacts…':saved.length?'No matching contacts.':'No saved contacts.');
+      if(contactError)state.append(button('Retry',loadContacts));
+      rows.append(state);
+    }
+    if(cursor&&!contactError&&!contactRequest)rows.append(button('Load more contacts',loadContacts,'contact-more'));
+    list.replaceChildren(rows);
+  }
+  async function loadContacts(){
+    if(contactRequest||cursor===null||!permitted())return;
+    const request=contactRequest=new AbortController();
+    contactError=false;
+    showContacts();
+    try{
+      // Finish a normal address book in the background. Bound large books per interaction.
+      const seen=new Set();
+      do{
+        seen.add(cursor);
+        const page=await window.jupiter.contacts(cursor,request.signal);
+        if(request.signal.aborted||!permitted())return;
+        if(!Array.isArray(page.contacts)||seen.has(page.next||null))throw Error();
+        saved.push(...page.contacts);
+        cursor=page.next||null;
+      }while(cursor&&seen.size<10);
+    }catch{
+      if(!request.signal.aborted)contactError=true;
+    }finally{
+      if(request===contactRequest){
+        contactRequest=null;
+        showContacts();
+      }
+    }
+  }
+  function clearContacts(){
+    contactRequest?.abort();contactRequest=null;
+    saved=[];cursor='';contactError=false;
+    list.replaceChildren();
+    count.textContent=search.value='';
+  }
+  async function unreadFrom(value){
+    const action={kind:'filter',key:'from',value};
+    if(!tool.open)return command(action);
+    toolRequest?.abort();
+    const request=toolRequest=new AbortController();
+    const note=content.querySelector('.mail-tool-note');
+    note.textContent='Checking unread mail…';
+    try{
+      await run(action,request.signal);
+      if(toolRequest===request)stopTool();
+    }catch{
+      if(toolRequest===request)note.textContent='Couldn’t check Gmail. Select Unread mail to retry.';
+    }
+  }
+  function openContacts(){
+    openTool('Contacts');
+    const note=node('div','mail-tool-note');
+    note.setAttribute('role','status');
+    content.append(contacts,note);
+    search.focus({preventScroll:true});
+    if(!saved.length)loadContacts();
+  }
+  el('contacts-open').onclick=el('contacts-expand').onclick=openContacts;
+  search.oninput=()=>{list.scrollTop=0;showContacts();};
+  new ResizeObserver(()=>{
+    const inline=slot.clientWidth>=190&&slot.clientHeight>=112;
+    center.classList.toggle('contacts-inline',inline);
+    if(inline&&view&&!center.hidden&&!saved.length&&!contactError)loadContacts();
+  }).observe(slot);
+
   function stopTool(){
     toolRequest?.abort();toolRequest=null;
     if(tool.open)tool.close();
+    if(content.contains(contacts)){
+      slot.append(contacts);
+      if(!view||center.hidden)clearContacts();
+    }
     content.replaceChildren();
     el('mail-tool-title').textContent='';
   }
@@ -146,6 +278,7 @@ window.mailCenter=(()=>{
     clearTimeout(timer);
     pending?.abort();pending=null;
     stopTool();
+    clearContacts();
     turn=null;wheelPixels=0;
     document.body.removeEventListener('wheel',wheel);
     view=null;expanded=null;failures=0;drafts.clear();
@@ -161,6 +294,7 @@ window.mailCenter=(()=>{
     pending?.abort();pending=null;
     center.removeAttribute('aria-busy');
     stopTool();
+    clearContacts();
     if(turn){turn=null;render();}
     wheelPixels=0;
     center.hidden=true;
@@ -388,7 +522,7 @@ window.mailCenter=(()=>{
     if(!active()||!view.current||!permitted()||expanded||event.defaultPrevented||
        (event.target!==document.body&&!event.target.closest('#overview-page,#mail-center'))||
        event.ctrlKey||event.metaKey||event.altKey||!el('desktop-voice-menu').hidden||
-       window.desktopVoice?.isAsking()||event.target.closest('input,textarea,select,[contenteditable],.mail-facets,#mail-agenda'))return;
+       window.desktopVoice?.isAsking()||event.target.closest('input,textarea,select,[contenteditable],.mail-facets,#mail-agenda,#mail-contacts'))return;
     if(event.shiftKey){
       const body=event.target.closest('.mail-reader')?.querySelector('.mail-copy')||panes.querySelector('.current .mail-copy');
       if(body){
@@ -413,6 +547,10 @@ window.mailCenter=(()=>{
 
   async function run(action,signal){
     signal?.throwIfAborted();
+    if(action.kind==='contacts'){
+      if(!permitted())throw Error('Sign in with your Workspace profile to see contacts.');
+      openContacts();return;
+    }
     if(action.kind==='dismiss'){clear();return;}
     if(action.kind==='gather'){gather();return;}
     if(turn){
@@ -740,7 +878,7 @@ window.mailCenter=(()=>{
   el('mail-back').onclick=()=>command({kind:'navigate',value:'back'});
   document.addEventListener('keydown',event=>{
     if(!active()||!el('desktop-voice-menu').hidden||window.desktopVoice?.isAsking()||
-       event.altKey||event.metaKey||event.ctrlKey||event.target.matches('input,textarea,select,[contenteditable]'))return;
+       event.altKey||event.metaKey||event.ctrlKey||event.target.closest('#mail-contacts,input,textarea,select,[contenteditable]'))return;
     if(event.key==='Escape'){
       if(expanded){expanded=null;expand();}
       else if(view.light)command({kind:'unlight'});

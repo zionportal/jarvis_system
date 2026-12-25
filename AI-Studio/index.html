@@ -228,6 +228,7 @@ Guest: Smarter energy systems could make a real difference in how our communitie
         <select id="mail-bucket" aria-label="Filter unread mail by priority" hidden></select>
       </div>
       <div class="mail-rule"></div>
+      <button id="contacts-open" type="button" aria-label="Open contacts" title="Contacts" data-icon="people"></button>
       <button id="mail-split" type="button" data-icon="split"><span>Split view</span></button>
       <button id="mail-gather" type="button" data-icon="minimize" aria-label="Minimize email" title="Minimize email"></button>
       <button id="mail-close" type="button" data-icon="close" aria-label="Close inbox" title="Close inbox (Esc)"></button>
@@ -255,6 +256,19 @@ Guest: Smarter energy systems could make a real difference in how our communitie
           <button type="button" id="mail-next-page" hidden>Next page</button>
         </div>
         <div id="mail-agenda" hidden></div>
+        <div id="contacts-slot">
+          <section id="mail-contacts" aria-label="Contacts">
+            <div class="contact-bar">
+              <strong data-icon="people">Contacts</strong>
+              <span id="contacts-count" role="status"></span>
+              <label class="contact-search" data-icon="search">
+                <input id="contacts-find" type="search" placeholder="Search" aria-label="Search contacts" maxlength="100" autocomplete="off" spellcheck="false">
+              </label>
+              <button id="contacts-expand" type="button" aria-label="Expand contacts" title="Expand contacts" data-icon="expand"></button>
+            </div>
+            <div id="contacts-list" aria-label="Saved contacts" role="group" tabindex="0"></div>
+          </section>
+        </div>
       </aside>
     </div>
     <div id="mail-status" role="status" aria-live="polite"></div>

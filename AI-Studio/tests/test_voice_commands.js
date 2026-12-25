@@ -40,6 +40,11 @@ for(const unsupported of [
   'Check my calendar on Saturday', 'What is a meeting?', '/inbox is:unread', 'Start OAuth', 'Check my files'
 ]) assert.equal(parse(unsupported),null,unsupported);
 const field=window.quickVoice.field;
+for(const question of ['Show my contacts','Ava, can you open my address book?', 'Bring up my contact list']){
+  for(const active of [true,false])assert.deepEqual(field(question,active),{kind:'contacts'});
+}
+for(const question of ['Remove my contacts','Show my contacts and reply','Email my contacts','Forward to contacts'])
+  assert.equal(field(question,true),null);
 const view=(key,value)=>({kind:'filter',key,value});
 for(const text of ['Show me all my unread emails','All unread','Show me all of my unread','Check my inbox','Show all unread emails','Show me my unread emails','Any new mail?']){
   assert.deepEqual(field(text),{kind:'all'},text);

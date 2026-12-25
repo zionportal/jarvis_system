@@ -28,6 +28,9 @@ def handle(route):
         action = body['action']
         if action=='restore':
             return route.fulfill(json={'signedIn':not deny and 'authorization' in request.headers})
+        if action=='jupiter-remote' and body.get('service')=='contacts' and not deny:
+            assert body['account']=='workspace' and body['query']==''
+            return route.fulfill(json={'contacts':[],'next':''})
         calls.append((action, body.get('service'), body.get('account'), body.get('query') if action!='jupiter-dictate' else 'clip'))
         if deny:
             return route.fulfill(status=401, json={'error':'Sign in again.'})

@@ -6,6 +6,15 @@ from playwright.sync_api import sync_playwright, expect
 
 root=Path(__file__).resolve().parents[1]
 site=os.environ.get('STUDIO_TEST_SITE','https://studio.test/')
+contacts=[
+    dict(name='Alex Morgan',org='North Studio',emails=['alex@example.test','work@example.test'],phones=['(555) 010-4000']),
+    dict(name='Bianca Silva',org='',emails=[],phones=['(555) 010-0055']),
+    dict(name='Cameron Lee',org='Studio',emails=['cam@example.test'],phones=[]),
+    dict(name='Dévon West',org='',emails=[],phones=[]),
+    dict(name='<img src=x>',org='',emails=['x@example.test'],phones=[]),
+]+[dict(name=f'Test person {i}',org='',emails=[f'user{i}@example.test'],phones=[]) for i in range(62)]
+contact_mode='ok'
+contact_held=[]
 requests=[]
 opened=[]
 held=[]
@@ -45,6 +54,16 @@ def handle(route):
             return route.fulfill(json={'text':utterance})
         if act=='jupiter-remote':
             assert body['account']=='workspace'
+            if service=='contacts':
+                assert body['query'] in ('','0:more')
+                if contact_mode=='hold':
+                    contact_held.append(route)
+                    return
+                if contact_mode=='error':
+                    return route.fulfill(status=503,json={'error':'Unavailable'})
+                if contact_mode=='paged' and not body['query']:
+                    return route.fulfill(json={'contacts':contacts[:4],'next':'0:more','total':len(contacts)})
+                return route.fulfill(json={'contacts':contacts[4:] if body['query'] else contacts,'next':'','total':len(contacts)})
             if service=='unread-list':
                 last_filters.append(json.loads(body['query'])['filters'])
                 if prepared and not last_filters[-1]:
@@ -136,7 +155,7 @@ with sync_playwright() as pw:
     peeks=page.locator('.mail-peek')
     count=page.locator('#mail-count')
     dialog=page.locator('#mail-tool')
-    assert not {'mail-focus','unread-list','inbox'} & set(requests)
+    assert not {'mail-focus','unread-list','inbox','contacts'} & set(requests)
     expect(center).to_be_hidden()
     ask('Check my emails',True)
     expect(active.locator('strong')).to_have_text(names[0])
@@ -146,6 +165,45 @@ with sync_playwright() as pw:
     expect(active.locator('img')).to_have_count(0)
     expect(peeks.locator('strong')).to_have_text(names[1:4])
     assert requests.count('mail-focus')==1
+    panel=page.locator('#mail-contacts')
+    directory=page.locator('#contacts-list')
+    search=page.get_by_role('searchbox',name='Search contacts')
+    rows=directory.locator('details')
+    expect(rows).to_have_count(67)
+    fits(1536,695)
+    box=panel.bounding_box()
+    cycle=page.locator('.mail-cycle').bounding_box()
+    assert box and 1040<box['x']<1070 and box['width']>400 and box['height']>145
+    assert cycle['y']+cycle['height']<box['y']<500 and 625<box['y']+box['height']<665
+    assert not directory.locator('img').count()
+    directory.hover()
+    page.mouse.wheel(0,300)
+    page.wait_for_function("document.querySelector('#contacts-list').scrollTop>0")
+    expect(active.locator('strong')).to_have_text(names[0])
+    for query,expected in [('5550100055','Bianca Silva'), ('devon','Dévon West'),
+                           ('north studio','Alex Morgan'), ('work@example.test','Alex Morgan')]:
+        search.fill(query)
+        expect(rows).to_have_count(1)
+        expect(rows.locator('summary strong')).to_have_text(expected)
+    search.press('ArrowLeft')
+    expect(active.locator('strong')).to_have_text(names[0])
+    page.click('#contacts-expand')
+    expect(dialog).to_be_visible()
+    expect(search).to_have_value('work@example.test')
+    rows.first.locator('summary').click()
+    expect(rows.first.locator('.contact-value')).to_have_count(3)
+    rows.first.get_by_role('button',name='Copy number').click()
+    page.wait_for_function("window.copied==='(555) 010-4000'")
+    search.fill('zz-no-match')
+    expect(directory).to_contain_text('No matching contacts')
+    search.fill('')
+    page.click('#mail-tool header button')
+    expect(page.locator('#contacts-slot #mail-contacts')).to_be_visible()
+    assert requests.count('contacts')==1
+    assert not page.evaluate("""()=>{
+      const stored=JSON.stringify([localStorage,sessionStorage]).toLowerCase();
+      return ['alex@example.test','north studio','bianca','(555) 010-0055'].some(v=>stored.includes(v));
+    }""")
     sizes=[(1920,1080),(1600,720),(1440,810),(1366,768),(1101,710),(1024,768),
            (820,720),(768,600),(390,844),(320,568)]
     for size in sizes:
@@ -413,7 +471,64 @@ with sync_playwright() as pw:
     expect(center).to_be_hidden()
     expect(page.locator('#mail-panes')).to_be_empty()
     print('PASS prepared inbox, priority filters, fresh message checks and wheel with zero live body reads')
+    expect(directory).to_be_empty()
+    # Contacts can open independently. No inbox request until a specific search is chosen.
+    contact_mode='paged'
+    before=(requests.count('contacts'),requests.count('unread-list'))
+    ask('Show my contacts',True)
+    expect(dialog).to_be_visible()
+    expect(center).to_be_hidden()
+    expect(rows).to_have_count(67)
+    assert (requests.count('contacts'),requests.count('unread-list'))==(before[0]+2,before[1])
+    search.fill('Alex Morgan')
+    rows.first.locator('summary').click()
+    show_unread=rows.first.get_by_role('button',name='Unread mail').first
+    failed=True  # The list stays open if Gmail cannot return a message.
+    show_unread.click()
+    expect(dialog).to_contain_text('Select Unread mail to retry')
+    expect(search).to_have_value('Alex Morgan')
+    failed=False
+    show_unread.click()
+    expect(center).to_be_visible()
+    expect(dialog).to_be_hidden()
+    assert last_filters[-1]=={'from':'alex@example.test'}
+    expect(rows).to_have_count(1)
+    expect(search).to_have_value('Alex Morgan')
+    search.fill('')
+    expect(rows).to_have_count(67)
+    fits(375,812)
+    expect(panel).to_be_hidden()
+    page.click('#contacts-open')
+    expect(panel).to_be_visible()
+    expect(search).to_have_value('')
+    assert panel.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    page.keyboard.press('Escape')
+    expect(dialog).to_be_hidden()
+    page.click('#mail-close')
+    expect(directory).to_be_empty()
+    page.set_viewport_size({'width':1440,'height':810})
+    contact_mode='error'
+    ask('Check my emails')
+    expect(active.locator('.mail-body')).to_be_visible()
+    expect(directory).to_contain_text('Contacts unavailable')
+    contact_mode='ok'
+    directory.get_by_role('button',name='Retry').click()
+    expect(rows).to_have_count(67)
+    page.click('#mail-gather')
+    expect(directory).to_be_empty()
+    contact_mode='hold'
+    page.click('#mail-restore')
+    expect(directory).to_contain_text('Loading contacts')
+    expect(active.locator('.mail-body')).to_be_visible()
+    expect(page.locator('#mail-contacts')).to_be_visible()
+    page.evaluate("window.dispatchEvent(new Event('studio-profile'))")
+    expect(directory).to_be_empty()
+    assert contact_held
+    contact_held[0].fulfill(json={'contacts':contacts,'next':''})
+    expect(center).to_be_hidden()
+    expect(directory).to_be_empty()
+    print('PASS saved contacts, search, expansion, isolated scrolling, voice, mobile, retry and cleanup')
     assert not errors,errors
-    assert set(requests)<={'restore','session','inbox','unread-list','mail-focus','calendar','jupiter-dictate'}
+    assert set(requests)<={'restore','session','inbox','unread-list','mail-focus','calendar','jupiter-dictate','contacts'}
     browser.close()
     print('PASS voice and text focus, wheel input, rapid navigation and pinning, layouts, privacy, safe tools and error recovery')

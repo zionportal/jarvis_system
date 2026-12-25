@@ -14,6 +14,50 @@ with patch.dict(os.environ, {"LOCALAPPDATA": "."}), patch.dict(
 
 
 class Headers(unittest.TestCase):
+    def test_saved_contacts(self):
+        config = {"workspace": {}}
+        people = [
+            {"names": [{"displayName": "Jo"}], "emailAddresses": [{"value": "jo@example.test"}] * 2,
+             "phoneNumbers": [{"value": "555-0100"}], "biographies": [{"value": "ignore"}]},
+            {"phoneNumbers": [{"value": "555-0101"}, {"value": "555-0102"}]},
+            {"organizations": [{"name": "Company"}]}, {},
+        ]
+        get = Mock(return_value={"connections": people, "nextPageToken": "more+", "totalItems": 14})
+        with patch.object(jupiter, "google", return_value=get) as google:
+            for who, query in (("creator", ""), ("stacks", ""), ("workspace", "write"),
+                               ("workspace", "100:token"), ("workspace", "0:?")):
+                with self.assertRaises(PermissionError):
+                    jupiter.contact_page(who, query, config)
+            google.assert_not_called()
+            page = jupiter.contact_page("workspace", "", config)
+            google.assert_called_once_with("workspace", "contacts", config["workspace"])
+            self.assertEqual(page["next"], "0:more+")
+            self.assertEqual(page["total"], 14)
+            self.assertEqual(len(page["contacts"]), 3)
+            self.assertEqual(page["contacts"][0], dict(name="Jo", emails=["jo@example.test"], org="", phones=["555-0100"]))
+            self.assertEqual(page["contacts"][1]["phones"], ["555-0101", "555-0102"])
+            self.assertEqual(page["contacts"][2]["org"], "Company")
+            self.assertEqual(get.call_args.args, ("people.googleapis.com/v1/people/me/connections",))
+            self.assertEqual(get.call_args.kwargs["sources"], "READ_SOURCE_TYPE_CONTACT")
+            self.assertNotIn("pageToken", get.call_args.kwargs)
+            jupiter.contact_page("workspace", page["next"], config)
+            self.assertEqual(get.call_args.kwargs["pageToken"], "more+")
+
+    def test_contacts_fit_relay(self):
+        names = [str(i) + "研" * 300 for i in range(100)]
+        get = Mock(return_value={"connections": [{"names": [{"displayName": n}]} for n in names]})
+        rows, cursor = [], ""
+        with patch.object(jupiter, "google", return_value=get):
+            for _ in range(5):
+                page = jupiter.contact_page("workspace", cursor, {"workspace": {}})
+                self.assertLess(len(json.dumps(page, ensure_ascii=False).encode()), 43000)
+                rows += [item["name"] for item in page["contacts"]]
+                cursor = page["next"]
+                if not cursor:
+                    break
+        self.assertEqual(names, rows)
+        self.assertGreater(get.call_count, 1)
+
     def test_unread_only(self):
         ids = ["a", "b", "c"]
         config = {"workspace": {"label": "Test"}}

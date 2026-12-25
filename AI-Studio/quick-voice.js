@@ -90,6 +90,8 @@ window.quickVoice = (() => {
     if(/^(?:emails?|mail|messages?) (?:to|for) review$/.test(sort)||active&&sort==='for review')
       return {kind:'filter',key:'bucket',value:'review'};
     if(!words || /\b(?:delete|send|reply|forward|archive|mark|trash|unsubscribe|publish|remove|move|spam)\b/.test(words))return null;
+    if(/^(?:(?:open|show(?: me)?|bring up|pull up) )?(?:(?:my|the) )?(?:contacts|contact list|address book)$/.test(words))
+      return {kind:'contacts'};
     const read=parse(text);
     if(read?.length===1&&read[0].service==='inbox'&&!read[0].limit)return {kind:'all'};
     if(read)return null;

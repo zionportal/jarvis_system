@@ -42,6 +42,9 @@ def route(r):
                 return r.fulfill(json={'items':{'workspace':'Test profile','stacks':'Second profile'}})
             if body['service']=='verify':
                 return r.fulfill(json={'items':{'calendar':'connected','drive':'renew','inbox':'connected','youtube':'connected'}})
+            if body['service']=='contacts':
+                assert body['account']=='workspace' and body['query']==''
+                return r.fulfill(json={'contacts':[{'name':'Test Person','emails':[],'phones':[],'org':''}],'total':1,'next':''})
             lookups.append((body['account'],body['service'],body['query']))
             return r.fulfill(json={'source':'Test','items':['Sample '+body['service']]})
         if action=='jupiter-oauth':
@@ -129,15 +132,21 @@ with sync_playwright() as p:
     expect(page.locator('#j-access')).to_have_text('Connected')
     page.click('#j-read')
     expect(page.locator('#j-results')).to_contain_text('Sample drive')
+    page.select_option('#j-service','contacts')
+    expect(page.locator('#j-query')).to_be_hidden()
+    page.click('#j-read')
+    expect(page.locator('#j-results')).to_contain_text('1 saved contact')
+    expect(page.locator('#j-results')).not_to_contain_text('Test Person')
     page.select_option('#j-profile','stacks')
     assert page.locator('#j-service option[value=inbox]').count()==0
+    assert page.locator('#j-service option[value=contacts]').count()==0
     page.select_option('#j-profile','workspace')
     page.check('#j-voice')
     page.click('#j-talk')
     expect(page.locator('#desktop-voice-status')).to_have_text('Microphone on')
     page.wait_for_function('window.liveReady===true',timeout=6000)
     for name,service,query in [('read_jupiter','calendar','today'),('read_jupiter','inbox','is:unread'),
-                               ('read_jupiter','dictate',''),('delete_file','calendar','today')]:
+                               ('read_jupiter','contacts',''),('read_jupiter','dictate',''),('delete_file','calendar','today')]:
         page.evaluate("""([name,service,query])=>{window.reply=null;socket.onmessage({data:JSON.stringify({toolCall:{functionCalls:[{name,id:'test',args:{service,query}}]}})})}""",[name,service,query])
         page.wait_for_function('window.reply!==null')
         reply=page.evaluate('window.reply.response')

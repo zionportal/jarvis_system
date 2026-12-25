@@ -48,6 +48,7 @@ Choose **Settings → Connections** or open [Connections](https://jupiter-voice-
 | Calendar | First ten primary calendar events today, tomorrow or over the next seven days in Jupiter local time | `/calendar tomorrow` |
 | Drive | Eight recently modified matching names | `/drive invoice` |
 | Gmail | Desktop focus and split reading. Manual search returns up to five headers and supports Gmail search syntax | `/inbox is:unread` |
+| Google Contacts | Saved names, organizations, email addresses and phone numbers on Workspace | Use Ask Ava on Home |
 | YouTube | Selected channel's public video count and five recent owner-visible uploads | `/youtube` |
 | Cloud Storage | Eight objects in the shared image library by case-sensitive prefix, independent of profile | `/images roofing/` |
 
@@ -60,6 +61,7 @@ Home opens quietly. Sign in as the owner, select **Workspace** in **Settings →
 | Ask Ava | On the desktop |
 | --- | --- |
 | “Check my emails” | Open the newest unread inbox message and preview the next three |
+| “Show my contacts” | Open the saved address book without opening email |
 | “Show my top five emails” | Limit the queue to the newest five inbox messages, including read mail |
 | “Pin this email” | Hold this message in place for the next selection |
 | “Pin this one and bring up the next one beside it” | Pin and open the next message together |
@@ -95,7 +97,15 @@ The first unread page can include up to 500 IDs, a page cursor and prepared mess
 
 Gmail searches, numbered requests including read mail, later pages and overflow use the existing live reads. `mail-focus` retrieves one message and up to three preview headers. Both paths check inbox labels and use the same inert text extraction. Text is capped at 20,000 UTF-8 bytes per message. No attachment content, remote images or active markup enter the page. The prepared payload is bounded to 1.9 MB before compression. Messages that do not fit remain accessible by ID.
 
-### Ask by voice or text### Ask by voice or text
+### Contacts in Email
+
+The address book sits below the next and previous arrows. On small screens or when the calendar takes that space, use the Contacts icon in the email toolbar. Expand the panel for a larger list. The wheel scrolls the list independently. Search by name, organization, email or phone. Select a row to see the details, copy a value or filter unread mail by a saved address. The filter keeps your other selections. Undo restores the previous filter.
+
+The list loads separately from the reader through Jupiter. The Google People API returns saved contacts for Workspace in first-name order. It excludes directory and suggested contacts. Studio reads up to eight email addresses and eight phone numbers per person. Very large lists offer **Load more contacts**. Search covers the loaded entries. A failed contact lookup leaves mail usable. Retry or check **Settings → Connections → Google Contacts**. If the provider requires consent, use the existing Google sign-in flow on Jupiter.
+
+Contact details stay in memory while the reader or standalone address book is open. Closing or minimizing the reader, hiding the tab, changing profiles and signing out clear the list. No contact table or additional background task is required. The list does not enter chat history, prepared inbox storage or the Live tool response. Selecting **Unread mail** sends the chosen address as a Gmail sender filter. Studio never edits contacts or sends email.
+
+### Ask by voice or text
 
 The main **Ask Ava** button uses Jupiter's local recognizer. The nearby menu also offers **Start live voice** and **Ask with a recording**. The short commands above work without Gemini and never fall back to it. A typed question skips microphone capture and transcription. The full unread view and its navigation commands belong to the desktop. Vibe and Connections keep their short results. Opt-in Gemini Live receives short Gmail results and shows headers in the reader. Use **Read email** to load the focused message privately on the desktop.
 
@@ -109,7 +119,7 @@ Allow the microphone and speak after “Listening” appears. Recording stops af
 
 **Connect with Google** and **Reconnect with Google** initiate consent for the selected service. The installed client opens the Windows default browser **on Jupiter**, even if you pressed the button on another device. Choose the matching identity and channel. Complete consent within five minutes or select **Cancel sign-in**. Studio owner sign-in is separate. Voice tools cannot start OAuth.
 
-The adapter uses a random loopback callback, state, PKCE S256 and the selected service's read scope plus OpenID and email. Drive requests metadata, Calendar requests event reads, YouTube requests channel reads and Gmail requests read access for search. The manual Gmail search returns headers. The owner’s desktop reader can also retrieve message text. The adapter checks the new grant, identity, provider response and applicable channel before saving a Windows-protected Studio grant. Existing DOT grants remain intact. Denied, mismatched or expired attempts leave the previous grant in place. Shared images use the existing Vault connector.
+The adapter uses a random loopback callback, state, PKCE S256 and the selected service's read scope plus OpenID and email. Drive requests metadata, Calendar requests event reads, Contacts requests `contacts.readonly`, YouTube requests channel reads and Gmail requests read access for search. The manual Gmail search returns headers. The owner’s desktop reader can also retrieve message text. The adapter checks the new grant, identity, provider response and applicable channel before saving a Windows-protected Studio grant. Existing DOT grants remain intact. Denied, mismatched or expired attempts leave the previous grant in place. Shared images use the existing Vault connector.
 
 ### Transport and privacy
 

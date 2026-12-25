@@ -6,6 +6,7 @@ const services = new Map([
   ['calendar',['workspace','stacks','creator']],
   ['drive',['workspace','stacks','creator']],
   ['inbox',['workspace']],
+  ['contacts',['workspace']],
   ['mail-bubbles',['workspace']],
   ['unread-list',['workspace']],
   ['unread-header',['workspace']],
@@ -20,7 +21,7 @@ async function ticket(body,res,remote=false,user=null) {
   const {service,account,query=''} = body;
   const isConsent=body.action==='jupiter-oauth';
   const validConsent=services.get('verify').includes(account) && (
-    (service==='oauth-start' && ['calendar','drive','inbox','youtube'].includes(query) && services.get(query).includes(account)) ||
+    (service==='oauth-start' && ['calendar','drive','inbox','contacts','youtube'].includes(query) && services.get(query).includes(account)) ||
     (['oauth-status','oauth-cancel'].includes(service) && typeof query==='string' && /^[0-9a-f]{32}$/.test(query))
   );
   const dictation=body.action==='jupiter-dictate';
@@ -28,7 +29,9 @@ async function ticket(body,res,remote=false,user=null) {
     ? service==='dictate' && account==='local' && typeof query==='string' &&
       query.length>=6400 && query.length<=128000 && query.length%4===0 && /^[A-Za-z0-9+/]+={0,2}$/.test(query)
     : (isConsent?validConsent:services.get(service)?.includes(account)) && typeof query==='string' &&
-      query.length<=(service==='unread-list'?1400:service==='mail-focus'?512:100);
+      query.length<=(service==='unread-list'?1400:service==='mail-focus'?512:service==='contacts'?1027:100);
+  if(service==='contacts'&&(!valid||!/^(?:[0-9]{1,2}:[A-Za-z0-9._~+/=-]{0,1024})?$/.test(query)))
+    return fail(res,400,'Invalid contacts request.');
   if(service==='mail-focus'){
     let args;
     try {args=JSON.parse(query);} catch {}

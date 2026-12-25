@@ -32,7 +32,7 @@ import cloud_storage
 
 GROUPS = {"workspace": "Workspace", "stacks": "CaptainMorganStacks", "creator": "CaptainZeus"}
 ALLOWED = {"profiles": ("local",), "dictate": ("local",), "calendar": GROUPS, "drive": GROUPS, "inbox": ("workspace",),
-           "youtube": ("workspace", "creator"), "images": ("vault",), "mail-bubbles": ("workspace",),
+           "contacts": ("workspace",), "youtube": ("workspace", "creator"), "images": ("vault",), "mail-bubbles": ("workspace",),
            "unread-list": ("workspace",), "unread-header": ("workspace",), "mail-focus": ("workspace",)}
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
 consent = google_consent.Consent()
@@ -55,6 +55,9 @@ def authorize(body, key):
         raise ValueError()
     if service == "dictate":
         if not 6400 <= len(query) <= 128000 or not 4800 <= len(base64.b64decode(query, validate=True)) <= 96000:
+            raise ValueError()
+    elif service == "contacts":
+        if not CONTACT_PAGE.fullmatch(query):
             raise ValueError()
     elif service == "unread-list":
         if len(query) > 1400:
@@ -158,6 +161,8 @@ def probe(account, service, identity, refresh=None):
         get("www.googleapis.com/drive/v3/files", pageSize=1, fields="files(id)")
     elif service == "inbox":
         get("gmail.googleapis.com/gmail/v1/users/me/messages", maxResults=1, fields="messages(id)", q="in:inbox")
+    elif service == "contacts":
+        get(PEOPLE, personFields="names", sources="READ_SOURCE_TYPE_CONTACT", pageSize=1, fields="totalItems")
     elif service == "youtube":
         rows = get("www.googleapis.com/youtube/v3/channels", mine="true", part="id").get("items", [])
         if [row["id"] for row in rows] != [identity["channel"]]:
@@ -395,6 +400,52 @@ def mail_focus(account, query, config):
     return result
 
 
+PEOPLE = "people.googleapis.com/v1/people/me/connections"
+CONTACT_PAGE = re.compile(r"(?:[0-9]{1,2}:[A-Za-z0-9._~+/=-]{0,1024})?")
+
+
+def contact_page(account, query, config):
+    """Only saved Workspace contacts. Keep directory profiles and suggested senders out."""
+    if account != "workspace" or not CONTACT_PAGE.fullmatch(query):
+        raise PermissionError()
+    offset, _, token = query.partition(":")
+    params = dict(personFields="names,emailAddresses,phoneNumbers,organizations",
+                  sources="READ_SOURCE_TYPE_CONTACT", sortOrder="FIRST_NAME_ASCENDING", pageSize=100,
+                  fields="nextPageToken,totalItems,connections(names(displayName),emailAddresses(value),"
+                         "phoneNumbers(value),organizations(name))")
+    if token:
+        params["pageToken"] = token
+    get = google(account, "contacts", config[account])
+    result = get(PEOPLE, **params)
+    rows = []
+    following = result.get("nextPageToken")
+    more = "0:" + following if following else ""
+    remaining = 42_000  # Fit within the encrypted relay, even with long multibyte names.
+    for i, person in enumerate(result.get("connections", [])):
+        if i < int(offset or 0):
+            continue
+
+        def values(field, key="value"):
+            raw = (mail_content.clean(entry.get(key, "")).strip() for entry in person.get(field, []))
+            return list(dict.fromkeys(v for v in raw if v and len(v) <= 320))[:8]
+
+        names = values("names", "displayName")
+        orgs = values("organizations", "name")
+        row = dict(name=names[0] if names else "", org=orgs[0] if orgs else "",
+                   emails=values("emailAddresses"), phones=values("phoneNumbers"))
+        if not any(row.values()):
+            continue
+        size = len(json.dumps(row, ensure_ascii=False).encode()) + 2
+        if size > remaining:
+            if not rows:
+                raise ValueError()
+            more = f"{i}:{token}"
+            break
+        remaining -= size
+        rows.append(row)
+    return {"contacts": rows, "next": more, "total": result.get("totalItems")}
+
+
 def dispatch(service, account, query, config):
     try:
         if service == "dictate":
@@ -410,6 +461,8 @@ def dispatch(service, account, query, config):
             return consent.action(service, account, query, create)
         if service == "verify":
             return {"items": verify(account, config[account])}
+        if service == "contacts":
+            return contact_page(account, query, config)
         if service == "mail-focus":
             return mail_focus(account, query, config)
         if service in ("unread-list", "unread-header"):

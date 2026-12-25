@@ -30,6 +30,8 @@ def handle(route):
         if action=='jupiter-remote':
             service=body['service']
             assert body['account']=='workspace'
+            if service=='contacts':
+                return route.fulfill(json={'contacts':[],'next':''})
             if service=='unread-list':
                 params=json.loads(body['query'])
                 seen.append(params)

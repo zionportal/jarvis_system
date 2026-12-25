@@ -9,6 +9,7 @@ window.jupiter = (() => {
   const options = {
     calendar:['Calendar','Today, tomorrow or week','calendar events'],
     drive:['Drive','Filename or leave blank for recent files','Drive file metadata'],
+    contacts:['Google Contacts','','saved contacts'],
     inbox:['Gmail','Inbox filter, e.g. is:unread','Gmail read access for inbox searches'],
     youtube:['YouTube','Recent uploads','YouTube channel data'],
     images:['Shared images','Object prefix, e.g. roofing/']
@@ -31,7 +32,7 @@ window.jupiter = (() => {
   const account=()=>profile.value||'workspace';
 
   function available(name) {
-    return Object.hasOwn(options,name) && (name!=='inbox' || account()==='workspace') &&
+    return Object.hasOwn(options,name) && (!['inbox','contacts'].includes(name) || account()==='workspace') &&
       (name!=='youtube' || account()!=='stacks');
   }
 
@@ -90,7 +91,7 @@ window.jupiter = (() => {
 
   function changeService() {
     query.value='';query.placeholder=options[service.value][1];
-    query.hidden=service.value==='youtube';results.textContent='';
+    query.hidden=['youtube','contacts'].includes(service.value);results.textContent='';
     render();
   }
 
@@ -207,7 +208,7 @@ window.jupiter = (() => {
   };
   cancel.onclick=()=>{if(pending?.id)authorize('cancel');};
   async function read({service,query='',limit},signal,onResult){
-    if(!available(service)) throw Error('This profile does not support that read. Choose another in Connections.');
+    if(service==='contacts'||!available(service)) throw Error('This profile does not support that read. Choose another in Connections.');
     if(typeof query!=='string')throw Error('Use a short text query.');
     if(service==='calendar'){
       query=query.toLowerCase().trim();
@@ -286,10 +287,11 @@ window.jupiter = (() => {
       await recognize(input,signal,progress,onLevel);
     const action=window.quickVoice.field(text||'',window.mailCenter.active);
     if(action&&available('inbox')&&(window.workspacePage()==='overview'||window.mailCenter.active)){
-      progress('reading',action.kind==='navigate'?'Opening email…':'Checking unread mail…');
+      progress('reading',action.kind==='contacts'?'Opening contacts…':action.kind==='navigate'?'Opening email…':'Checking unread mail…');
       await window.mailCenter.run(action,signal);
       return true;
     }
+    if(action?.kind==='contacts')throw Error(available('contacts')?'Open Home to see your contacts.':'Select the Workspace profile in Connections to see contacts.');
     if(action&&!reads)throw Error(available('inbox')?'Open Home to check unread mail.':'For Gmail, select the workspace profile in Connections.');
     if(!reads)throw Error('Try “Check my calendar” or “Check my emails.”');
     progress('reading',reads.length===2?'Checking Calendar and Gmail…':reads[0].service==='inbox'?'Checking Gmail…':'Checking Calendar…');
@@ -331,6 +333,15 @@ window.jupiter = (() => {
     reading=true;render();
     results.textContent='Checking…';
     try {
+      if(service.value==='contacts'){
+        const page=await contacts('');
+        if(current===version){
+          statuses.contacts='connected';
+          const total=page.total??page.contacts.length;
+          results.textContent=total+' saved contact'+(total===1?'':'s')+'. Open Email to see the list.';
+        }
+        return;
+      }
       const output=await read({service:service.value,query:query.value.trim()});
       if(current===version)results.textContent=output;
     } catch(e) {
@@ -379,11 +390,15 @@ window.jupiter = (() => {
     voice.checked=false;profile.replaceChildren();service.replaceChildren();results.textContent='';
     cancelled.clear();dialog.close();
   }
+  function contacts(page,signal){
+    if(!available('contacts'))throw Error('Choose the Workspace profile for Google Contacts.');
+    return request({service:'contacts',account:'workspace',query:page},signal);
+  }
   function fieldRead(service,query,signal,prepared){
     if(!available('inbox'))throw Error('Gmail is unavailable on this profile.');
     return request({service,account:'workspace',query,prepared},signal);
   }
-  return {bind:fn=>{api=fn;},read,command,answer,respond,desktopQuestion,enabled:()=>voice.checked,
+  return {bind:fn=>{api=fn;},contacts,read,command,answer,respond,desktopQuestion,enabled:()=>voice.checked,
     unreadList:(filters,page,signal,revision=0)=>fieldRead('unread-list',JSON.stringify({filters,page}),signal,revision),
     mailFocus:(id,ahead,unread,signal)=>fieldRead('mail-focus',JSON.stringify({id,ahead,unread}),signal),
     hasInbox:()=>available('inbox'),

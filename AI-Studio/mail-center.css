@@ -434,3 +434,106 @@ body.overview-mode:has(#mail-center:not([hidden])){
   #mail-center .mail-reader footer{padding-top:7px}
   #mail-center #mail-status{display:none}
 }
+
+/* Saved contacts fill the space below the email navigator. A short rail,
+   agenda, or compact screen uses the same list in the expanded tool. */
+#contacts-slot{display:none;min-height:0;flex:1;align-self:stretch}
+#mail-center.contacts-inline #contacts-open,#mail-center:not(.contacts-inline) #mail-contacts{display:none}
+#mail-center #contacts-open{padding:6px;min-height:34px;flex:none;color:var(--aqua)}
+@media(min-width:761px) and (min-height:590px){
+  #mail-rail:not(:has(#mail-agenda:not([hidden]),#mail-pages:not([hidden]))){
+    height:calc(100% + clamp(70px,11dvh,138px));
+    --show-contacts:block;
+  }
+  #contacts-slot{display:var(--show-contacts,none)}
+  #mail-queue,.mail-cycle{flex-shrink:0}
+}
+@media(min-width:761px) and (max-width:1100px){
+  #mail-center.split #mail-rail:not(:has(#mail-agenda:not([hidden]),#mail-pages:not([hidden]))){
+    height:auto;--show-contacts:none;
+  }
+}
+#mail-contacts{
+  display:flex;flex-direction:column;height:100%;isolation:isolate;container-type:inline-size;
+  overflow:hidden;border-radius:clamp(14px,1.15vw,24px);border:1px solid #44c9f580;
+  background:linear-gradient(135deg,#0e2b3ee8,#071421ed 65%,#091e30e3);
+  box-shadow:inset 0 1px 1px #adefff22,inset 0 0 22px #29baf014,0 8px 25px #0003;
+}
+#mail-contacts .contact-bar,#mail-contacts .contact-bar strong,.contact-search,.contact-value,.contact-state{
+  display:flex;align-items:center;gap:8px}
+#mail-contacts .contact-bar{padding:6px 10px 6px 15px;flex:none;border-bottom:1px solid var(--cut)}
+.contact-bar strong{font-size:15px;letter-spacing:.01em}
+#mail-contacts .contact-bar svg{color:var(--aqua);width:17px;height:17px}
+#contacts-count{color:#97dceb;font:500 12px 'Cascadia Mono',monospace}
+#mail-contacts .contact-search{
+  margin:0 0 0 auto;padding:0 10px;flex:0 1 44%;min-width:0;height:28px;gap:6px;
+  border-radius:24px;background:#010d18a6;border:1px solid #58c0e855}
+#mail-contacts .contact-search:focus-within{border-color:var(--aqua)}
+#mail-contacts .contact-search svg{width:14px;height:14px;color:#96c9dc}
+#mail-contacts #contacts-find{
+  padding:0;width:100%;height:100%;min-width:0;border:0;outline:0;box-shadow:none;background:none;
+  color:#effbff;font:400 13px var(--face);color-scheme:dark}
+#contacts-find::placeholder{color:#9ebcd0}
+#mail-contacts :is(#contacts-expand,button[aria-label]){
+  padding:5px;border:0;background:none;min-height:28px;flex:none;color:var(--aqua)}
+#mail-contacts button:is(:hover,:focus-visible){background:#2b86a647;color:white}
+#contacts-list{
+  flex:auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#34849e transparent;padding:2px 8px;
+}
+#contacts-list details+details{border-top:1px solid #66d5ff18}
+#contacts-list summary{
+  display:grid;align-items:center;grid-template-columns:27px minmax(0,1fr) minmax(0,1.13fr) 13px;
+  gap:10px;padding:5px 7px;min-height:39px;list-style:none;cursor:pointer;border-radius:9px}
+#contacts-list summary::-webkit-details-marker{display:none}
+#contacts-list summary:is(:hover,:focus-visible),#contacts-list details[open] summary{background:#33beff15}
+.contact-avatar{
+  display:grid;place-items:center;border-radius:50%;width:27px;height:27px;color:#abfaff;
+  font-size:11px;font-weight:600;background:linear-gradient(140deg,#21627a,#133248);border:1px solid #4de8f052}
+#contacts-list details:nth-child(3n+2) .contact-avatar{background:linear-gradient(145deg,#324c77,#18283c);color:#cde3ff;border-color:#7fbbff55}
+#contacts-list details:nth-child(3n) .contact-avatar{background:linear-gradient(145deg,#15545b,#102f39);color:#b4fff1;border-color:#5bdad055}
+#contacts-list summary :is(strong,.contact-hint){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#contacts-list summary strong{font-size:14px;font-weight:600}
+#contacts-list .contact-hint{color:#a9cddd;font-size:12px;text-align:right}
+#contacts-list svg{width:14px;height:14px;color:#8ac7dc}
+#contacts-list details[open] summary>svg{transform:rotate(90deg)}
+#contacts-list details[open] summary strong{overflow-wrap:anywhere;white-space:normal}
+#contacts-list details[open] .contact-hint{display:none}
+#contacts-list details[open] summary strong{grid-column:2/4}
+#contacts-list .contact-value,.contact-org,.contact-state{
+  font-size:13px;color:#cbeaf6;padding:4px 7px;overflow-wrap:anywhere;user-select:text}
+#contacts-list .contact-value span{flex:auto}
+#contacts-list button{min-height:28px;flex:none;padding:4px 8px;font-size:12px}
+#contacts-list .contact-state{justify-content:center;min-height:65px}
+#contacts-list .contact-more{display:block;margin:6px auto}
+#mail-tool .mail-tool-note:empty{display:none}
+#mail-tool #mail-contacts{height:min(54dvh,480px);background:transparent;box-shadow:none}
+#mail-tool :is(#contacts-expand,.contact-bar strong){display:none}
+#mail-tool .contact-search{flex-basis:75%}
+#mail-tool #contacts-count{flex:none;white-space:nowrap}
+#mail-tool #contacts-count:not(:empty)::after{content:' saved'}
+@container(max-width:340px){
+  #mail-contacts .contact-bar{gap:4px;padding:5px 6px 5px 9px}
+  #mail-contacts .contact-bar strong{font-size:13px}
+  #mail-contacts .contact-bar strong svg{display:none}
+  #mail-contacts .contact-search{padding:0 7px;gap:4px}
+  #contacts-list{padding-inline:4px}
+  #contacts-list summary{grid-template-columns:27px 1fr 13px;gap:0 8px;padding:4px 5px}
+  #contacts-list .contact-avatar{grid-row:1/3}
+  #contacts-list summary>svg{grid-column:3;grid-row:1/3}
+  #contacts-list .contact-hint{grid-column:2;text-align:left}
+  #contacts-list details[open] summary strong{grid-column:2;grid-row:1/3}
+  #contacts-list .contact-value{flex-wrap:wrap;gap:3px}
+  #contacts-list .contact-value span{width:100%}
+}
+@media(max-width:480px){
+  #mail-center #mail-split span{display:none}
+  #mail-center #contacts-open{padding:5px}
+  #mail-center .mail-rule{margin:0}
+  #mail-contacts #contacts-find{font-size:16px}
+}
+@media(max-width:365px){
+  #mail-center .mail-selection{gap:4px}
+  #mail-center #mail-count{margin:0;padding-left:5px;font-size:12px}
+  #mail-center .mail-bar{gap:2px}
+}

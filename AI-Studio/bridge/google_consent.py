@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SCOPES = {
     "inbox": "gmail.readonly",
+    "contacts": "contacts.readonly",
     "calendar": "calendar.events.readonly",
     "drive": "drive.metadata.readonly",
     "youtube": "youtube.readonly",
