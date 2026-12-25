@@ -54,7 +54,7 @@ The default profile is Workspace. Choose a different one before a lookup. Profil
 
 ### Unread email field
 
-On Home, the signed-in Workspace profile shows one envelope per unread Gmail inbox message. The envelopes fly out from **Ask Ava** into tilted orbits. The screen stays still between actions. The field supports pointer, touch and keyboard. Press Tab to enter the group, use arrows, Home or End to navigate, and Enter or Space to select. Select an envelope to see three separate pills for sender name, email address and subject. Select it again, click outside or press Escape to close. Opening a pill or changing the view leaves Gmail untouched.
+On Home, the signed-in Workspace profile shows one envelope per unread Gmail inbox message. Colored spheres fly out from **Ask Ava** into open space. Move the pointer over empty space for a subtle change of perspective. The view stays still at rest and respects reduced motion. The field supports pointer, touch and keyboard. Press Tab to enter the group, use arrows, Home or End to navigate, and Enter or Space to select. Select an envelope to see three separate pills for sender name, email address and subject. Select it again, click outside or press Escape to close. Opening a pill or changing the view leaves Gmail untouched.
 
 Use **Ask Ava** or its text box on Home to narrow the field. Try these in order.
 
@@ -68,9 +68,9 @@ Use **Ask Ava** or its text box on Home to narrow the field. Try these in order.
 | “Undo” | Go back one filter |
 | “Gather” | Collapse the field to an envelope count |
 
-After opening a bubble, try “Light up this sender,” “Only this sender” or “Hide this sender.” Other filters include “Only important ones,” “With attachments,” “Only starred,” “About invoices,” “Primary,” “Yesterday,” “This week” and “Last ten days.” Time filters use Jupiter's clock. This week starts on Monday. Filters for different fields combine. Select a filter chip to clear it. Each circle represents one message. The order for keyboard navigation starts with the newest. The sky and the size of each envelope are decorative.
+After opening a bubble, try “Light up this sender,” “Only this sender” or “Hide this sender.” Other filters include “Only important ones,” “With attachments,” “Only starred,” “About invoices,” “Primary,” “Yesterday,” “This week” and “Last ten days.” Time filters use Jupiter's clock. This week starts on Monday. Filters for different fields combine. Select a filter chip to clear it. Each circle represents one message. The order for keyboard navigation starts with the newest. Color helps you follow a bubble through filters. It does not indicate category or priority.
 
-Small screens can scroll through groups of orbits. Each page has up to 500 envelopes. A plus beside the count means there is another page. Use **Next** and **Previous** or say “Next page” or “Previous page.” A filter searches the unread inbox across pages. Highlighting compares the displayed page with up to the first 500 matches and signals when there are more. A changed inbox clears the temporary highlights. The view respects reduced motion.
+Scroll to reach more bubbles on small screens. Each page has up to 500 envelopes. A plus beside the count means there is another page. Use **Next** and **Previous** or say “Next page” or “Previous page.” A filter searches the unread inbox across pages. Highlighting compares the displayed page with up to the first 500 matches and signals when there are more. A changed inbox clears the temporary highlights.
 
 **Settings → Unread email field** turns automatic checks on or off for this browser. Checks run about once a minute on a visible Home screen on the first page and slow down on errors. With automatic checks off, a direct request still opens the field. Gather then closes it. Leaving Home, changing profile, hiding the tab or signing out clears the view.
 

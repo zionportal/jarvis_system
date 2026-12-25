@@ -78,7 +78,7 @@ window.mailField=(()=>{
     clearTimeout(timer);
     pending?.abort();pending=null;
     field.removeAttribute('aria-busy');
-    geometry='';sky.width=0;sky.height=0;
+    geometry='';places=null;sky.width=0;sky.height=0;
     close();
     root.hidden=true;
     icons.replaceChildren();
@@ -96,7 +96,7 @@ window.mailField=(()=>{
     if(box.bottom<=bounds.top||box.top>=bounds.bottom){close();return;}
     const left=box.left-bounds.left-12,right=bounds.right-box.right-12;
     const above=box.top-bounds.top,below=bounds.bottom-box.bottom;
-    const sparse=icons.classList.contains('small-orbit');
+    const sparse=icons.classList.contains('sparse');
     const stack=Math.max(left,right)<285||(sparse&&below>=180);
     const side=sparse&&Math.min(left,right)>=285?right<left:right>left;
     const width=stack?Math.min(400,bounds.width-8):Math.min(396,side?right:left);
@@ -147,143 +147,149 @@ window.mailField=(()=>{
     }
   }
 
-  // Use arc length so the projected orbits have no bunching at their tips.
-  // The front of each orbit gets more space than its far side.
-  function orbit(width,height,count,min){
-    const span=Math.min(width,Math.sqrt(count)*202+102);
-    const tall=Math.min(height,Math.sqrt(count)*110+132);
-    const max=Math.min(100,span*.31,tall*.32,Math.max(min+8,Math.sqrt(span*tall/count)*.96));
-    const a=span/2-max/2-10,b=tall/2-max/2-10;
-    if(count===1)return {points:[{x:0,y:0,d:1,size:max}],rings:[]};
-    const wide=a>b,tilt=Math.min(a,b)*.25;
-    const rx=wide?a:a*.968,ry=wide?b*.968:b;
-    const sx=wide?0:tilt,sy=wide?-tilt:0;
-    const steps=360,arc=[0];
-    for(let j=1;j<=steps;j++){
-      const t=(j-.5)*2*Math.PI/steps,s=Math.sin(t),c=Math.cos(t);
-      const speed=Math.hypot(-rx*s+sx*c,ry*c-sy*s);
-      arc.push(arc[j-1]+speed/(1+.135*s));
-    }
-    const ratio=Math.max(a/b,b/a);
-    const ideal=Math.ceil(Math.sqrt(count/(3*(ratio+1))));
-    for(const n of [ideal,ideal-1,ideal+1]){
-      if(n<1)continue;
-      const points=[],rings=[],bias=.28;
-      const weights=n*((n+1)/2+bias);
-      for(let r=1;r<=n;r++){
-        const f=(r+bias)/(n+bias);
-        const slots=Math.round(count*r*((r+1)/2+bias)/weights)-points.length;
-        rings.push([rx*f,sy*f,sx*f,ry*f]);
-        let j=1;
-        for(let i=0;i<slots;i++){
-          const stop=arc[steps]*(i+(r*.618)%1)/slots;
-          while(arc[j]<stop)j++;
-          const t=(j-1+(stop-arc[j-1])/(arc[j]-arc[j-1]))*2*Math.PI/steps;
-          const s=Math.sin(t),c=Math.cos(t);
-          const x=(rx*c+sx*s)*f,y=(ry*s+sy*c)*f;
-          points.push({x,y,d:(1+s*f)/2,space:Infinity});
+  // Place the largest spheres first, sampling empty space in screen coordinates
+  // so even a distant envelope has a full, non-overlapping hit target.
+  function scatter(width,height,count,min){
+    let seed=179;
+    const random=()=>((seed=seed*16807%2147483647)/2147483647);
+    const span=Math.min(width,Math.sqrt(count)*225+68)-20;
+    const tall=Math.min(height,Math.sqrt(count)*142+96)-20;
+    const pitch=Math.sqrt(span*tall/count);
+    const near=Math.min(98,span*.47,tall*.46,1.10*pitch);
+    const far=Math.min(57,Math.max(27,pitch*.34),near*.76);
+    const points=[];
+    for(let i=0;i<count;i++){
+      const d=count===1?1:1-i/(count-1);
+      const diameter=far+(near-far)*d**2.45;
+      const size=Math.max(min,diameter);
+      let best=-1,point;
+      const attempts=i===0?1:30;
+      for(let k=0;k<attempts;k++){
+        const x=(i===0?0:random()-.5)*(span-size);
+        const y=(i===0?0:random()-.5)*(tall-size);
+        let score=Infinity;
+        for(const p of points){
+          const distance=(p.size+size)/2+10;
+          score=Math.min(score,((p.x-x)**2+(p.y-y)**2)/(distance*distance));
+          if(score<best)break;
+        }
+        if(score>best){
+          best=score;
+          point={x,y,size,diameter,d};
+          if(best>2.9)break;
         }
       }
-      let gap=Infinity;
-      points.forEach((p,i)=>{
+      points.push(point);
+    }
+    // Resolve rare crowded spots once. There is no idle physics loop.
+    for(let pass=0;pass<24;pass++){
+      let clear=true;
+      for(let i=0;i<count;i++){
+        const p=points[i];
         for(let j=0;j<i;j++){
-          const q=points[j],dist=Math.hypot(p.x-q.x,p.y-q.y);
-          gap=Math.min(gap,dist);
-          p.space=Math.min(p.space,dist);
-          q.space=Math.min(q.space,dist);
+          const q=points[j],dx=p.x-q.x,dy=p.y-q.y;
+          const gap=(p.size+q.size)/2+9;
+          if(dx*dx+dy*dy>=gap*gap)continue;
+          clear=false;
+          const k=((gap+1)/Math.max(.001,Math.hypot(dx,dy))-1)/2;
+          p.x+=k*dx;p.y+=k*dy;q.x-=k*dx;q.y-=k*dy;
         }
-      });
-      if(gap>=min+6){
-        for(const p of points)p.size=Math.max(min,Math.min(p.space-9,max*(.49+.51*p.d)));
-        return {points,rings};
+      }
+      if(clear)return points;
+      for(const p of points){
+        const x=(span-p.size)/2,y=(tall-p.size)/2;
+        p.x=Math.max(-x,Math.min(x,p.x));
+        p.y=Math.max(-y,Math.min(y,p.y));
       }
     }
+    return null;
   }
 
-  // On small screens let the galaxy scroll in sections. Keep the envelopes
-  // big enough to select, including on a crowded page of 500 messages.
-  function galaxy(width,height,count){
-    const min=width<640?44:37;
-    const h=Math.max(220,height);
-    let limit=Math.min(count,Math.max(2,Math.floor(width*h*.49/(min+8)**2)));
-    let scene;
-    while(!(scene=orbit(width,h,limit,min))&&limit>1)limit=Math.floor(limit*.9);
-    const points=[],sections=[];
-    for(let start=0;start<count;){
-      let size=Math.min(limit,count-start);
-      let ring=size===limit?scene:orbit(width,h,size,min);
-      while(!ring)ring=orbit(width,h,--size,min);
-      const cy=(sections.length+.5)*h;
-      sections.push({cy,rings:ring.rings});
-      for(const p of ring.points)points.push({...p,y:p.y+cy});
-      start+=size;
+  function space(width,height,count){
+    const min=width<640?44:38;
+    const h=Math.max(height,240);
+    let limit=Math.min(count,Math.max(1,Math.floor(width*h/(min+28)**2)));
+    const points=[];
+    let top=0;
+    while(points.length<count){
+      let n=Math.min(count-points.length,limit);
+      let group=scatter(width,h,n,min);
+      while(!group&&n>1){
+        n=Math.floor(n*.9);
+        group=scatter(width,h,n,min);
+      }
+      limit=n;
+      for(const p of group)points.push({...p,y:p.y+top+h/2});
+      top+=h;
     }
-    return {points,sections,height:h*sections.length};
+    return {points,height:top};
   }
 
-  // Draw the sky once per layout. It contains no mail data or event targets.
+  // Reuse existing places during a passive refresh. New arrivals fill a hole
+  // on the first screen. A deliberate filter or a full screen gets a new layout.
+  let places=null;
+  function refill(width,height){
+    if(!places||places.width!==width||places.height!==height||ids.length<places.byButton.size*.7)return;
+    const points=ids.map(id=>places.byButton.get(buttons.get(id)));
+    const fixed=points.filter(Boolean);
+    if(!fixed.length||points.length-fixed.length>5)return;
+    const spare=[...places.byButton].filter(([b,p])=>!b.isConnected&&p.y<height).map(([,p])=>p);
+    const min=width<640?44:38;
+    for(let i=0;i<points.length;i++){
+      if(points[i])continue;
+      if(spare.length){points[i]=spare.pop();fixed.push(points[i]);continue;}
+      let best=null;
+      for(let y=min/2+10;y<height-min/2-9;y+=12){
+        for(let x=min/2+10-width/2;x<width/2-min/2-9;x+=12){
+          let free=Math.min(33,Math.min(width/2-Math.abs(x),y,height-y)-10);
+          for(const p of fixed){
+            if(free<min/2)break;
+            if(Math.abs(p.x-x)>93||Math.abs(p.y-y)>93)continue;
+            free=Math.min(free,Math.hypot(x-p.x,y-p.y)-p.size/2-9);
+          }
+          if(free>=min/2&&(!best||free>best.free))best={x,y,free};
+        }
+      }
+      if(!best)return;
+      const size=best.free*2;
+      points[i]={x:best.x,y:best.y,d:1,size,diameter:size};
+      fixed.unshift(points[i]);
+    }
+    return {points,height:places.extent};
+  }
+
+  // A quiet star field accentuates the change in depth. It receives no mail.
   const sky=el('mail-sky');
-  function paint(width,scene,filtered){
-    const {height,sections}=scene;
-    const scale=Math.min(devicePixelRatio,1.75,8192/height,Math.sqrt(4000000/(width*height)));
+  function paint(width,height){
+    const scale=Math.min(devicePixelRatio,1.6,8192/height,Math.sqrt(3600000/(width*height)));
     sky.width=Math.ceil(width*scale);
     sky.height=Math.ceil(height*scale);
     sky.style.height=height+'px';
     const ctx=sky.getContext('2d');
     if(!ctx)return;
     ctx.scale(scale,scale);
-    const tau=Math.PI*2;
     let seed=781;
     const random=()=>((seed=seed*16807%2147483647)/2147483647);
-    function glow(rx,ry,colors){
-      ctx.save();
-      ctx.scale(rx,ry);
-      const gradient=ctx.createRadialGradient(0,0,0,0,0,1);
-      for(const [stop,color] of colors)gradient.addColorStop(stop,color);
-      ctx.fillStyle=gradient;
-      ctx.fillRect(-1,-1,2,2);
-      ctx.restore();
+    const stars=Math.min(3500,width*height/1100);
+    for(let i=0;i<stars;i++){
+      const x=random()*width,y=random()*height,d=random();
+      ctx.globalAlpha=(.06+.46*d)*Math.min(1,x/65,(width-x)/65,y/65,(height-y)/65);
+      ctx.fillStyle=i%5?'#bfe6ff':'#fff0d1';
+      ctx.beginPath();
+      ctx.arc(x,y,.33+.7*d**4,0,Math.PI*2);
+      ctx.fill();
     }
-    for(const {cy,rings} of sections){
-      if(!rings.length)continue;
-      const [rx,sy,sx,ry]=rings.at(-1);
-      ctx.save();
-      ctx.translate(width/2,cy);
-      ctx.save();
-      ctx.transform(1,sy/rx,sx/ry,1,0,0);
-      glow(rx*1.08,ry*1.08,[[0,'#598c8259'],[.38,'#34736b37'],[.83,'#1c515228'],[1,'#12343800']]);
-      // Spiral arms of stardust recede towards the tilted rim.
-      const stars=Math.min(4400,Math.round(rx*ry*.035));
-      for(let i=0;i<stars;i++){
-        const r=random(),t=r*5.8+(i%3)*tau/3+(random()+random()-1)*1.05;
-        const x=Math.cos(t)*r*rx,y=Math.sin(t)*r*ry;
-        const radius=i%47===0?1.65:random()*.96+.34;
-        ctx.globalAlpha=random()*.56*(1-r*.72);
-        ctx.fillStyle=i%5?'#9beedb':'#ffdfa2';
-        ctx.fillRect(x,y,radius,radius);
-      }
-      ctx.restore();
-      ctx.lineWidth=.95;
-      for(const [a,b,c,d] of rings){
-        ctx.beginPath();
-        ctx.save();
-        ctx.transform(a,b,c,d,0,0);
-        ctx.arc(0,0,1,0,tau);
-        ctx.restore();
-        const band=ctx.createLinearGradient(0,-d,0,d);
-        band.addColorStop(0,filtered?'#75efd048':'#99dfda22');
-        band.addColorStop(.67,filtered?'#75efd083':'#a4eddb52');
-        band.addColorStop(1,filtered?'#8af6ceac':'#90d6c673');
-        ctx.strokeStyle=band;
-        ctx.stroke();
-      }
-      const sun=Math.min(11,Math.min(rx,ry)*.105);
-      glow(sun*9,sun*7,[[0,'#ffd380c0'],[.35,'#ffba4f38'],[1,'#ffa75200']]);
-      glow(sun*6,sun*.2,[[0,'#fff4c6'],[1,'#ffc37100']]);
-      glow(sun*.16,sun*3,[[0,'#fff3bb'],[1,'#ffc37100']]);
-      glow(sun,sun,[[0,'#fffffa'],[.52,'#fff6d6'],[.81,'#ffd27a'],[.92,'#ffab3780'],[1,'#ffab3700']]);
-      ctx.restore();
-    }
+  }
+
+  // An envelope keeps its accent as filtering moves it. No private text is
+  // encoded in the color and no message identifier is written into the DOM.
+  const colors=[[211,75],[173,72],[38,92],[327,76],[250,67],[21,91],[195,73],[155,64],[282,69],[222,71]];
+  function tint(button,id){
+    let value=17;
+    for(const c of id)value=(value*31+c.charCodeAt(0))%100003;
+    const [hue,sat]=colors[value%colors.length];
+    button.style.setProperty('--hue',hue);
+    button.style.setProperty('--sat',sat+'%');
   }
 
   // Project a button's world position and depth through a perspective camera.
@@ -293,31 +299,34 @@ window.mailField=(()=>{
     return 'perspective(900px) translate3d('+x/zoom+'px,'+y/zoom+'px,'+z+'px)';
   }
   let geometry='';
-  function layout(animate=[],previous=new Map()){
+  function layout(animate=[],previous=new Map(),refresh=false){
     if(root.hidden||field.hidden||!scroll.clientWidth||!ids.length)return;
     const width=scroll.clientWidth,height=scroll.clientHeight;
     const filtered=Object.keys(filters).length>0;
     const key=[width,height,ids.length,filtered].join(':');
     if(key===geometry&&!animate.length){position();return;}
     geometry=key;
-    const scene=galaxy(width,height,ids.length);
-    icons.classList.toggle('small-orbit',ids.length<=5);
+    const scene=(refresh&&refill(width,height))||space(width,height,ids.length);
+    places={width,height,extent:scene.height,byButton:new Map()};
+    icons.classList.toggle('sparse',ids.length<=5);
     scroll.classList.toggle('scrollable',scene.height>height);
     field.classList.toggle('matched',filtered);
     icons.style.height=scene.height+'px';
-    paint(width,scene,filtered);
+    paint(width,scene.height);
     const origin=el('desktop-voice').getBoundingClientRect();
     const bounds=scroll.getBoundingClientRect();
     const cx=bounds.left+width/2,cy=bounds.top+scene.height/2-scroll.scrollTop;
     const flying=new Set(animate),flights=[];
     ids.forEach((id,i)=>{
       const button=buttons.get(id),p=scene.points[i];
+      places.byButton.set(button,p);
       const x=p.x,y=p.y-scene.height/2,size=p.size;
       // At rest, rasterize at the projected size to keep icons crisp.
       button.style.width=button.style.height=size+'px';
       button.style.left=(width/2+x-size/2)+'px';
       button.style.top=(p.y-size/2)+'px';
       button.style.setProperty('--depth',p.d.toFixed(3));
+      button.style.setProperty('--orb',p.diameter.toFixed(2)+'px');
       if(reduced.matches||!flying.has(button)||cy+y+size/2<bounds.top||cy+y-size/2>bounds.bottom)return;
       const box=previous.get(button);
       const start=box||origin;
@@ -331,7 +340,7 @@ window.mailField=(()=>{
       button.animate([
         {transform:start,opacity:box?1:0},
         {transform:mid,opacity:box?1:.72,offset:.48},
-        {transform:finish,opacity:1}
+        {transform:finish}
       ],{duration:box?510:760,delay:i*Math.min(55,(box?100:460)/flights.length),
         easing:'cubic-bezier(.19,.64,.22,1)',fill:'backwards'});
     });
@@ -403,7 +412,7 @@ window.mailField=(()=>{
   }
   function display(values,fly){
     const incoming=new Set(values),added=[],previous=new Map();
-    if(fly&&!reduced.matches&&!field.hidden){
+    if(fly===true&&!reduced.matches&&!field.hidden){
       const bounds=scroll.getBoundingClientRect();
       for(const button of buttons.values()){
         const box=button.getBoundingClientRect();
@@ -421,6 +430,7 @@ window.mailField=(()=>{
       let button=buttons.get(id);
       if(!button){
         button=window.mailUI.envelope(pill,true);
+        tint(button,id);
         button.onclick=()=>toggle(button,id);
         buttons.set(id,button);
         added.push(button);
@@ -437,7 +447,8 @@ window.mailField=(()=>{
     if(fly)scroll.scrollTop=0;
     geometry='';
     sky.hidden=!ids.length;
-    layout(fly?[...icons.children]:added,previous);
+    if(!ids.length)places=null;
+    layout(fly?[...icons.children]:added,previous,!fly);
   }
   function schedule(){
     clearTimeout(timer);
@@ -501,7 +512,8 @@ window.mailField=(()=>{
       const data=await window.jupiter.unreadList(updated,cursor.at(-1),current.signal);
       if(current!==pending||current.signal.aborted||!allowed())return;
       if(!Array.isArray(data.ids))throw Error('Unread mail is unavailable.');
-      const unchanged=!action&&data.ids.length===ids.length&&data.ids.every((id,i)=>id===ids[i])&&next===(data.next||'');
+      const unchangedList=data.ids.length===ids.length&&data.ids.every((id,i)=>id===ids[i])&&next===(data.next||'');
+      const unchanged=!action&&unchangedList;
       if(action){
         if(action.highlight){light(action,data);failures=0;return;}
         if(record&&action.kind==='filter'){
@@ -514,7 +526,7 @@ window.mailField=(()=>{
         collapsed=false;
       }
       filters=updated;pages=cursor;next=data.next||'';
-      if(!unchanged)display(data.ids,!!action);
+      if(!unchanged)display(data.ids,action?.kind==='all'&&unchangedList?'launch':!!action);
       else if(failures)caption();
       failures=0;
     }catch(error){
@@ -612,9 +624,32 @@ window.mailField=(()=>{
   window.addEventListener('pagehide',()=>{shown=false;sync();});
   window.addEventListener('pageshow',()=>{shown=true;sync();});
   document.addEventListener('visibilitychange',sync);
+  let cameraFrame=0;
   const observer=new ResizeObserver(()=>layout());
   observer.observe(scroll);
   scroll.addEventListener('scroll',position,{passive:true});
+  reduced.addEventListener('change',()=>{
+    if(!reduced.matches)return;
+    cancelAnimationFrame(cameraFrame);
+    cameraFrame=0;
+    icons.style.removeProperty('--look-x');
+    icons.style.removeProperty('--look-y');
+    for(const animation of root.getAnimations({subtree:true}))animation.cancel();
+    position();
+  });
+  // Move the camera only in empty space. No animation loop while idle.
+  scroll.addEventListener('pointermove',e=>{
+    if(cameraFrame||reduced.matches||e.pointerType!=='mouse'||selected||e.buttons||e.target!==icons)return;
+    cameraFrame=requestAnimationFrame(()=>{
+      cameraFrame=0;
+      if(reduced.matches||selected||!active()||scroll.clientWidth<640)return;
+      const box=scroll.getBoundingClientRect();
+      const x=(.5-(e.clientX-box.left)/box.width)*16;
+      const y=(.5-(e.clientY-box.top)/box.height)*10;
+      icons.style.setProperty('--look-x',x.toFixed(1)+'px');
+      icons.style.setProperty('--look-y',y.toFixed(1)+'px');
+    });
+  },{passive:true});
   document.addEventListener('pointerdown',e=>{if(!pill.contains(e.target)&&!e.target.closest('#mail-icons button'))close();});
   document.addEventListener('focusin',e=>{if(!root.contains(e.target))close();});
   document.addEventListener('keydown',e=>{
