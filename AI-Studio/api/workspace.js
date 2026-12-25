@@ -1,0 +1,101 @@
+const OWNER = () => (process.env.AI_STUDIO_OWNER_EMAIL || '').trim().toLowerCase();
+const sb = () => ({url:(process.env.SUPABASE_URL || '').replace(/\/$/,''), key:process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY});
+const originOk = req => req.headers.origin === `https://${req.headers.host}`;
+const fail = (res, status, error) => res.status(status).json({error});
+async function supa(path, token, init={}) {
+  const {url,key} = sb();
+  if (!url || !key) throw new Error('Database settings are not configured.');
+  return fetch(url + path, {...init, headers:{apikey:key, Authorization:`Bearer ${token || key}`, 'Content-Type':'application/json', ...(init.headers || {})}, signal:AbortSignal.timeout(15000)});
+}
+async function identity(req) {
+  const match = /^Bearer (.+)$/.exec(req.headers.authorization || '');
+  if (!match || !OWNER()) return null;
+  const response = await supa('/auth/v1/user',match[1]);
+  if (!response.ok) return null;
+  const user = await response.json();
+  if (!user.id || !user.email_confirmed_at || (user.email || '').trim().toLowerCase() !== OWNER() || user.app_metadata?.ai_studio_role !== 'super_admin') return null;
+  return {id:user.id, email:user.email, role:user.app_metadata.ai_studio_role, token:match[1]};
+}
+async function save(user,role,content) {
+  const r = await supa('/rest/v1/ai_studio_vibe_messages',user.token,{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({user_id:user.id,role,content})});
+  if (!r.ok) throw new Error('Could not save the conversation.');
+}
+async function messages(user) {
+  const r = await supa('/rest/v1/ai_studio_vibe_messages?select=role,content,created_at&order=created_at.desc&limit=50',user.token);
+  if (!r.ok) throw new Error('Conversation storage is not ready.');
+  return (await r.json()).reverse();
+}
+module.exports = async function(req,res) {
+  res.setHeader('Cache-Control','no-store');
+  if (req.method !== 'POST' || !originOk(req)) return fail(res,403,'Invalid request.');
+  const action = req.body?.action;
+  try {
+    if (action === 'login') {
+      if (!OWNER()) return fail(res,503,'Sign-in is not configured.');
+      const redirect = 'https://jupiter-voice-studio.vercel.app/';
+      const r = await supa('/auth/v1/otp?redirect_to='+encodeURIComponent(redirect),null,{method:'POST',body:JSON.stringify({email:OWNER(),create_user:true})});
+      if (!r.ok) return fail(res,502,'Could not send a sign-in link. Try again shortly.');
+      return res.status(200).json({ok:true});
+    }
+    if (action === 'password-login') {
+      const {email,password}=req.body;
+      if(typeof email!=='string' || typeof password!=='string' || email.length>254 || password.length>128 || email.trim().toLowerCase()!==OWNER()) return fail(res,401,'Email or password is incorrect.');
+      const r=await supa('/auth/v1/token?grant_type=password',null,{method:'POST',body:JSON.stringify({email:email.trim(),password})});
+      if(!r.ok) return fail(res,401,'Email or password is incorrect.');
+      const session=await r.json();
+      if(!session.access_token || !session.user?.email_confirmed_at || (session.user.email||'').trim().toLowerCase()!==OWNER() || session.user.app_metadata?.ai_studio_role!=='super_admin') return fail(res,401,'Email or password is incorrect.');
+      return res.status(200).json({access_token:session.access_token});
+    }
+    const user = await identity(req);
+    if (!user) return fail(res,401,'Please sign in to use your account.');
+    if (action === 'session') return res.status(200).json({ok:true});
+    if (action === 'account') return res.status(200).json({email:user.email,role:user.role});
+    if (action === 'set-password') {
+      const password=req.body.password;
+      if(typeof password!=='string' || password.length<12 || password.length>128) return fail(res,400,'Choose a password with 12 to 128 characters.');
+      const r=await supa('/auth/v1/user',user.token,{method:'PUT',body:JSON.stringify({password})});
+      if(!r.ok) return fail(res,400,'The password could not be saved. Choose a different password and try again.');
+      return res.status(200).json({ok:true});
+    }
+    if (action === 'history') return res.status(200).json({messages:await messages(user)});
+    if (action === 'save') {
+      const {role,content} = req.body;
+      if (!['user','assistant'].includes(role) || typeof content !== 'string' || !content.trim() || content.length > 5000) return fail(res,400,'Invalid conversation message.');
+      await save(user,role,content.trim()); return res.status(200).json({ok:true});
+    }
+    if (action === 'live-token') {
+      if (!process.env.GEMINI_API_KEY) return fail(res,503,'AI service is not configured.');
+      const now=Date.now();
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/auth_tokens',{method:'POST',headers:{'x-goog-api-key':process.env.GEMINI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({uses:1,expireTime:new Date(now+15*60000).toISOString(),newSessionExpireTime:new Date(now+60000).toISOString(),bidiGenerateContentSetup:{model:'models/gemini-live-1',generationConfig:{responseModalities:['AUDIO']}}}),signal:AbortSignal.timeout(20000)});
+      if (!r.ok) return fail(res,502,`Live voice could not start (provider HTTP ${r.status}).`);
+      const data=await r.json(); if(!data.name) return fail(res,502,'Live voice did not return a session.');
+      return res.status(200).json({token:data.name});
+    }
+    if (action === 'chat') {
+      const text=req.body.text;
+      if(typeof text !== 'string' || !text.trim() || text.length>5000) return fail(res,400,'Enter a message under 5,000 characters.');
+      if(!process.env.GEMINI_API_KEY) return fail(res,503,'AI service is not configured.');
+      const history=await messages(user); await save(user,'user',text.trim());
+      const contents=history.slice(-20).map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}));
+      contents.push({role:'user',parts:[{text:text.trim()}]});
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':process.env.GEMINI_API_KEY},body:JSON.stringify({systemInstruction:{parts:[{text:'You are a helpful AI collaborator in a marketing workspace. Be clear, creative, and concise. Do not claim to have performed actions or accessed resources you cannot actually access.'}]},contents,generationConfig:{maxOutputTokens:1400}}),signal:AbortSignal.timeout(60000)});
+      if(!r.ok) return fail(res,502,`AI request failed (provider HTTP ${r.status}). Your message was saved.`);
+      if(!r.body) return fail(res,502,'The AI service did not start a response.');
+      res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('X-Accel-Buffering','no');
+      let buffer='',reply='';const reader=r.body.getReader(), decoder=new TextDecoder();
+      try {
+        while(true){const {done,value}=await reader.read();buffer+=decoder.decode(value || new Uint8Array(),{stream:!done});const lines=buffer.split('\n');buffer=lines.pop();
+          for(const line of lines){if(!line.startsWith('data:'))continue;let event;try{event=JSON.parse(line.slice(5).trim());}catch(_){continue;}
+            const chunk=(event.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('').slice(0,5000-reply.length);
+            if(chunk){reply+=chunk;res.write(JSON.stringify({delta:chunk})+'\n');}}
+          if(done)break;
+        }
+        if(!reply.trim())throw new Error('The AI service returned no text.');
+        await save(user,'assistant',reply.trim());res.end(JSON.stringify({done:true})+'\n');
+      } catch (_) { res.end(JSON.stringify({error:'The response could not be completed or saved.'})+'\n'); }
+      return;
+
+    }
+    return fail(res,400,'Unknown operation.');
+  } catch (_) { return fail(res,503,'Vibe could not complete that request. Please try again.'); }
+};
