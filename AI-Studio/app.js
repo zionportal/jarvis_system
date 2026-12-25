@@ -480,6 +480,19 @@ window.audioStudio = (() => {
     } catch (error) { notify(error.message); }
   };
 
+  // Reset the previous media resource synchronously. A delayed "emptied" event
+  // can arrive after the next sample starts and revoke its still-active URL.
+  function clearPreview() {
+    const audio = $('sample-audio');
+    const url = audio.getAttribute('src');
+    audio.hidden = true;
+    if (!url) return;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    URL.revokeObjectURL(url);
+  }
+
   // Tools replace the editing area. The same mic stays available alongside them.
   function openTool(id, name) {
     if (busy) return false;
@@ -491,9 +504,7 @@ window.audioStudio = (() => {
     $('audio-tool-body').scrollTop = 0;
     $('review-extra').replaceChildren();
     $('review-cancel').hidden = false;
-    $('sample-audio').pause();
-    $('sample-audio').removeAttribute('src');
-    $('sample-audio').hidden = true;
+    clearPreview();
     player.pause();
     tools.hidden = false;
     $('audio-editor').inert = $('library-page').inert = true;
@@ -505,8 +516,7 @@ window.audioStudio = (() => {
     if (busy) { busy.abort(); return; }
     tools.hidden = true;
     $('audio-editor').inert = $('library-page').inert = false;
-    $('sample-audio').pause();
-    $('sample-audio').removeAttribute('src');
+    clearPreview();
     if (restore && returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
     returnFocus = null;
   }
@@ -726,8 +736,11 @@ window.audioStudio = (() => {
         $('review-cancel').hidden = true;
         audio.src = clip.url;
         audio.hidden = false;
-        audio.play().catch(() => {});
-        audio.addEventListener('emptied',() => URL.revokeObjectURL(clip.url),{once:true});
+        audio.play().catch(error => {
+          if (audio.getAttribute('src') !== clip.url || error.name === 'AbortError') return;
+          $('tool-status').textContent = error.name === 'NotAllowedError'
+            ? 'Press play to hear the sample.' : 'This sample could not play. Try another voice.';
+        });
       };
     });
   }

@@ -295,6 +295,26 @@ with sync_playwright() as pw:
     expect(q("#library-state")).to_contain_text("WAV expired")
     expect(q("#library-listen")).to_be_hidden()
     assert q("#library-excerpt .excerpt-turn").count() == 2
+    saved_count = q("#library-count").inner_text()
+    # Each preview must own its playback URL, even after clearing the last player.
+    page.click("#narration-tab")
+    initial_previews, initial_paid = len(spoken), len(paid)
+    for name in ("Zira", "David", "Zira"):
+        page.click("#voice-picker")
+        page.get_by_role("button", name="Preview " + name, exact=True).click()
+        expect(q("#review-text")).to_contain_text("without AI credits")
+        page.get_by_role("button", name="Play sample", exact=True).click()
+        expect(q("#sample-audio")).to_be_visible(timeout=20000)
+        page.wait_for_function("""() => {
+            const a = document.getElementById('sample-audio');
+            return a.readyState >= 2 && !a.error && a.duration > 0 && a.currentTime > 0;
+        }""", timeout=5000)
+        page.click("#audio-tools-close")
+        assert q("#sample-audio").get_attribute("src") is None
+    assert len(spoken) == initial_previews + 2 and len(paid) == initial_paid
+    page.click("#audio-library")
+    expect(q("#library-count")).to_have_text(saved_count)
+    print("PASS sequential local voice previews, cached replay, no added library entries")
     for w,h in [(1672,941),(1280,559),(1024,768),(820,990),(768,1024),(390,844),(360,740),(320,650)]:
         page.set_viewport_size({"width":w,"height":h})
         fits("#library-open","#library-search","#desktop-voice","#desktop-options","#audio-close")
