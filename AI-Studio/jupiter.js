@@ -283,8 +283,15 @@ window.jupiter = (() => {
     signal.throwIfAborted();
     await api('session',{},{signal});
     signal.throwIfAborted();
-    const reads=typeof input==='string'?window.quickVoice.parse(input):
-      (await recognize(input,signal,progress,onLevel)).reads;
+    const {text,reads}=typeof input==='string'?{text:input,reads:window.quickVoice.parse(input)}:
+      await recognize(input,signal,progress,onLevel);
+    const action=window.quickVoice.field(text||'',window.mailField?.active);
+    if(action&&available('inbox')&&window.workspacePage()==='overview'){
+      progress('reading','Checking unread mail…');
+      await window.mailField.run(action,signal);
+      return true;
+    }
+    if(action&&!reads)throw Error(available('inbox')?'Open Home for the unread field.':'For Gmail, select the workspace profile in Connections.');
     if(!reads)throw Error('Try “Check my calendar” or “Check my emails.”');
     progress('reading',reads.length===2?'Checking Calendar and Gmail…':reads[0].service==='inbox'?'Checking Gmail…':'Checking Calendar…');
     const groups=[];
@@ -372,12 +379,14 @@ window.jupiter = (() => {
     voice.checked=false;profile.replaceChildren();service.replaceChildren();results.textContent='';
     cancelled.clear();dialog.close();
   }
-  async function unreadHeaders(version,signal){
+  function fieldRead(service,query,signal){
     if(!available('inbox'))throw Error('Gmail is unavailable on this profile.');
-    return request({service:'mail-bubbles',account:'workspace',query:version},signal);
+    return request({service,account:'workspace',query},signal);
   }
   return {bind:fn=>{api=fn;},read,command,answer,respond,desktopQuestion,enabled:()=>voice.checked,
-    unreadHeaders,hasInbox:()=>available('inbox'),
+    unreadList:(filters,page,signal)=>fieldRead('unread-list',JSON.stringify({filters,page}),signal),
+    unreadHeader:(id,signal)=>fieldRead('unread-header',id,signal),
+    hasInbox:()=>available('inbox'),
     cancel:ids=>ids?.forEach(id=>cancelled.add(id)),reset,
     expired:()=>{
       const showing=dialog.open,asking=window.desktopVoice?.isAsking();

@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -30,7 +31,8 @@ import cloud_storage
 
 GROUPS = {"workspace": "Workspace", "stacks": "CaptainMorganStacks", "creator": "CaptainZeus"}
 ALLOWED = {"profiles": ("local",), "dictate": ("local",), "calendar": GROUPS, "drive": GROUPS, "inbox": ("workspace",),
-           "youtube": ("workspace", "creator"), "images": ("vault",), "mail-bubbles": ("workspace",)}
+           "youtube": ("workspace", "creator"), "images": ("vault",), "mail-bubbles": ("workspace",),
+           "unread-list": ("workspace",), "unread-header": ("workspace",)}
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
 consent = google_consent.Consent()
 lock = threading.Lock()
@@ -52,6 +54,13 @@ def authorize(body, key):
         raise ValueError()
     if service == "dictate":
         if not 6400 <= len(query) <= 128000 or not 4800 <= len(base64.b64decode(query, validate=True)) <= 96000:
+            raise ValueError()
+    elif service == "unread-list":
+        if len(query) > 1400:
+            raise ValueError()
+        field_params(query)
+    elif service == "unread-header":
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,96}", query):
             raise ValueError()
     elif len(query) > 100:
         raise ValueError()
@@ -119,6 +128,9 @@ def google(account, service, identity, refresh=None):
         request = http.Request("https://" + path + "?" + parse.urlencode(params, doseq=True),
                                headers={"Authorization": "Bearer " + token})
         with http.urlopen(request, timeout=12) as response:
+            # Gmail may return HTTP 204 when a projected list has no matches.
+            if response.status == 204 and path.endswith("/messages"):
+                return {}
             return json.load(response)
 
     profile = get("openidconnect.googleapis.com/v1/userinfo")
@@ -253,6 +265,82 @@ def inbox(account, query, config, *, previous=None):
             "items": [summary(header) for header in headers], "headers": headers}
 
 
+def field_params(query):
+    """Only build Gmail searches from the desktop's read-only facet vocabulary."""
+    args = json.loads(query)
+    if not isinstance(args, dict) or set(args) - {"filters", "page"}:
+        raise ValueError()
+    filters, page = args.get("filters", {}), args.get("page", "")
+    if not isinstance(filters, dict) or not isinstance(page, str) or len(page) > 512:
+        raise ValueError()
+    terms = []
+    categories = ("primary", "social", "updates", "forums", "promotions")
+    for key, value in filters.items():
+        if key in ("from", "exclude", "subject"):
+            if not isinstance(value, str) or not re.fullmatch(r"[\w .@+'’&-]{1,96}", value) or not value.strip():
+                raise ValueError()
+            prefix = "-from" if key == "exclude" else key
+            terms.append(f'{prefix}:"{value}"')
+        elif key == "category" and value in categories:
+            terms.append("category:" + value)
+        elif key == "hide" and isinstance(value, list) and len(value) <= len(categories):
+            for category in value:
+                if category not in categories:
+                    raise ValueError()
+                terms.append("-category:" + category)
+        elif key in ("important", "starred", "attachments") and value is True:
+            terms.append("has:attachment" if key == "attachments" else "is:" + key)
+        elif key == "during" and value in ("today", "yesterday", "week", "7d", "10d", "30d"):
+            # Gmail date strings use Pacific time. Use Jupiter's local day boundaries.
+            now = dt.datetime.now()
+            today = dt.datetime.combine(now.date(), dt.time.min)
+            if value.endswith("d"):
+                start = now - dt.timedelta(days=int(value[:-1]))
+            elif value == "week":
+                start = today - dt.timedelta(days=today.weekday())
+            elif value == "yesterday":
+                start = today - dt.timedelta(days=1)
+                terms.append("before:" + str(int(today.timestamp())))
+            else:
+                start = today
+            terms.append("after:" + str(int(start.timestamp()) - 1))
+        else:
+            raise ValueError()
+    params = dict(labelIds=["INBOX", "UNREAD"], maxResults=500,
+                  fields="messages(id),nextPageToken,resultSizeEstimate")
+    if terms:
+        params["q"] = " ".join(terms)
+    if page:
+        params["pageToken"] = page
+    return params
+
+
+def unread_field(service, account, query, config):
+    if account != "workspace":
+        raise PermissionError()
+    base = "gmail.googleapis.com/gmail/v1/users/me/messages"
+    if service == "unread-list":
+        params = field_params(query)
+        get = google(account, "inbox", config[account])
+        result = get(base, **params)
+        return {"ids": [m["id"] for m in result.get("messages", [])],
+                "next": result.get("nextPageToken", "")}
+    if service != "unread-header" or not re.fullmatch(r"[a-zA-Z0-9_-]{1,96}", query):
+        raise ValueError()
+    get = google(account, "inbox", config[account])
+    try:
+        row = get(base + "/" + query, format="metadata", metadataHeaders=["From", "Subject"],
+                  fields="payload(headers),labelIds")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return {"header": None}
+        raise
+    # The message might have been read or moved since the bubble appeared.
+    if not {"INBOX", "UNREAD"}.issubset(row.get("labelIds", [])):
+        return {"header": None}
+    return {"header": bubble_header(row)}
+
+
 def dispatch(service, account, query, config):
     try:
         if service == "dictate":
@@ -268,6 +356,8 @@ def dispatch(service, account, query, config):
             return consent.action(service, account, query, create)
         if service == "verify":
             return {"items": verify(account, config[account])}
+        if service in ("unread-list", "unread-header"):
+            return unread_field(service, account, query, config)
         if service == "mail-bubbles":
             return mail_bubbles(account, query, config)
         if service == "inbox":

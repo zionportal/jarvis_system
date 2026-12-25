@@ -44,6 +44,67 @@ window.quickVoice = (() => {
     return reads;
   }
 
+  // A follow-up changes only the current unread view. No raw Gmail query,
+  // mailbox operation or saved conversation is generated from the transcript.
+  function field(text,active=false){
+    let words=text.toLowerCase().trim().replace(/[’]/g,"'").replace(/[,.?!]+$/,'')
+      .replace(/,/g,' ').replace(/\be[- ]mail/g,'email').replace(/\s+/g,' ')
+      .replace(/^(?:(?:hey|okay|ok) )?(?:ava|jupiter) /,'')
+      .replace(/^(?:can|would|could|will) you /,'').replace(/^please /,'')
+      .replace(/ (?:please|thanks|for me)$/,'');
+    if(!words || /\b(?:delete|send|reply|forward|archive|mark|trash|unsubscribe|publish|remove|move|spam)\b/.test(words))return null;
+    const read=parse(text);
+    if(read?.length===1&&read[0].service==='inbox'&&!read[0].limit)return {kind:'all'};
+    if(read)return null;
+    const hasMail=/\b(?:unread|emails?|mail|inbox|gmail)\b/.test(words);
+    if(!active&&!hasMail)return null;
+    const shine=/^(?:light up|highlight|illuminate) (.+)$/.exec(words);
+    if(shine){
+      const action=field(shine[1],true);
+      if(action?.kind==='filter'||action?.kind==='sender')return {...action,highlight:true};
+      return null;
+    }
+    if(/^(?:keep|only|just|show(?: me)? only) (?:those|these|the matches|the lit ones|them)$/.test(words))return {kind:'keep'};
+    if(/^(?:clear (?:the )?(?:highlights?|lights)|lights off)$/.test(words))return {kind:'unlight'};
+    if(/^(?:undo(?: (?:that|last filter|the last filter))?|go back)$/.test(words))return {kind:'undo'};
+    if(/^(?:gather|collapse|minimize|put away|close)(?: (?:the |my )?(?:emails?|bubbles|field|mail|inbox|unread))?$/.test(words))return {kind:'gather'};
+    if(/^(?:show more|next page|previous page)$/.test(words))return {kind:words==='previous page'?'prev':'next'};
+    if(/^(?:(?:clear|reset) (?:the |my )?(?:mail |email )?filters?|start over|show (?:them all|everything|all)|reset)$/.test(words))return {kind:'all'};
+    words=words.replace(/^(?:now |and )?/,'')
+      .replace(/^(?:(?:narrow|dwindle|whittle)(?: it| them| this| those)?(?: down)? to|only show(?: me)?) /,'')
+      .replace(/^(?:show(?: me)?|give me|check|open|bring up|pull up|list|read|keep|filter(?: it| them)?(?: down)?(?: to)?) /,'');
+    if(/^(?:all (?:of )?)?(?:the |my )?(?:unread|new)(?: (?:emails?|mail|messages?|inbox|ones))?(?: (?:in|from) (?:my |the )?inbox)?$/.test(words)
+       || /^(?:all (?:my |the )?(?:emails?|mail)|(?:the |my )?(?:mail|email|unread) field)$/.test(words))return {kind:'all'};
+    const negative=/^(?:hide|ignore|exclude|skip|without|filter out) /.test(words);
+    let filter=words.replace(/^(?:hide|ignore|exclude|skip|without|filter out|only|just) /,'')
+      .replace(/^(?:all (?:of )?)?(?:the |my )?(?:unread )?(?:ones|those|messages?|emails?|mail|unread|inbox) /,'')
+      .replace(/^(?:just|only) /,'').replace(/^(?:the |my )/,'').replace(/^ones /,'');
+    const change=(key,value)=>({kind:'filter',key,value});
+    if(/^(?:from )?(?:this|that|the same) sender$/.test(filter))return {kind:'sender',exclude:negative};
+    if(/^from (?:my |the )?inbox$/.test(filter))return {kind:'all'};
+    filter=filter.replace(/^from ((?:the )?(?:last |past )?(?:today|yesterday|this week|(?:7|seven|10|ten|30|thirty) days))$/,'$1');
+    const search=/^(from|by|about|subject|with (?:the )?subject(?: containing)?|containing) (.+)$/.exec(filter);
+    if(search){
+      const sender=['from','by'].includes(search[1]);
+      if(negative&&!sender)return null;
+      const term=search[2].replace(/^["“]|["”]$/g,'').trim();
+      if(!/^[\p{L}\p{N}_ .@+'’&-]{1,96}$/u.test(term)||!/[\p{L}\p{N}]/u.test(term))return null;
+      return change(sender?(negative?'exclude':'from'):'subject',term);
+    }
+    filter=filter.replace(/ (?:unread )?(?:emails?|mail|ones|messages?|inbox)$/,'').replace(/ only$/,'')
+      .replace(/^(?:from |for |since )?(?:the )?/,'').replace(/'s$/,'');
+    const category=({primary:'primary',social:'social',updates:'updates',forums:'forums',
+      promotions:'promotions',promotional:'promotions',promos:'promotions'})[filter];
+    if(typeof category==='string')return change(negative?'hide':'category',category);
+    if(negative)return null;
+    if(/^(?:today|yesterday|this week)$/.test(filter))return change('during',filter==='this week'?'week':filter);
+    const days=/^(?:last |past )(7|seven|10|ten|30|thirty) days$/.exec(filter);
+    if(days)return change('during',({seven:7,ten:10,thirty:30}[days[1]]||days[1])+'d');
+    if(/^(?:with (?:an )?)?attachments?$/.test(filter))return change('attachments',true);
+    if(['important','starred'].includes(filter))return change(filter,true);
+    return null;
+  }
+
   function encode(samples) {
     // Normalize to unsigned 8-bit mono at 16 kHz. Six seconds fit in one relay request.
     let peak=0;
@@ -123,5 +184,5 @@ window.quickVoice = (() => {
     if(audio.length<4800 || audio.length>96000)throw error;
     return encode(audio.getChannelData(0));
   }
-  return {parse,record,fromFile};
+  return {parse,field,record,fromFile};
 })();

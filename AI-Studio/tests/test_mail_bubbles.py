@@ -1,5 +1,6 @@
 """Owner-facing UI with fake mail and sign-in responses. Safe for preview runs."""
 import os
+import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -8,6 +9,7 @@ site = os.environ.get("STUDIO_TEST_SITE", "https://studio.test/")
 state = {"signed": True, "version": 1, "offline": False, "expires": False, "block": False, "history_down": False}
 actions = []
 polls = []
+opens = []
 rows = [
     {"id":str(i), "name":name, "email":address, "subject":subject}
     for i,(name,address,subject) in enumerate([
@@ -48,13 +50,14 @@ def handle(route):
         if action=="session":
             return route.fulfill(json={"ok":True})
         if action=="jupiter-remote":
-            if data["service"]=="mail-bubbles":
+            if data["service"]=="unread-list":
                 assert data["account"]=="workspace"
-                version=str(state["version"])*64
-                polls.append(data["query"])
-                if data["query"]==version:
-                    return route.fulfill(json={"unchanged":True,"version":version})
-                return route.fulfill(json={"items":rows,"version":version})
+                polls.append(json.loads(data["query"]))
+                return route.fulfill(json={"ids":[row["id"] for row in rows],"next":""})
+            if data["service"]=="unread-header":
+                assert data["account"]=="workspace"
+                opens.append(data["query"])
+                return route.fulfill(json={"header":next((row for row in rows if row["id"]==data["query"]),None)})
             if data["service"]=="inbox":
                 return route.fulfill(json={"items":["Maya <m@example.test> — Hi"],"source":"Test"})
             if data["service"]=="profiles":
@@ -92,9 +95,9 @@ def fits():
     settled(pill)
     assert page.evaluate("""()=>{
       const box=id=>document.getElementById(id).getBoundingClientRect();
-      const p=box('mail-pill'),b=box('mail-icons'),v=box('desktop-voice');
+      const p=box('mail-pill'),b=document.querySelector('#mail-icons [aria-expanded=true]').getBoundingClientRect(),v=box('desktop-voice');
       return p.left>=0 && p.top>=0 && p.right<=innerWidth && b.left>=0 && b.right<=innerWidth
-        && p.bottom<v.top && (p.right<=b.left || p.top>=b.bottom) && p.width>225;
+        && p.bottom<v.top && (p.right<=b.left || p.left>=b.right || p.top>=b.bottom || p.bottom<=b.top) && p.width>225;
     }""")
 
 
@@ -112,7 +115,8 @@ with sync_playwright() as playwright:
     expect(icons).to_have_count(5)
     expect(pill).to_be_hidden()
     assert page.locator(".sidebar #jupiter-open").count()==0
-    assert not page.locator("#mail-bubbles").inner_text().strip()
+    assert not opens and "Maya" not in page.locator("#mail-bubbles").inner_text()
+    expect(page.locator("#field-count")).to_have_text("5")
     capture("mail-desktop")
     icons.first.click()
     expect(pill).to_be_visible()
@@ -125,9 +129,8 @@ with sync_playwright() as playwright:
     assert pill.evaluate("""el=>{
       const [name,email,subject]=[...el.querySelectorAll('dd')].map(e=>e.getBoundingClientRect());
       const button=document.querySelector('#mail-icons [aria-expanded=true]').getBoundingClientRect();
-      const center=button.top+button.height/2;
-      return name.right<email.right && subject.right<email.right && name.bottom<center && subject.top>center
-        && Math.abs(email.top+email.height/2-center)<2;
+      return name.top>button.bottom && name.bottom<email.top && email.bottom<subject.top
+        && Math.abs(email.left+email.width/2-button.left-button.width/2)<2;
     }""")
     capture("mail-bottom")
     icons.nth(2).click()
@@ -137,12 +140,13 @@ with sync_playwright() as playwright:
     expect(page.locator("#mail-icons [aria-expanded=true]")).to_have_count(1)
     page.clock.fast_forward(61000)
     page.wait_for_function("document.querySelector('#mail-name').textContent==='Nina Shah'")
-    assert polls==["","1"*64]
+    assert polls==[{"filters":{},"page":""}]*2 and opens==["0","4","2"]
     rows.insert(0,{"id":"new","name":"A. Harper","email":"harper@example.test","subject":"Notes for Monday"})
     rows.pop()
     state["version"]=2
     page.clock.fast_forward(61000)
-    expect(icons.first).to_have_attribute("data-id","new")
+    expect(icons.nth(3)).to_have_attribute("aria-expanded","true")
+    assert len(opens)==3
     expect(page.locator("#mail-name")).to_have_text("Nina Shah")
     page.keyboard.press("Escape")
     expect(pill).to_be_hidden()
@@ -151,7 +155,7 @@ with sync_playwright() as playwright:
     expect(page.locator("#mail-name")).to_have_text("A. Harper")
     for width,height in [(1024,620),(820,600),(390,844),(320,568)]:
         page.set_viewport_size({"width":width,"height":height})
-        expect(page.locator('#mail-icons')).to_have_css('flex-direction','row-reverse' if width<=760 else 'column')
+        page.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
         fits()
         if width==390:
             capture("mail-mobile")
@@ -206,6 +210,7 @@ with sync_playwright() as playwright:
     page.clock.fast_forward(61000)
     expect(icons).to_have_count(1)
     icons.first.click()
+    expect(pill).to_be_visible()
     assert pill.locator("script,img").count()==0
     assert "<script>" in pill.inner_text()
     settled(pill)
@@ -260,9 +265,9 @@ with sync_playwright() as playwright:
     page.click("#desktop-options")
     page.fill("#desktop-question","Check my email")
     page.press("#desktop-question","Enter")
-    expect(page.locator(".result-envelope")).to_have_count(1)
+    expect(page.locator("#field-count")).to_have_text("0")
+    expect(page.locator("#mail-field")).to_be_visible()
     expect(page.locator("#vibe-signin")).to_be_hidden()
-    page.click("#cards-close")
     page.click("[data-page=account]")
     page.click("#account-logout")
     expect(page.locator("#account-signed-out")).to_be_visible()

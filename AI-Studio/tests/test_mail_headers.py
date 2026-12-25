@@ -1,4 +1,6 @@
 """Synthetic Gmail header and permission checks, no provider calls."""
+import datetime as dt
+import json
 import os
 from pathlib import Path
 import sys
@@ -45,6 +47,76 @@ class Headers(unittest.TestCase):
             self.assertEqual(jupiter.mail_bubbles("workspace", result["version"], config)["items"], [])
             with self.assertRaises(PermissionError):
                 jupiter.mail_bubbles("creator", "", config)
+
+    def test_field_only_lists_ids_and_cursor(self):
+        ids = [str(i) for i in range(500)]
+        get = Mock(return_value={"messages": [{"id": key} for key in ids], "nextPageToken": "next"})
+        with patch.object(jupiter, "google", return_value=get) as google:
+            query = json.dumps({"filters": {"from": "Nina Shah", "hide": ["promotions", "social"],
+                                            "attachments": True, "starred": True, "important": True},
+                                "page": "cursor"})
+            result = jupiter.unread_field("unread-list", "workspace", query, {"workspace": {}})
+            self.assertEqual(result, {"ids": ids, "next": "next"})
+            google.assert_called_once_with("workspace", "inbox", {})
+            get.assert_called_once_with("gmail.googleapis.com/gmail/v1/users/me/messages",
+                                        labelIds=["INBOX", "UNREAD"], maxResults=500,
+                                        fields="messages(id),nextPageToken,resultSizeEstimate",
+                                        q='from:"Nina Shah" -category:promotions -category:social '
+                                          'has:attachment is:starred is:important', pageToken="cursor")
+            get.return_value = {}
+            self.assertEqual(jupiter.unread_field("unread-list", "workspace", "{}", {"workspace": {}}),
+                             {"ids": [], "next": ""})
+
+    def test_field_filters(self):
+        def search(**filters):
+            return jupiter.field_params(json.dumps({"filters": filters}))["q"]
+        self.assertEqual(search(subject="review", exclude="r@example.test", category="primary"),
+                         'subject:"review" -from:"r@example.test" category:primary')
+        with patch.object(jupiter, "dt", wraps=dt) as clock:
+            now = dt.datetime(2026, 3, 9, 13, 21, 30)
+            clock.datetime.now.return_value = now
+            clock.datetime.combine.side_effect = dt.datetime.combine
+            clock.time.min = dt.time.min
+            clock.timedelta.side_effect = dt.timedelta
+            today = dt.datetime(2026, 3, 9)
+            for key, instant in [("today",today), ("week",today), ("7d",now-dt.timedelta(days=7)),
+                                 ("10d",now-dt.timedelta(days=10)), ("30d",now-dt.timedelta(days=30))]:
+                self.assertEqual(search(during=key), f"after:{int(instant.timestamp())-1}")
+            yesterday = today-dt.timedelta(days=1)
+            self.assertEqual(search(during="yesterday"),
+                             f"before:{int(today.timestamp())} after:{int(yesterday.timestamp())-1}")
+        for invalid in [{"from": "any OR in:spam"}, {"exclude": "*"}, {"subject": "x"*97},
+                        {"hide": ["inbox"]}, {"category": "invalid"}, {"important": 1},
+                        {"during": "all"}, {"removeLabelIds": ["UNREAD"]}]:
+            with self.assertRaises(ValueError):
+                search(**invalid)
+        for args in [[], {"page": 3}, {"filters": []}, {"page": "x"*513}, {"q": "in:anywhere"}]:
+            with self.assertRaises(ValueError):
+                jupiter.field_params(json.dumps(args))
+
+    def test_field_selection_rechecks_labels(self):
+        get = Mock()
+        with patch.object(jupiter, "google", return_value=get):
+            def select(key="aaa", account="workspace"):
+                return jupiter.unread_field("unread-header", account, key, {"workspace": {}})
+            with self.assertRaises(PermissionError):
+                select(account="creator")
+            with self.assertRaises(ValueError):
+                select("../labels")
+            get.assert_not_called()
+            row = {"payload":{"headers":[{"name":"From","value":"Nina <nina@example.test>"},
+                                         {"name":"Subject","value":"Review"}]},
+                   "labelIds":["INBOX","UNREAD"]}
+            get.return_value = row
+            self.assertEqual(select(), {"header":{"name":"Nina","email":"nina@example.test","subject":"Review"}})
+            get.assert_called_once_with("gmail.googleapis.com/gmail/v1/users/me/messages/aaa",
+                                        format="metadata", metadataHeaders=["From", "Subject"],
+                                        fields="payload(headers),labelIds")
+            for labels in [["INBOX"], ["UNREAD"], []]:
+                row["labelIds"] = labels
+                self.assertEqual(select(), {"header": None})
+            get.side_effect = jupiter.urllib.error.HTTPError("test", 404, "Missing", {}, None)
+            self.assertEqual(select(), {"header": None})
 
     def test_requested_mail(self):
         # A real display name can itself contain the old summary delimiter.

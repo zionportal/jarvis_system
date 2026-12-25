@@ -26,6 +26,21 @@ async function call(body,authorization='Bearer test'){
   assert.equal((await call({...bubbles,account:'creator'})).code,400);
   assert.equal((await call({...bubbles,query:'is:unread'})).code,400);
   assert.equal((await call({...bubbles,query:'a'.repeat(64)})).code,200);
+  const field={...req,service:'unread-list',query:JSON.stringify({filters:{from:'Nina',hide:['promotions']},page:''})};
+  assert.equal((await call(field,'')).code,401);
+  assert.equal((await call(field)).code,200);
+  assert.equal((await call({...field,account:'creator'})).code,400);
+  for(const query of ['', '[]','{"q":"all"}','{"filters":null}', '{"page":3}',
+      JSON.stringify({page:'a'.repeat(513)}),JSON.stringify({filters:{from:'x'.repeat(1400)}})]){
+    assert.equal((await call({...field,query})).code,400);
+  }
+  const header={...req,service:'unread-header',query:'m_123'};
+  assert.equal((await call(header,'')).code,401);
+  assert.equal((await call(header)).code,200);
+  assert.equal((await call({...header,account:'creator'})).code,400);
+  for(const query of ['','../send','a'.repeat(97)]){
+    assert.equal((await call({...header,query})).code,400);
+  }
   const oauth={action:'jupiter-oauth',service:'oauth-start',account:'workspace',query:'inbox',mode:'local'};
   assert.equal((await call(oauth,'')).code,401);
   assert.equal((await call({...oauth,account:'creator'})).code,400);

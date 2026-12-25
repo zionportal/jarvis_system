@@ -273,7 +273,7 @@ with sync_playwright() as playwright:
           return animate.call(this,frames,opts);
         };
     }""")
-    ask('Check my emails')
+    ask('Show me my top 5 emails')
     animation=page.evaluate('fly')
     assert [item[1] for item in animation]==[0,42,84,126,168]
     assert all('translate(' in item[0] for item in animation)
@@ -317,7 +317,7 @@ with sync_playwright() as playwright:
     expect(deck).to_contain_text('Tomorrow')
     capture('empty')
     mail[:]=['Unread · <script>bad</script> — <img src=x onerror=alert(1)>']
-    ask('Check my emails')
+    ask('Show my last five emails')
     bubbles.first.click()
     expect(deck).to_contain_text('<img')
     assert deck.locator('img,script').count()==0
@@ -334,7 +334,7 @@ with sync_playwright() as playwright:
     expect(fields).to_have_text(['','',''])
     headers.clear()
     mail.clear()
-    ask('Check my emails')
+    ask('Check my last 5 emails')
     expect(deck).to_contain_text('No matching mail')
     expect(bubbles).to_have_count(0)
     ask('Check my emails and then delete them')

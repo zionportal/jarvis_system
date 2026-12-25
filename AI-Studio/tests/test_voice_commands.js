@@ -39,4 +39,30 @@ for(const unsupported of [
   'Show the last 0 emails', 'Show my latest 5 emails from Sam', 'Send my top 5 emails to Fred',
   'Check my calendar on Saturday', 'What is a meeting?', '/inbox is:unread', 'Start OAuth', 'Check my files'
 ]) assert.equal(parse(unsupported),null,unsupported);
+const field=window.quickVoice.field;
+const view=(key,value)=>({kind:'filter',key,value});
+for(const text of ['Show me all my unread emails','All unread','Show me all of my unread','Check my inbox','Show all unread emails','Show me my unread emails','Any new mail?']){
+  assert.deepEqual(field(text),{kind:'all'},text);
+}
+for(const [text,expected] of [
+  ['Only from Nina',view('from','nina')],
+  ['Dwindle it down to important emails',view('important',true)],
+  ['Narrow them down to the last ten days',view('during','10d')],
+  ['Only show me the ones from Nina',view('from','nina')],
+  ['Light up this sender',{kind:'sender',exclude:false,highlight:true}],
+  ['Highlight promotions',{...view('category','promotions'),highlight:true}],
+  ['Light up the ones from Nina',{...view('from','nina'),highlight:true}],
+  ['Keep those',{kind:'keep'}],['Clear lights',{kind:'unlight'}],
+ ['Just the ones from Ada Lovelace',view('from','ada lovelace')],
+  ['Show only emails from nina@example.test',view('from','nina@example.test')],
+  ['Just today',view('during','today')],['from yesterday',view('during','yesterday')],
+  ['Show the last ten days',view('during','10d')],['Hide promotions',view('hide','promotions')],
+  ['Hide the emails from Luis',view('exclude','luis')],['Only important ones',view('important',true)],
+  ['Only with attachments',view('attachments',true)],['Subject invoice',view('subject','invoice')],
+  ['Show me unread mail about winter',view('subject','winter')],['Only this sender',{kind:'sender',exclude:false}],
+  ['Undo that',{kind:'undo'}],['show all unread',{kind:'all'}],['Next page',{kind:'next'}],['Gather',{kind:'gather'}]
+]) assert.deepEqual(field(text,true),expected,text);
+for(const text of ['Just today','Only from Nina','Undo','Keep those','Light up this sender'])assert.equal(field(text),null,text);
+for(const text of ['Mark everything read','delete emails','email Fred','archive mail','show emails and delete them',
+  'reply to all','from a OR in:trash','Show my top five emails','Check my calendar'])assert.equal(field(text,true),null,text);
 console.log('PASS: calendar and inbox questions, combined reads, ambiguous and unsupported requests');

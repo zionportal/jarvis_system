@@ -32,7 +32,7 @@
           </button>
           <label class="settings-row" for="mail-bubbles-enabled">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
-            <span>New mail bubbles<small>Show up to five unread emails on the desktop</small></span>
+            <span>Unread email field<small>Show the unread inbox in orbit on Home</small></span>
             <input type="checkbox" id="mail-bubbles-enabled" role="switch" checked>
           </label>
         </div>
@@ -144,7 +144,7 @@ Guest: Smarter energy systems could make a real difference in how our communitie
       <form id="desktop-ask-form" autocomplete="off">
         <label for="desktop-question">Type a question <span>Calendar or Gmail</span></label>
         <div>
-          <input id="desktop-question" type="text" maxlength="180" placeholder="Show my top 5 emails" enterkeyhint="go" spellcheck="false" required>
+          <input id="desktop-question" type="text" maxlength="180" placeholder="Show all unread emails" enterkeyhint="go" spellcheck="false" required>
           <button type="submit" aria-label="Ask Ava by text" title="Ask Ava by text">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
           </button>
@@ -175,7 +175,31 @@ Guest: Smarter energy systems could make a real difference in how our communitie
     <span id="desktop-voice-status" role="status" aria-live="polite"></span>
   </div>
   <aside id="mail-bubbles" aria-label="Unread mail" hidden>
-    <div id="mail-icons"></div>
+    <button type="button" id="mail-restore" aria-label="Show unread emails" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>
+      <span></span>
+    </button>
+    <div id="mail-field">
+      <header class="field-heading">
+        <h2>Unread <span id="field-count"></span></h2>
+        <div id="field-filters" aria-label="Active filters"></div>
+        <div class="field-actions">
+          <button id="field-undo" type="button" hidden>Undo</button>
+          <button id="field-reset" type="button" hidden>Show all</button>
+          <button id="field-gather" type="button" aria-label="Gather email bubbles" title="Gather email bubbles">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
+          </button>
+        </div>
+      </header>
+      <div id="field-scroll"><canvas id="mail-sky" aria-hidden="true"></canvas><div id="mail-icons" role="group" aria-label="Unread email, newest first"></div></div>
+      <div id="field-footer">
+        <button id="field-prev" type="button" hidden>Previous</button>
+        <span id="field-status" role="status" aria-live="polite"></span>
+        <button id="field-keep" type="button" hidden>Keep those</button>
+        <button id="field-unlight" type="button" hidden>Clear lights</button>
+        <button id="field-next" type="button" hidden>Next</button>
+      </div>
+    </div>
     <div id="mail-pill" class="mail-preview" role="region" aria-label="Email details" aria-live="polite" hidden>
       <dl>
         <div><dt>Sender name</dt><dd class="mail-name" id="mail-name" dir="auto"></dd></div>

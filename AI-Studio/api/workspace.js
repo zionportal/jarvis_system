@@ -6,6 +6,8 @@ const services = new Map([
   ['drive',['workspace','stacks','creator']],
   ['inbox',['workspace']],
   ['mail-bubbles',['workspace']],
+  ['unread-list',['workspace']],
+  ['unread-header',['workspace']],
   ['youtube',['workspace','creator']],
   ['images',['vault']],
   ['profiles',['local']],
@@ -23,7 +25,18 @@ async function ticket(body,res,remote=false) {
   const valid=dictation
     ? service==='dictate' && account==='local' && typeof query==='string' &&
       query.length>=6400 && query.length<=128000 && query.length%4===0 && /^[A-Za-z0-9+/]+={0,2}$/.test(query)
-    : (isConsent?validConsent:services.get(service)?.includes(account)) && typeof query==='string' && query.length<=100;
+    : (isConsent?validConsent:services.get(service)?.includes(account)) && typeof query==='string' &&
+      query.length<=(service==='unread-list'?1400:100);
+  if(service==='unread-list' && valid){
+    let args;
+    try {args=JSON.parse(query);} catch {}
+    if(!args||typeof args!=='object'||Array.isArray(args)||Object.keys(args).some(k=>!['filters','page'].includes(k))||
+       ('page' in args && (typeof args.page!=='string'||args.page.length>512))||
+       ('filters' in args && (!args.filters||typeof args.filters!=='object'||Array.isArray(args.filters))))
+      return fail(res,400,'Invalid unread filter.');
+  }
+  if(service==='unread-header' && (!valid||!/^[a-zA-Z0-9_-]{1,96}$/.test(query)))
+    return fail(res,400,'Invalid unread message.');
   if (!valid || (service==='mail-bubbles' && query!=='' && !/^[a-f0-9]{64}$/.test(query)))
     return fail(res,400,'Unsupported read. No changes were made.');
   const key = process.env.AI_STUDIO_BRIDGE_KEY;
