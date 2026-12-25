@@ -32,6 +32,8 @@ async function post(body,authorization='Bearer test'){
   assert.equal(relay.open(key,'config',config.box).nonce,nonce);
   assert.throws(()=>relay.open(key,'request',config.box));
   assert.throws(()=>relay.open(key,'config',config.box.slice(4)));
+  const clip=randomBytes(480044).toString('base64');
+  let multipart=false;
   global.WebSocket=class {
     constructor(){setImmediate(()=>this.onopen());}
     close(){}
@@ -46,7 +48,19 @@ async function post(body,authorization='Bearer test'){
       const send=answer=>receive('broadcast',{event:'reply',payload:{box:relay.seal(key,'reply',answer)}});
       send({id:'unrelated',result:{source:'wrong'}});
       send({id:read.nonce,pending:true});
-      if(read.service==='speech')return send({id:read.nonce,result:{audio:'a'.repeat(640060)}});
+      const id=read.nonce;
+      if(read.service==='speech'&&!multipart) return send({id,result:{audio:clip.slice(0,120000)}});
+      // Wrong IDs, invalid lengths, duplicates and ordinary reads cannot complete the request.
+      const frames=[];
+      for(let i=0;i<clip.length;i+=120000)
+        frames.push({id,offset:i,length:clip.length,audioPart:clip.slice(i,i+120000)});
+      send({...frames[0],offset:-1});
+      send({...frames[0],length:640064});
+      send({...frames[0],audioPart:'oops'});
+      send({...frames[0],id:'unrelated',audioPart:'a'.repeat(120000)});
+      for(const frame of frames.slice(1).reverse()){ send(frame); send(frame); }
+      if(read.service==='speech')return send(frames[0]);
+      send(frames[0]);
       send({id:read.nonce,result:{source:'fixture',items:['one']}});
     }
   };
@@ -58,6 +72,8 @@ async function post(body,authorization='Bearer test'){
   assert.equal((await post({...speech,action:'jupiter-read'})).code,400);
   for(const edit of [{speed:2},{voice:'Kore'},{text:' '},{text:'a'.repeat(156)},{unknown:1}])
     assert.equal((await post({...speech,query:JSON.stringify({...local,...edit})})).code,400);
-  assert.equal((await post(speech)).value.audio.length,640060);
+  assert.ok((await post(speech)).value.audio===clip.slice(0,120000));
+  multipart=true;
+  assert.ok((await post(speech)).value.audio===clip);
   console.log('PASS: connector bootstrap, owner and profile gates, encrypted messages, reply correlation');
 })().catch(e=>{console.error(e.name);process.exitCode=1;});

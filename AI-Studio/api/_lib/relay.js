@@ -50,12 +50,16 @@ function call(ticket) {
   const config=publicConfig();
   const topic='realtime:'+derive(key,'topic').toString('hex');
   const request=JSON.parse(ticket.payload);
-  // The speech adapter bounds PCM at 480 kB before WAV and envelope encoding.
-  const maxReply=request.service==='speech' ? 860000 : 65536;
+  // Matches bridge/relay.py. Keep non-audio limits unchanged.
+  const speech=request.service==='speech';
+  const maxReply=speech ? 164000 : 65536;
+  const chunk=120000, maxAudio=640060;
   const url=config.url.replace('https:','wss:')+'/realtime/v1/websocket?vsn=1.0.0&apikey='+encodeURIComponent(config.key);
   return new Promise((resolve,reject)=>{
     const socket=new WebSocket(url);
     let sent=false, done=false, timer;
+    const parts=new Map();
+    let audioLength=0;
     function finish(value) {
       if(done) return;
       done=true;
@@ -90,7 +94,19 @@ function call(ticket) {
         const answer=open(key,'reply',msg.payload.payload.box,maxReply);
         if(answer.id!==request.nonce||Date.now()/1000>=request.expires) return;
         if(answer.pending) {limit(25000);return;}
-        if(answer.result) finish(answer.result);
+        if(answer.result) return finish(answer.result);
+        if(!speech || typeof answer.audioPart!=='string') return;
+        const {offset,length,audioPart}=answer;
+        if(!Number.isSafeInteger(length) || length<=chunk || length>maxAudio || length%4 ||
+           !Number.isSafeInteger(offset) || offset<0 || offset>=length || offset%chunk ||
+           audioPart.length!==Math.min(chunk,length-offset) || (audioLength && audioLength!==length)) return;
+        audioLength=length;
+        parts.set(offset,audioPart);
+        const count=Math.ceil(length/chunk);
+        if(parts.size===count) {
+          const audio=Array.from({length:count},(_,i)=>parts.get(i*chunk)).join('');
+          finish({audio});
+        }
       } catch { /* Drop malformed and unrelated messages. */ }
     };
     socket.onclose=socket.onerror=()=>finish();

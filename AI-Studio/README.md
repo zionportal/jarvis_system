@@ -56,7 +56,7 @@ Choose the waveform in the dock or say or type “Open audio studio.” Library 
 
 ### Speech and cost
 
-**Use Jupiter · Free** uses the installed Microsoft Zira Desktop and David Desktop voices. The review shows the assigned voices. The existing signed connection sends short passages to `bridge/local_speech.py`, which supplies plain text on stdin to Windows speech synthesis. No new service or software is required on this Jupiter installation. Each reply carries at most 15 seconds of mono PCM in a WAV. Longer text splits into smaller passages, and the browser assembles one 24 kHz WAV. Update the existing adapter with both `bridge/jupiter.py` and `bridge/local_speech.py` before production. A failed local request stops without calling a cloud model.
+**Use Jupiter · Free** uses the installed Microsoft Zira Desktop and David Desktop voices. The review shows the assigned voices. The existing signed connection sends short passages to `bridge/local_speech.py`, which supplies plain text on stdin to Windows speech synthesis. No new service or software is required on this Jupiter installation. Each reply carries at most 15 seconds of mono PCM in a WAV. Longer text splits into smaller passages, and the browser assembles one 24 kHz WAV. Remote speech replies travel in individually authenticated parts of up to 120,000 base64 characters. This keeps even a full passage below the [Realtime broadcast limit](https://supabase.com/docs/guides/realtime/limits) per message. The server checks the request ID, expiry, offset and total length before returning one complete WAV. The direct loopback route still uses one reply. Release `api/_lib/relay.js` with the web app and update the existing adapter with `bridge/jupiter.py`, `bridge/local_speech.py` and `bridge/relay.py`. A failed local request stops without calling a cloud model.
 
 Studio voices, cloud voice samples, script writing and optional narration word timestamps can use AI credits. The server verifies the owner before dispatch. Repeated identical turns can reuse audio for up to 30 minutes in the current tab, including completed turns after an interruption. A changed line needs only its own new request while the others remain cached. Podcast timestamps come directly from the rendered clips. Connecting Live voice remains a separate explicit choice. The chat and provider services have their own usage terms.
 
@@ -187,6 +187,7 @@ node tests/test_sessions.js
 node tests/test_audio_owner.js
 python tests/test_google_consent.py
 python tests/test_dictation.py
+python tests/test_speech_relay.py
 python tests/test_mail_headers.py
 python tests/test_mail_agent.py
 python tests/test_mail_session.py

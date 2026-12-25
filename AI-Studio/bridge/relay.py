@@ -54,6 +54,24 @@ def settings(origin, key):
     return config
 
 
+# A full WAV passage can exceed the 256 KB broadcast limit after encoding
+# and encryption. Keep every fragment within the existing 172 KiB budget.
+AUDIO_CHUNK = 120_000
+MAX_AUDIO = 640_060  # Base64 of a 44-byte WAV header and 480,000 bytes of PCM.
+
+
+def response_frames(service, result):
+    audio = result.get("audio") if service == "speech" else None
+    if not audio or len(audio) <= AUDIO_CHUNK:
+        yield {"result": result}
+        return
+    if len(audio) > MAX_AUDIO:
+        raise ValueError("Audio passage too large")
+    for offset in range(0, len(audio), AUDIO_CHUNK):
+        # reply() authenticates the request ID, position and audio together.
+        yield {"offset": offset, "length": len(audio), "audioPart": audio[offset:offset + AUDIO_CHUNK]}
+
+
 def serve(socket, key, authorize, dispatch, pool, slots, ready):
     topic = "realtime:" + derive(key, "topic").hex()
 
@@ -66,7 +84,8 @@ def serve(socket, key, authorize, dispatch, pool, slots, ready):
 
     def process(request_id, args):
         try:
-            reply(request_id, result=dispatch(*args))
+            for frame in response_frames(args[0], dispatch(*args)):
+                reply(request_id, **frame)
         except Exception:
             # Never include provider exceptions, URLs, or response bodies in logs.
             reply(request_id, result={"error": "Jupiter could not complete this request."})
