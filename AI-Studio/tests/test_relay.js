@@ -1,0 +1,54 @@
+const assert=require('node:assert/strict');
+const {randomBytes}=require('node:crypto');
+const relay=require('../api/_lib/relay');
+const handler=require('../api/workspace');
+const key=randomBytes(32);
+process.env.AI_STUDIO_BRIDGE_KEY=key.toString('base64');
+process.env.AI_STUDIO_OWNER_EMAIL='owner@example.test';
+process.env.SUPABASE_URL='https://fixture.supabase.co';
+process.env.SUPABASE_PUBLISHABLE_KEY='sb_publishable_fixture';
+let role='super_admin';
+global.fetch=async()=>Response.json({id:'1',email:'owner@example.test',email_confirmed_at:'yes',app_metadata:{ai_studio_role:role}});
+async function post(body,authorization='Bearer test'){
+  const res={setHeader(){},status(code){this.code=code;return this;},json(value){this.value=value;}};
+  await handler({method:'POST',body,headers:{host:'studio.test',origin:'https://studio.test',authorization}},res);
+  return res;
+}
+(async()=>{
+  const req={action:'jupiter-remote',service:'calendar',account:'creator',query:'tomorrow'};
+  assert.equal((await post(req,'')).code,401);
+  role='viewer';
+  assert.equal((await post(req)).code,401);
+  role='super_admin';
+  assert.equal((await post({...req,service:'send'})).code,400);
+  assert.equal((await post({...req,service:'inbox'})).code,400);
+  const time=Math.floor(Date.now()/1000),nonce=randomBytes(16).toString('hex');
+  const proof=relay.derive(key,'bootstrap/'+time+'/'+nonce).toString('hex');
+  const setup={action:'jupiter-config',nonce,time,proof};
+  assert.equal((await post({...setup,time:time-200})).code,403);
+  assert.equal((await post({...setup,proof:'0'.repeat(64)})).code,403);
+  const config=(await post(setup,'')).value;
+  assert(!JSON.stringify(config).includes('publishable'));
+  assert.equal(relay.open(key,'config',config.box).nonce,nonce);
+  assert.throws(()=>relay.open(key,'request',config.box));
+  assert.throws(()=>relay.open(key,'config',config.box.slice(4)));
+  global.WebSocket=class {
+    constructor(){setImmediate(()=>this.onopen());}
+    close(){}
+    send(data){
+      const {topic,event,payload}=JSON.parse(data);
+      const receive=(event,payload)=>this.onmessage({data:JSON.stringify({event,payload,ref:'1',topic})});
+      if(event==='phx_join')return receive('phx_reply',{status:'ok'});
+      assert(!data.includes('tomorrow'));
+      const ticket=relay.open(key,'request',payload.payload.box);
+      const read=JSON.parse(ticket.payload);
+      assert.equal(read.service,'calendar');
+      const send=answer=>receive('broadcast',{event:'reply',payload:{box:relay.seal(key,'reply',answer)}});
+      send({id:'unrelated',result:{source:'wrong'}});
+      send({id:read.nonce,pending:true});
+      send({id:read.nonce,result:{source:'fixture',items:['one']}});
+    }
+  };
+  assert.deepEqual((await post(req)).value,{source:'fixture',items:['one']});
+  console.log('PASS: connector bootstrap, owner and profile gates, encrypted messages, reply correlation');
+})().catch(e=>{console.error(e.name);process.exitCode=1;});

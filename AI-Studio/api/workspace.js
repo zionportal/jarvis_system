@@ -1,3 +1,4 @@
+const relay = require('./_lib/relay');
 const {createHmac, randomUUID} = require('node:crypto');
 const services = new Map([
   ['calendar',['workspace','stacks','creator']],
@@ -5,10 +6,11 @@ const services = new Map([
   ['inbox',['workspace']],
   ['youtube',['workspace','creator']],
   ['images',['vault']],
-  ['profiles',['local']]
+  ['profiles',['local']],
+  ['verify',['workspace','stacks','creator']]
 ]);
 
-function ticket(body,res) {
+async function ticket(body,res,remote=false) {
   const {service,account,query=''} = body;
   if (!services.get(service)?.includes(account) || typeof query !== 'string' || query.length>100)
     return fail(res,400,'Unsupported read. No changes were made.');
@@ -16,7 +18,13 @@ function ticket(body,res) {
   if (!key) return fail(res,503,'Jupiter is unavailable on this deployment.');
   const payload = JSON.stringify({service,account,query,expires:Math.floor(Date.now()/1000)+45,nonce:randomUUID()});
   const signature = createHmac('sha256',Buffer.from(key,'base64')).update(payload).digest('hex');
-  return res.status(200).json({payload,signature});
+  if (!remote) return res.status(200).json({payload,signature});
+  try {
+    const data=await relay.call({payload,signature});
+    return res.status(data.error?502:200).json(data);
+  } catch {
+    return res.status(503).json({error:'Jupiter is offline or unreachable. Check the connector or try this computer.'});
+  }
 }
 
 const liveReads = {
@@ -63,6 +71,7 @@ module.exports = async function(req,res) {
   if (req.method !== 'POST' || !originOk(req)) return fail(res,403,'Invalid request.');
   const action = req.body?.action;
   try {
+    if (action === 'jupiter-config') return relay.configure(req.body,res);
     if (action === 'login') {
       if (!OWNER()) return fail(res,503,'Sign-in is not configured.');
       const redirect = 'https://jupiter-voice-studio.vercel.app/';
@@ -81,7 +90,8 @@ module.exports = async function(req,res) {
     }
     const user = await identity(req);
     if (!user) return fail(res,401,'Please sign in to use your account.');
-    if (action === 'jupiter-read') return ticket(req.body,res);
+    if (action === 'jupiter-read' || action === 'jupiter-remote')
+      return await ticket(req.body,res,action==='jupiter-remote');
     if (action === 'session') return res.status(200).json({ok:true});
     if (action === 'account') return res.status(200).json({email:user.email,role:user.role});
     if (action === 'set-password') {
