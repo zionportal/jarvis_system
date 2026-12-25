@@ -12,6 +12,7 @@
     if(!r.ok) { if(r.status===401 && action!=='login'){token='';uiReady=false;sessionStorage.removeItem('aiStudioSession');showAuth(false);} throw new Error(data.error || 'Something went wrong.'); }
     return data;
   }
+  window.jupiter.bind(api);
   function showAuth(signed) { el('vibe-signin').hidden=signed;el('vibe-workspace').hidden=!signed;el('vibe-logout').hidden=!signed; }
   function message(role,text) { const empty=el('vibe-messages').querySelector('.vibe-empty');if(empty)empty.remove();const div=document.createElement('div');div.className='vibe-message '+role;div.textContent=text;el('vibe-messages').append(div);el('vibe-messages').scrollTop=el('vibe-messages').scrollHeight;return div; }
   async function refresh() {
@@ -31,10 +32,16 @@
   };
   el('vibe-login').onclick=async()=>{const b=el('vibe-login');b.disabled=true;el('vibe-login-status').textContent='Sending your sign-in link…';try{await api('login');el('vibe-login-status').textContent='Check your owner email for the sign-in link.';}catch(e){el('vibe-login-status').textContent=e.message;}finally{b.disabled=false;}};
   el('password-login-form').onsubmit=async e=>{e.preventDefault();const button=el('password-login-button');button.disabled=true;el('vibe-login-status').textContent='Signing in…';try{const data=await api('password-login',{email:el('signin-email').value,password:el('signin-password').value});token=data.access_token;uiReady=false;sessionStorage.setItem('aiStudioSession',token);el('signin-password').value='';el('vibe-login-status').textContent='';await window.vibeOpen();}catch(err){el('signin-password').value='';el('vibe-login-status').textContent=err.message;}finally{button.disabled=false;}};
-  el('vibe-logout').onclick=()=>{window.vibeStop();token='';uiReady=false;sessionStorage.removeItem('aiStudioSession');showAuth(false);};
+  el('vibe-logout').onclick=()=>{window.vibeStop();window.jupiter.reset();token='';uiReady=false;sessionStorage.removeItem('aiStudioSession');showAuth(false);};
   async function send() {
     const text=el('vibe-text').value.trim();if(!text||busy)return;busy=true;if(!window.vibeIsActive())signal('thinking',false);el('vibe-send').disabled=true;el('vibe-text').value='';message('user',text);const thinking=message('assistant','Thinking…');
     try{
+      const read=window.jupiter.command(text);
+      if(read){
+        thinking.textContent=await window.jupiter.read(read);
+        el('vibe-messages').scrollTop=el('vibe-messages').scrollHeight;
+        return;
+      }
       const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'chat',text})});
       if(!r.ok){const data=await r.json().catch(()=>({}));if(r.status===401){token='';sessionStorage.removeItem('aiStudioSession');showAuth(false);}throw new Error(data.error||'Could not send your message.');}
       if(!r.body)throw new Error('The response did not start.');
@@ -64,12 +71,20 @@
       mic=stream;signal('connecting',true);el('vibe-voice-status').textContent='Connecting live voice…';
       inputCtx=new AudioContext({sampleRate:16000});outputCtx=new AudioContext({sampleRate:24000});await Promise.all([inputCtx.resume(),outputCtx.resume()]);
       if(run!==voiceRun)return;
-      const data=await api('live-token',{}, {signal:voiceAbort.signal});if(run!==voiceRun)return;
+      const data=await api('live-token',{jupiter:window.jupiter.enabled()}, {signal:voiceAbort.signal});if(run!==voiceRun)return;
       const ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token='+encodeURIComponent(data.token));live=ws;ws.binaryType='arraybuffer';let connected=false;
       voiceTimer=setTimeout(()=>{if(run===voiceRun && live===ws && !connected){window.vibeStop();el('vibe-voice-status').textContent='Live voice took too long to connect.';signal('error',false);}},20000);
-      ws.onopen=()=>{if(run===voiceRun)ws.send(JSON.stringify({setup:{model:'models/gemini-live-1',generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Aoede'}}}},inputAudioTranscription:{},outputAudioTranscription:{}}}));};
+      ws.onopen=()=>{if(run===voiceRun)ws.send(JSON.stringify({setup:{...data.extras,model:'models/gemini-live-1',generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Aoede'}}}},inputAudioTranscription:{},outputAudioTranscription:{}}}));};
       ws.onmessage=e=>{if(run!==voiceRun)return;let d;try{const raw=typeof e.data==='string'?e.data:new TextDecoder().decode(e.data);d=JSON.parse(raw);}catch(_){return;}
         if(d.setupComplete){connected=true;voiceStarting=false;voiceActive=true;if(voiceTimer)clearTimeout(voiceTimer);voiceTimer=null;el('vibe-voice-status').textContent='Listening. Speak naturally.';el('vibe-live-label').textContent='● Live';el('vibe-talk').textContent='■ Stop talking';signal('listening',true);const source=inputCtx.createMediaStreamSource(mic);processor=inputCtx.createScriptProcessor(4096,1,1);const mute=inputCtx.createGain();mute.gain.value=0;source.connect(processor);processor.connect(mute);mute.connect(inputCtx.destination);processor.onaudioprocess=event=>{if(live===ws && ws.readyState===WebSocket.OPEN){const data=event.inputBuffer.getChannelData(0);ws.send(JSON.stringify({realtimeInput:{audio:{data:pcm16(data,inputCtx.sampleRate),mimeType:'audio/pcm;rate=16000'}}}));const now=performance.now();if(now-lastLevelAt>180){let sum=0;for(let i=0;i<data.length;i+=8)sum+=data[i]*data[i];window.dispatchEvent(new CustomEvent('vibe-level',{detail:Math.min(1,Math.sqrt(sum/(Math.ceil(data.length/8)))*6)}));lastLevelAt=now;}}};}
+        if(d.toolCallCancellation) window.jupiter.cancel(d.toolCallCancellation.ids);
+        if(d.toolCall && data.extras?.tools){
+          window.jupiter.respond(d.toolCall.functionCalls,voiceAbort.signal).then(functionResponses=>{
+            if(run===voiceRun && ws.readyState===WebSocket.OPEN && functionResponses.length)
+              ws.send(JSON.stringify({toolResponse:{functionResponses}}));
+          });
+          return;
+        }
         const content=d.serverContent;if(!content)return;if(content.interrupted){stopPlayback();if(voiceActive)signal('listening');}
         if(content.inputTranscription?.text)pendingUser+=content.inputTranscription.text;if(content.outputTranscription?.text)pendingAssistant+=content.outputTranscription.text;
         for(const part of content.modelTurn?.parts||[])if(part.inlineData?.data && (part.inlineData.mimeType||'').startsWith('audio/pcm')){const match=/rate=(\d+)/.exec(part.inlineData.mimeType||'');playPcm(part.inlineData.data,match?Number(match[1]):24000);}

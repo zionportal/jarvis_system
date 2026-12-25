@@ -33,3 +33,16 @@ body.overview-mode.dot-available #dot-anchor{display:flex}
 
 .voice-buttons{display:flex;align-items:center;gap:8px}#desktop-chat{width:46px;height:46px;min-width:46px;padding:0;border-radius:50%}
 @media(max-width:760px){#desktop-chat{width:43px;height:43px;min-width:43px}}
+#jupiter{width:min(460px,94vw);max-height:86dvh;overflow:auto;background:linear-gradient(145deg,#232725,#111517);color:#f5f1e8;border:1px solid #ab915777;border-radius:20px;padding:24px;box-shadow:0 24px 80px #0009;color-scheme:dark}
+#jupiter::backdrop{background:#080a0bab;backdrop-filter:blur(6px)}
+#jupiter form{float:right}
+#jupiter h2{margin:8px 0}
+#jupiter p{color:#b9bebb;line-height:1.55;font-size:13px}
+#jupiter label{display:block;font-size:13px;margin:14px 0 6px}
+#jupiter select,#j-query{width:100%;margin:6px 0;padding:11px;background:#111617;border:1px solid #48483f;border-radius:9px;color:inherit}
+#jupiter .j-toggle{display:flex;align-items:center;gap:9px}
+#j-voice{width:16px;height:16px;accent-color:#d8ba78}
+#j-read{width:100%;margin-top:10px}
+#j-results{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;font-size:14px}
+#j-results:not(:empty){border-top:1px solid #ffffff20;padding-top:14px}
+#j-results::first-line{color:#e3c88b;font-weight:600}
