@@ -383,7 +383,7 @@ with sync_playwright() as pw:
     ask('Pin this and show the next one',True)
     expect(pin.locator('.mail-body')).to_contain_text('Body 1')
     expect(active.locator('.mail-body')).to_contain_text('Body 2')
-    ask('Which emails need a reply?',True)
+    ask('Which emails need to reply?',True)
     expect(count).to_have_text('2 unread')
     expect(active.locator('.mail-body')).to_contain_text('Body 1')
     picker.select_option('routine')
