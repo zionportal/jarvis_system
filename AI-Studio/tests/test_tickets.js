@@ -20,6 +20,13 @@ async function call(body,authorization='Bearer test'){
   assert.equal((await call(req,'')).code,401);
   assert.equal((await call({...req,service:'send'})).code,400);
   assert.equal((await call({...req,account:'creator'})).code,400);
+  const oauth={action:'jupiter-oauth',service:'oauth-start',account:'workspace',query:'inbox',mode:'local'};
+  assert.equal((await call(oauth,'')).code,401);
+  assert.equal((await call({...oauth,account:'creator'})).code,400);
+  assert.equal((await call({...oauth,query:'images'})).code,400);
+  assert.equal((await call({...oauth,action:'jupiter-read'})).code,400);
+  assert.equal((await call({...oauth,service:'oauth-status',query:'invalid'})).code,400);
+  assert.equal((await call(oauth)).code,200);
   const {payload,signature}=(await call(req)).data;
   assert.equal(createHmac('sha256',key).update(payload).digest('hex'),signature);
   assert.ok(JSON.parse(payload).expires>Date.now()/1000);

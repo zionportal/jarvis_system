@@ -12,3 +12,7 @@ data/
 *.m4a
 playwright-report/
 test-results/
+*.dpapi
+accounts.json
+client_secret*.json
+gmail-desktop.json

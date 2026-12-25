@@ -7,6 +7,9 @@ import os
 import sys
 import threading
 import time
+import tempfile
+import urllib.error
+import google_consent
 import urllib.parse as parse
 import urllib.request as http
 from concurrent.futures import ThreadPoolExecutor
@@ -24,6 +27,8 @@ import cloud_storage
 GROUPS = {"workspace": "Workspace", "stacks": "CaptainMorganStacks", "creator": "CaptainZeus"}
 ALLOWED = {"profiles": ("local",), "calendar": GROUPS, "drive": GROUPS, "inbox": ("workspace",),
            "youtube": ("workspace", "creator"), "images": ("vault",)}
+ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
+consent = google_consent.Consent()
 lock = threading.Lock()
 used = {}
 
@@ -40,6 +45,8 @@ def authorize(body, key):
     service, account, query = data["service"], data["account"], data["query"]
     if account not in ALLOWED[service] or not isinstance(query, str) or len(query) > 100:
         raise ValueError()
+    if service == "oauth-start" and (query not in google_consent.SCOPES or account not in ALLOWED[query]):
+        raise ValueError()
     with lock:
         for item in list(used):
             if used[item] <= now:
@@ -50,15 +57,51 @@ def authorize(body, key):
     return service, account, query.strip()
 
 
-def google(group, expected):
-    client = json.loads((account_store.DIRECTORY / "gmail-desktop.json").read_bytes())["installed"]
-    refresh = account_store.read_token(group, client["client_id"])
+def desktop_client():
+    return json.loads((account_store.DIRECTORY / "gmail-desktop.json").read_bytes())["installed"]
+
+
+def grant_path(account, service):
+    if service not in google_consent.SCOPES or account not in ALLOWED[service]:
+        raise ValueError()
+    return HOME / f"google-{account}-{service}.dpapi"
+
+
+def credentials(account, service, client):
+    path = grant_path(account, service)
+    if path.is_file():
+        data = json.loads(account_store.protect(path.read_bytes(), decrypt=True))
+        if data["client"] != client["client_id"]:
+            raise PermissionError()
+        return data["refresh"]
+    group = "YouTube" if service == "youtube" and account == "workspace" else GROUPS[account]
+    if not account_store.token_path(group).exists():
+        raise PermissionError()
+    return account_store.read_token(group, client["client_id"])
+
+
+def save_grant(account, service, client, refresh):
+    # Never change DOT's wider grants or replace one service with another.
+    path = grant_path(account, service)
+    raw = json.dumps({"client": client["client_id"], "refresh": refresh}).encode()
+    protected = account_store.protect(raw)
+    with tempfile.NamedTemporaryFile(dir=HOME, delete=False) as output:
+        tmp = Path(output.name)
+        output.write(protected)
+    try:
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def google(account, service, identity, refresh=None):
+    client = desktop_client()
+    refresh = refresh or credentials(account, service, client)
     if not refresh:
         raise PermissionError()
-    params = parse.urlencode(dict(client_id=client["client_id"], client_secret=client["client_secret"],
-                                  refresh_token=refresh, grant_type="refresh_token"))
-    with http.urlopen("https://oauth2.googleapis.com/token", params.encode(), timeout=10) as response:
-        token = json.load(response)["access_token"]
+    result = google_consent.exchange(dict(client_id=client["client_id"], client_secret=client["client_secret"],
+                                          refresh_token=refresh, grant_type="refresh_token"))
+    token = result["access_token"]
 
     def get(path, **params):
         request = http.Request("https://" + path + "?" + parse.urlencode(params),
@@ -67,9 +110,65 @@ def google(group, expected):
             return json.load(response)
 
     profile = get("openidconnect.googleapis.com/v1/userinfo")
-    if not profile.get("email_verified") or profile["email"].casefold() != expected:
+    if not profile.get("email_verified") or profile["email"].casefold() != identity["email"]:
         raise PermissionError()
     return get
+
+
+def probe(account, service, identity, refresh=None):
+    get = google(account, service, identity, refresh)
+    if service == "calendar":
+        get("www.googleapis.com/calendar/v3/calendars/primary/events", maxResults=1, fields="items(id)")
+    elif service == "drive":
+        get("www.googleapis.com/drive/v3/files", pageSize=1, fields="files(id)")
+    elif service == "inbox":
+        get("gmail.googleapis.com/gmail/v1/users/me/messages", maxResults=1, fields="messages(id)", q="in:inbox")
+    elif service == "youtube":
+        rows = get("www.googleapis.com/youtube/v3/channels", mine="true", part="id").get("items", [])
+        if [row["id"] for row in rows] != [identity["channel"]]:
+            raise PermissionError()
+
+
+def verify(account, identity):
+    def check(service):
+        try:
+            probe(account, service, identity)
+            return "connected"
+        except PermissionError:
+            return "check"
+        except urllib.error.HTTPError as exc:
+            return "renew" if exc.code in (400, 401, 403) else "unavailable"
+        except Exception:
+            return "unavailable"
+
+    services = [s for s in google_consent.SCOPES if account in ALLOWED[s]]
+    with ThreadPoolExecutor(4) as pool:
+        return dict(zip(services, pool.map(check, services)))
+
+
+def dispatch(service, account, query, config):
+    try:
+        if service.startswith("oauth-"):
+            def create(alias, target):
+                identity = config[alias]
+                client = desktop_client()
+                return google_consent.Flow(
+                    alias, target, client, identity["email"],
+                    lambda refresh: probe(alias, target, identity, refresh),
+                    lambda refresh: save_grant(alias, target, client, refresh))
+            return consent.action(service, account, query, create)
+        if service == "verify":
+            return {"items": verify(account, config[account])}
+        source, items = lookup(service, account, query, config)
+        return {"source": source, "items": items}
+    except PermissionError:
+        return {"error": "Verify the selected Google account and channel in Connections."}
+    except urllib.error.HTTPError as exc:
+        if exc.code in (400, 401, 403):
+            return {"error": "Provider access failed. Check the filter or reconnect the selected service."}
+    except Exception:
+        pass
+    return {"error": "Jupiter could not read this service. Check the connection and try again."}
 
 
 def lookup(service, account, query, config):
@@ -79,8 +178,7 @@ def lookup(service, account, query, config):
         rows = cloud_storage.connect().objects("published-images", prefix=query, limit=8)
         return "Cloud Storage · published-images", [i["name"][:220] for i in rows]
     identity = config[account]
-    group = "YouTube" if service == "youtube" and account == "workspace" else GROUPS[account]
-    get = google(group, identity["email"])
+    get = google(account, service, identity)
     label = identity["label"]
     if service == "inbox":
         base = "gmail.googleapis.com/gmail/v1/users/me/messages"
@@ -136,9 +234,9 @@ class Handler(BaseHTTPRequestHandler):
     def valid(self):
         return self.path == "/read" and self.headers.get("Origin") == ORIGIN and self.headers.get("Host") == "127.0.0.1:47631"
 
-    def reply(self, status, **data):
+    def reply(self, code, **data):
         raw = json.dumps(data).encode()
-        self.send_response(status)
+        self.send_response(code)
         self.send_header("Access-Control-Allow-Origin", ORIGIN)
         self.send_header("Access-Control-Allow-Methods", "POST")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
@@ -160,17 +258,22 @@ class Handler(BaseHTTPRequestHandler):
             args = authorize(json.loads(self.rfile.read(size)), self.server.key)
         except Exception:
             return self.reply(403, error="Jupiter rejected the request. Check the connection and clock.")
-        try:
-            source, items = lookup(*args, self.server.config)
-        except PermissionError:
-            return self.reply(403, error="Verify the account and channel in Jupiter’s connector.")
-        except Exception:
-            return self.reply(502, error="Jupiter could not read this service. Check its grant and network.")
-        self.reply(200, source=source, items=items)
+        data = dispatch(*args, self.server.config)
+        self.reply(502 if "error" in data else 200, **data)
 
 
 if __name__ == "__main__":
     with ThreadingHTTPServer(ADDRESS, Handler) as server:
         server.key = account_store.protect((HOME / "bridge.dpapi").read_bytes(), decrypt=True)
         server.config = json.loads((HOME / "accounts.json").read_bytes())
+        try:
+            import relay
+        except ImportError:
+            # The previously supported loopback route also works without the optional transport.
+            relay = None
+        if relay:
+            def run_request(*args):
+                return dispatch(*args, server.config)
+            threading.Thread(target=relay.listen, daemon=True,
+                             args=(ORIGIN, server.key, authorize, run_request, threading.Event())).start()
         server.serve_forever()

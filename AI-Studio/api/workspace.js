@@ -12,7 +12,12 @@ const services = new Map([
 
 async function ticket(body,res,remote=false) {
   const {service,account,query=''} = body;
-  if (!services.get(service)?.includes(account) || typeof query !== 'string' || query.length>100)
+  const isConsent=body.action==='jupiter-oauth';
+  const validConsent=services.get('verify').includes(account) && (
+    (service==='oauth-start' && ['calendar','drive','inbox','youtube'].includes(query) && services.get(query).includes(account)) ||
+    (['oauth-status','oauth-cancel'].includes(service) && typeof query==='string' && /^[0-9a-f]{32}$/.test(query))
+  );
+  if (!(isConsent?validConsent:services.get(service)?.includes(account)) || typeof query !== 'string' || query.length>100)
     return fail(res,400,'Unsupported read. No changes were made.');
   const key = process.env.AI_STUDIO_BRIDGE_KEY;
   if (!key) return fail(res,503,'Jupiter is unavailable on this deployment.');
@@ -90,6 +95,7 @@ module.exports = async function(req,res) {
     }
     const user = await identity(req);
     if (!user) return fail(res,401,'Please sign in to use your account.');
+    if (action === 'jupiter-oauth') return await ticket(req.body,res,req.body.mode!=='local');
     if (action === 'jupiter-read' || action === 'jupiter-remote')
       return await ticket(req.body,res,action==='jupiter-remote');
     if (action === 'session') return res.status(200).json({ok:true});

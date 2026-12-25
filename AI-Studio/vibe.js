@@ -9,7 +9,7 @@
   async function api(action, params={}, options={}) {
     const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({action,...params}),signal:options.signal});
     const data=await r.json().catch(()=>({}));
-    if(!r.ok) { if(r.status===401 && action!=='login'){token='';uiReady=false;sessionStorage.removeItem('aiStudioSession');showAuth(false);} throw new Error(data.error || 'Something went wrong.'); }
+    if(!r.ok) { if(r.status===401 && action!=='login'){token='';uiReady=false;sessionStorage.removeItem('aiStudioSession');showAuth(false);window.jupiter.expired();} throw new Error(data.error || 'Something went wrong.'); }
     return data;
   }
   window.jupiter.bind(api);
@@ -25,7 +25,7 @@
     if(uiReady)return;
     if(uiLoading)return uiLoading;
     el('vibe-workspace').hidden=true;el('vibe-signin').hidden=true;el('vibe-logout').hidden=true;
-    uiLoading=(async()=>{try {await api('session');await refresh();uiReady=true;showAuth(true);}
+    uiLoading=(async()=>{try {await api('session');await refresh();uiReady=true;showAuth(true);window.jupiter.resume();}
       catch(e){uiReady=false;showAuth(false);el('vibe-login-status').textContent=e.message;}
       finally{uiLoading=null;}})();
     return uiLoading;

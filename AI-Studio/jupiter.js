@@ -1,78 +1,221 @@
 window.jupiter = (() => {
-  const el = id => document.getElementById(id);
+  const el=id=>document.getElementById(id);
   const dialog=el('jupiter'), profile=el('j-profile'), service=el('j-service');
   const query=el('j-query'), voice=el('j-voice'), results=el('j-results');
+  const state=el('j-state'), access=el('j-access'), note=el('j-note');
+  const connect=el('j-google'), cancel=el('j-cancel'), check=el('j-read');
   const options = {
-    calendar:['Calendar','Today, tomorrow or next 7 days'],
-    drive:['Drive','Filename or leave blank for recent files'],
-    inbox:['Gmail','Inbox filter, e.g. is:unread'],
-    youtube:['YouTube','Recent uploads'],
-    images:['Cloud Storage · shared images','Object prefix, e.g. roofing/']
+    calendar:['Calendar','Today, tomorrow or week','calendar events'],
+    drive:['Drive','Filename or leave blank for recent files','Drive file metadata'],
+    inbox:['Gmail','Inbox filter, e.g. is:unread','Gmail read access for inbox searches'],
+    youtube:['YouTube','Recent uploads','YouTube channel data'],
+    images:['Shared images','Object prefix, e.g. roofing/']
   };
-  let api, active=false;
-  const cancelled = new Set();
-  const account = () => profile.value || 'workspace';
+  const statusLabels={
+    connected:'Connected', renew:'Sign-in needed', check:'Check account',
+    unavailable:'Unavailable', pending:'Checking…', unknown:'Not checked'
+  };
+  const outcomes={
+    connected:'Google connection verified.', cancelled:'Sign-in cancelled.',
+    expired:'Sign-in expired. Please try again.', denied:'Google access declined.',
+    mismatch:'Wrong account or channel. Select the Google account for this profile.',
+    missing:'Google did not grant the requested read permission.',
+    failed:'Sign-in failed. Check Google access and try again.',
+    busy:'Another Google sign-in is open on Jupiter. Finish it first.'
+  };
+  let api,active=false,local=false,resumeAfterLogin=false;
+  let version=0, statuses={}, pending=null, reading=false, checking=false;
+  const cancelled=new Set();
+  const account=()=>profile.value||'workspace';
+
   function available(name) {
     return Object.hasOwn(options,name) && (name!=='inbox' || account()==='workspace') &&
       (name!=='youtube' || account()!=='stacks');
   }
-  async function request(params,signal) {
-    const ticket=await api('jupiter-read',params,{signal});
+
+  async function request(params,signal,oauth=false) {
+    const action=oauth?'jupiter-oauth':local?'jupiter-read':'jupiter-remote';
+    const direct=local;
+    const data=await api(action,{...params,mode:direct?'local':'remote'},{signal});
+    if(!direct) return data;
     let response;
     try {
       response=await fetch('http://127.0.0.1:47631/read',{
-        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ticket),
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),
         credentials:'omit',redirect:'error',signal:AbortSignal.any([AbortSignal.timeout(35000),...(signal?[signal]:[])])
       });
     } catch {
-      throw Error('Open AI Studio on Jupiter, allow local network access and check the Jupiter connector.');
+      throw Error('Open this page on Jupiter, allow local network access and check the connector.');
     }
-    const data=await response.json();
-    if(!response.ok) throw Error(data.error || 'Jupiter is unavailable.');
-    return data;
+    const result=await response.json();
+    if(!response.ok) throw Error(result.error||'Jupiter is unavailable.');
+    return result;
   }
-  function changeService(){
+
+  function render() {
+    const name=service.value;
+    const running=window.vibeIsActive();
+    profile.disabled=running||reading||!!pending;
+    service.disabled=reading||!!pending;
+    check.disabled=reading||!!pending;
+    voice.disabled=running||!!pending;
+    el('j-talk').hidden=!voice.checked||running||!!pending;
+    el('j-voice-note').textContent=running?'Stop voice before changing the profile or voice permissions.':
+      'For voice sessions in this tab, Gemini receives requested results. Spoken summaries can enter saved history.';
+    if(!name)return;
+    const storage=name==='images';
+    const status=statuses[name]||(checking&&!storage?'pending':'unknown');
+    access.dataset.state=status;
+    access.textContent=pending?'Waiting for Google':statusLabels[status]||statusLabels.unknown;
+    connect.hidden=storage||!!pending;
+    connect.disabled=checking||reading||running;
+    connect.textContent=status==='connected'?'Reconnect with Google':'Connect with Google';
+    cancel.hidden=!pending;
+    cancel.disabled=!pending?.id;
+    if(pending)note.textContent='Complete Google sign-in in the browser on Jupiter. This panel updates automatically.';
+    else if(storage)note.textContent='Search the shared Cloud Storage image library by prefix. This uses the Vault connection.';
+    else if(running)note.textContent='Stop voice before reconnecting a Google account.';
+    else if(status==='connected')note.textContent='Using the saved Google connection. Reconnecting opens Google on Jupiter.';
+    else if(checking)note.textContent='Verifying your saved Google permissions…';
+    else note.textContent='Opens Google on Jupiter for read-only access to '+options[name][2]+'.';
+  }
+
+  function changeService() {
     query.value='';query.placeholder=options[service.value][1];
     query.hidden=service.value==='youtube';results.textContent='';
+    render();
   }
-  function changeProfile(){
+
+  async function changeProfile() {
+    const current=++version;
+    const selected=service.value;
+    statuses={};checking=true;
+    el('j-retry').hidden=true;
+    state.textContent=local?'Jupiter online · This computer':'Jupiter online · Encrypted connection';
     service.replaceChildren(...Object.keys(options).filter(available).map(k=>new Option(options[k][0],k)));
+    if(available(selected))service.value=selected;
     changeService();
+    try {
+      const {items}=await request({service:'verify',account:account()});
+      if(current!==version)return;
+      statuses={...items,...statuses};
+    } catch(e) {
+      if(current===version){
+        state.textContent=e.message;
+        el('j-retry').hidden=false;
+        el('j-local').hidden=local;
+      }
+    } finally {
+      if(current===version){checking=false;render();}
+    }
   }
-  profile.onchange=changeProfile;
-  service.onchange=changeService;
-  el('jupiter-open').onclick=async()=>{
-    if(!sessionStorage.getItem('aiStudioSession')){window.workspaceNavigate('vibe');return;}
-    dialog.showModal();
-    const state=el('j-state');
-    state.textContent='Checking Jupiter…';el('j-controls').hidden=true;
-    try{
+
+  function signIn() {
+    resumeAfterLogin=true;
+    if(dialog.open)dialog.close();
+    window.workspaceNavigate('vibe');
+    el('vibe-login-status').textContent='Sign in as the owner to open Connections.';
+  }
+
+  async function open() {
+    if(!sessionStorage.getItem('aiStudioSession'))return signIn();
+    resumeAfterLogin=false;
+    if(!dialog.open)dialog.showModal();
+    if(pending){render();return;}
+    const current=++version;
+    state.textContent='Checking Jupiter…';el('j-controls').hidden=el('j-retry').hidden=true;
+    try {
       const {items}=await request({service:'profiles',account:'local'});
+      if(current!==version)return;
       const selected=account();
       profile.replaceChildren(...Object.entries(items).map(([k,label])=>new Option(label,k)));
       profile.value=selected;
-      changeProfile();
-      state.textContent='Jupiter online · Choose a service to check its access.';
-      profile.disabled=voice.disabled=window.vibeIsActive();
       el('j-controls').hidden=false;
-    }catch(e){state.textContent=e.message;}
+      await changeProfile();
+    } catch(e) {
+      if(current!==version)return;
+      state.textContent=e.message;
+      el('j-retry').hidden=false;
+      el('j-local').hidden=local;
+    }
+  }
+
+  profile.onchange=changeProfile;
+  service.onchange=changeService;
+  el('jupiter-open').onclick=open;
+  function deepLink(){
+    if(location.hash==='#connections'){
+      history.replaceState(null,'',location.pathname+location.search);
+      open();
+    }
+  }
+  window.addEventListener('DOMContentLoaded',deepLink,{once:true});
+  window.addEventListener('hashchange',deepLink);
+  el('j-again').onclick=()=>{local=false;open();};
+  el('j-local').onclick=()=>{local=true;open();};
+  el('j-talk').onclick=()=>{dialog.close();el('desktop-voice').click();};
+  voice.onchange=render;
+  window.addEventListener('vibe-state',()=>{if(dialog.open)render();});
+
+  async function authorize(operation) {
+    const flow=pending;
+    if(!flow)return;
+    clearTimeout(flow.timer);
+    const seq=++flow.seq;
+    try {
+      const result=await request({service:'oauth-'+operation,account:flow.account,query:flow.id||flow.target},undefined,true);
+      if(flow!==pending||seq!==flow.seq)return;
+      if(['pending','checking'].includes(result.status)){
+        flow.id=result.id;render();
+        if(Date.now()<flow.deadline){
+          flow.timer=setTimeout(()=>authorize('status'),3500);
+          return;
+        }
+        result.status='expired';
+      }
+      if(result.status==='connected')statuses[flow.target]='connected';
+      results.textContent=outcomes[result.status]||outcomes.failed;
+    } catch(e) {
+      if(flow!==pending||seq!==flow.seq)return;
+      results.textContent=e.message+' Reopen Connections to check the current grant.';
+    }
+    pending=null;render();
+  }
+  connect.onclick=()=>{
+    if(pending||connect.disabled||service.value==='images')return;
+    pending={account:account(),target:service.value,seq:0,deadline:Date.now()+310000};
+    results.textContent='';render();authorize('start');
   };
+  cancel.onclick=()=>{if(pending?.id)authorize('cancel');};
   async function read({service,query=''},signal){
     if(!available(service)) throw Error('This profile does not support that read. Choose another in Connections.');
     if(service==='calendar'){
       query=query.toLowerCase().trim();
       if(!['','today','tomorrow','week','next 7 days'].includes(query)) throw Error('Choose today, tomorrow or week.');
     }
-    const data=await request({service,query,account:service==='images'?'vault':account()},signal);
+    const selected=account();
+    let data;
+    try {
+      data=await request({service,query,account:service==='images'?'vault':selected},signal);
+    } catch(e) {
+      if(selected===account()&&!signal?.aborted){statuses[service]='unknown';render();}
+      throw e;
+    }
+    if(selected===account()){statuses[service]='connected';render();}
     return data.source+'\n'+(data.items.length?data.items.join('\n'):'No results.');
   }
   el('j-read').onclick=async()=>{
-    const button=el('j-read');
-    service.disabled=profile.disabled=button.disabled=true;
+    const current=version;
+    reading=true;render();
     results.textContent='Checking…';
-    try{ results.textContent=await read({service:service.value,query:query.value.trim()}); }
-    catch(e){results.textContent=e.message;}
-    finally{button.disabled=service.disabled=false;profile.disabled=window.vibeIsActive();}
+    try {
+      const output=await read({service:service.value,query:query.value.trim()});
+      if(current===version)results.textContent=output;
+    } catch(e) {
+      if(current===version)results.textContent=e.message;
+    } finally {
+      reading=false;render();
+    }
   };
   query.onkeydown=e=>{if(e.key==='Enter')el('j-read').click();};
   function command(text){
@@ -95,7 +238,15 @@ window.jupiter = (() => {
     }
     return replies;
   }
+  function reset(){
+    ++version;
+    clearTimeout(pending?.timer);
+    pending=null;statuses={};checking=reading=local=resumeAfterLogin=false;
+    voice.checked=false;profile.replaceChildren();service.replaceChildren();results.textContent='';
+    cancelled.clear();dialog.close();
+  }
   return {bind:fn=>{api=fn;},read,command,respond,enabled:()=>voice.checked,
-    cancel:ids=>ids?.forEach(id=>cancelled.add(id)),
-    reset:()=>{voice.checked=false;profile.replaceChildren();results.textContent='';cancelled.clear();dialog.close();}};
+    cancel:ids=>ids?.forEach(id=>cancelled.add(id)),reset,
+    expired:()=>{const showing=dialog.open;reset();if(showing)signIn();},
+    resume:()=>{if(resumeAfterLogin)open();}};
 })();

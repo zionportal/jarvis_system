@@ -76,16 +76,34 @@ Guest: Smarter energy systems could make a real difference in how our communitie
   <script src="/app.js"></script>
   <dialog id="jupiter" aria-labelledby="j-title">
     <form method="dialog"><button class="outline" aria-label="Close connections">×</button></form>
-    <div class="section-tag">JUPITER / READ ONLY</div><h2 id="j-title">Connections</h2>
+    <div class="section-tag">AI STUDIO / READ ONLY</div>
+    <h2 id="j-title">Connections</h2>
     <p id="j-state" role="status"></p>
+    <div id="j-retry" hidden>
+      <button class="outline" id="j-again">Try again</button>
+      <button class="outline" id="j-local">Use this computer</button>
+    </div>
     <div id="j-controls" hidden>
-      <label>Profile<select id="j-profile"></select></label>
-      <label>Service<select id="j-service"></select></label>
-      <input id="j-query" maxlength="100" aria-label="Search or time range">
-      <button class="primary" id="j-read">Check now</button>
-      <label class="j-toggle"><input type="checkbox" id="j-voice"> Allow Gemini Live to read these services</label>
-      <p>Applies to your next voice session in this tab. Gemini receives requested results. Spoken summaries can enter saved history. Stop voice before switching profiles.</p>
+      <div class="j-fields">
+        <label>Profile<select id="j-profile"></select></label>
+        <label>Service<select id="j-service"></select></label>
+      </div>
+      <div class="j-access">
+        <span id="j-access" role="status"></span>
+        <button id="j-google" class="outline">Connect with Google</button>
+        <button id="j-cancel" class="outline" hidden>Cancel sign-in</button>
+      </div>
+      <p id="j-note" aria-live="polite"></p>
+      <div class="j-search">
+        <input id="j-query" maxlength="100" aria-label="Search or time range">
+        <button class="primary" id="j-read">Check now</button>
+      </div>
       <div id="j-results" aria-live="polite"></div>
+      <div class="j-voice">
+        <label class="j-toggle"><input type="checkbox" id="j-voice"> Allow Gemini Live to read these services</label>
+        <p id="j-voice-note">For voice sessions in this tab, Gemini receives requested results. Spoken summaries can enter saved history.</p>
+        <button id="j-talk" class="outline" hidden>Start voice</button>
+      </div>
     </div>
   </dialog>
   <script src="/jupiter.js"></script>
