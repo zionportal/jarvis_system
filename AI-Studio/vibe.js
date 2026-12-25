@@ -38,7 +38,7 @@
     try{
       const read=window.jupiter.command(text);
       if(read){
-        thinking.textContent=await window.jupiter.read(read);
+        thinking.textContent=await window.jupiter.answer(read);
         el('vibe-messages').scrollTop=el('vibe-messages').scrollHeight;
         return;
       }

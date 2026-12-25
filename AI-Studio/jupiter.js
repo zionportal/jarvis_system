@@ -4,6 +4,8 @@ window.jupiter = (() => {
   const query=el('j-query'), voice=el('j-voice'), results=el('j-results');
   const state=el('j-state'), access=el('j-access'), note=el('j-note');
   const connect=el('j-google'), cancel=el('j-cancel'), check=el('j-read');
+  const ask=el('j-ask');
+  let question=null;
   const options = {
     calendar:['Calendar','Today, tomorrow or week','calendar events'],
     drive:['Drive','Filename or leave blank for recent files','Drive file metadata'],
@@ -34,7 +36,7 @@ window.jupiter = (() => {
   }
 
   async function request(params,signal,oauth=false) {
-    const action=oauth?'jupiter-oauth':local?'jupiter-read':'jupiter-remote';
+    const action=oauth?'jupiter-oauth':params.service==='dictate'?'jupiter-dictate':local?'jupiter-read':'jupiter-remote';
     const direct=local;
     const data=await api(action,{...params,mode:direct?'local':'remote'},{signal});
     if(!direct) return data;
@@ -55,11 +57,18 @@ window.jupiter = (() => {
   function render() {
     const name=service.value;
     const running=window.vibeIsActive();
-    profile.disabled=running||reading||!!pending;
-    service.disabled=reading||!!pending;
-    check.disabled=reading||!!pending;
-    voice.disabled=running||!!pending;
-    el('j-talk').hidden=!voice.checked||running||!!pending;
+    const busy=reading||!!pending||!!question;
+    profile.disabled=running||busy;
+    service.disabled=query.disabled=check.disabled=busy;
+    voice.disabled=running||busy;
+    el('j-talk').hidden=!voice.checked||running||busy;
+    ask.disabled=running||reading||!!pending;
+    el('j-clip').disabled=running||busy;
+    ask.dataset.active=String(!!question);
+    el('j-ask-label').textContent=question?'Cancel':'Ask Jupiter';
+    el('j-ask-note').textContent=running?'Stop Gemini Live first.':
+      (account()==='workspace'?'Ask about your calendar or inbox. ':'Ask about your calendar. ')+
+      'Up to 6 seconds of audio go through Studio to Jupiter. On-screen answers, no Gemini credits.';
     el('j-voice-note').textContent=running?'Stop voice before changing the profile or voice permissions.':
       'For voice sessions in this tab, Gemini receives requested results. Spoken summaries can enter saved history.';
     if(!name)return;
@@ -68,7 +77,7 @@ window.jupiter = (() => {
     access.dataset.state=status;
     access.textContent=pending?'Waiting for Google':statusLabels[status]||statusLabels.unknown;
     connect.hidden=storage||!!pending;
-    connect.disabled=checking||reading||running;
+    connect.disabled=checking||busy||running;
     connect.textContent=status==='connected'?'Reconnect with Google':'Connect with Google';
     cancel.hidden=!pending;
     cancel.disabled=!pending?.id;
@@ -118,6 +127,7 @@ window.jupiter = (() => {
   }
 
   async function open() {
+    if(question)return;
     if(!sessionStorage.getItem('aiStudioSession'))return signIn();
     resumeAfterLogin=false;
     if(!dialog.open)dialog.showModal();
@@ -189,8 +199,10 @@ window.jupiter = (() => {
   cancel.onclick=()=>{if(pending?.id)authorize('cancel');};
   async function read({service,query=''},signal){
     if(!available(service)) throw Error('This profile does not support that read. Choose another in Connections.');
+    if(typeof query!=='string')throw Error('Use a short text query.');
     if(service==='calendar'){
       query=query.toLowerCase().trim();
+      if(['this week','next seven days','the next 7 days','the next seven days'].includes(query))query='week';
       if(!['','today','tomorrow','week','next 7 days'].includes(query)) throw Error('Choose today, tomorrow or week.');
     }
     const selected=account();
@@ -202,7 +214,75 @@ window.jupiter = (() => {
       throw e;
     }
     if(selected===account()){statuses[service]='connected';render();}
-    return data.source+'\n'+(data.items.length?data.items.join('\n'):'No results.');
+    const empty=service==='calendar'?'No events in this range.':service==='inbox'?'No matching emails.':'No results.';
+    return data.source+'\n'+(data.items.length?data.items.join('\n'):empty);
+  }
+  async function answer(reads,signal) {
+    const current=account();
+    const output=[];
+    for(const item of reads){
+      if(signal?.aborted || current!==account())break;
+      if(item.service==='inbox'&&!available('inbox')){
+        const workspace=profile.querySelector('option[value=workspace]')?.textContent||'the workspace profile';
+        output.push('For Gmail, select '+workspace+' in Connections.');
+        continue;
+      }
+      try{output.push(await read(item,signal));}
+      catch(e){output.push(e.message);}
+    }
+    return output.join('\n\n');
+  }
+  function cancelQuestion(){
+    if(!question)return;
+    question.abort();
+    question=null;
+    results.textContent='';
+    render();
+  }
+  dialog.addEventListener('close',cancelQuestion);
+  window.addEventListener('pagehide',cancelQuestion);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelQuestion();});
+  ask.onclick=()=>question?cancelQuestion():askQuestion();
+  el('j-clip').onclick=()=>el('j-recording').click();
+  el('j-recording').onchange=event=>{
+    const [file]=event.target.files;
+    event.target.value='';
+    if(file)askQuestion(file);
+  };
+  async function askQuestion(file){
+    if(ask.disabled||!dialog.open||question)return;
+    const controller=question=new AbortController();
+    const {signal}=controller;
+    render();
+    results.textContent=file?'Checking recording…':'Waiting for microphone access…';
+    try{
+      const clip=file?await window.quickVoice.fromFile(file):await window.quickVoice.record(signal,()=>{
+        results.textContent='Listening… Try “What’s on my calendar today?”';
+      });
+      if(signal.aborted)return;
+      results.textContent='Recognizing on Jupiter…';
+      const {text}=await request({service:'dictate',account:'local',query:clip},signal);
+      if(signal.aborted)return;
+      const reads=window.quickVoice.parse(text||'');
+      if(!reads){
+        results.textContent=(text?'I heard “'+text+'”\n':'')+
+          'Try “What’s on my calendar tomorrow?”'+(available('inbox')?' or “Check my emails.”':'');
+        return;
+      }
+      const first=reads.find(item=>available(item.service));
+      if(first){
+        service.value=first.service;
+        changeService();
+        query.value=first.query;
+      }
+      results.textContent='Checking…';
+      const output=await answer(reads,signal);
+      if(!signal.aborted)results.textContent=output;
+    }catch(e){
+      if(!signal.aborted)results.textContent=e.message;
+    }finally{
+      if(question===controller){question=null;render();}
+    }
   }
   el('j-read').onclick=async()=>{
     const current=version;
@@ -219,10 +299,12 @@ window.jupiter = (() => {
   };
   query.onkeydown=e=>{if(e.key==='Enter')el('j-read').click();};
   function command(text){
+    const natural=window.quickVoice.parse(text);
+    if(natural)return natural;
     const match=/^\/?(calendar|drive|inbox|gmail|youtube|images)(?:\s+(.+))?$/i.exec(text);
     if(!match)return null;
     const name=match[1].toLowerCase();
-    return {service:name==='gmail'?'inbox':name,query:match[2]||''};
+    return [{service:name==='gmail'?'inbox':name,query:match[2]||''}];
   }
   async function respond(calls,signal){
     const replies=[];
@@ -239,13 +321,14 @@ window.jupiter = (() => {
     return replies;
   }
   function reset(){
+    cancelQuestion();
     ++version;
     clearTimeout(pending?.timer);
     pending=null;statuses={};checking=reading=local=resumeAfterLogin=false;
     voice.checked=false;profile.replaceChildren();service.replaceChildren();results.textContent='';
     cancelled.clear();dialog.close();
   }
-  return {bind:fn=>{api=fn;},read,command,respond,enabled:()=>voice.checked,
+  return {bind:fn=>{api=fn;},read,command,answer,respond,enabled:()=>voice.checked,
     cancel:ids=>ids?.forEach(id=>cancelled.add(id)),reset,
     expired:()=>{const showing=dialog.open;reset();if(showing)signIn();},
     resume:()=>{if(resumeAfterLogin)open();}};

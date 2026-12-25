@@ -10,6 +10,9 @@ with wave.open(fixture, 'wb') as out:
 
 offline=False
 consent=[]
+question=''
+lookups=[]
+actions=[]
 def route(r):
     path = r.request.url.split('studio.test/')[-1]
     if path == 'api/generate':
@@ -17,6 +20,11 @@ def route(r):
     if path == 'api/workspace':
         body = r.request.post_data_json
         action = body['action']
+        actions.append(action)
+        if action=='jupiter-dictate':
+            assert body['service']=='dictate' and body['account']=='local'
+            assert 4800<=len(base64.b64decode(body['query'],validate=True))<=96000
+            return r.fulfill(json={'text':question})
         if action == 'password-login':
             return r.fulfill(json={'access_token':'session-fixture'})
         if action == 'live-token':
@@ -29,6 +37,7 @@ def route(r):
                 return r.fulfill(json={'items':{'workspace':'Test profile','stacks':'Second profile'}})
             if body['service']=='verify':
                 return r.fulfill(json={'items':{'calendar':'connected','drive':'renew','inbox':'connected','youtube':'connected'}})
+            lookups.append((body['account'],body['service'],body['query']))
             return r.fulfill(json={'source':'Test','items':['Sample '+body['service']]})
         if action=='jupiter-oauth':
             consent.append(body)
@@ -52,7 +61,7 @@ window.WebSocket=class {
  constructor(){window.socket=this;this.readyState=1;setTimeout(()=>this.onopen(),0)}
  send(raw){
   const msg=JSON.parse(raw);
-  if(msg.setup?.tools) setTimeout(()=>this.onmessage({data:'{"setupComplete":{}}'}),0);
+  if(msg.setup?.tools) setTimeout(()=>{this.onmessage({data:'{"setupComplete":{}}'});window.liveReady=true;},0);
   if(msg.toolResponse)window.reply=msg.toolResponse.functionResponses[0];
  }
  close(){this.readyState=3}
@@ -69,6 +78,37 @@ with sync_playwright() as p:
     page.click('#jupiter-open')
     expect(page.locator('#j-access')).to_have_text('Connected')
     assert not consent
+    # Exercise real browser decoding with a silent test WAV and a simulated recognizer.
+    buf=io.BytesIO()
+    with wave.open(buf,'wb') as out:
+        out.setparams((1,2,16000,0,'NONE',''))
+        out.writeframes(bytes(32000))
+    def ask(text,content=buf.getvalue()):
+        global question
+        question=text
+        page.locator('#j-recording').set_input_files({'name':'voice.wav','mimeType':'audio/wav','buffer':content})
+        expect(page.locator('#j-ask-label')).to_have_text('Ask Jupiter')
+    ask('What’s on my calendar and check my emails?')
+    expect(page.locator('#j-results')).to_contain_text('Sample inbox')
+    assert lookups==[('workspace','calendar','today'),('workspace','inbox','')]
+    ask('Remove the next event on my calendar')
+    expect(page.locator('#j-results')).to_contain_text('Try')
+    ask('Check my emails',bytes(80))
+    expect(page.locator('#j-results')).to_contain_text('Choose a WAV')
+    assert len(lookups)==2 and actions.count('jupiter-dictate')==2
+    assert not {'live-token','save','chat'} & set(actions)
+    page.click('#j-ask')
+    expect(page.locator('#j-results')).to_contain_text('Listening')
+    expect(page.locator('#j-profile')).to_be_disabled()
+    page.click('#j-ask')
+    expect(page.locator('#j-results')).to_have_text('')
+    assert actions.count('jupiter-dictate')==2
+    page.select_option('#j-profile','stacks')
+    ask('Check my emails.')
+    expect(page.locator('#j-results')).to_contain_text('For Gmail')
+    assert len(lookups)==2
+    page.select_option('#j-profile','workspace')
+    expect(page.locator('#j-access')).to_have_text('Connected')
     page.select_option('#j-service','drive')
     expect(page.locator('#j-google')).to_have_text('Connect with Google')
     page.click('#j-google')
@@ -88,15 +128,25 @@ with sync_playwright() as p:
     page.check('#j-voice')
     page.click('#j-talk')
     expect(page.locator('#desktop-voice-status')).to_have_text('Microphone on')
-    for name in ['read_jupiter','delete_file']:
-        page.evaluate("""name=>{window.reply=null;socket.onmessage({data:JSON.stringify({toolCall:{functionCalls:[{name,id:'test',args:{service:'calendar',query:'today'}}]}})})}""",name)
+    page.wait_for_function('window.liveReady===true',timeout=6000)
+    for name,service,query in [('read_jupiter','calendar','today'),('read_jupiter','inbox','is:unread'),
+                               ('read_jupiter','dictate',''),('delete_file','calendar','today')]:
+        page.evaluate("""([name,service,query])=>{window.reply=null;socket.onmessage({data:JSON.stringify({toolCall:{functionCalls:[{name,id:'test',args:{service,query}}]}})})}""",[name,service,query])
         page.wait_for_function('window.reply!==null')
         reply=page.evaluate('window.reply.response')
-        if name=='read_jupiter':
-            assert 'Sample calendar' in reply['result']
+        if name=='read_jupiter' and service in ('calendar','inbox'):
+            assert 'Sample '+service in reply['result']
+            assert lookups[-1]==('workspace',service,query)
         else:
             assert 'error' in reply
     page.click('#desktop-voice')
+    page.click('[data-page=vibe]')
+    for question in ['What’s on my calendar tomorrow?', 'Check my emails', '/inbox is:unread']:
+        page.fill('#vibe-text',question)
+        page.click('#vibe-send')
+        expect(page.locator('#vibe-send')).to_be_enabled()
+    assert 'chat' not in actions and 'save' not in actions
+    assert lookups[-3:]==[('workspace','calendar','tomorrow'),('workspace','inbox',''),('workspace','inbox','is:unread')]
     page.click('[data-page=studio]')
     page.click('#generate')
     expect(page.locator('#active-preview')).to_be_visible()

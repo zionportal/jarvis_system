@@ -49,6 +49,13 @@ body.overview-mode.dot-available #dot-anchor{display:flex}
 #jupiter #j-query{margin:0}
 #jupiter #j-read{width:auto;flex:0 0 auto;white-space:nowrap;margin:0;padding:12px 17px}
 #jupiter #j-query[hidden]+#j-read{width:100%}
+#jupiter .j-quick{display:flex;align-items:center;gap:12px;margin-top:15px}
+#jupiter .j-inputs{display:flex;align-items:center;gap:5px}
+#jupiter #j-ask,#jupiter #j-clip{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;white-space:nowrap;padding:11px 12px;color:#f3d69c;border-color:#ab915786}
+#jupiter #j-clip{padding:11px}
+#jupiter #j-ask[data-active=true]{color:#ffd5ce;border-color:#c87e76;background:#4f302f}
+#jupiter #j-ask-note{margin:0;font-size:12px}
+@media(max-width:500px){#jupiter .j-quick{display:grid;gap:7px}#jupiter #j-ask{flex:1}}
 #jupiter .j-voice{margin-top:17px;border-top:1px solid #ffffff20;padding-top:15px}
 #jupiter .j-toggle{display:flex;align-items:center;gap:9px;font-weight:600}
 #j-voice{width:17px;height:17px;accent-color:#d8ba78;flex:none;margin:0}

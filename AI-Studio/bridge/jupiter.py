@@ -1,9 +1,11 @@
 """Owner-authorized read-only adapter. Run under the existing DOT Windows user."""
+import base64
 import datetime as dt
 import hashlib
 import hmac
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -25,11 +27,12 @@ import account_store
 import cloud_storage
 
 GROUPS = {"workspace": "Workspace", "stacks": "CaptainMorganStacks", "creator": "CaptainZeus"}
-ALLOWED = {"profiles": ("local",), "calendar": GROUPS, "drive": GROUPS, "inbox": ("workspace",),
+ALLOWED = {"profiles": ("local",), "dictate": ("local",), "calendar": GROUPS, "drive": GROUPS, "inbox": ("workspace",),
            "youtube": ("workspace", "creator"), "images": ("vault",)}
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
 consent = google_consent.Consent()
 lock = threading.Lock()
+speech_lock = threading.Lock()
 used = {}
 
 
@@ -43,7 +46,12 @@ def authorize(body, key):
     if not now < data["expires"] <= now + 60:
         raise ValueError()
     service, account, query = data["service"], data["account"], data["query"]
-    if account not in ALLOWED[service] or not isinstance(query, str) or len(query) > 100:
+    if account not in ALLOWED[service] or not isinstance(query, str):
+        raise ValueError()
+    if service == "dictate":
+        if not 6400 <= len(query) <= 128000 or not 4800 <= len(base64.b64decode(query, validate=True)) <= 96000:
+            raise ValueError()
+    elif len(query) > 100:
         raise ValueError()
     if service == "oauth-start" and (query not in google_consent.SCOPES or account not in ALLOWED[query]):
         raise ValueError()
@@ -146,8 +154,28 @@ def verify(account, identity):
         return dict(zip(services, pool.map(check, services)))
 
 
+def dictate(query):
+    """Bounded, offline recognition. Only raw samples enter the isolated worker."""
+    if not speech_lock.acquire(blocking=False):
+        return {"error": "Jupiter is already recognizing a question. Try again in a moment."}
+    try:
+        python = HOME.parent / "ZeusASR/venv/Scripts/python.exe"
+        worker = Path(__file__).with_name("recognize.py")
+        response = subprocess.run(
+            [str(python), "-I", "-B", str(worker)], input=base64.b64decode(query, validate=True),
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20, check=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return {"text": response.stdout.decode("utf-8").strip()[:240]}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {"error": "Speech recognition is unavailable on Jupiter. Use Check now or type your question in Vibe."}
+    finally:
+        speech_lock.release()
+
+
 def dispatch(service, account, query, config):
     try:
+        if service == "dictate":
+            return dictate(query)
         if service.startswith("oauth-"):
             def create(alias, target):
                 identity = config[alias]
@@ -253,7 +281,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             size = int(self.headers["Content-Length"])
-            if not self.valid() or not 0 < size <= 4096 or self.headers.get("Content-Type") != "application/json":
+            if not self.valid() or not 0 < size <= 129024 or self.headers.get("Content-Type") != "application/json":
                 raise ValueError()
             args = authorize(json.loads(self.rfile.read(size)), self.server.key)
         except Exception:

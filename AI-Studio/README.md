@@ -42,7 +42,15 @@ Open [Connections](https://jupiter-voice-studio.vercel.app/#connections) or choo
 | YouTube | Selected channel's public video count and five recent owner-visible uploads | `/youtube` |
 | Cloud Storage | Eight objects in the shared image library by case-sensitive prefix, independent of profile | `/images roofing/` |
 
-The default profile is Workspace. Choose a different one before a lookup. Profile and voice selections last until logout or reload. To use voice, enable Gemini Live reads in Connections, close the panel and start the microphone. Try “What’s on my calendar tomorrow?” or “Find Drive files with invoice in the name.” Stop voice before changing profiles. Only the selected profile is used for Google reads. The storage library is shared. No send, edit, delete or publish tools exist. Any future write must preview its exact target and content and require separate owner approval before execution.
+The default profile is Workspace. Choose a different one before a lookup. Profile and voice selections last until logout or reload. Only the selected profile is used for Google reads. The storage library is shared. No send, edit, delete or publish tools exist. Any future write must preview its exact target and content and require separate owner approval before execution.
+
+### Ask by voice
+
+**Ask Jupiter** in Connections listens for one short English question and shows the answer on screen. For example, ask “What’s on my calendar today?”, “Check my emails”, “Any new emails in my inbox?” or “Check my calendar tomorrow and my unread emails.” Calendar defaults to today. “This week” covers the next seven days. New or unread means up to five unread inbox headers. Only the Workspace profile offers Gmail. Other profiles never fall back to another mailbox.
+
+Allow the microphone and speak after “Listening” appears. Recording stops after a short silence or six seconds. Cancel, close the panel or leave the tab to stop recording. The paperclip accepts a WAV question lasting 0.3 to 6 seconds, up to 2 MB. The browser sends only normalized mono samples through the authenticated Studio server and encrypted relay to Jupiter. The adapter transcribes them in memory using an existing local English model. The browser matches a limited set of phrases before making a separate read. An unsupported phrase shows a retry prompt. This path makes no Gemini requests and writes no audio, questions or answers to Studio history. Supported questions also work when typed in Vibe. Other free-form Vibe chat can use Gemini and save history.
+
+**Gemini Live** remains available for conversational voice and spoken answers. Enable Gemini Live reads in Connections and select **Start voice**. Try “What’s on my calendar tomorrow?” or “Find Drive files with invoice in the name.” Stop voice before changing profiles. Gemini Live has separate provider usage and privacy terms. Keep this option off to use Ask Jupiter alone.
 
 ### Connect or renew Google access
 
@@ -62,6 +70,8 @@ If remote access fails, **Try again** reconnects. On Jupiter, **Use this compute
 
 The existing user Startup shortcut runs `.venv\Scripts\pythonw.exe -B jupiter.py` in `%LOCALAPPDATA%\AI-Studio`. Use Python 3.12 and install `bridge/requirements.txt` into its private virtual environment. To update, stop only this adapter, copy the Python modules from `bridge/` into that directory and relaunch the shortcut. Include `api/_lib/relay.js` with the Vercel functions. Verify remote and direct reads. To roll back, restore the previous adapter from Git and promote its matching deployment on the existing project. Preserve all grants.
 
+Include `quick-voice.js` in the web deployment and `bridge/recognize.py` alongside the other installed adapter modules. Ask Jupiter reuses the existing `%LOCALAPPDATA%\ZeusASR\venv\Scripts\python.exe` with faster-whisper and NumPy and the cached `Systran/faster-whisper-tiny.en` snapshot under `~/.cache/huggingface/hub`. The isolated CPU worker processes one clip at a time, times out after 20 seconds and never downloads a model. If the runtime or cache is missing, manual lookups and Gemini Live remain independent. Update the adapter before releasing the web app. Existing signed requests remain compatible.
+
 Keep these local files and all Windows-protected Studio renewals outside Git and deployment bundles.
 
 - `accounts.json` maps workspace, stacks and creator to verified label and email fields, plus channel for YouTube profiles. Recheck the provider before changing a mapping.
@@ -80,9 +90,11 @@ Requires Node.js and Python with Playwright and its Chromium browser installed. 
 node tests/test_vibe_workspace.js
 node tests/test_tickets.js
 node tests/test_relay.js
+node tests/test_voice_commands.js
 python tests/test_google_consent.py
+python tests/test_dictation.py
 python tests/test_quiet_voice.py
 python tests/test_connections.py
 ```
 
-These tests mock network services and microphone input. They do not establish that a physical microphone, speakers or a real provider session works on another machine.
+These tests mock network services and microphone input. They do not establish that a physical microphone, speakers or a real provider session works on another machine. For a live check, sign in as the owner, select the Workspace profile, and use Ask Jupiter to compare today's calendar and unread mail to Check now. Verify that the recording indicator clears, that an unrecognized question performs no read, and that no results appear in saved history. Use only authorized speech samples and keep test recordings out of Git.

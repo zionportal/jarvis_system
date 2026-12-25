@@ -27,11 +27,22 @@ async function call(body,authorization='Bearer test'){
   assert.equal((await call({...oauth,action:'jupiter-read'})).code,400);
   assert.equal((await call({...oauth,service:'oauth-status',query:'invalid'})).code,400);
   assert.equal((await call(oauth)).code,200);
+  const question={action:'jupiter-dictate',service:'dictate',account:'local',query:'A'.repeat(6400),mode:'local'};
+  assert.equal((await call(question,'')).code,401);
+  for(const invalid of [{service:'inbox'},{account:'workspace'},{action:'jupiter-read'},{action:'jupiter-oauth'},
+    {query:123},{query:'A'.repeat(6396)},{query:'A'.repeat(128004)},{query:'#'.repeat(6400)}]){
+    assert.equal((await call({...question,...invalid})).code,400);
+  }
+  assert.equal((await call(question)).code,200);
+  assert.equal((await call({...question,query:'A'.repeat(128000)})).code,200);
+  assert.equal((await call({...req,query:question.query})).code,400);
   const {payload,signature}=(await call(req)).data;
   assert.equal(createHmac('sha256',key).update(payload).digest('hex'),signature);
   assert.ok(JSON.parse(payload).expires>Date.now()/1000);
   assert.notEqual((await call(req)).data.signature,signature);
   assert.equal((await call({action:'live-token'})).data.extras.tools,undefined);
-  assert.equal((await call({action:'live-token',jupiter:true})).data.extras.tools[0].functionDeclarations[0].name,'read_jupiter');
+  const declaration=(await call({action:'live-token',jupiter:true})).data.extras.tools[0].functionDeclarations[0];
+  assert.equal(declaration.name,'read_jupiter');
+  assert.deepEqual(declaration.parameters.properties.service.enum,['calendar','drive','inbox','youtube','images']);
   console.log('PASS: owner tickets, account restrictions, write rejection and optional Live tools');
 })();

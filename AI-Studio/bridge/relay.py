@@ -126,7 +126,8 @@ def listen(origin, key, authorize, dispatch, ready):
                 config = settings(origin, key)
                 query = urllib.parse.urlencode({"vsn": "1.0.0", "apikey": config["key"]})
                 url = "wss://" + config["url"][8:] + "/realtime/v1/websocket?" + query
-                with connect(url, open_timeout=10, close_timeout=3, max_size=65536, logger=logger) as ws:
+                # A signed six-second mono clip fits in 172 KiB after both base64 encodings.
+                with connect(url, open_timeout=10, close_timeout=3, max_size=176128, logger=logger) as ws:
                     serve(ws, key, authorize, dispatch, pool, slots, ready)
             except Exception:
                 if ready.is_set():
