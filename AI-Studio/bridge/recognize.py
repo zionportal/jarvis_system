@@ -26,7 +26,9 @@ def main():
     if np.max(np.abs(samples)) < 0.02:
         return 0
     vocabulary = ("My calendar, meetings, schedule and appointments for today, tomorrow or this week. "
-                  "My emails, new messages, unread mail and inbox.")
+                  "My emails, new messages, unread mail and inbox. "
+                  "Open Audio Library, Narration, Podcast or Story. "
+                  "Set the guest voice to Zira. Use David for the host. Add a scene.")
     segments, _ = model.transcribe(np.pad(samples, (2400, 3200)), language="en", beam_size=2,
                                    temperature=0, condition_on_previous_text=False,
                                    initial_prompt=vocabulary, max_new_tokens=48)

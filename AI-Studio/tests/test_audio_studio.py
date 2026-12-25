@@ -1,6 +1,7 @@
 """Exercise the real Audio UI with fabricated projects. Never let service calls through."""
 import base64
 import io
+import json
 import os
 from pathlib import Path
 import re
@@ -26,6 +27,7 @@ sample = base64.b64encode(wav.getvalue()).decode()
 calls, paid, spoken, errors = [], [], [], []
 signed = True
 offline = False
+catalog = True
 utterance = ""
 fail_at = None
 
@@ -33,6 +35,8 @@ fail_at = None
 def fixture(route):
     request = route.request
     path = request.url.removeprefix(site)
+    if path == "voices.json" and not catalog:
+        return route.fulfill(status=503,body="Unavailable")
     if path == "api/workspace":
         body = request.post_data_json
         action = body["action"]
@@ -63,6 +67,8 @@ def fixture(route):
         paid.append((path, request.post_data_json))
         if fail_at == len(paid):
             return route.fulfill(status=502, json={"error": "Test interruption."})
+        if path == "api/write" and request.post_data_json["format"] == "story":
+            return route.fulfill(json={"text": "# North\nNarrator: Moonrise.\nCharacter 1: I see it."})
         if path == "api/write":
             return route.fulfill(json={"text": "Host: Shall we begin?\nGuest: Yes, let's go."})
         if path == "api/transcribe":
@@ -81,6 +87,8 @@ def setup():
     p.on("pageerror", lambda err: errors.append(str(err)))
     p.route("**/*", fixture)
     p.set_default_timeout(6000)
+    if site != "https://studio.test/":
+        p.set_default_navigation_timeout(30000)
     p.goto(site)
     return p
 
@@ -346,4 +354,161 @@ with sync_playwright() as pw:
     assert not errors, errors
     assert not {"chat","live-token","save"} & set(calls)
     print("PASS responsive controls, calendar handoff, sign-out cleanup and no Live or chat fallback")
+    page.close()
+    signed = True
+    paid.clear()
+    spoken.clear()
+    page = setup()
+    q = page.locator
+
+    # Inline selectors are independent. Choosing free rendering preserves an
+    # explicit local assignment and substitutes only the paid one.
+    typed("Open podcast")
+    host = page.get_by_label("Voice for Host", exact=True)
+    guest = page.get_by_label("Voice for Guest", exact=True)
+    expect(host).to_have_value("Kore")
+    expect(guest).to_have_value("Charon")
+    host.select_option("David")
+    expect(guest).to_have_value("Charon")
+    guest.select_option("Puck")
+    expect(host).to_have_value("David")
+    say("Set guest voice to Zira.")
+    expect(guest).to_have_value("Zira")
+    typed("Set the voice for Guest to Puck")
+    expect(guest).to_have_value("Puck")
+    typed("Preview Host voice")
+    expect(q("#review-text")).to_contain_text("without AI credits")
+    page.click("#review-cancel")
+    typed("Generate podcast")
+    expect(q("#review-text")).to_contain_text("may use AI credits")
+    expect(q("#review-extra")).to_contain_text("Host · David")
+    expect(q("#review-extra")).to_contain_text("Guest · Zira")
+    assert not paid and not spoken
+    page.get_by_text("Use Jupiter · Free", exact=True).click()
+    expect(q("#player-toggle")).to_be_enabled(timeout=45000)
+    assert [json.loads(t)["voice"] for t in spoken] == ["David","Zira","David","Zira"]
+    expect(guest).to_have_value("Zira")
+    print("PASS independent podcast controls and verified free voice order")
+
+    spoken.clear()
+    say("Open Story.")
+    expect(q(".scene-name")).to_have_count(2)
+    expect(q("#story-tab")).to_have_attribute("aria-pressed","true")
+    for w,h in [(1672,941),(1280,559),(1024,768),(820,990),(768,1024),(640,800),(390,844),(360,740),(320,650)]:
+        page.set_viewport_size({"width":w,"height":h})
+        fits("#story-tab","#add-turn","#add-scene","#add-speaker","#podcast-generate","#direction",
+             "#cast .cast-voice >> nth=0","#cast .cast-voice >> nth=1")
+    for i in range(3):
+        page.click("#add-speaker")
+        page.click("#audio-tools-close")
+    expect(q(".cast-voice")).to_have_count(5)
+    expect(q("#add-speaker")).to_be_hidden()
+    fits("#cast-prev","#cast-next","#cast .cast-voice >> nth=4")
+    q(".cast-voice").last.select_option("David")
+    expect(q(".cast-voice").first).to_have_value("Zira")
+    for i in range(5):
+        if q("#cast").evaluate("row=>row.scrollLeft < 2"):
+            break
+        page.click("#cast-prev")
+    expect(q("#cast-prev")).to_be_disabled()
+    fits("#cast .cast-voice >> nth=0")
+    page.set_viewport_size({"width":1360,"height":788})
+    typed("New story")
+    expect(q("#review-title")).to_have_text("Three flashes across the lake")
+    page.click("#review-confirm")
+    expect(q(".cast-voice")).to_have_count(1)
+    typed("Title it The lighthouse")
+    typed("Add a scene called The bay")
+    expect(q(".scene-name")).to_have_value("The bay")
+    typed("Add a character named Mara")
+    typed("Rename Mara to Lea")
+    say("Use David for narrator.")
+    expect(q(".cast-voice").first).to_have_value("David")
+    typed("Use Zira for Lea")
+    expect(q(".cast-voice").last).to_have_value("Zira")
+    typed("Add a line for narrator saying The sun rose.")
+    typed("Add a scene called The return")
+    typed("Add a line for Lea saying I made it.")
+    typed("Go to scene two")
+    expect(q(".scene-name").last).to_be_focused()
+    typed("Previous scene")
+    expect(q(".scene-name").first).to_be_focused()
+    typed("Add a line for Lea saying Look up.")
+    expect(q(".turn-text")).to_have_count(3)
+    expect(q(".turn-text").nth(1)).to_have_value("Look up.")
+    typed("Next scene")
+    expect(q(".scene-name").last).to_be_focused()
+    typed("Generate story")
+    expect(q("#review-text")).to_contain_text("No AI credits")
+    expect(q("#review-confirm")).to_have_text("Generate WAV")
+    assert not paid and not spoken
+    page.click("#review-confirm")
+    expect(q("#player-toggle")).to_be_enabled(timeout=45000)
+    assert [(json.loads(v)["voice"],json.loads(v)["text"]) for v in spoken] == [
+        ("David","The sun rose."),("Zira","Look up."),("Zira","I made it.")]
+    expect(q("#podcast-timeline button")).to_have_count(3)
+    page.click("#timestamps")
+    expect(q(".time-turn")).to_have_count(3)
+    expect(q("#transcript-words .excerpt-scene")).to_have_count(2)
+    q(".time-turn").last.click()
+    expect(q("#player-toggle")).to_have_attribute("aria-label", "Pause audio")
+    typed("Pause")
+    with page.expect_download() as result:
+        typed("Download WAV")
+    with wave.open(str(result.value.path()),"rb") as f:
+        assert f.getframerate() == 24000 and f.getnframes() > 30000
+    with page.expect_download() as result:
+        typed("Download script")
+    text = result.value.path().read_text(encoding="utf-8")
+    assert text == "# The bay\nNarrator: The sun rose.\nLea: Look up.\n# The return\nLea: I made it."
+    assert not paid
+    print("PASS typed and spoken Story controls, scene focus, unspoken headings, WAV, timestamps and text export")
+
+    page.reload()
+    typed("Show my stories")
+    expect(q("#library-kind")).to_have_value("story")
+    expect(q("#library-title")).to_have_text("The lighthouse")
+    expect(q("#library-excerpt .excerpt-scene")).to_have_count(2)
+    expect(q("#library-meta")).to_contain_text("Lea · Zira")
+    assert q("#library-meta").evaluate("el=>el.clientHeight >= el.scrollHeight - 1")
+    expect(q("#library-listen")).to_be_hidden()
+    page.click("#library-open")
+    expect(q(".cast-voice").first).to_have_value("David")
+    expect(q(".turn-text").last).to_have_value("I made it.")
+    q("#file").set_input_files({"name":"Return.txt","mimeType":"text/plain","buffer":text.encode()})
+    expect(q("#script-title")).to_have_value("Return")
+    expect(q(".turn-text").nth(1)).to_have_value("Look up.")
+    expect(q(".scene-name").last).to_have_value("The return")
+    page.get_by_label("Merge scene 2 with the previous scene").click()
+    expect(q(".scene-name")).to_have_count(1)
+    expect(q(".turn-text")).to_have_count(3)
+    typed("Draft a story about lighthouses")
+    expect(q("#idea")).to_have_value("lighthouses")
+    assert not paid
+    page.click("#write-content")
+    expect(q("#draft-panel")).to_be_visible()
+    assert paid[0][1]["format"] == "story" and paid[0][1]["speakers"] == 2
+    assert "Lea" not in str(paid[0]) and "David" not in str(paid[0])
+    page.click("#use-draft")
+    page.click("#review-confirm")
+    expect(q(".scene-name")).to_have_value("North")
+    expect(q(".turn-text").last).to_have_value("I see it.")
+    expect(page.get_by_label("Voice for Lea", exact=True)).to_have_value("Zira")
+    assert len(paid)==1 and not {"chat","live-token","save"} & set(calls)
+    assert not errors,errors
+    print("PASS Story library reload, import, scene merge, and manual draft with custom character mapping")
+    page.click("[data-page=account]")
+    page.click("#account-logout")
+    expect(q("#account-signed-out")).to_be_visible()
+    expect(q("#cast")).to_be_empty()
+    assert "Lea" not in q("#studio-page").text_content()
+    assert not q("#library-meta").get_attribute("title")
+    catalog = False
+    page.reload()
+    typed("New podcast")
+    expect(q(".cast-voice").first).to_have_value("Zira")
+    expect(q(".cast-voice").last).to_have_value("David")
+    expect(q(".cast-voice").first.locator("option")).to_have_count(2)
+    assert len(paid) == 1 and not errors, errors
+    print("PASS clearing cast on logout and free voice selection without a studio catalog")
     browser.close()

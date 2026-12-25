@@ -297,7 +297,7 @@ window.jupiter = (() => {
     if(action?.kind==='contacts')throw Error(available('contacts')?'Open Home to see your contacts.':'Select the Workspace profile in Connections to see contacts.');
     if(action&&!reads)throw Error(available('inbox')?'Open Home to check unread mail.':'For Gmail, select the workspace profile in Connections.');
     if(!reads)throw Error(window.workspacePage()==='studio'?
-      'Try “Open library,” “Switch to podcast” or “Audio commands.”':'Try “Open audio,” “Check my calendar” or “Check my emails.”');
+      'Try “Open library,” “New story” or “Audio commands.”':'Try “Open audio,” “Check my calendar” or “Check my emails.”');
     progress('reading',reads.length===2?'Checking Calendar and Gmail…':reads[0].service==='inbox'?'Checking Gmail…':'Checking Calendar…');
     const groups=[];
     await answer(reads,signal,group=>groups.push(group));

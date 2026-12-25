@@ -2,12 +2,13 @@
 
 The existing AI Studio web app, packaged alongside—but separate from—the original desktop DOT application in this repository. The current production site is <https://jupiter-voice-studio.vercel.app/>.
 
-Audio opens to Library, with Narration and Podcast in the same window. The desktop also keeps the existing DOT conversation, Live voice, owner settings, inbox and calendar. Saved conversations stay in Supabase. The audio index is local to the browser.
+Audio opens to Library, with **Narration | Podcast | Story** in the same window. The desktop also keeps the existing DOT conversation, Live voice, owner settings, inbox and calendar. Saved conversations stay in Supabase. The audio index is local to the browser.
 
 ## Project layout
 
 - `index.html`, `style.css`, `os.css` and `hud.css` provide the desktop interface.
-- `app.js` and `audio-studio.css` provide the shared Audio window. Include `audio-library.js` and `audio-engine.js` before `app.js` on every deployment.
+- `app.js` and `audio-studio.css` provide the shared Audio window. Include `audio-library.js`, `audio-scripts.js` and `audio-engine.js` before `app.js` on every deployment. `audio-scripts.js` defines the three editors, scene data, examples, text import and validation.
+- The [interface field guide](docs/interface-references.md) maps the 37 design references to AVA and separates proposed work from existing features.
 - `api/`: Vercel serverless endpoints for Gemini and the owner workspace.
 - `orb-states.png`: the original DOT orb artwork.
 - `database/ai-studio-vibe-schema.example.sql`: a redacted reference template, not an automatic migration.
@@ -51,14 +52,29 @@ Choose the waveform in the dock or say or type “Open audio studio.” Library 
 - The owner opens the encrypted IndexedDB index through an authenticated, non-cacheable workspace operation. The server derives a separate subkey for this owner and purpose. It never sends the connector secret. The browser imports the subkey for AES-GCM and clears its working state on sign-out. Each item uses a fresh IV and its ID as authenticated data. Library records never enter conversation history.
 - The index is specific to the site, signed-in owner and browser profile. Clearing site data, ending a private session or changing the owner or connector key can make the old index unavailable. Export important scripts before rotation. Earlier versions kept no durable index, so expired recordings cannot be imported automatically.
 - WAVs stay in memory for 30 minutes in the current tab. Use **Download WAV** before reloading or closing the tab. After expiration, open the indexed script to render again. If browser storage is unavailable the UI reports tab-only storage.
-- Narration supports 0.6× to 1.5× and 10,000 characters. For podcasts, select each speaker's name or voice, add up to five speakers and edit up to 40 turns. Press Enter for another turn or Shift+Enter within a turn. Import plain text with a speaker name and colon at the beginning of each turn. Use the matching names in the cast. The timeline seeks to the actual speaker boundaries.
+- Narration supports 0.6× to 1.5× and 10,000 characters. Podcasts have two to five speakers. Choose a voice in each speaker’s dropdown. Press the small play button to preview it, or select the name to rename the speaker and search voices. The selector beside each line assigns the speaker. Changing a voice affects that speaker’s lines throughout the script.
+- Story starts with a narrator. Add up to four characters with **+**. Use **Add scene** to start another scene and **Add line** to add dialogue to the selected scene. The cross beside a later scene title merges its lines into the previous scene. Scene titles appear in the excerpt and timestamps and are never spoken.
+- Podcast and Story each support up to 40 speaking turns and 10,000 script characters including labels. Enter adds a turn, Shift+Enter continues the same turn. The timeline seeks to the actual speaking boundaries.
+- Import a plain text file using a name and colon for each speaker. In Podcast, use names already in the cast. In Story, start scene headings with `# `. Unlabeled prose goes to the narrator. Story imports recognize named characters and reuse voices for matching names. Use two leading spaces to continue a line. Text exports retain names and scenes. Voice assignments stay in the browser Library.
 - Try “Find scripts about solar glass,” “Next creation,” “Open this script,” “New podcast,” “Set guest voice to David,” “Switch to narration,” “Set the speed to 1.2,” “Generate audio,” “Play audio” and “Download WAV.” Generation opens a review. Approval stays on the screen so an unrelated phrase cannot spend credits.
+
+### Story example
+
+```text
+# The signal
+Narrator: A light blinked across the lake.
+Eli: Three flashes. That was our code.
+# The crossing
+Narrator: At dawn, a paper boat reached the shore.
+```
+
+Try “New story,” “Add a character named Eli,” “Use David for Eli,” “Add a scene called The signal,” “Add a line for Eli saying I see it,” “Previous scene,” “Show my stories” or “Generate story.” Voice and text share these commands. **Draft with Ava** offers an optional, separately requested writing step. Review the proposed script before using it.
 
 ### Speech and cost
 
-**Use Jupiter · Free** uses the installed Microsoft Zira Desktop and David Desktop voices. The review shows the assigned voices. The existing signed connection sends short passages to `bridge/local_speech.py`, which supplies plain text on stdin to Windows speech synthesis. No new service or software is required on this Jupiter installation. Each reply carries at most 15 seconds of mono PCM in a WAV. Longer text splits into smaller passages, and the browser assembles one 24 kHz WAV. Remote speech replies travel in individually authenticated parts of up to 120,000 base64 characters. This keeps even a full passage below the [Realtime broadcast limit](https://supabase.com/docs/guides/realtime/limits) per message. The server checks the request ID, expiry, offset and total length before returning one complete WAV. The direct loopback route still uses one reply. Release `api/_lib/relay.js` with the web app and update the existing adapter with `bridge/jupiter.py`, `bridge/local_speech.py` and `bridge/relay.py`. A failed local request stops without calling a cloud model.
+**Use Jupiter · Free** uses the installed Microsoft Zira Desktop and David Desktop voices. Blank scripts use these two voices by default. Casts of more than two can reuse voices. When studio voices are selected, the free option preserves existing local assignments and shows the proposed substitutions before rendering. The existing signed connection sends short passages to `bridge/local_speech.py`, which supplies plain text on stdin to Windows speech synthesis. No new service or software is required on this Jupiter installation. Each reply carries at most 15 seconds of mono PCM in a WAV. Longer text splits into smaller passages, and the browser assembles one 24 kHz WAV. Remote speech replies travel in individually authenticated parts of up to 120,000 base64 characters. This keeps even a full passage below the [Realtime broadcast limit](https://supabase.com/docs/guides/realtime/limits) per message. The server checks the request ID, expiry, offset and total length before returning one complete WAV. The direct loopback route still uses one reply. Release `api/_lib/relay.js` with the web app and update the existing adapter with `bridge/jupiter.py`, `bridge/local_speech.py` and `bridge/relay.py`. A failed local request stops without calling a cloud model.
 
-Studio voices, cloud voice samples, script writing and optional narration word timestamps can use AI credits. The server verifies the owner before dispatch. Repeated identical turns can reuse audio for up to 30 minutes in the current tab, including completed turns after an interruption. A changed line needs only its own new request while the others remain cached. Podcast timestamps come directly from the rendered clips. Connecting Live voice remains a separate explicit choice. The chat and provider services have their own usage terms.
+Studio voices, cloud voice samples, script writing and optional narration word timestamps can use AI credits. The server verifies the owner before dispatch. Repeated identical turns can reuse audio for up to 30 minutes in the current tab, including completed turns after an interruption. A changed line needs only its own new request while the others remain cached. Podcast and Story timestamps come directly from the rendered clips. Connecting Live voice remains a separate explicit choice. The chat and provider services have their own usage terms.
 
 ## Jupiter connections
 
@@ -154,7 +170,7 @@ If remote access fails, **Try again** in Connections reconnects. On Jupiter, **U
 
 The existing user Startup shortcut runs `.venv\Scripts\pythonw.exe -B jupiter.py` in `%LOCALAPPDATA%\AI-Studio`. Use Python 3.12 and install `bridge/requirements.txt` into its private virtual environment. To update, stop only this adapter, copy the Python modules from `bridge/` into that directory and relaunch the shortcut. Include `api/_lib/relay.js` with the Vercel functions. Verify remote and direct reads. To roll back, restore the previous adapter from Git and promote its matching deployment on the existing project. Preserve all grants.
 
-Include `quick-voice.js` in the web deployment and `bridge/recognize.py` alongside the other installed adapter modules. Ask Jupiter reuses the existing `%LOCALAPPDATA%\ZeusASR\venv\Scripts\python.exe` with faster-whisper and NumPy and the cached `Systran/faster-whisper-tiny.en` snapshot under `~/.cache/huggingface/hub`. The isolated CPU worker processes one clip at a time, times out after 20 seconds and never downloads a model. If the runtime or cache is missing, manual lookups and Gemini Live remain independent. Update the adapter before releasing the web app. Existing signed requests remain compatible.
+Include `quick-voice.js` in the web deployment and `bridge/recognize.py` alongside the other installed adapter modules. Ask Jupiter reuses the existing `%LOCALAPPDATA%\ZeusASR\venv\Scripts\python.exe` with faster-whisper and NumPy and the cached `Systran/faster-whisper-tiny.en` snapshot under `~/.cache/huggingface/hub`. Its vocabulary hint includes the audio modes and the installed voice names to help distinguish Zira from “zero.” The isolated CPU worker processes one clip at a time, times out after 20 seconds and never downloads a model. If the runtime or cache is missing, manual lookups and Gemini Live remain independent. Update the adapter before releasing the web app. Existing signed requests remain compatible.
 
 Keep these local files and all Windows-protected Studio renewals outside Git and deployment bundles.
 
@@ -185,6 +201,7 @@ node tests/test_relay.js
 node tests/test_voice_commands.js
 node tests/test_sessions.js
 node tests/test_audio_owner.js
+node tests/test_audio_scripts.js
 python tests/test_google_consent.py
 python tests/test_dictation.py
 python tests/test_speech_relay.py

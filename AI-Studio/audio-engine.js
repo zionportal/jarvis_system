@@ -1,4 +1,4 @@
-// Both editors use the same renderer. A failed local request never calls an AI service.
+// All editors use the same renderer. A failed local request never calls an AI service.
 window.audioEngine = (() => {
   const RATE = 24000;
   const localVoices = ['Zira','David'].map(name => ({id:name,name,description:'Jupiter · Free',ready:true}));
@@ -10,8 +10,16 @@ window.audioEngine = (() => {
 
   function localCopy(p) {
     const copy = structuredClone(p);
-    if (copy.cast) copy.cast.forEach((s,i) => { s.voice = localVoices[i%2].id; });
-    else copy.voice = 'Zira';
+    // Keep every explicit Jupiter assignment. Split the remaining parts as
+    // evenly as possible between available voices, in stable cast order.
+    const parts = copy.cast || [copy];
+    const counts = localVoices.map(v => parts.filter(s => s.voice === v.id).length);
+    for (const part of parts) {
+      if (local(part.voice)) continue;
+      const i = counts.indexOf(Math.min(...counts));
+      part.voice = localVoices[i].id;
+      counts[i]++;
+    }
     return copy;
   }
 
@@ -117,7 +125,7 @@ window.audioEngine = (() => {
     for (const [i,t] of turns.entries()) {
       signal.throwIfAborted();
       const voice = voiceFor(p,t);
-      say((p.turns ? 'Turn '+(i+1)+' of '+turns.length+' · ' : '')+'Rendering with '+voice+'…',i/turns.length*100);
+      say((p.turns ? (p.mode === 'story' ? 'Line ' : 'Turn ')+(i+1)+' of '+turns.length+' · ' : '')+'Rendering with '+voice+'…',i/turns.length*100);
       const k = key(p,t);
       let samples = cached(k);
       if (!samples) {
@@ -125,7 +133,7 @@ window.audioEngine = (() => {
           samples = await renderVoice(context,t.text.trim(),voice,p.speed || 1,signal,approved);
         } catch (e) {
           if (!p.turns || signal.aborted) throw e;
-          throw Error('Turn '+(i+1)+' · '+e.message);
+          throw Error((p.mode === 'story' ? 'Line ' : 'Turn ')+(i+1)+' · '+e.message);
         }
         signal.throwIfAborted();
         keep(k,samples);

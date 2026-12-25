@@ -83,6 +83,7 @@
           <div class="audio-tabs" role="group" aria-label="Audio editor">
             <button id="narration-tab" data-mode="narration" aria-pressed="false">Narration</button>
             <button id="podcast-tab" data-mode="podcast" aria-pressed="false">Podcast</button>
+            <button id="story-tab" data-mode="story" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1Zm0 0v14"/></svg>Story</button>
           </div>
           <div class="audio-window">
             <button id="audio-library" data-mode="library" aria-label="Library" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 20V5a1 1 0 0 1 1-1h6l3 3h9a1 1 0 0 1 1 1v12H2ZM2 10h20"/></svg><span>Library</span></button>
@@ -100,14 +101,14 @@
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>
                 <select id="library-new" aria-label="Start a new script">
                   <option value="" disabled selected>New</option>
-                  <option value="narration">New narration</option><option value="podcast">New podcast</option>
+                  <option value="narration">New narration</option><option value="podcast">New podcast</option><option value="story">New story</option>
                 </select>
               </label>
             </div>
             <div class="library-filter">
               <label><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17.5 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0Zm-2 5.5 6 6"/></svg><input id="library-search" type="search" aria-label="Search library" placeholder="Search titles and scripts" maxlength="120"></label>
               <select id="library-kind" aria-label="Filter by type">
-                <option value="">All types</option><option value="narration">Narration</option><option value="podcast">Podcast</option>
+                <option value="">All types</option><option value="narration">Narration</option><option value="podcast">Podcast</option><option value="story">Story</option>
               </select>
             </div>
             <div id="library-list" role="list" aria-label="Previous creations"><p class="index-empty">Opening Library…</p></div>
@@ -147,9 +148,14 @@
             </div>
             <div id="podcast-editor" hidden>
               <div id="speaking-turns"></div>
-              <button id="add-turn" class="a-quiet"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Add turn</button>
             </div>
-            <div id="script-info"><span id="count"></span><span id="estimate"></span></div>
+            <div id="script-foot">
+              <div id="turn-actions" hidden>
+                <button id="add-turn" class="a-quiet"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg><span>Add turn</span></button>
+                <button id="add-scene" class="a-quiet" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Add scene</button>
+              </div>
+              <div id="script-info"><span id="count"></span><span id="estimate"></span></div>
+            </div>
             <div id="narration-controls" class="audio-controls">
               <button id="sample-selected" class="a-round" aria-label="Preview selected voice" title="Preview selected voice"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3 21 12 6 21Z"/></svg></button>
               <div class="a-divider"></div>
@@ -162,9 +168,13 @@
               <button id="generate" class="a-bright"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4"/></svg>Generate audio</button>
             </div>
             <div id="podcast-controls" class="audio-controls" hidden>
-              <div id="cast" aria-label="Podcast voices"></div>
+              <div id="cast-strip">
+                <button id="cast-prev" class="cast-scroll" aria-label="Previous voices" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+                <div id="cast" role="group" aria-label="Speaker voices"></div>
+                <button id="cast-next" class="cast-scroll" aria-label="More voices" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+              </div>
               <button id="add-speaker" class="a-round" aria-label="Add speaker" title="Add speaker"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg></button>
-              <button id="podcast-generate" class="a-bright"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4"/></svg>Generate podcast</button>
+              <button id="podcast-generate" class="a-bright"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4"/></svg><span>Generate podcast</span></button>
             </div>
           </div>
           <div id="audio-console"></div>
@@ -212,7 +222,7 @@
               <div class="draft-options">
                 <label>Tone<select id="content-tone"><option>Conversational</option><option>Professional</option><option>Playful</option><option>Exciting</option><option>Sales-focused</option><option>Educational</option><option>Inspirational</option><option>Other</option></select></label>
                 <label>Length<select id="content-length"><option value="short">Short · 100 words</option><option value="medium" selected>Medium · 250 words</option><option value="long">Long · 500 words</option></select></label>
-                <label id="content-speaker-label">Speakers<select id="content-speakers"><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+                <label id="content-speaker-label">Speakers<select id="content-speakers"><option id="solo-story" hidden>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
               </div>
               <input id="custom-tone" maxlength="100" placeholder="Describe your tone" aria-label="Custom tone" hidden>
               <div class="a-row">
@@ -241,7 +251,8 @@
             <div id="command-tool" hidden>
               <h3>Say it or type it</h3>
               <p>Open library · Find scripts about energy · Next creation · Open this script · Save script</p>
-              <p>Switch to podcast · Switch to narration · Set the speed to 1.2 · Use Kore · Set guest voice to Charon · Add a speaker</p>
+              <p>Switch to narration · Set the speed to 1.2 · Switch to podcast · Set guest voice to David · Preview host voice · Add a speaker</p>
+              <p>New story · Add a character · Add scene called The landing · Next scene · Show my stories</p>
               <p>Title it Solar glass · Append a final thought · Draft about city lights · Generate audio · Play · Pause · Download WAV</p>
               <small>Short directions run without AI credits. Generation shows you the voice and cost choice first.</small>
             </div>
@@ -443,6 +454,7 @@
   </dialog>
   <script src="/session.js"></script>
   <script src="/audio-library.js"></script>
+  <script src="/audio-scripts.js"></script>
   <script src="/audio-engine.js"></script>
   <script src="/app.js"></script>
   <dialog id="jupiter" aria-labelledby="j-title">

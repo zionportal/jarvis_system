@@ -1,28 +1,18 @@
-// One Audio window, two independent editors, one library and one transport.
+// One Audio window, three independent editors, one library and one transport.
 window.audioStudio = (() => {
   'use strict';
   const $ = id => document.getElementById(id);
   const auth = window.studioSession, library = window.audioLibrary, engine = window.audioEngine;
   const studio = $('studio-page'), player = $('audio'), tools = $('audio-tools');
   const title = $('script-title'), script = $('script'), speed = $('speed');
-  const modes = {narration:'Narration', podcast:'Podcast', library:'Library'};
+  const {modes,starters,blank,speaker,plain,validScript,parseDialogue} = window.audioScripts;
   const colors = ['#4bf4ff','#ffc44d','#83e8ba','#ceacff','#ff9a8d'];
-  const names = ['Host', 'Guest', 'Speaker 3', 'Speaker 4', 'Speaker 5'];
-  const defaults = ['Kore','Charon','Puck','Aoede','Zephyr'];
-  const speaker = i => ({name:names[i], voice:defaults[i]});
-  const starters = [
-    {id:'start-narration', mode:'narration', title:'The city that powers itself', voice:'Kore', speed:1,
-      text:'Imagine waking up in a city where every window captures sunlight.\nBy noon, the glass towers have stored enough energy to light the streets after dark.\nWhat if the next power plant was the building you walked into this morning?'},
-    {id:'start-podcast', mode:'podcast', title:'The city that powers itself', cast:[speaker(0), speaker(1)],
-      turns:[{who:0,text:'What if every window could generate electricity?'}, {who:1,text:'That’s the idea behind solar glass.'},
-        {who:0,text:'So my office could power the streetlights?'}, {who:1,text:'Exactly. Store it by day and use it after dark.'}]}
-  ];
   const editors = {}, dirty = new Set(), recordings = new Map();
   let page = 'overview', mode = 'library', minimized = false, voices = [];
   let items = [], results = [], chosen, lookup = 0, noticeTimer, busy, returnFocus;
   const current = () => editors[mode];
-  const podcast = () => mode === 'podcast';
-  const plain = p => p.text ?? p.turns.map(t => p.cast[t.who].name + ': ' + t.text).join('\n');
+  const story = () => mode === 'story';
+  const dialogue = () => mode === 'podcast' || story();
   const voicesIn = p => p.cast ? p.cast.map(s => s.name + ' · ' + s.voice).join('   /   ') : p.voice + ' · ' + p.speed.toFixed(1) + '×';
   const time = value => Math.floor(value/60) + ':' + String(Math.floor(value%60)).padStart(2,'0');
   const date = value => new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -55,7 +45,7 @@ window.audioStudio = (() => {
 
   function navigate(next, target) {
     if (next === 'vibe') { window.dotShowConversation(); return; }
-    if (next === 'podcast' || next === 'library' || next === 'narration') {
+    if (Object.hasOwn(modes,next)) {
       target = next;
       next = 'studio';
     }
@@ -176,7 +166,7 @@ window.audioStudio = (() => {
       const pick = button('index-item','',() => showExcerpt(p));
       pick.dataset.id = p.id;
       const type = element('span','index-icon');
-      type.append(icon(p.mode === 'podcast' ? 'podcast-generate' : 'desktop-history'));
+      type.append(icon(p.mode === 'story' ? 'story-tab' : p.mode === 'podcast' ? 'podcast-generate' : 'desktop-history'));
       const info = element('span','index-text');
       info.append(element('strong','',label(p.title)),element('small','',[
         modes[p.mode],p.created ? date(p.created) : 'Example',p.duration ? time(p.duration) : ''
@@ -201,11 +191,14 @@ window.audioStudio = (() => {
     const excerpt = $('library-excerpt');
     excerpt.replaceChildren();
     $('library-title').textContent = p ? label(p.title) : '';
-    $('library-meta').textContent = p ? modes[p.mode] + '   /   ' + voicesIn(p) : '';
+    $('library-meta').textContent = $('library-meta').title = p ? modes[p.mode] + '   /   ' + voicesIn(p) : '';
     if (!p) return;
     $('library-open').querySelector('span').textContent = p.created ? 'Open script' : 'Use example';
     if (p.turns) {
+      let sceneNumber = 0;
       for (const turn of p.turns) {
+        if (turn.scene !== undefined) excerpt.append(element('div','excerpt-scene',
+          'Scene ' + (++sceneNumber) + (turn.scene ? '  ·  ' + turn.scene : '')));
         const line = element('p','excerpt-turn');
         const who = element('strong','',p.cast[turn.who].name);
         who.style.color = colors[turn.who];
@@ -231,11 +224,7 @@ window.audioStudio = (() => {
     else open();
   }
   function newScript(kind) {
-    const p = structuredClone(starters.find(x => x.mode === kind));
-    p.title = '';
-    if (p.turns) p.turns = [{who:0,text:''},{who:1,text:''}];
-    else p.text = '';
-    useProject(p);
+    useProject(blank(kind));
     if (mode === kind && tools.hidden) title.focus();
   }
   $('library-new').onchange = event => {
@@ -271,11 +260,17 @@ window.audioStudio = (() => {
 
   function renderEditor() {
     const p = current();
-    $('editor-kind').textContent = podcast() ? 'Conversation' : 'Script';
-    $('narration-editor').hidden = $('narration-controls').hidden = podcast();
-    $('podcast-editor').hidden = $('podcast-controls').hidden = !podcast();
+    $('editor-kind').textContent = story() ? 'Scenes' : dialogue() ? 'Conversation' : 'Script';
+    $('add-turn').querySelector('span').textContent = story() ? 'Add line' : 'Add turn';
+    $('turn-actions').hidden = !dialogue();
+    $('add-scene').hidden = !story();
+    $('add-speaker').title = story() ? 'Add character' : 'Add speaker';
+    $('add-speaker').setAttribute('aria-label',$('add-speaker').title);
+    $('podcast-generate').querySelector('span').textContent = story() ? 'Generate story' : 'Generate podcast';
+    $('narration-editor').hidden = $('narration-controls').hidden = dialogue();
+    $('podcast-editor').hidden = $('podcast-controls').hidden = !dialogue();
     title.value = p.title;
-    if (podcast()) {
+    if (dialogue()) {
       renderCast();
       renderTurns();
     } else {
@@ -291,7 +286,8 @@ window.audioStudio = (() => {
     const p = current(), text = plain(p);
     const size = text.length;
     $('count').textContent = size.toLocaleString() + ' / 10,000';
-    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    const speech = p.turns ? p.turns.map(t => t.text).join(' ') : text;
+    const words = speech.trim() ? speech.trim().split(/\s+/).length : 0;
     $('estimate').textContent = '≈ ' + time(Math.ceil(words / (150 * (p.speed || 1)) * 60));
     title.style.setProperty('--title-width', Math.ceil(title.value.length * .49 + .65) + 'em');
     $('script-info').classList.toggle('near-limit',size > 9000);
@@ -314,20 +310,9 @@ window.audioStudio = (() => {
   title.oninput = () => { current().title = title.value; edit(); };
   script.oninput = () => { current().text = script.value; edit(); };
   speed.onchange = () => { current().speed = Number(speed.value); edit(); };
-  function validScript(p) {
-    if (plain(p).length > 10000) throw Error('Use a script under 10,000 characters.');
-    if (!p.turns) {
-      if (!p.text.trim()) throw Error('Add a script first.');
-      return;
-    }
-    const speakers = new Set(p.turns.map(t => t.who));
-    if (p.turns.length > 40) throw Error('Use 40 speaking turns or fewer.');
-    if (speakers.size < 2 || p.turns.some(t => !t.text.trim())) throw Error('Add dialogue for at least two speakers and fill every turn.');
-  }
 
   function renderCast() {
-    const p = current();
-    const row = $('cast');
+    const row = $('cast'), p = current();
     row.replaceChildren();
     row.dataset.size = p.cast.length;
     p.cast.forEach((s,i) => {
@@ -336,34 +321,159 @@ window.audioStudio = (() => {
       const listen = button('cast-preview','',() => sample(s.voice));
       listen.append(icon('sample-selected'));
       listen.setAttribute('aria-label','Preview '+s.name+' voice');
-      const pick = button('cast-pick','',() => voicePicker(i));
-      pick.setAttribute('aria-label','Edit '+s.name+' voice');
-      pick.title = s.name + ' · ' + s.voice;
-      pick.append(element('span','',pick.title),icon('voice-picker'));
-      chip.append(listen,pick);
+      listen.title = 'Preview '+s.name+' voice';
+      const editName = button('cast-pick','',() => voicePicker(i));
+      editName.setAttribute('aria-label','Edit '+s.name+' voice');
+      editName.title = s.name+' · Search voices'+(story() && !i ? '' : ' or rename');
+      editName.append(element('span','',s.name));
+      if (!story() || i) editName.append(document.querySelector('.audio-title svg').cloneNode(true));
+      const choice = element('label','cast-choice');
+      const select = element('select','cast-voice');
+      select.setAttribute('aria-label','Voice for '+s.name);
+      for (const [isLocal,caption] of [[true,'Jupiter · Free'],[false,'Studio · May use credits']]) {
+        const group = element('optgroup','');
+        group.label = caption;
+        for (const v of voices) {
+          if (engine.local(v.id) !== isLocal) continue;
+          const opt = new Option(v.name,v.id);
+          opt.title = v.description;
+          opt.disabled = !v.ready;
+          group.append(opt);
+        }
+        if (group.children.length) select.append(group);
+      }
+      if (!voices.some(v => v.id === s.voice)) {
+        const missing = new Option(s.voice+' · Unavailable',s.voice);
+        missing.disabled = true;
+        select.add(missing);
+      }
+      select.value = s.voice;
+      select.title = 'Voice for '+s.name+' · '+s.voice;
+      select.onchange = () => {
+        if (!voices.some(v => v.id === select.value && v.ready)) return;
+        s.voice = select.value;
+        select.title = 'Voice for '+s.name+' · '+s.voice;
+        edit();
+      };
+      choice.append(select,icon('voice-picker'));
+      chip.append(listen,editName,choice);
       row.append(chip);
     });
     $('add-speaker').hidden = p.cast.length >= 5;
+    castEdges();
   }
-  function addSpeaker() {
-    if (!podcast()) return;
+  function castEdges() {
+    const row = $('cast');
+    const overflow = row.scrollWidth > row.clientWidth + 2;
+    // Reserve both arrow slots together. Re-evaluate with all available space on resize.
+    $('cast-prev').hidden = $('cast-next').hidden = !overflow;
+    $('cast-prev').disabled = row.scrollLeft < 2;
+    $('cast-next').disabled = row.scrollWidth-row.clientWidth-row.scrollLeft < 2;
+  }
+  function revealVoice(i) {
+    $('cast').children[i]?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  function scrollCast(direction) {
+    const row = $('cast');
+    const distance = row.children[1]?.offsetLeft - row.firstElementChild.offsetLeft;
+    row.scrollBy({left:direction*(distance || row.clientWidth),behavior:'instant'});
+    castEdges();
+  }
+  $('cast-prev').onclick = () => scrollCast(-1);
+  $('cast-next').onclick = () => scrollCast(1);
+  $('cast').onscroll = castEdges;
+  new ResizeObserver(() => {
+    $('cast-prev').hidden = $('cast-next').hidden = true;
+    castEdges();
+  }).observe($('cast-strip'));
+  function addSpeaker(name) {
+    if (!dialogue()) return;
     const p = current();
     if (p.cast.length >= 5) { notify('Use up to five speakers.'); return; }
     const i = p.cast.length;
-    const s = speaker(i);
-    while (p.cast.some(v => v.name.toLowerCase() === s.name.toLowerCase())) s.name += 'a';
+    const s = speaker(i,mode);
+    if (name) {
+      if (!validName(name,p.cast)) { notify('Choose a unique name up to 30 characters.'); return; }
+      s.name = name;
+    } else {
+      let n = i;
+      while (p.cast.some(v => v.name.toLowerCase() === s.name.toLowerCase())) s.name = speaker(++n,mode).name;
+    }
     p.cast.push(s);
     edit();
     renderCast();
     renderTurns();
-    voicePicker(i);
+    revealVoice(i);
+    if (!name) voicePicker(i);
   }
-  $('add-speaker').onclick = addSpeaker;
+  $('add-speaker').onclick = () => addSpeaker();
+
+  // Focus can move to the direction box while the selected scene stays active.
+  const sceneFocus = new WeakMap();
+  function sceneRange(p) {
+    const index = p.turns.indexOf(sceneFocus.get(p));
+    if (p.mode !== 'story' || index === -1) return;
+    const start = p.turns.findLastIndex((t,i) => i <= index && t.scene !== undefined);
+    const next = p.turns.findIndex((t,i) => i > index && t.scene !== undefined);
+    return {start,end:next < 0 ? p.turns.length : next};
+  }
+  function sceneBreak(turn,index,number) {
+    const bar = element('div','scene-break');
+    const title = element('input','scene-name');
+    title.maxLength = 80;
+    title.value = turn.scene;
+    title.placeholder = 'Name this scene';
+    title.setAttribute('aria-label','Title of scene '+number);
+    title.onfocus = () => sceneFocus.set(current(),turn);
+    title.oninput = () => { turn.scene = title.value; edit(); };
+    title.onkeydown = event => {
+      if (event.key === 'Enter' && !event.isComposing) focusTurn(index);
+    };
+    bar.append(element('span','','Scene '+String(number).padStart(2,'0')),title);
+    if (index) {
+      const merge = button('merge-scene','',() => {
+        delete turn.scene;
+        edit(); renderTurns(); focusTurn(index);
+      });
+      merge.title = 'Merge into previous scene and keep all lines';
+      merge.setAttribute('aria-label','Merge scene '+number+' with the previous scene');
+      merge.append(icon('audio-close'));
+      bar.append(merge);
+    }
+    return bar;
+  }
+  function addScene(name='') {
+    const p = current();
+    if (p.turns.length >= 40) { notify('Use up to 40 lines.'); return; }
+    const first = p.turns[0];
+    if (name && p.turns.length === 1 && !first.scene && !first.text.trim()) first.scene = name.slice(0,80);
+    else p.turns.push({scene:name.slice(0,80),who:0,text:''});
+    edit(); renderTurns();
+    if (name) focusTurn(p.turns.length-1);
+    else [...$('speaking-turns').querySelectorAll('.scene-name')].at(-1).focus();
+  }
+  function goToScene(which) {
+    const bars = [...document.querySelectorAll('.scene-break')];
+    const top = $('podcast-editor').getBoundingClientRect().top;
+    const p = current(), active = sceneRange(p);
+    let i = active ? p.turns.slice(0,active.start).filter(t => t.scene !== undefined).length :
+      Math.max(0,bars.findLastIndex(bar => bar.getBoundingClientRect().top <= top+4));
+    if (which === 'next') i++;
+    else if (which === 'previous') i--;
+    else i = Number(which)-1;
+    const target = bars[i];
+    if (!target) { notify('There are '+bars.length+' scenes.'); return; }
+    target.scrollIntoView({block:'start'});
+    target.querySelector('input').focus({preventScroll:true});
+  }
+  $('add-scene').onclick = () => addScene();
 
   function renderTurns() {
     const p = current();
     $('speaking-turns').replaceChildren();
+    let sceneNumber = 0;
     p.turns.forEach((t,i) => {
+      if (t.scene !== undefined) $('speaking-turns').append(sceneBreak(t,i,++sceneNumber));
       const line = element('div','turn-line');
       const who = element('select','turn-who');
       who.setAttribute('aria-label','Speaker for turn '+(i+1));
@@ -379,7 +489,7 @@ window.audioStudio = (() => {
       text.value = t.text;
       text.rows = 1;
       text.maxLength = 10000;
-      text.placeholder = 'What do they say?';
+      text.placeholder = story() ? 'Write a line…' : 'What do they say?';
       text.setAttribute('aria-label','Speaking turn '+(i+1));
       text.oninput = () => { t.text = text.value; resizeTurn(text); edit(); };
       text.onkeydown = e => {
@@ -390,24 +500,27 @@ window.audioStudio = (() => {
       };
       text.onpaste = e => {
         const body = e.clipboardData.getData('text');
-        if (!/\n/.test(body) || !/^\s*[^:\n]{1,30}:/.test(body)) return;
+        if (!/\n/.test(body) || !/^\s*[^:\n]{1,30}:/.test(body) && !(story() && /^# /.test(body))) return;
         e.preventDefault();
-        try { replaceContent(parseDialogue(body,p.cast)); }
+        try { replaceContent(parseDialogue(body,p.cast,mode)); }
         catch (error) { notify(error.message); }
       };
       const remove = button('remove-turn','',() => {
-        if (p.turns.length <= 2) return;
+        if (p.turns.length <= (story() ? 1 : 2)) return;
+        const next = p.turns[i+1];
+        if (t.scene !== undefined && next && next.scene === undefined) next.scene = t.scene;
         p.turns.splice(i,1);
         edit(); renderTurns();
         focusTurn(Math.min(i,p.turns.length-1));
       });
       remove.append(icon('audio-close'));
       remove.setAttribute('aria-label','Remove turn '+(i+1));
-      remove.disabled = p.turns.length <= 2;
+      remove.disabled = p.turns.length <= (story() ? 1 : 2);
+      if (story()) line.addEventListener('focusin',() => sceneFocus.set(p,t));
       line.append(who,text,remove);
       $('speaking-turns').append(line);
     });
-    $('add-turn').disabled = p.turns.length >= 40;
+    $('add-turn').disabled = $('add-scene').disabled = p.turns.length >= 40;
     resizeTurns();
   }
   function resizeTurn(t) {
@@ -416,42 +529,19 @@ window.audioStudio = (() => {
     t.style.height = t.scrollHeight + 'px';
   }
   function resizeTurns() {
-    if (page === 'studio' && podcast()) document.querySelectorAll('.turn-text').forEach(resizeTurn);
+    if (page === 'studio' && dialogue()) document.querySelectorAll('.turn-text').forEach(resizeTurn);
   }
   function focusTurn(index) {
     document.querySelectorAll('.turn-text')[index]?.focus();
   }
   function addTurn(after, words='', who) {
     const p = current();
-    if (p.turns.length >= 40) { notify('Use 40 speaking turns or fewer.'); return; }
-    const i = after ?? p.turns.length - 1;
+    if (p.turns.length >= 40) { notify('Use up to 40 lines.'); return; }
+    const i = after ?? (sceneRange(p)?.end ?? p.turns.length) - 1;
     p.turns.splice(i+1,0,{who:who ?? (p.turns[i].who+1) % p.cast.length, text:words});
     edit(); renderTurns(); focusTurn(i+1);
   }
   $('add-turn').onclick = () => addTurn();
-
-  function parseDialogue(value, cast, useDefaultNames=false) {
-    const turns = [];
-    const members = structuredClone(cast);
-    for (const line of value.split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      const match = line.match(/^\s*([^:\n]{1,30}):\s*(.*)$/);
-      if (!match) {
-        if (!turns.length) throw Error('Start each turn with a speaker name, like “Host: Welcome.”');
-        turns.at(-1).text += '\n' + line.trim();
-        continue;
-      }
-      const name = match[1].trim();
-      if (!name) throw Error('Each turn needs a speaker name.');
-      let who = members.findIndex(s => s.name.toLowerCase() === name.toLowerCase());
-      if (useDefaultNames) who = names.findIndex(v => v.toLowerCase() === name.toLowerCase());
-      if (who < 0 || who >= members.length) throw Error('Unknown speaker “'+name+'”. Check the speaker names.');
-      turns.push({who,text:match[2]});
-    }
-    const data = {turns,cast:members};
-    validScript(data);
-    return data;
-  }
 
   function replaceContent(data, fileTitle) {
     const p = current();
@@ -476,7 +566,7 @@ window.audioStudio = (() => {
       const text = (await file.text()).replace(/\r\n?/g,'\n').trim();
       if (p !== current()) return;
       if (!text || text.length > 10000 || text.includes('\0')) throw Error('Use 1 to 10,000 characters of plain text.');
-      replaceContent(podcast() ? parseDialogue(text,p.cast) : {text},file.name.replace(/\.txt$/i,''));
+      replaceContent(dialogue() ? parseDialogue(text,p.cast,mode) : {text},file.name.replace(/\.txt$/i,''));
     } catch (error) { notify(error.message); }
   };
 
@@ -576,18 +666,23 @@ window.audioStudio = (() => {
   function pickVoice(v, index=editingSpeaker) {
     const p = current();
     if (!v?.ready) { notify('Choose an available voice.'); return; }
-    if (podcast()) p.cast[index].voice = v.id;
-    else p.voice = v.id;
-    edit();
+    const subject = dialogue() ? p.cast[index] : p;
+    if (!subject) return;
+    if (subject.voice !== v.id) { subject.voice = v.id; edit(); }
     closeTool();
     renderEditor();
+    if (dialogue()) revealVoice(index);
+  }
+  function validName(name,cast,except=-1) {
+    return name && name.length <= 30 && !/[:\r\n]|^#/.test(name) &&
+      !cast.some((s,i) => i !== except && s.name.toLowerCase() === name.toLowerCase());
   }
   function renameSpeaker() {
     const i = editingSpeaker;
     if (i < 0) return true;
     const input = $('speaker-name');
     const name = input.value.trim(), p = current();
-    if (!name || name.includes(':') || p.cast.some((s,j) => i !== j && s.name.toLowerCase() === name.toLowerCase())) {
+    if (!validName(name,p.cast,i)) {
       $('tool-status').textContent = 'Choose a unique speaker name without a colon.';
       input.focus();
       return false;
@@ -600,13 +695,14 @@ window.audioStudio = (() => {
   };
   $('speaker-name').onchange = renameSpeaker;
   function voicePicker(index=-1) {
-    if (!openTool('voice-tool',index < 0 ? 'Narrator voice' : 'Speaker voice')) return;
+    if (!openTool('voice-tool',index < 0 ? 'Narrator voice' : 'Voice for '+current().cast[index].name)) return;
     editingSpeaker = index;
     $('speaker-details').hidden = index < 0;
     if (index >= 0) {
       const p = current();
       $('speaker-name').value = p.cast[index].name;
-      $('remove-speaker').hidden = p.cast.length <= 2;
+      $('speaker-name').readOnly = story() && index === 0;
+      $('remove-speaker').hidden = story() ? index === 0 : p.cast.length <= 2;
       $('remove-speaker').onclick = () => {
         if (p.turns.some(t => t.who === index)) {
           $('tool-status').textContent = 'Reassign this speaker’s lines before removing them.';
@@ -625,7 +721,7 @@ window.audioStudio = (() => {
     const box = $('voice-options');
     const search = $('voice-search').value.trim().toLowerCase();
     const p = current();
-    const active = podcast() ? p.cast[editingSpeaker].voice : p.voice;
+    const active = dialogue() ? p.cast[editingSpeaker].voice : p.voice;
     box.replaceChildren();
     for (const v of voices) {
       if (!(v.name+' '+v.description).toLowerCase().includes(search)) continue;
@@ -646,19 +742,21 @@ window.audioStudio = (() => {
   $('voice-picker').onclick = () => voicePicker();
   $('sample-selected').onclick = () => sample(current().voice);
   $('audio-help').onclick = () => openTool('command-tool','Audio commands');
-  fetch('/voices.json').then(r => r.json()).then(data => {
+  function loadVoices(data) {
     voices = [...engine.localVoices,...data];
-    $('engine-status').textContent = 'Ready to create';
-    if (page === 'studio' && current()) { renderEditor(); if (!tools.hidden && !$('voice-tool').hidden) listVoices(); }
-  }).catch(() => {
-    voices = [...engine.localVoices];
-    $('engine-status').textContent = 'Jupiter voices only';
-    if (current()) count();
-  });
+    $('engine-status').textContent = data.length ? 'Ready to create' : 'Jupiter voices only';
+    if (page !== 'studio' || !current()) return;
+    if (dialogue()) { renderCast(); count(); }
+    else renderEditor();
+    if (!tools.hidden && !$('voice-tool').hidden) listVoices();
+  }
+  fetch('/voices.json').then(r => r.ok ? r.json() : []).catch(() => [])
+    .then(data => loadVoices(Array.isArray(data) ? data : []));
 
   function drafting(topic) {
-    if (!openTool('draft-tool', podcast() ? 'Draft a podcast' : 'Draft narration')) return;
-    $('content-speaker-label').hidden = !podcast();
+    if (!openTool('draft-tool', story() ? 'Draft a story' : dialogue() ? 'Draft a podcast' : 'Draft narration')) return;
+    $('solo-story').hidden = !story();
+    $('content-speaker-label').hidden = !dialogue();
     $('content-speakers').value = String(current().cast?.length || 2);
     if (topic) $('idea').value = topic;
     if ($('draft-panel').dataset.mode !== mode) $('draft-panel').hidden = true;
@@ -672,7 +770,7 @@ window.audioStudio = (() => {
     const idea = $('idea').value.trim();
     if (!idea || !tone) { $('tool-status').textContent = 'Add an idea and a tone.'; return; }
     const speakers = Number($('content-speakers').value);
-    const params = {idea,tone,speakers,format:podcast() ? 'podcast' : 'single',length:$('content-length').value};
+    const params = {idea,tone,speakers,format:dialogue() ? mode : 'single',length:$('content-length').value};
     if (!await owner() || tools.hidden || $('draft-tool').hidden) return;
     run(async (signal,say) => {
       say('Writing your draft…');
@@ -692,8 +790,8 @@ window.audioStudio = (() => {
     const text = $('draft').value.trim();
     if (!text) { $('tool-status').textContent = 'Add a script first.'; return; }
     try {
-      const cast = Array.from({length:Number($('draft-panel').dataset.speakers)},(_,i) => current().cast?.[i] || speaker(i));
-      const data = podcast() ? parseDialogue(text,cast,true) : {text};
+      const cast = Array.from({length:Number($('draft-panel').dataset.speakers)},(_,i) => current().cast?.[i] || speaker(i,mode));
+      const data = dialogue() ? parseDialogue(text,cast,mode,true) : {text};
       closeTool();
       replaceContent(data);
     } catch (error) { $('tool-status').textContent = error.message; }
@@ -832,7 +930,7 @@ window.audioStudio = (() => {
         const jump = button('',segment.speaker,() => seek(segment.start));
         jump.style.flex = String(segment.duration);
         jump.style.color = colors[segment.who];
-        jump.title = segment.speaker + ' · ' + time(segment.start);
+        jump.title = (segment.scene ? segment.scene+' · ' : '') + segment.speaker + ' · ' + time(segment.start);
         $('podcast-timeline').append(jump);
       }
     }
@@ -904,7 +1002,9 @@ window.audioStudio = (() => {
     $('transcript-info').textContent = clip.segments.length ? 'Select a turn to play from there.' : 'Automatic word timestamps are approximate.';
     const box = $('transcript-words');
     box.replaceChildren();
+    let scene = 0;
     for (const unit of (clip.words || clip.segments)) {
+      if (unit.scene !== undefined) box.append(element('div','excerpt-scene','Scene '+(++scene)+(unit.scene ? '  ·  '+unit.scene : '')));
       const text = unit.speaker ? time(unit.start)+'   '+unit.speaker+' · '+unit.text : unit.text;
       const jump = button(unit.speaker ? 'time-turn' : 'time-word',text,() => { closeTool(); seek(unit.start); });
       jump.title = time(unit.start);
@@ -924,6 +1024,32 @@ window.audioStudio = (() => {
     });
   };
 
+  function speakerIndex(person) {
+    if (!person) return 0;
+    const name = person.toLowerCase().replace(/^the /,'').replace(/['’]s$/,'').trim();
+    const cast = current().cast;
+    const named = cast.findIndex(s => s.name.toLowerCase() === name);
+    if (named >= 0) return named;
+    const slot = /^(speaker|character) (one|two|three|four|five|[1-5])$/.exec(name);
+    if (slot) {
+      const n = Number(slot[2]) || ['','one','two','three','four','five'].indexOf(slot[2]);
+      const i = story() && slot[1] === 'character' ? n : n-1;
+      if (cast[i]) return i;
+    }
+    return -1;
+  }
+
+  function appendLine(text,who) {
+    const p = current();
+    const {start,end} = sceneRange(p) || {start:0,end:p.turns.length};
+    const empty = p.turns.findIndex((t,i) => i >= start && i < end && !t.text.trim() &&
+      (story() || who === undefined || t.who === who));
+    if (empty < 0) { addTurn(end-1,text,who); return; }
+    if (who !== undefined) p.turns[empty].who = who;
+    p.turns[empty].text = text;
+    edit(); renderTurns(); focusTurn(empty);
+  }
+
   // Every short direction, whether spoken or typed, takes this exact path.
   // Confirmation buttons are intentionally separate from conversational input.
   function command(text) {
@@ -932,21 +1058,38 @@ window.audioStudio = (() => {
       .replace(/^(?:can|would|could|will) you /i,'').replace(/^please /i,'');
     const words = raw.toLowerCase().replace(/[.?!,]+$/,'').replace(/\s+/g,' ').trim()
       .replace(/ (?:please|thanks|thank you|for me)$/,'');
-    const fresh = /^(?:(?:create|start|write|make|open) )?(?:a )?new (podcast|narration)(?: script)?$/.exec(words);
+    const fresh = /^(?:(?:create|start|write|make|open) )?(?:a )?new (podcast|narration|story)(?: script)?$/.exec(words);
     if (fresh) {
       if (page !== 'studio') navigate('studio','library');
       if (!busy) newScript(fresh[1]);
       return true;
     }
-    const dest = /^(?:(?:show(?: me)?|open|switch to|go to|bring up|pull up|launch|start|create|make) )?(?:(?:my|a|the|new) )?(audio(?: studio)?|(?:audio )?library|narration|podcast)(?: mode| editor| view)?$/.exec(words);
+    const dest = /^(?:(?:show(?: me)?|open|switch to|go to|bring up|pull up|launch|start|create|make) )?(?:(?:my|a|the|new) )?(audio(?: studio)?|(?:audio )?library|narration|podcast|story)(?: mode| editor| view)?$/.exec(words);
     if (dest) {
-      const target = ['podcast','narration'].includes(dest[1]) ? dest[1] : 'library';
+      const target = ['podcast','narration','story'].includes(dest[1]) ? dest[1] : 'library';
       if (page !== 'studio') navigate('studio',target);
       else changeMode(target);
       return true;
     }
+    const find = /^(?:find|search(?: for)?|show(?: me)?) (?:my )?(scripts|podcasts|narrations|stories|creations)(?: (?:about|for|with|called) (.+))?$/.exec(words);
+    if (find) {
+      $('library-search').value = find[2] || '';
+      $('library-kind').value = ({podcasts:'podcast',narrations:'narration',stories:'story'})[find[1]] || '';
+      if (page !== 'studio') navigate('studio','library');
+      else changeMode('library');
+      return true;
+    }
+    const specificDraft = /^(?:write|draft)(?: me)?(?: a)? (story|podcast|narration)(?: (?:on|about|for) (.+))?$/i.exec(raw.replace(/[.?!]+$/,''));
+    if (specificDraft) {
+      if (busy) return true;
+      const kind = specificDraft[1].toLowerCase();
+      if (page !== 'studio') navigate('studio',kind);
+      else changeMode(kind);
+      drafting(specificDraft[2] || '');
+      return true;
+    }
     if (page !== 'studio') return false;
-    if (/^(?:close|minimize|hide) (?:the )?(?:audio|audio studio|studio|library)$/.test(words)) {
+    if (/^(?:close|minimize|hide) (?:the )?(?:audio|audio studio|studio|library|story|podcast|narration)$/.test(words)) {
       leave(!words.startsWith('close'));
       return true;
     }
@@ -960,13 +1103,6 @@ window.audioStudio = (() => {
     if (/^(?:help|audio commands|show commands)$/.test(words)) { $('audio-help').click(); return true; }
     if (/^(?:download|export) (?:the |this |my )?(?:script|text)$/.test(words)) {
       exportText(current() || chosen);
-      return true;
-    }
-    const find = /^(?:find|search(?: for)?|show(?: me)?) (?:my )?(scripts|podcasts|narrations|creations)(?: (?:about|for|with|called) (.+))?$/.exec(words);
-    if (find) {
-      $('library-search').value = find[2] || '';
-      $('library-kind').value = ['podcasts','narrations'].includes(find[1]) ? find[1].slice(0,-1) : '';
-      changeMode('library');
       return true;
     }
     if (mode === 'library') {
@@ -989,42 +1125,73 @@ window.audioStudio = (() => {
     }
     const p = current();
     const pace = /^(?:set |change )?(?:the |my )?(?:speaking )?speed(?: to)? (0?\.[6-9]|1(?:\.[0-5])?|one point [a-z]+)(?:x| times)?$/.exec(words);
-    const voice = /^(?:(?:set|change|use|choose|select) )?(?:the )?(?:(.+?)(?:'s|’s)? )?voice(?: to)? (.+)$/.exec(words);
+    const forRole = /^(?:set|change) (?:the )?voice for (.+?) to (.+)$/.exec(words);
+    const chooseRole = /^(?:open|show|pick|choose|change) (?:the |a )?(?:voices?|voice picker) for (.+)$/.exec(words);
+    const preview = /^preview (?:the |my )?(.+?)(?: voice)?$/.exec(words);
+    const addRole = /^add (?:a |another )?(?:speaker|character)(?: (?:called|named) (.+))?$/i.exec(raw.replace(/[.?!]+$/,''));
+    const renameRole = /^rename (?:the )?(.+?) to (.+)$/i.exec(raw.replace(/[.?!]+$/,''));
+    const scene = /^(?:add|new|start) (?:a )?(?:new )?scene(?: (?:called|named) (.+))?$/i.exec(raw.replace(/[.?!]+$/,''));
+    const moveScene = /^(?:go to |show |open )?(?:the )?(?:(next|previous) scene|scene (\d+|one|two|three|four|five))$/.exec(words);
+    const line = /^add (?:a )?(?:line|turn) for (.+?) (?:saying|that says) (.+)$/i.exec(raw);
+    const voice = forRole || /^(?:(?:set|change|use|choose|select) )?(?:the )?(?:(.+?)(?:'s|’s)? )?voice(?: to)? (.+)$/.exec(words);
     const use = /^use (.+?)(?: for (.+))?$/.exec(words);
     const write = /^(?:write|draft)(?: me)?(?: (?:a|an))?(?: script| narration| podcast)? (?:on|about|for) (.+)$/i.exec(raw);
     const rename = /^(?:title it|title this|set (?:the )?title to|call it|rename (?:it|this) to) (.+)$/i.exec(raw);
     const append = /^(?:append|add (?:a )?(?:line|turn)(?: saying)?|add to (?:the )?script) (.+)$/i.exec(raw);
-    if (pace && !podcast()) {
+    if (pace && !dialogue()) {
       const n = pace[1].startsWith('one') ? 1 + ['zero','one','two','three','four','five'].indexOf(pace[1].split(' ').at(-1))/10 : Number(pace[1]);
       if (pace[1].startsWith('one') && n < 1) return false;
       speed.value = String(n); speed.onchange();
+    } else if (chooseRole && dialogue()) {
+      const i = speakerIndex(chooseRole[1]);
+      if (i < 0) return false;
+      voicePicker(i);
+    } else if (preview) {
+      const person = preview[1] === 'voice' ? '' : preview[1];
+      if (dialogue()) {
+        const i = speakerIndex(person);
+        if (i < 0) return false;
+        sample(p.cast[i].voice);
+      } else if (!person || person === 'narrator') sample(p.voice);
+      else return false;
     } else if (voice || use) {
       const name = (voice?.[2] || use?.[1]).replace(/^core$/,'kore');
       const person = voice?.[1] || use?.[2];
-      const i = podcast() ? p.cast.findIndex(s => s.name.toLowerCase() === (person || 'host')) : -1;
+      const i = dialogue() ? speakerIndex(person) : -1;
       const v = voices.find(v => v.name.toLowerCase() === name);
-      if (!v || (podcast() && i === -1) || (!podcast() && person && person !== 'narrator')) return false;
+      if (!v || (dialogue() && i === -1) || (!dialogue() && person && person !== 'narrator')) return false;
       pickVoice(v,i);
     } else if (rename) {
       title.value = rename[1].slice(0,110); title.oninput();
+    } else if (renameRole && dialogue()) {
+      const i = speakerIndex(renameRole[1]);
+      if (i < 0 || story() && i === 0) return false;
+      if (!validName(renameRole[2],p.cast,i)) notify('Choose a unique name up to 30 characters.');
+      else { p.cast[i].name = renameRole[2]; edit(); renderEditor(); revealVoice(i); }
+    } else if (scene && story()) addScene(scene[1]);
+    else if (moveScene && story()) goToScene(moveScene[1] || Number(moveScene[2]) ||
+      ['','one','two','three','four','five'].indexOf(moveScene[2]));
+    else if (line && dialogue()) {
+      const i = speakerIndex(line[1]);
+      if (i < 0) return false;
+      appendLine(line[2],i);
     } else if (append) {
-      if (podcast()) addTurn(undefined,append[1]);
+      if (dialogue()) appendLine(append[1]);
       else if (p.text.length + append[1].length + 2 <= 10000) {
         script.value += (script.value ? '\n\n' : '')+append[1];
         script.oninput();
         script.scrollTop = script.scrollHeight;
       } else notify('That line would exceed 10,000 characters.');
     } else if (write || /^(?:draft with ava|write (?:a |my )?script|draft(?: a script)?)$/.test(words)) drafting(write?.[1]);
-    else if (/^add (?:a |another )?speaker$/.test(words) && podcast()) addSpeaker();
-    else if (/^add (?:a |another )?(turn|line)$/.test(words) && podcast()) addTurn();
-    else if (/^save(?: (?:my|this|the))?(?: script| podcast| narration)?(?: to (?:the )?library)?$/.test(words)) save();
-    else if (/^(?:generate|render|create|make)(?: (?:my|this|the))?(?: audio| narration| podcast| wav)?$/.test(words)) generate();
-    else if (/^(?:play|resume)(?: (?:the |my )?(?:recording|audio|podcast|narration|it))?$/.test(words)) play();
-    else if (/^(?:pause|stop)(?: (?:the )?(?:recording|audio|podcast|narration|it|playback))?$/.test(words)) player.pause();
+    else if (addRole && dialogue()) addSpeaker(addRole[1]);
+    else if (/^add (?:a |another )?(turn|line)$/.test(words) && dialogue()) addTurn();
+    else if (/^save(?: (?:my|this|the))?(?: script| podcast| narration| story)?(?: to (?:the )?library)?$/.test(words)) save();
+    else if (/^(?:generate|render|create|make)(?: (?:my|this|the))?(?: audio| narration| podcast| story| wav)?$/.test(words)) generate();
+    else if (/^(?:play|resume)(?: (?:the |my )?(?:recording|audio|podcast|narration|story|it))?$/.test(words)) play();
+    else if (/^(?:pause|stop)(?: (?:the )?(?:recording|audio|podcast|narration|story|it|playback))?$/.test(words)) player.pause();
     else if (/^(?:restart|play from the beginning)$/.test(words)) seek(0);
-    else if (/^download(?: (?:the |my )?(?:wav|recording|audio|podcast|narration|it))?$/.test(words)) download();
-    else if (/^(?:open|show|choose|change) (?:the )?(?:voices?|voice picker)$/.test(words)) voicePicker(podcast()?0:-1);
-    else if (/^preview (?:the |my )?(?:voice|host|guest)$/.test(words)) sample(podcast()?p.cast[words.endsWith('guest') ? 1 : 0].voice:p.voice);
+    else if (/^download(?: (?:the |my )?(?:wav|recording|audio|podcast|narration|story|it))?$/.test(words)) download();
+    else if (/^(?:open|show|choose|change) (?:the )?(?:voices?|voice picker)$/.test(words)) voicePicker(dialogue()?0:-1);
     else if (/^(?:show|open) (?:the )?(?:timestamps|transcript)$/.test(words) && active) $('timestamps').click();
     else return false;
     return true;
@@ -1052,9 +1219,9 @@ window.audioStudio = (() => {
     $('audio-feedback').textContent = '';
     $('review-extra').replaceChildren();
     $('library-count').textContent = '';
-    $('library-state').textContent = '';
+    $('library-state').textContent = $('library-meta').title = '';
     for (const field of ['idea','draft','custom-tone','direction','script','script-title','library-search','speaker-name']) $(field).value = '';
-    for (const area of ['speaking-turns','library-list','library-excerpt','transcript-words','review-title','review-text','library-title','library-meta']) $(area).replaceChildren();
+    for (const area of ['cast','voice-options','audio-tool-name','tool-status','speaking-turns','library-list','library-excerpt','transcript-words','review-title','review-text','library-title','library-meta']) $(area).replaceChildren();
     resetEditors();
     mode = 'library';
     minimized = false;
