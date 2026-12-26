@@ -32,6 +32,7 @@ for(const [input,expected] of [
 ])assert.deepEqual(parse(input,active),expected,input);
 for(const [input,expected] of [
  ['set the headline to A Better Day.',{action:'setHeadline',value:'A Better Day.'}],
+ ['set headline to Please save changes',{action:'setHeadline',value:'Please save changes'}],
  ['set the script to A Sample Script',{action:'setScript',value:'A Sample Script'}],
  ['set campaign name to New Name',{action:'setName',value:'New Name'}],
  ['set market to River City, GA',{action:'setMarket',value:'River City, GA'}],
@@ -48,9 +49,17 @@ for(const input of ['open my email','open Audio Studio','publish video','send em
  'select keyword -1','record rank zero','select source one','open campaign tracker and send email',
  'track keyword','set the headline to hello','cancel'])assert.equal(parse(input,active),null,input);
 assert.equal(parse('set date to tomorrow',editor),null);
+assert.equal(parse('save changes and then publish',editor),null);
+assert.equal(parse('Set date to 2028-02-29 and then publish',editor),null);
 assert.deepEqual(parse('Set date to January 5th, 2027.',editor),{action:'setDate',value:'2027-01-05'});
 assert.deepEqual(parse('Set date to 2027-01-05.',editor),{action:'setDate',value:'2027-01-05'});
+assert.deepEqual(parse('Set date to February 28, 2021',editor),{action:'setDate',value:'2021-02-28'});
+for(const input of ['Set date to 2028-02-29','Set date to February 29th, 2028.']){
+  assert.deepEqual(parse(input,editor),{action:'setDate',value:'2028-02-29'},input);
+}
+assert.equal(parse('Set date to February 29th, 2027.',editor),null);
 assert.equal(parse('Set date to 2027-02-29',editor),null);
+assert.equal(parse('Set date to April 31st, 2028.',editor),null);
 assert.equal(parse('Set date to March 32nd, 2027',editor),null);
 assert.equal(parse('open campaign tracker',outside),null);
 assert.equal(parse('show sources',project),null);

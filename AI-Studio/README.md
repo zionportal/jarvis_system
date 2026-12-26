@@ -261,6 +261,16 @@ For an unavailable connector, check the signed-in user, adapter process, system 
 
 The existing narration, writing and transcription endpoints do not currently enforce per-user usage limits.
 
+## Optional local help on Jupiter
+
+For development, an agent with access to Jupiter can use the existing helpers in the desktop `DOT/OS` checkout. They run separately from AI Studio, Vercel and the hosted agent. No local model is required to build or run the app.
+
+1. Start with Git search and the checks below. If the right file is unclear, use `local_embeddings/bge.py` with its own Python environment and a reviewed list of up to 100 tracked code or test filenames. Split words at hyphens and underscores for matching. Inspect the suggested files before editing.
+2. For a second opinion, give `local_coder/qwen_local.py` one small synthetic example, such as two date commands on opposite sides of a leap-year boundary. Check its answer against the intended behavior and write a regression test. Never execute generated output directly.
+3. Coordinate one local inference at a time across agents. Both helpers share the Gemma lock. If busy, continue other work. See each helper's README for invocation.
+
+BGE can echo inputs and Qwen temporarily writes its prompt to disk. Keep secrets, client records, messages, raw logs and unreviewed file contents out of both tools.
+
 ## Checks
 
 Use Node.js and Python with Playwright, Chromium and the bridge requirements. Run these checks from this directory.
