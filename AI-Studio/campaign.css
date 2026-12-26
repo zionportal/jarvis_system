@@ -737,11 +737,22 @@
   padding:3px;scrollbar-width:thin;scrollbar-color:#4585a1 transparent
 }
 /* Hold actions in view when there is space. Keep each row at its full height. */
-@media(min-height:640px) and (min-width:761px) {
+@media(min-height:440px) and (min-width:761px) {
   #cabinet-page .cp-dialog form:has(>.options,>.sourceList) {flex:1 1 auto}
   #cabinet-page .cp-dialog form>:is(.options,.sourceList) {
     flex-shrink:1;min-height:96px;overflow:auto;scroll-padding:4px
   }
+}
+@media(min-width:761px) and (min-height:440px) and (max-height:639px) {
+  #cabinet-page .cp-dialog:has(form>.options,form>.sourceList) {
+    width:min(660px,calc(100vw - 118px));max-height:calc(100dvh - 110px);padding:12px 18px
+  }
+  #cabinet-page .cp-dialog:has(form>.options,form>.sourceList) .dialogHead {margin-bottom:5px}
+  #cabinet-page .cp-dialog:has(form>.options,form>.sourceList) .dialogHead h2 {font-size:20px}
+  #cabinet-page .cp-dialog form:has(>.options,>.sourceList) {margin-top:0;gap:8px}
+  #cabinet-page .cp-dialog form:has(>.options,>.sourceList) .dialogActions {padding-top:2px}
+  #cabinet-page .cp-dialog form:has(>.options,>.sourceList) .cp-warning:empty {display:none}
+  #cabinet-page .cp-dialog form>.sourceList {margin:0}
 }
 @media(max-width:760px) and (min-height:561px) {
   body.cabinet-mode:not(.keyboard-open) #cabinet-page .cp-dialog {

@@ -49,14 +49,14 @@ with ns['sync_playwright']() as pw:
           return document.activeElement===el && r.top>=d.top-1 && r.bottom<=d.bottom+1 && r.left>=d.left-1 && r.right<=d.right+1;
         }'''),label
         assert dialog.evaluate('el=>el.scrollWidth<=el.clientWidth+1'),label
-    for width,height,zoom in ((1280,720,1),(390,844,1),(640,300,1),(1280,720,2)):
+    for width,height,zoom in ((1280,720,1),(1280,503,1),(800,440,1),(390,844,1),(640,300,1),(1280,720,2)):
         page.set_viewport_size({'width':width,'height':height})
         page.evaluate('(z)=>document.body.style.zoom=z',zoom)
         check((width,height,zoom))
         if zoom==1:
             assert dialog.evaluate("""e=>e.getBoundingClientRect().bottom <=
                 document.getElementById('voice-control').getBoundingClientRect().top"""),(width,height)
-            if width>=761 and height>=640:
+            if width>=761 and height>=440:
                 assert dialog.evaluate("e=>e.scrollHeight<=e.clientHeight+1"),(width,height)
     page.evaluate('document.body.style.zoom=1')
     page.set_viewport_size({'width':390,'height':844})

@@ -199,7 +199,7 @@
     function inspect(index){
       if(!keywords[index])return warn('Choose a tracked keyword number.');
       jump({index,...(!list.some(v=>v.index===index)?{query:'',filter:'all',domain:''}:{})});
-      if(matchMedia('(max-width:760px),(max-height:560px)').matches)detail.scrollIntoView({block:'start'});
+      if(matchMedia('(max-width:760px),(max-height:439px)').matches)detail.scrollIntoView({block:'start'});
       detail.focus({preventScroll:true});
     }
     function filter(query){

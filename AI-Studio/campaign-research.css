@@ -102,7 +102,24 @@
 @media(max-width:900px){
   #cabinet-page .cp-dialog.cp-research {width:calc(100vw - 30px)}
 }
-@media(max-width:760px),(max-height:560px) {
+/* Short laptop windows still have room for side-by-side reading. */
+@media(min-width:761px) and (min-height:440px) and (max-height:639px) {
+  #cabinet-page .cp-dialog.cp-research {
+    height:calc(100dvh - 110px);max-height:calc(100dvh - 110px);padding:12px 17px
+  }
+  #cabinet-page .cp-research .dialogHead {margin-bottom:3px}
+  #cabinet-page .cp-research .dialogHead>div {display:flex;align-items:baseline;gap:14px}
+  #cabinet-page .cp-research .dialogHead h2 {order:-1;flex:none;font-size:20px}
+  #cabinet-page .cp-research .dialogHead p {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #cabinet-page .cp-research form>.kr-body {gap:8px}
+  #cabinet-page .kr-body .kr-summary {padding-bottom:6px;gap:3px}
+  #cabinet-page .kr-shelf {gap:5px}
+  #cabinet-page .kr-body .kr-detail {padding:12px 16px}
+  #cabinet-page .kr-body .kr-name {font-size:18px}
+  #cabinet-page .kr-body .kr-bottom {padding-top:7px;gap:6px}
+  #cabinet-page .kr-body .kr-bottom .btn {padding:6px 9px}
+}
+@media(max-width:760px),(max-height:439px) {
   #cabinet-page .cp-dialog.cp-research {height:auto;overflow:auto;max-height:calc(100dvh - 114px);padding:16px}
   #cabinet-page .cp-research form,#cabinet-page .cp-research form>.kr-body {flex:none}
   #cabinet-page .cp-research form>.kr-body,#cabinet-page .kr-columns {display:flex;flex-direction:column}

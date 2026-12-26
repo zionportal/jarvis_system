@@ -64,7 +64,8 @@ with g["sync_playwright"]() as pw:
     assert not q(".kr-detail img").count()
     assert q(".kr-page a").get_attribute("href") == url
     assert q(".kr-page a").get_attribute("referrerpolicy") == "no-referrer"
-    for width, height in [(1536, 694), (1280, 720), (912, 600), (390, 844), (320, 660), (640, 330)]:
+    for width, height in [(1536, 694), (1280, 720), (1280, 503), (912, 600), (800, 440),
+                          (390, 844), (320, 660), (640, 330)]:
         page.set_viewport_size({"width":width,"height":height})
         for el in [dialog, q(".kr-list"), q(".kr-detail"), q(".kr-bottom")]:
             assert el.evaluate("e=>e.scrollWidth <= e.clientWidth+1"), (width, height, el)
@@ -76,6 +77,13 @@ with g["sync_playwright"]() as pw:
             document.getElementById('voice-control').getBoundingClientRect().top"""), (width,height)
         assert q(".kr-list").evaluate("e=>e.clientHeight>=70")
         assert q(".kr-detail").evaluate("e=>e.clientHeight>=80")
+        if width>=761 and height>=440:
+            assert dialog.evaluate("""e=>{
+                const r=s=>e.querySelector(s).getBoundingClientRect();
+                return r('.kr-list').right<r('.kr-detail').left &&
+                    r('.kr-position').bottom<=r('.kr-detail').bottom &&
+                    r('.kr-bottom').bottom<=e.getBoundingClientRect().bottom;
+            }"""),(width,height)
     page.set_viewport_size({"width":1366,"height":768})
     q("[name=findTerm]").fill("nonexistent")
     expect(q(".kr-name")).to_have_text("No matching keywords")
