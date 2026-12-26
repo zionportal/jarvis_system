@@ -16,6 +16,8 @@ window.studioCabinet = (() => {
     note:'M5 3h10l4 4v14H5zM14 3v6h5M8 13h8M8 17h5', plus:'M12 5v14M5 12h14',
     arrow:'M4 12h16m-6-6 6 6-6 6', check:'M4 13l5 5L20 6', next:'M9 6l6 6-6 6',
     globe:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20',
+    sheet:'M3 3h18v18H3zM3 9h18M3 15h18M10 9v12',
+    clip:'M8 11v6a4 4 0 0 0 8 0V6a3 3 0 0 0-6 0v10a1 1 0 0 0 2 0V8',
     audio:'M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4'
   };
   function el(tag, cls, text) {
@@ -61,6 +63,80 @@ window.studioCabinet = (() => {
     a.append(glyph('globe'),label,glyph('link'));
     if (item.body) a.title = item.body;
     return a;
+  }
+  // Classify only reviewed links to actual folders and sheets. The project
+  // root is explicitly named, never inferred from sort order or the client.
+  function sourceGroup(items) {
+    const sources = el('div','cb-sources');
+    const links = items.map(item=>({item,link:source(item)})).filter(r=>r.link);
+    const folders = links.filter(({link})=>link.origin==='https://drive.google.com' &&
+      /^\/drive\/folders\/[\w-]+\/?$/.test(link.pathname));
+    const roots = folders.filter(({item})=>clean(item.title)==='project folder');
+    if (roots.length!==1) {
+      sources.append(block('Sources',links.length),...links.map(r=>r.link));
+      if (!links.length) sources.append(el('p','cb-empty','No saved sources.'));
+      return sources;
+    }
+    sources.classList.add('cb-drive');
+    const heading = block('Google Drive');
+    const main = roots[0].link;
+    main.classList.add('cb-drive-open');
+    main.replaceChildren(el('span','','Project folder'),glyph('link'));
+    heading.append(main);
+    sources.append(heading);
+    const tray = el('div','cb-tray');
+    for (const row of folders) {
+      if (row===roots[0]) continue;
+      const {item,link}=row;
+      link.classList.add('cb-tab');
+      link.replaceChildren(el('i','cb-mini-folder'),el('strong','',item.title));
+      tray.append(link);
+    }
+    if (tray.childElementCount) sources.append(tray);
+    const refs = el('div','cb-refs');
+    for (const row of links) {
+      if (folders.includes(row)) continue;
+      const {item,link}=row;
+      const sheet = link.origin==='https://docs.google.com' && link.pathname.startsWith('/spreadsheets/d/');
+      if (sheet) link.classList.add('cb-sheet');
+      link.replaceChildren(glyph(sheet?'sheet':'globe'),el('strong','',item.title),glyph('link'));
+      link.title=(item.body ? item.body+' · ' : '')+link.hostname;
+      refs.append(link);
+    }
+    if (refs.childElementCount) sources.append(refs);
+    return sources;
+  }
+  function contactNote(item) {
+    return item.kind==='note' && clean(item.title)===clean(view.folder.cabinet) &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item.body.trim());
+  }
+  function driveCommand(words) {
+    const show = /^(?:show(?: me)?|find) (?:the )?(?:project files|drive links|google drive folder)$/.test(words);
+    const pick = /^open (?:the )?(.+) in (?:google )?drive$/.exec(words);
+    const short = /^open (?:the )?(.+ folder|project sheet)$/.exec(words);
+    if (!show && !pick && !short) return false;
+    const main = root.querySelector('.cb-drive-open');
+    if (!main) {
+      if (short) return false;
+      message('No Drive folder is linked here.');
+      return true;
+    }
+    // Only open a unique reviewed destination on an explicit "open".
+    // Keep it in focus if the browser blocks the new tab after dictation.
+    const target = (pick || short)?.[1];
+    const matches = show || /^(?:project folder|project files)$/.test(target) || (pick && target==='this folder')
+      ? [main] : [...root.querySelectorAll('.cb-tab,.cb-sheet')].filter(a=>
+        clean(a.textContent)===target || (a.classList.contains('cb-tab') && clean(a.textContent)+' folder'===target));
+    if (short && !matches.length) return false; // Could be a different Cabinet project.
+    if (matches.length!==1) {
+      message('Choose a Drive link in this folder.');
+      return true;
+    }
+    const link = matches[0];
+    link.focus();
+    message(show?'Choose a link to open it in a new tab.':'If a new tab didn’t open, select the highlighted link.');
+    if (!show) link.click();
+    return true;
   }
   function shell(title) {
     const bar = el('div','cb-bar'), path = el('div','cb-path'), ops = el('div','cb-actions');
@@ -198,7 +274,10 @@ window.studioCabinet = (() => {
     const note = item.kind === 'note';
     const b = el('button', note ? 'cb-note' : 'cb-task'+(item.done?' cb-done':''));
     b.type = 'button';
-    if (note) b.append(glyph('note'));
+    if (contactNote(item)) {
+      b.classList.add('cb-contact');
+      b.append(glyph('clip'));
+    } else if (note) b.append(glyph('note'));
     else {
       const check = el('span','cb-box');
       if (item.done) check.append(glyph('check'));
@@ -218,13 +297,7 @@ window.studioCabinet = (() => {
     const links = items.filter(i=>i.kind==='link'), notes = items.filter(i=>i.kind==='note');
     const tasks = items.filter(i=>i.kind==='task'), left = el('section','cb-left');
     const spread = el('div',board?'cb-spread cb-board':'cb-spread');
-    const sources = el('div','cb-sources');
-    sources.append(block('Sources',links.length));
-    for (const item of links) {
-      const link = source(item);
-      if (link) sources.append(link);
-    }
-    if (!links.length) sources.append(el('p','cb-empty','No saved sources.'));
+    const sources = sourceGroup(links);
     const pocket = el('div','cb-pocket');
     const noteBar = block('Project notes',notes.length);
     noteBar.append(button('Note','plus',()=>edit({kind:'note'}),'cb-add'));
@@ -338,9 +411,29 @@ window.studioCabinet = (() => {
     (title||cancel).focus();
   }
 
-  function command(text) {
-    const spoken = String(text||'').trim().replace(/^(?:hey\s+)?ava[ ,]+/i,'')
+  function direction(text) {
+    return String(text||'').trim().replace(/^(?:hey\s+)?ava[ ,]+/i,'')
       .replace(/^(?:(?:can|could|would) you )?(?:please )?/i,'').replace(/[.?!]+$/,'');
+  }
+
+  // Lookups remain in the signed-in, open project, including when typed
+  // into the conversation overlay. Never pass the note body to chat.
+  function projectRead(text) {
+    if (!active() || !session.signedIn || !view?.folder || detail || saving) return false;
+    const words = clean(direction(text));
+    const contact = /^(?:open|show(?: me)?|what(?: is)?|whats) (?:the )?(?:(.+?) )?(contact note|email address|email)$/.exec(words);
+    if (!contact) return driveCommand(words);
+    const name = clean(view.folder.cabinet);
+    const matches = [name,name.split(' ')[0],'project','client'].includes(contact[1]);
+    if (contact[2]==='email' && !matches) return false; // General mail requests belong to Gmail.
+    const notes = view.items.filter(contactNote);
+    if ((!contact[1] || matches) && notes.length===1) edit(notes[0]);
+    else message('No unique contact note matches in this folder.');
+    return true;
+  }
+
+  function command(text) {
+    const spoken = direction(text);
     const words = clean(spoken);
     if (active()) {
       if (detail) {
@@ -372,6 +465,7 @@ window.studioCabinet = (() => {
           toggleBoard(false); return true;
         }
         if (/^(?:close (?:this |the )?folder|back to (?:the )?cabinet)$/.test(words)) { open(); return true; }
+        if (projectRead(text)) return true;
         const add = spoken.match(/^(?:add|make|new|create|write)(?: a| an| new)? (note|task)(?:\s*[:,]?\s+(.+))?$/i);
         if (add) {
           if ((add[2]||'').length>160) message('Use a shorter title and put details in the body.');
@@ -429,5 +523,5 @@ window.studioCabinet = (() => {
     else if (view?.folder) open();
     else window.workspaceNavigate('overview');
   });
-  return {open,command};
+  return {open,command,projectRead};
 })();

@@ -21,9 +21,11 @@ This is the working record of the idea. Update each entry here as decisions chan
 
 Keep the center clear until I ask for something. Let me bring up a short list of what changed, what needs a decision and where I left off across tools. Open any entry in its original folder. Let me narrow the list to the current project.
 
-### Cabinet and Workbench — First private folder in place, more clip types planned
+### Cabinet and Workbench — Drive tray in place, Audio save planned
 
-**First working example.** An owner-only Supabase folder brings together reviewed public links, editable notes and a checklist. Open it by name, expand it with “Explode” and return with “Gather”. Marking a task complete changes only its Studio record. Closing Audio returns to the folder. The local source inventory is a snapshot and the audio library remains separate. See the [Cabinet guide](../README.md#cabinet).
+**First working folder.** Supabase stores the project’s Drive link, four subfolder links, the client spreadsheet link and a contact note for the owner. Say or type “Show project files”, “Open the Articles folder” or “Open the contact note”. Links use the browser’s signed-in Google account. The contact is a private copy, separate from Contacts. “Explode” and “Gather” show the same items in two layouts. Completing a task only updates Studio. Closing Audio returns to the folder. See the [Cabinet guide](../README.md#cabinet).
+
+**Next projects.** Match the existing Jupiter directory and the real Drive folder by their saved references. Keep one index in Supabase. A future Audio save should show the account, project and filename for approval, save the recording in the project’s Audio folder on Drive and add its file ID to the index. Preserve originals. The audio library is still local to the browser and there is no file sync.
 
 Pull a folder onto the desk. Open the frosted cover in place. Small clips fan out **inside the covers**. A paper note, a checklist, a PDF page, a slide, a spreadsheet, an envelope, a logo, a social post, a photo, a video frame or an audio waveform should look like the thing it represents. A folder can contain smaller folders for images, video or documents.
 

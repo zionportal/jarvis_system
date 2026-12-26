@@ -80,7 +80,13 @@ def handle(route):
     return route.fulfill(path=str(asset)) if asset.is_file() else route.abort()
 
 
+def ready_for_command():
+    # Use the same ready signal visible to the owner on the hosted site.
+    expect(q("#desktop-voice")).to_have_attribute("aria-pressed", "false")
+
+
 def navigate(text):
+    ready_for_command()
     if q("#direction").is_visible():
         field = q("#direction")
     else:
@@ -88,10 +94,12 @@ def navigate(text):
         field = q("#desktop-question")
     field.fill(text)
     field.press("Enter")
+    ready_for_command()
 
 
 def speak(text):
     global speech
+    ready_for_command()
     speech = text
     q("#desktop-options").click()
     q("#desktop-recording").set_input_files(
@@ -201,9 +209,104 @@ with sync_playwright() as pw:
             fits(".cb-save")
             q(".cb-editor-actions button").first.click()
             q(".cb-source").first.scroll_into_view_if_needed()
+    # A reviewed Drive root changes the source presentation without navigating
+    # to any external service. All addresses and names here are synthetic.
+    items.extend([
+        dict(id="drive", kind="link", title="Project folder", body="", url="https://drive.google.com/drive/folders/root123"),
+        *[dict(id=name.lower(), kind="link", title=name, body="", url="https://drive.google.com/drive/folders/" + name.lower() + "123")
+          for name in ("Articles", "Slides", "Photos", "PDFs")],
+        dict(id="sheet", kind="link", title="Project sheet", body="", url="https://docs.google.com/spreadsheets/d/sheet123/edit"),
+        dict(id="lookalike", kind="link", title="Lookalike", body="", url="https://drive.google.com.example.org/drive/folders/fake123"),
+        dict(id="contact", kind="note", title="River Studio", body="river@example.test", revision=1),
+        dict(id="other-contact", kind="note", title="Other Person", body="other@example.test", revision=1),
+    ])
+    page.set_viewport_size({"width": 1280, "height": 720})
+    q('[aria-label="Refresh Cabinet"]').click()
+    expect(q('.cb-drive-open')).to_have_attribute('href', 'https://drive.google.com/drive/folders/root123')
+    expect(q('.cb-tray .cb-tab')).to_have_count(4)
+    for name in ('Articles', 'Slides', 'Photos', 'PDFs'):
+        expect(q('.cb-tray .cb-tab').get_by_text(name, exact=True)).to_be_visible()
+    expect(q('.cb-refs').get_by_text('Project sheet')).to_be_visible()
+    expect(q('.cb-refs').get_by_text('Public site')).to_be_visible()
+    expect(q('.cb-refs').get_by_text('Lookalike')).to_be_visible()
+    expect(q('.cb-tray').get_by_text('Lookalike')).to_have_count(0)
+    for link in q('.cb-sources a').all():
+        expect(link).to_have_attribute('target', '_blank')
+        expect(link).to_have_attribute('rel', 'noopener noreferrer')
+        expect(link).to_have_attribute('referrerpolicy', 'no-referrer')
+    expect(q('.cb-contact')).to_have_count(1)
+    expect(q('.cb-contact')).to_contain_text('river@example.test')
+    before = list(writes)
+    navigate('Open the contact note')
+    expect(q('.cb-editor input')).to_have_value('River Studio')
+    expect(q('.cb-editor textarea')).to_have_value('river@example.test')
+    navigate('Cancel')
+    expect(q('.cb-editor')).to_have_count(0)
+    speak('What is River’s email address?')
+    expect(q('.cb-editor input')).to_have_value('River Studio')
+    expect(q('.cb-editor textarea')).to_have_value('river@example.test')
+    navigate('Cancel')
+    expect(q('.cb-editor')).to_have_count(0)
+    navigate('What is Other Person’s email address?')
+    expect(q('.cb-status')).to_contain_text('No unique contact note')
+    expect(q('.cb-editor')).to_have_count(0)
+    q('#desktop-options').click()
+    q('#desktop-history').click()
+    q('#vibe-text').fill("Show River's email")
+    q('#vibe-text').press('Enter')
+    expect(q('#vibe-page')).to_be_hidden()
+    expect(q('.cb-editor textarea')).to_have_value('river@example.test')
+    assert 'river@example.test' not in q('#vibe-messages').text_content()
+    navigate('Cancel')
+    expect(q('.cb-editor')).to_have_count(0)
+    navigate('Show project files')
+    expect(q('.cb-drive-open')).to_be_focused()
+    page.evaluate('''() => {
+      window.testDriveClicks = [];
+      document.querySelector('.cb-drive').addEventListener('click', event => {
+        const link = event.target.closest('a');
+        if (link) {
+          event.preventDefault();
+          window.testDriveClicks.push(link.href);
+          event.currentTarget.dataset.clickCount = window.testDriveClicks.length;
+        }
+      });
+    }''')
+    navigate('Open Articles in Drive')
+    expect(q('.cb-drive')).to_have_attribute('data-click-count', '1')
+    assert page.evaluate('window.testDriveClicks') == ['https://drive.google.com/drive/folders/articles123']
+    navigate('Open unmatched in Drive')
+    expect(q('.cb-status')).to_contain_text('Choose a Drive link')
+    assert len(page.evaluate('window.testDriveClicks')) == 1
+    speak('Open the slides folder.')
+    expect(q('.cb-drive')).to_have_attribute('data-click-count', '2')
+    assert page.evaluate('window.testDriveClicks[1]') == 'https://drive.google.com/drive/folders/slides123'
+    navigate('Open the project folder in Google Drive')
+    expect(q('.cb-drive')).to_have_attribute('data-click-count', '3')
+    assert page.evaluate('window.testDriveClicks[2]') == 'https://drive.google.com/drive/folders/root123'
+    navigate('Open the project sheet')
+    expect(q('.cb-drive')).to_have_attribute('data-click-count', '4')
+    assert page.evaluate('window.testDriveClicks[3]') == 'https://docs.google.com/spreadsheets/d/sheet123/edit'
+    navigate('Open Lookalike in Drive')
+    expect(q('.cb-status')).to_contain_text('Choose a Drive link')
+    assert len(page.evaluate('window.testDriveClicks')) == 4
+    assert writes == before
+    for width, height in ((1280, 720), (390, 844)):
+        page.set_viewport_size({'width': width, 'height': height})
+        q('.cb-contact').scroll_into_view_if_needed()
+        fits('.cb-contact')
+        assert q('html').evaluate('el => el.scrollWidth <= innerWidth+1')
+        q('.cb-switch').click()
+        q('.cb-contact').scroll_into_view_if_needed()
+        fits('.cb-contact')
+        q('.cb-switch').click()
+    assert not page.evaluate("""()=>[localStorage, sessionStorage].some(s=>
+      Object.values(s).some(value=>/river@example[.]test|other@example[.]test|root123/.test(value)))""")
     signed = False
     page.evaluate("window.studioSession.logout()")
     expect(q(".cb-blank")).to_contain_text("Sign in")
+    expect(q('.cb-contact,.cb-drive')).to_have_count(0)
+    assert 'river@example.test' not in q('#cabinet-page').inner_text()
     assert not q("#cabinet-page").get_by_text("Coast Report", exact=False).count()
     assert not page.evaluate("""()=>[localStorage, sessionStorage].some(s=>
       Object.values(s).some(value=>/Coast Report|Edited on the desk/.test(value)))""")

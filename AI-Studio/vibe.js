@@ -75,7 +75,13 @@
     catch{el('vibe-voice-status').textContent='Sign-out could not be confirmed. Check your connection and try again.';}
   };
   async function send() {
-    const text=el('vibe-text').value.trim();if(!text||busy)return;busy=true;if(!window.vibeIsActive())signal('thinking',false);el('vibe-send').disabled=true;el('vibe-text').value='';message('user',text);const thinking=message('assistant','Thinking…');
+    const text=el('vibe-text').value.trim();if(!text||busy)return;
+    if(window.studioCabinet?.projectRead?.(text)){
+      el('vibe-text').value='';
+      el('dot-minimize').click();
+      return;
+    }
+    busy=true;if(!window.vibeIsActive())signal('thinking',false);el('vibe-send').disabled=true;el('vibe-text').value='';message('user',text);const thinking=message('assistant','Thinking…');
     try{
       if(window.audioStudio.command(text)){
         thinking.textContent='Opened the requested Audio controls.';
