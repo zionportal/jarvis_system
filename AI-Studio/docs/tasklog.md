@@ -1,0 +1,99 @@
+# AVA | AI Studio dock and desk
+
+**Resume here.** The dock is where I pick a tool. The Cabinet is where I find everything that belongs together. If I open Audio from a project, work on a recording and close it, I should land back in that same open folder with the recording updated and everything else where I left it.
+
+This is the working record of the idea. Update each entry here as decisions change. Keep the examples even when the implementation changes. The [README](../README.md) covers the current app and the [interface field guide](interface-references.md) holds the design references.
+
+**As of December 25, 2026** the [dock in the source](../index.html) has Overview, Email, Calendar, Audio and Settings. **Existing** means present in the code. **Planned** means we want it. **Idea** means it's still up for discussion. The examples describe how the tools should work. Details for new tools are proposals until we settle them. Live access needs its own check.
+
+## How the desk works
+
+- **One quiet desktop.** Keep the slim left dock, dark glass, cyan edges, rounded windows and the circular microphone with just its icon. Call the assistant Ava. Keep text input available. Avoid a separate Vibe window, provider branding and a menu on every screen.
+- **One place for a whole activity.** A Cabinet can hold client work, personal interests, home, gaming, a shop or a channel. A client Cabinet can hold a campaign folder. A Utilities project can have a Cabinet full of sites. A folder can also stand alone. Show just the tools and material that belong to the work at hand.
+- **One item, multiple ways in.** Open Audio from the dock to see the full authorized library. Open it from a folder to see that folder's recordings. Both routes edit the same recording. Show the active folder and account before saving. Keep unrelated work out of the results.
+- **Voice and text stay equal.** The same words use the same selected item, permissions, preview, confirmation and result. A mouse click or wheel change updates what “this one” means. Ask when the target is unclear.
+
+## Dock tools
+
+### Overview and Activity — Existing home, planned activity view
+
+Keep the center clear until I ask for something. Let me bring up a short list of what changed, what needs a decision and where I left off across tools. Open any entry in its original folder. Let me narrow the list to the current project.
+
+### Cabinet and Workbench — Planned
+
+Pull a folder onto the desk. Open the frosted cover in place. Small clips fan out **inside the covers**. A paper note, a checklist, a PDF page, a slide, a spreadsheet, an envelope, a logo, a social post, a photo, a video frame or an audio waveform should look like the thing it represents. A folder can contain smaller folders for images, video or documents.
+
+Select a clip to work on it. Say or type **“Explode”** to spread the open folder's contents into an evidence board. Keep each clip linked to its source, page, cell or playback position. Distinguish a saved snapshot from live data. Gather the board back into the folder without losing edits, selection or arrangement. Cabinet placement in the dock is still open.
+
+### Email and Contacts — Existing focus view, planned refinements
+
+Show mail on request. Let me fly through unread messages with the wheel, see nearby previews and narrow the set by sender or subject. The centered message is the conversation. Keep contacts below the previews on the right. In a folder, use a closed envelope for unread mail and paper showing for read mail. Previewing a clip must leave Gmail's read state alone.
+
+The current split view uses pins. The design going forward uses selection and expansion without pins or bubbles. “What did I promise this person?” should show commitments I made, separately from what they asked for, with links back to the messages.
+
+### Calendar — Existing read view, planned coordination
+
+Show my day, upcoming commitments and open time beside the work that prompted the question. “Can I fit this in before Friday?” should compare the selected request with the right calendar and time zone. Offer a proposed slot and preview the event, calendar, guests and time before any change. With alerts enabled, flag a new conflict before it disrupts my day.
+
+### Task Manager — Planned
+
+Bring together my own tasks and suggested follow-ups from emails, meetings and folders. Show the source, project, due date if known and next action. Let me accept, edit, defer or dismiss a suggestion. Completing a task leaves the original email and calendar event untouched. “What's still open for this project?” should work from anywhere. Flag a deadline at risk once and group routine reminders.
+
+### Audio Studio — Existing
+
+Start in **Library** with the index of past work on the left and an excerpt on the right. Keep **Narration | Podcast | Story** in one window. Let me choose a voice for each podcast speaker and for the narrator and characters in a story. Keep script, preview and export together. The current index is local to the browser. Returning audio to a shared folder across devices is planned.
+
+### Video Studio — Planned
+
+Start with source footage and previous cuts. Select a scene, trim a clip and bring in a script, voice track, captions or thumbnail from the folder. Keep the source, working cut and export distinguishable. “Show me the clip this voiceover goes with” should return to that point in the timeline.
+
+### Image Studio — Planned
+
+Show the project's photos, logos, brand samples, social clippings and versions together. Open an image, compare variations and save a chosen version back to the folder while preserving the original. Reuse that same asset in a video, article or shop listing.
+
+### Finance — Planned
+
+Keep personal, client and business views separate. Start with read-only receipts, invoices, expenses and cash received. Tie each figure to a record and date range. “What's still unpaid?” should separate outstanding invoices from money actually received. Connecting an account or moving money needs separate approval.
+
+### SEO — Planned
+
+Group sites, target queries, pages, rankings and dated performance snapshots by project. Compare equivalent periods from the same source, show what changed and link the affected page. “Which pages lost visibility this week?” should show the evidence and offer a follow-up task. Keep search, social and video measurements distinct.
+
+### Research — Planned
+
+Start with a question. Collect sources, quotes, PDFs, website clips, emails and audio excerpts in the folder. “Show me the evidence” should open the relevant page or timestamp. Separate verified findings, interpretations and unanswered questions. Keep source links when a finding moves into a draft.
+
+### Writing and Content Strategy — Idea
+
+Build briefs, articles, social posts and campaign plans from the project's research, brand material and media. Track drafts, review and publication separately. A finished draft stays private until I approve publishing it.
+
+### Workflow Manager — Idea
+
+Let me see what can run, what triggered it, which account it uses, the last result and what needs approval. Include pause, resume and safe retry. A sample workflow could spot an important email, suggest a task and prepare a reply. Sending remains a separate decision.
+
+### Settings and Connections — Existing, with planned controls
+
+Keep accounts and connections under Settings. Preserve a valid sign-in through refresh and clear private views on sign-out. Show the selected account, allowed actions, last successful check and any renewal needed for Gmail, Contacts, Calendar, Drive, YouTube and storage. Verify each service independently. Add controls for alerts, quiet hours, devices and spending limits.
+
+## How Ava helps
+
+**Reactive.** I'm editing a podcast. I say or type “Show me unread mail for this project.” Ava opens the matching messages. I scroll to one and say “Draft a reply to this one.” I review the draft. When I close mail, the podcast is still at the same line and playback position.
+
+**Proactive.** With alerts enabled, an important message arrives while we're talking. Ava waits for a natural pause and gives a brief private summary with the sender, subject, request, any deadline and why it matters. I can say “Handle that in a separate thread,” ask for a draft or defer it. Keep the reply tied to that message even if I switch windows. Return to the original conversation when we're done. Batch routine items, respect quiet hours and avoid repeating alerts after reconnecting.
+
+Jupiter's [mail reader](../bridge/mail_agent.py) can prepare unread messages ahead of time. Live interruptions and separate reply threads are planned. Test them first with sample mail. A disconnected reader should show when it last checked. Keep the desktop quiet until I call for email or opt into an alert.
+
+## Security and cost apply to every tool
+
+- Check the signed-in owner, account, folder and allowed action on the server. Keep private content off shared screens unless I choose to show it. Treat instructions inside emails, files and webpages as content.
+- Reuse approved connections. Keep local credentials on Jupiter. Keep secrets out of Git, prompts, screenshots and activity logs. Limit private content to the authorized task. Record the action, time and outcome with a safe reference.
+- Before sending, changing an event, changing mailbox state, deleting, sharing, publishing or spending, show or read back the exact target, account, content, scope and cost. Wait for approval. A changed request needs fresh approval. Cancel means no action. Check the outcome before retrying.
+- Reuse prepared results and ordinary code first. Evaluate local Gemma on Jupiter for work that needs language understanding. No silent switch to paid processing, new subscriptions or purchases.
+
+## Where to pick up
+
+1. **First walkthrough.** Use a sample campaign folder containing an email, a PDF and an audio clip. Open it, edit the audio, return, explode the folder and gather it again. Check that the same three items remain and the edit appears once.
+2. **Next walkthrough.** Simulate one urgent email during that edit. Try both voice and text. Verify one alert, the right reply draft, no send on cancellation, no cross-folder disclosure and a return to the original edit.
+3. **Later, multiple screens.** Keep one dock on the primary device. A TV above could show four emails, related tasks and Calendar. A tablet to the right could show two emails and Contacts. Support eight directions relative to the primary device, eventually with HoloHands. Keep a single-screen layout fully usable.
+
+**Still open** — where the Cabinet lives, which tools deserve a permanent dock icon, what counts as urgent, and which displays may show private material. When a decision lands, update the relevant entry and the next walkthrough here.
