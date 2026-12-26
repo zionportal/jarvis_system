@@ -80,7 +80,7 @@ Show the project's photos, logos, brand samples, social clippings and versions t
 
 Keep personal, client and business views separate. Start with read-only receipts, invoices, expenses and cash received. Tie each figure to a record and date range. “What's still unpaid?” should separate outstanding invoices from money actually received. Connecting an account or moving money needs separate approval.
 
-### SEO — Campaign report built, first live measurements pending permission
+### SEO — Local organic research available, Search Console pending permission
 
 **2026-12-26.** The first project has 20 reviewed targets mapped to five public pages. Two headings need review. The verified Google account can list properties but has no matching domain or canonical URL prefix. The private mapping and dated worksheet keep the approved target list off GitHub. The 28-day reporting window is November 26 through December 23, 2026, Pacific time. Google metrics are unknown until the property owner grants access.
 
@@ -88,7 +88,13 @@ Use **SEO** inside the folder or the expanded board. “Show SEO baseline”, �
 
 Next, compare equivalent periods from the same source and request page-level evidence before attributing a change to a page. “Which pages lost visibility this week?” should show the evidence and offer a follow-up task. Keep search, social and video measurements distinct.
 
-### Research — Planned
+### Research — Campaign drill-down available
+
+Select **Research** or say or type “Show rankings”. Follow a term to a competing domain, compare its shared top-five appearances, inspect a related term and return with “Go back”. Check the proposed landing page and Drive sources before saving a note or an angle. “Work on this keyword” hands the selection to the expanded campaign. A blank filter result clears the previous selection. The separate keyword picker keeps Drive titles and file counts on distinct lines.
+
+For an opted-in project, the existing Jupiter connection refreshes a reviewed set weekly on the next active view. Keep private observations, source, depth and dates on Jupiter. Show disagreements explicitly and compare consecutive positions only within a source. Preserve the last complete batch on errors. The [research guide](../README.md#keyword-research) covers free allowance safeguards, checks and recovery.
+
+**Next for cross-project research**
 
 Start with a question. Collect sources, quotes, PDFs, website clips, emails and audio excerpts in the folder. “Show me the evidence” should open the relevant page or timestamp. Separate verified findings, interpretations and unanswered questions. Keep source links when a finding moves into a draft.
 

@@ -141,6 +141,103 @@ const report={property:'https://example.test/',source:'search-console',start:'20
     baselineResult={info,baseline:{...report,...bad}};
     assert.notEqual((await run()).statusCode,200);
   }
+  // Organic snapshot is independently available when Search Console is not.
+  const organic={source:'serpclean',market:'River City',device:'desktop',day:'2026-12-02',site:info.site,
+    rows:[{term:'COASTAL GUIDE',position:2,title:'A useful guide',second:4,
+      top:['first.example','www.example.test','third.example','example.test','fifth.example'],
+      history:[{day:'2026-11-29',position:5},{day:'2026-12-01',position:3}]}]};
+  const normalizedOrganic={...organic,rows:organic.rows.map(row=>({...row,depth:20,
+    history:row.history.map(item=>({...item,source:'serpclean'}))}))};
+  baselineResult={info:{...info,status:'access-required'},baseline:null,organic};
+  r=await run();assert.equal(r.statusCode,200);assert.deepEqual(r.value,{...baselineResult,organic:normalizedOrganic});
+  baselineResult={info,baseline:report,organic};
+  r=await run();assert.equal(r.statusCode,200);assert.deepEqual(r.value,{...baselineResult,organic:normalizedOrganic});
+  // A well-formed unselected keyword never leaves the project API.
+  const otherOrganic={...organic.rows[0],term:'unselected query'};
+  baselineResult={info,baseline:report,organic:{...organic,rows:[...organic.rows,otherOrganic]}};
+  assert.deepEqual((await run()).value,{info,baseline:report,organic:normalizedOrganic});
+  for(const change of [
+    {source:'manual'}, {device:'mobile'}, {market:''}, {market:'x'.repeat(101)},
+    {market:'River\nCity'}, {site:'https://other.example/'}, {day:'2026-02-29'},
+    {rows:[organic.rows[0],{...organic.rows[0],term:'coastal guide'}]},
+    {rows:Array(51).fill(organic.rows[0])}
+  ]){
+    baselineResult={info,baseline:report,organic:{...organic,...change}};
+    assert.notEqual((await run()).statusCode,200,JSON.stringify(change));
+  }
+  for(const change of [
+    {position:0},{position:21},{position:1},{position:2.5},
+    {second:2},{second:21},{second:3},{title:'x'.repeat(201)}, {title:'bad\u202etext'},
+    {top:['https://first.example','example.test','third.example','example.test','fifth.example']},
+    {top:['127.0.0.1','example.test','third.example','example.test','fifth.example']},
+    {top:['user@first.example','example.test','third.example','example.test','fifth.example']},
+    {top:['FIRST.example','example.test','third.example','example.test','fifth.example']},
+    {top:['host.localhost','example.test','third.example','example.test','fifth.example']},
+    {top:['first.example','other.example','third.example','example.test','fifth.example']},
+    {top:['first.example','example.test']},
+    {history:[{day:'2026-12-02',position:1}]},
+    {history:[{day:'2026-12-01',position:1},{day:'2026-11-30',position:2}]},
+    {history:[{day:'2026-11-30',position:1},{day:'2026-11-30',position:2}]},
+    {history:[{day:'2026-11-30',position:21}]},
+    {history:Array(8).fill({day:'2026-11-30',position:1})}
+  ]){
+    baselineResult={info,baseline:report,organic:{...organic,rows:[{...organic.rows[0],...change}]}};
+    assert.notEqual((await run()).statusCode,200,JSON.stringify(change));
+  }
+  const beyond={...organic.rows[0],position:8,second:12,top:['one.example','two.example','three.example','four.example','five.example']};
+  baselineResult={info,baseline:report,organic:{...organic,rows:[beyond]}};
+  assert.equal((await run()).statusCode,200);
+  // A same-day independent cross-check remains separate from the primary rank.
+  const crossCheck={source:'serpapi',day:organic.day,depth:8,position:null,
+    top:['one.example','two.example','three.example','four.example','five.example']};
+  baselineResult={info,baseline:report,organic:{...organic,rows:[{...organic.rows[0],crossCheck}]}};
+  r=await run();assert.equal(r.statusCode,200);
+  assert.deepEqual(r.value.organic.rows[0].crossCheck,crossCheck);
+  const foundCheck={...crossCheck,position:2,top:['one.example','www.example.test','three.example','four.example','five.example']};
+  baselineResult.organic.rows[0].crossCheck=foundCheck;
+  assert.deepEqual((await run()).value.organic.rows[0].crossCheck,foundCheck);
+  for(const change of [{source:'serpclean'},{day:'2026-12-01'},{day:'2026-02-29'},
+    {depth:4},{depth:21},{position:9},{position:0},{position:2},
+    {top:['one.example','example.test','three.example','four.example','five.example']},
+    {top:['127.0.0.1','two.example','three.example','four.example','five.example']},
+    {extra:'disallowed'}]){
+    baselineResult.organic.rows[0].crossCheck={...crossCheck,...change};
+    assert.notEqual((await run()).statusCode,200,JSON.stringify(change));
+  }
+  baselineResult={info,baseline:report,organic:{...organic,source:'serpapi',rows:[{...organic.rows[0],depth:20,crossCheck}]}};
+  assert.notEqual((await run()).statusCode,200);
+  // SerpApi snapshots state their search depth and can report no site match.
+  const serpapi={...organic,source:'serpapi',update:{state:'checking',due:'2026-12-03'},rows:[{
+    term:'coastal guide',position:null,title:'',second:null,depth:10,
+    top:['one.example','two.example','three.example','four.example','five.example'],
+    history:[{day:'2026-11-28',position:7,source:'serpclean'},
+             {day:'2026-12-01',position:null,depth:10}]}]};
+  baselineResult={info:{...info,status:'access-required'},baseline:null,organic:serpapi};
+  r=await run();assert.equal(r.statusCode,200);
+  assert.deepEqual(r.value.organic.rows[0].history,[{day:'2026-11-28',position:7,source:'serpclean'},
+    {day:'2026-12-01',position:null,source:'serpapi',depth:10}]);
+  assert.deepEqual(r.value.organic.update,serpapi.update);
+  for(const state of ['current','checking','paused','unavailable','limited']){
+    baselineResult.organic.update={state,due:'2026-12-03'};
+    assert.equal((await run()).statusCode,200);
+  }
+  for(const change of [{depth:undefined},{depth:4},{depth:21},{position:11},
+    {position:null,title:'not empty'},{position:null,second:8},
+    {position:null,top:['one.example','example.test','three.example','four.example','five.example']},
+    {position:9,second:11},{history:[{day:'2026-12-01',position:11,depth:10}]},
+    {history:[{day:'2026-12-01',position:1,source:'manual'}]}]){
+    baselineResult={info,baseline:report,organic:{...serpapi,rows:[{...serpapi.rows[0],...change}]}};
+    assert.notEqual((await run()).statusCode,200,JSON.stringify(change));
+  }
+  for(const update of [{state:'wrong',due:'2026-12-03'},{state:'current',due:'2026-02-29'},
+    {state:'current',due:'2026-12-03',extra:'no'}]){
+    baselineResult={info,baseline:report,organic:{...serpapi,update}};
+    assert.notEqual((await run()).statusCode,200);
+  }
+  baselineResult={info,baseline:report,organic:{...organic,rows:[{...organic.rows[0],position:null,title:'',second:null}]}};
+  assert.notEqual((await run()).statusCode,200); // legacy source cannot invent a missing result
+  baselineResult={info:null,baseline:null,organic};
+  assert.notEqual((await run()).statusCode,200);
   assert(roots.every(x=>x===root));
   offline=true;
   assert.notEqual((await run()).statusCode,200);

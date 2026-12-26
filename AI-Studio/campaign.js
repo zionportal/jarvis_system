@@ -36,6 +36,7 @@ window.studioCampaign = (() => {
   time:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 6v6l4 2',
   soundoff:'M3 9h3l6-5v16l-6-5H3zM16 10l5 5m0-5-5 5',
   info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v6m0-10v.1',
+  refresh:'M20 5v6h-6M4 19v-6h6M5 9a8 8 0 0 1 14-2l1 4M4 13l1 4a8 8 0 0 0 14-2',
   clapper:'M3 10h18v11H3ZM3 10 2 6l18-4 1 4zM6 5l3 3m3-4 3 3'
   };
   const icon=(key,cl='')=>'<svg class="ico '+cl+'" aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[key]+'"/></svg>';
@@ -100,6 +101,68 @@ window.studioCampaign = (() => {
     const entry=(key=format)=>angle().assets[key]||{title:angle().question.slice(0,160),body:'',day:'',status:'planned',refs:[],style:0};
     const total=()=>formats.filter(f=>entry(f.id).status==='ready').length;
     const rows=()=>files?.snapshot?.rows||[];
+    // Scope all private reads to the active campaign. Changing the selection never
+    // refreshes the provider or interrupts a draft, audio or video playback.
+    const researchUI=window.studioKeywordResearch;
+    let report={},reportId,reportRequest,reportTimer;
+    function displayRank(k){
+      const local=researchUI.present(report.organic,k);
+      return local?{...local,source:report.organic.source==='serpclean'?'SerpClean':'SerpApi',
+        day:report.organic.day}:measure(k);
+    }
+    function rankBlock(){
+      const {log,rank,delta,color,source,day,disputed,depth}=displayRank(keyword());
+      const date=source?shortDay(day)+(disputed?' · Verify':' · Organic'):
+        log.length?shortDay(log.at(-1).day)+' · Manual':report.loading?'Checking…':'Rank pending';
+      return '<b>'+rank+'</b><em class="'+color+'">'+delta+'</em><small>'+esc(date)+'</small>'+
+        (log.length>1?trend(log):source&&!log.length?'<small>Outside '+depth+'</small>':'');
+    }
+    function updateRanks(){
+      const card=surface?.querySelector('.rankBlock'),tracking=surface?.querySelector('.module.tracking');
+      if(card)card.innerHTML=rankBlock();
+      if(tracking){
+        const y=tracking.querySelector('.keys').scrollTop;
+        const restore=tracking.contains(document.activeElement)?document.activeElement.dataset.act:'';
+        tracking.innerHTML=tracker();
+        tracking.querySelector('.keys').scrollTop=y;
+        if(restore)tracking.querySelector('[data-act="'+restore+'"]')?.focus({preventScroll:true});
+      }
+      if(editor?.type==='research'||editor?.type==='seo')editor.draw();
+    }
+    function checkDue(){
+      clearTimeout(reportTimer);
+      reportTimer=null;
+      if(!current()||!active||document.hidden||reportRequest)return;
+      const update=report.organic?.update;
+      if(report.error||update&&(update.state==='checking'||update.due<=today()))loadReport();
+      else if(update)reportTimer=setTimeout(checkDue,1800000);
+    }
+    document.addEventListener('visibilitychange',checkDue,{signal});
+    async function loadReport(){
+      if(!campaign||!active||!current())return;
+      const id=campaign.id;
+      if(reportRequest&&reportId===id)return;
+      clearTimeout(reportTimer);
+      reportRequest?.abort();
+      if(reportId!==id)report={};
+      reportId=id;
+      const job=reportRequest=new AbortController();
+      report={...report,loading:true,error:''};
+      if(editor?.type==='research'||editor?.type==='seo')editor.draw();
+      try{
+        const data=await session.request('campaign-baseline',{folderId:folder.id,id},{signal:job.signal});
+        if(!current()||campaign?.id!==id||reportRequest!==job)return;
+        report={baseline:data.baseline,info:data.info,organic:data.organic};
+      }catch(error){
+        if(!current()||campaign?.id!==id||reportRequest!==job)return;
+        report={...report,loading:false,error:error.message||'Check the connection to Jupiter.'};
+      }finally{
+        if(reportRequest===job)reportRequest=null;
+      }
+      updateRanks();
+      const update=report.organic?.update;
+      if(update||report.error)reportTimer=setTimeout(checkDue,report.error?300000:update.state==='checking'?30000:1800000);
+    }
     function fileSummary() {
       if(!files)return 'No Drive folder';
       if(files.failure)return 'Drive unavailable';
@@ -107,9 +170,9 @@ window.studioCampaign = (() => {
       return rows().length+(files.snapshot.partial?'+':'')+(rows().length===1?' file':' files');
     }
     // Derive suggestions from file titles only. Never infer that content is approved.
-    function matchingRows() {
+    function matchingRows(word=keyword()) {
       const words=text=>new Set(normal(text).split(' ').filter(Boolean));
-      const query=words(keyword().term),place=words(campaign.data.market);
+      const query=words(word.term),place=words(campaign.data.market);
       // A state abbreviation can be omitted from a title, but the city still matters.
       const optional=w=>place.has(w)&&/^[a-z]{2}$/.test(w);
       return rows().filter(row=>{
@@ -129,14 +192,13 @@ window.studioCampaign = (() => {
     }
     const seoButton=()=>button('showSeoBaseline',icon('graph')+'SEO','cp-seo-button','Show SEO baseline','data-cp="showSeoBaseline"');
     function folderView() {
-      const {log,rank,delta,color}=measure(keyword()),count=total();
+      const count=total();
       return '<section class="cb-left" aria-label="Campaign pocket">'+
         button('format-blog','<span></span><em>'+esc(market())+'</em>'+photoClip,'photo','Open blog image')+
         button('showSources',slip(),'slip','Browse project files')+
         button('explode','<span class="strip"><span class="eyebrow">'+icon('target')+'Campaign tracker</span>'+
           '<span class="pledge"><i></i>'+(count===6?'Ready':'In progress')+'</span></span><strong>'+esc(campaign.title)+'</strong>'+
-          '<span class="searchterm">'+esc(keyword().term)+'</span><span class="rankBlock"><b>'+rank+'</b><em class="'+color+'">'+delta+'</em>'+
-          '<small>'+(log.length?shortDay(log.at(-1).day):'Rank pending')+'</small>'+trend(log)+'</span>','trackerCard','Explode campaign tracker')+
+          '<span class="searchterm">'+esc(keyword().term)+'</span><span class="rankBlock">'+rankBlock()+'</span>','trackerCard','Explode campaign tracker')+
         sleeve+'<div class="pocketLinks">'+button('researchKeywords',icon('search')+'Research')+button('explode',icon('clapper')+'Create')+
         button('showPlan',icon('calendar')+'Plan')+seoButton()+'</div></section>'+
         '<section class="cb-right" aria-label="Campaign plan"><div class="cp-pad"><div class="padTop"><span class="mono">'+esc(folder.title)+'</span>'+
@@ -150,21 +212,27 @@ window.studioCampaign = (() => {
           'note','Edit campaign note')+sketch+'</div></section>';
     }
 
-    function researchView() {
-      const {log,rank,delta,color}=measure(keyword());
+    function tracker() {
+      const {log,rank,delta,color,source,day,depth,disputed}=displayRank(keyword());
       const terms=campaign.data.keywords, first=log[0], last=log.at(-1);
-      return '<div class="rail west"><section class="module tracking">'+
-        titleBar('graph','Keyword tracker',action('researchKeywords','plus','Research and track keywords'))+
+      const caption=source?source+' · '+shortDay(day)+(disputed?' · Verify':''):null;
+      const compare=source?button('researchKeywords',icon('search')+esc(disputed?'Sources differ · Inspect':rank==='—'?
+        'Outside first '+depth+' · Research':researchUI.summary(report.organic)),'cp-explore','Research keywords'):'';
+      return titleBar('graph','Keyword tracker',action('researchKeywords','search','Research and track keywords'))+
         '<div class="trackSub">'+icon('location')+'<b>'+esc(market())+'</b><span>'+terms.length+' tracked</span>'+seoButton()+'</div>'+
         '<div class="rankScore"><strong>'+rank+'</strong><span class="'+color+'">'+delta+'</span>'+
-        button('recordRank',icon('edit')+' Record rank','link cp-rank','Record a search position')+'</div>'+
-        (last?'<div class="chart">'+trend(log)+'</div><div class="axis"><span>'+shortDay(first.day)+'</span><span>Manual</span><span>'+
-          (log.length>1?shortDay(last.day):'')+'</span></div>':'<div class="cp-no-rank">No recorded position yet</div>')+
+        (source?'<small>'+esc(caption)+'</small>':'')+
+        button('recordRank',icon('edit')+(source?'Manual':' Record rank'),'link cp-rank','Record a manual search position')+'</div>'+
+        (source&&log.length<2?compare:last?'<div class="chart">'+trend(log)+'</div><div class="axis"><span>'+shortDay(first.day)+'</span><span>'+
+          (source?'Organic':'Manual')+'</span><span>'+(log.length>1?shortDay(last.day):'')+'</span></div>':'<div class="cp-no-rank">No recorded position yet</div>')+
         '<div class="keys">'+terms.map((k,i)=>{
-          const m=measure(k);
-          return button('selectKeyword-'+i,'<i></i><span>'+esc(k.term)+'</span><b>'+m.rank+'</b><em class="'+m.color+'">'+m.delta+'</em>',
-            'key '+(i===termIndex?'sel':''),'Keyword '+(i+1)+' · '+k.term,selected(i===termIndex));
-        }).join('')+'</div></section><section class="module research">'+
+          const m=displayRank(k);
+          return button('selectKeyword-'+i,'<i></i><span>'+esc(k.term)+'</span><b>'+m.rank+'</b><em class="'+m.color+'">'+(m.disputed?'!':m.delta)+'</em>',
+            'key '+(i===termIndex?'sel':''),'Keyword '+(i+1)+' · '+k.term+(m.source?' · Organic':' · Manual'),selected(i===termIndex));
+        }).join('')+'</div>';
+    }
+    function researchView() {
+      return '<div class="rail west"><section class="module tracking">'+tracker()+'</section><section class="module research">'+
         titleBar('light','Research angles',action('addAngle','plus','Add an angle'))+
         '<div class="angles">'+keyword().angles.map((a,i)=>button('selectAngle-'+i,'<span>'+pad2(i+1)+'</span><strong>'+esc(a.question)+'</strong>'+
           icon('right'),'angle '+(angleIndex===i?'sel':''),a.question,selected(angleIndex===i))).join('')+'</div>'+
@@ -271,8 +339,13 @@ window.studioCampaign = (() => {
       if(fileNode)fileNode.innerHTML=sourceView();
       if(editor?.type==='sources')drawSources();
       if(editor?.type==='keywords')suggest();
+      if(editor?.type==='research')editor.draw();
     }
     function mount(content) {
+      if(reportId!==campaign.id){
+        report={};
+        if(files)loadReport();
+      }else if(!reportTimer&&report.organic?.update)checkDue();
       pause();
       clock=0;
       surface=document.createElement('div');
@@ -354,33 +427,57 @@ window.studioCampaign = (() => {
       el.querySelector('input,textarea,.option')?.focus({preventScroll:true});
       el.scrollTop=0;
     }
-    async function showBaseline(){
+    function study(restore){
+      open('research','Keyword research','<div class="kr-body"></div>');
+      const panel=editor;
+      panel.el.classList.add('cp-research');
+      panel.research=researchUI.mount({el:panel.el,keywords:campaign.data.keywords,initial:termIndex,
+        read:()=>report,esc,button,icon,normal,matches:matchingRows,files,restore,warn});
+      panel.draw=()=>panel.research.draw();
+      field('findTerm').focus({preventScroll:true});
+      if(reportId!==campaign.id||report.error)loadReport();
+    }
+    function leaveEditor(){
+      const restore=editor?.origin;
+      dismiss();
+      if(restore)study(restore);
+    }
+    function workFromResearch(act){
+      const trail=editor.research.where();
+      const index=editor.research.index;
+      if(index===null)return warn('Select a matching keyword first.');
+      if(act==='researchAngle'&&campaign.data.keywords[index].angles.length>=12)return warn('This keyword has reached 12 angles.');
+      dismiss();
+      if(index!==termIndex){termIndex=index;angleIndex=0;crop=undefined;}
+      if(act==='workKeyword')project.board=true;
+      render();
+      if(act==='workKeyword')return;
+      if(act==='researchNote')editNote();
+      else if(act==='researchAngle')addAngle();
+      else if(act==='researchFiles')sources();
+      else if(act==='showSeoBaseline')showBaseline();
+      if(editor)editor.origin=trail;
+    }
+    function showBaseline(){
       open('seo','SEO baseline','<div class="cp-seo-body"></div>');
       const panel=editor,record=campaign;
       panel.el.classList.add('cp-seo');
-      panel.request=new AbortController();
       const body=panel.el.querySelector('.cp-seo-body');
-      let data={loading:true},filter='all';
+      let filter='all';
       panel.draw=(next=filter)=>{
         if(!current()||panel!==editor||campaign!==record)return;
         filter=next;
         const focused=panel.el.contains(document.activeElement)?document.activeElement.dataset.cp:null;
-        body.innerHTML=window.studioSeoView({...data,keywords:record.data.keywords,selected:termIndex,filter});
+        const local=report.organic?button('researchKeywords',icon('search')+'<span>Google organic · '+
+          esc(researchUI.summary(report.organic))+'</span>'+icon('right'),'kr-open','Open keyword research'):'';
+        body.innerHTML=local+window.studioSeoView({...report,keywords:record.data.keywords,selected:termIndex,filter});
         if(['seoAll','seoMissing','seoReported','seoReview'].includes(focused)){
           body.querySelector('[data-cp="'+focused+'"]')?.focus({preventScroll:true});
         }
       };
       panel.draw();
       panel.el.querySelector('button[data-act="cancel"]')?.focus({preventScroll:true});
-      try{
-        const {baseline,info}=await session.request('campaign-baseline',
-          {folderId:folder.id,id:record.id},{signal:panel.request.signal});
-        data={baseline,info};
-      }catch(err){
-        if(panel.request.signal.aborted)return;
-        data={error:err.message||'Check the connection to Jupiter.'};
-      }
-      panel.draw();
+      if(reportId!==campaign.id)loadReport();
     }
     async function save(data,after,created) {
       if(busy||!current()||!editor)return;
@@ -399,10 +496,12 @@ window.studioCampaign = (() => {
         if(i<0)records.push(saved);else records[i]=saved;
         campaign=saved;
         active=true;
+        const restore=editor.type==='keywords'?null:editor.origin;
         dismiss();
         crop=undefined;
         after?.();
         render();
+        if(restore)study(restore);
         message('Campaign saved.');
       } catch(err) {
         if(!current())return;
@@ -502,7 +601,7 @@ window.studioCampaign = (() => {
     }
     function research(value='') {
       const list=campaign.data.keywords;
-      open('keywords','Research keywords',input('keyword','Target keyword',value,160)+
+      open('keywords','Track a keyword',input('keyword','Target keyword',value,160)+
         guide('Suggestions come from Drive titles. Counts show matching project files.')+'<div class="options"></div>',values=>{
           const term=values.keyword.trim();
           if(!term)return warn('Enter a keyword.');
@@ -522,7 +621,7 @@ window.studioCampaign = (() => {
         '<div class="cp-count"></div><div class="sourceList"></div>',()=>{
           const known=new Set(rows().map(r=>r.id));
           if([...refs].some(id=>!known.has(id)&&!entry().refs.includes(id)))return warn('The index changed. Reopen sources and review your selection.');
-          if(JSON.stringify([...refs])===JSON.stringify(entry().refs))return dismiss();
+          if(JSON.stringify([...refs])===JSON.stringify(entry().refs))return leaveEditor();
           modify((_d,_k,a)=>a.assets[format]={...entry(),refs:[...refs]});
         },'Save changes');
       editor.refs=refs;
@@ -627,11 +726,33 @@ window.studioCampaign = (() => {
     function run(act,value) {
       if(!current())return;
       if(busy)return hint();
-      if(act==='cancel'){if(exporter)exporter.abort();else dismiss();return;}
+      if(act==='cancel'){if(exporter)exporter.abort();else leaveEditor();return;}
       if(exporter)return hint();
+      const browse=['researchKeywords','researchGaps','researchReview','researchFilter','inspectKeyword','refreshResearch'];
+      if(editor?.type==='keywords'&&field('keyword').value.trim()&&
+         (browse.includes(act)||act==='driveIdeas'))return warn('Save or cancel this keyword before opening another view.');
+      if(active&&(!editor||['keywords','research','seo'].includes(editor.type))){
+        if(act==='driveIdeas'||(act==='trackKeyword'&&editor?.type!=='keywords')){
+          const origin=editor?.research?.where();
+          research(value);
+          if(origin)editor.origin=origin;
+          return;
+        }
+        if(browse.includes(act)){
+          if(editor?.type!=='research')study(editor?.origin);
+          if(act==='refreshResearch')return loadReport();
+          if(act==='researchKeywords')return;
+        }
+      }
       if(editor) {
+        if(editor.type==='research'){
+          if(editor.research.act(act,value))return;
+          if(act==='researchBack')return dismiss();
+          if(['workKeyword','researchNote','researchAngle','researchFiles','showSeoBaseline'].includes(act))return workFromResearch(act);
+          return hint();
+        }
         if(editor.type==='seo'){
-          if(act==='seoRefresh')return showBaseline();
+          if(act==='seoRefresh'){editor.draw('all');return loadReport();}
           if(['seoAll','seoReported','seoMissing','seoReview'].includes(act))return editor.draw(act.slice(3).toLowerCase());
           if(act!=='selectKeyword')return hint();
         }
@@ -665,7 +786,6 @@ window.studioCampaign = (() => {
       if(act==='openNote')return editNote();
       if(act==='showSources'||act==='group')return sources(value);
       if(['linkSource','unlinkSource','openSource'].includes(act))return sourceAction(act,value);
-      if(act==='researchKeywords'||act==='trackKeyword')return research(value);
       if(act==='recordRank')return recordRank(value);
       if(act==='showAngles')return chooseAngle();
       if(act==='addAngle')return addAngle(value);
@@ -711,6 +831,8 @@ window.studioCampaign = (() => {
     }
     function dispose(){
       aborter.abort();
+      clearTimeout(reportTimer);
+      reportRequest?.abort();
       exporter?.abort();
       pause();dismiss();
       surface=null;

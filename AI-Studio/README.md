@@ -60,7 +60,9 @@ Use the main microphone or the text field for the same commands.
 | Goal | Try saying or typing |
 | --- | --- |
 | Spread out the plan and bring it back | “Explode”, “Gather the board” or “Collapse” |
-| Research from Drive titles | “Research keywords”, “Track keyword coastal trails”, “Save changes” |
+| Explore rankings | “Show rankings”, “Show opportunities”, “Inspect keyword fourteen”, “Compare site one”, “Go back” |
+| Follow a lead | “Research coastal walks”, “Open related keyword one”, “Show sources”, “Cancel”, “Work on this keyword” |
+| Add a keyword from Drive titles | “Show Drive ideas”, “Track keyword coastal trails”, “Save changes” |
 | Change focus | “Select keyword two”, “Show angles”, “Select angle one” |
 | Record a manual search position | “Record rank eight”, “Set date to 2026-12-10”, “Save changes” |
 | Prepare a draft | “Open video”, “Edit script”, “Set headline to Coastal trails”, “Set script to Welcome to the coast”, “Save changes” |
@@ -70,7 +72,7 @@ Use the main microphone or the text field for the same commands.
 | Take a narration to Audio Studio | “Open audio”, “Edit script”, “Set script to Welcome to the coast”, “Save changes”, “Open in Audio Studio” |
 | Export the selected work | “Download”, or select the download icon. |
 
-Each keyword has its own dated rank observations and angles. Each angle has a private note and six independent items for an article, narration, video, thumbnail, blog image and Pinterest pin. The ready count refers to this angle. New items start as plans. Choosing a status or a date has no effect on publishing or Calendar. Review form edits, then save or cancel. Reusing an observation date replaces that day's position. The board calculates movement from the last two observations. There is no automated rank or search-volume feed.
+Each keyword has its own dated rank observations and angles. Each angle has a private note and six independent items for an article, narration, video, thumbnail, blog image and Pinterest pin. The ready count refers to this angle. New items start as plans. Choosing a status or a date has no effect on publishing or Calendar. Review form edits, then save or cancel. Reusing an observation date replaces that day's position. A reviewed city result appears first when available. Research keeps manual observations separate. File counts measure matches in Drive titles. Search volume is unknown.
 
 **Source files** uses the folder’s verified Drive index. It suggests files with the keyword’s words in their titles and can omit a two-letter market abbreviation. The file-type buttons narrow those matches. Open **Project folder** to search the entire index. Suggestions make no claim about document contents. Saving a selection records only file IDs on that item. Unavailable IDs never become clickable links. Drive access stays read-only.
 
@@ -92,8 +94,24 @@ Open a campaign in Cabinet or on the Explode board. Select **SEO** or say or typ
 
 1. Reuse the reviewed Cabinet Drive root, a local account alias and its existing Windows-protected DOT grant. Verify identity and readable Search Console properties before setup. Only a domain property for that host or its canonical HTTPS root URL prefix qualifies. The domain takes priority. No new consent flow is started.
 2. Keep `search-projects.json` in `%LOCALAPPDATA%\AI-Studio` beside `accounts.json`, outside Git and Vercel. Its top-level keys are approved Drive root IDs. Each value contains `account`, `site` (canonical HTTPS origin with trailing slash), `checkedAt`, `start`, `end` (ISO dates), `pages` (objects with `url`, `title`, `h1`, `marketMentioned`) and `matches` (objects with `term`, `url`). Use up to 50 unique reviewed terms and same-site pages. Leave the URL empty for a reviewed term without a page. End at least three days before the check. Keep the dates fixed for the baseline.
-3. Include `bridge/search_console.py` and the updated `bridge/recognize.py` vocabulary with the adapter. The owner-only `campaign-baseline` action accepts only campaign and folder IDs. It verifies membership in Supabase and resolves the single reviewed Drive link before signing the internal `campaign-seo` request. Jupiter chooses the account, site, period and literal terms. Access is checked on each read. The API returns only terms in the selected campaign. No new database tables, polling, model calls or Drive writes are required.
+3. Include `bridge/search_console.py` and the updated `bridge/recognize.py` vocabulary with the adapter. The owner-only `campaign-baseline` action accepts only campaign and folder IDs. It verifies membership in Supabase and resolves the single reviewed Drive link before signing the internal `campaign-seo` request. Jupiter chooses the account, site, period and literal terms. Access is checked on each read. The API returns only terms in the selected campaign. The report uses the existing tables and requires no model calls or Drive writes.
 4. A nonempty report at least seven days past its end is stored as a Windows-protected local snapshot keyed by project, alias, property, period and targets. A recent or empty report is checked again on refresh. The initial window stays fixed even if permission arrives later. Restore the previous web release and adapter together to roll back. Preserve private mappings, snapshots and grants.
+
+### Keyword research
+
+Select **Research** in the folder or open the magnifying glass in the keyword tracker. Both the microphone and the direction field route through the same parser. The left pane lists original campaign numbers and organic positions. The right pane shows the observation date and depth, result title, suggested page, related terms and the first five domains when available. A suggested page comes from the site review. The result title alone cannot identify a specific URL.
+
+- **Outside top 3** includes observed positions below third and terms absent from the checked results. “Show conflicts” isolates conflicting same-day observations. An unknown position stays unknown. The summary counts one observation per term from the named source.
+- **Compare site one** narrows the list to terms where that domain appeared in the top five. Compare its position to yours, select another keyword or use “Open related keyword one”. “Open site” visits the domain's homepage in a new tab. “Open suggested page” opens the reviewed page. “Go back” retraces this session. “Show all keywords” clears filters.
+- **Show sources** opens project files. **Add a note** or **Add an angle** edits the selected campaign context. Review and say or type “Save changes” or “Cancel” to return. **Work on this keyword** brings the selection to the Explode board. **Show Drive ideas** opens the separate title suggestions. Adding a campaign keyword does not give Jupiter permission to query the provider for it.
+
+**Optional city updates on Jupiter**
+
+1. Install `bridge/rank_provider.py` and `bridge/rank_refresh.py` with the search adapter. In the existing local project entry only, set `organic` to a reviewed snapshot. Supply its `site`, `market` (city, state, United States), `device` (desktop), `source` (serpclean or serpapi), ISO `day` and `rows`. Use the fixtures in [the validator tests](tests/test_search_console.py) for the data format. Include only reviewed terms. Keep this mapping private.
+2. To opt in, set `refreshOrganic` to true on that entry. Keep the term set identical to the reviewed matches, with at most 20 terms. Only the adapter reads the existing local DOT `SERPAPI_KEY` setting. It checks the [account allowance](https://serpapi.com/account-api) before requesting one US English Google desktop page per phrase. A paid, unknown or insufficient plan pauses the batch. The adapter reserves 50 free searches for other work. It never requests paid overages or paginates.
+3. The first authorized campaign read at least seven local calendar days after the snapshot starts a refresh on Jupiter. The visible campaign checks due dates every 30 minutes and checks a running batch every 30 seconds. “Refresh rankings” rereads the snapshot and respects the same limits. Closing the app before a check becomes due defers it until the next open. No scheduled job is installed.
+4. Only a complete valid batch replaces the previous one. The adapter checks the exact phrase, city, device, date and contiguous organic positions. Ads and map listings are excluded. The Windows-protected cache holds up to seven earlier observations per term and reserves the week before the first search. An interrupted search batch preserves the prior report until the next eligible week. A failed account preflight can retry the next day. Trends require two consecutive positions from the same provider. Manual entries and Search Console averages remain separate.
+5. To pause new requests, remove `refreshOrganic` or set it to false. Keep the protected cache intact for recovery. Restore the previous project mapping, web release and adapter together for a full rollback. No campaign rows or Google files need to change.
 
 ### Inside a folder
 
@@ -308,6 +326,8 @@ node tests/test_campaign_commands.js
 node tests/test_campaigns.js
 node tests/test_seo.js
 python tests/test_search_console.py
+python tests/test_rank_provider.py
+python tests/test_rank_refresh.py
 python tests/test_google_consent.py
 python tests/test_dictation.py
 python tests/test_cabinet_files.py
@@ -324,6 +344,8 @@ python tests/test_audio_studio.py
 python tests/test_cabinet_ui.py
 python tests/test_campaign_ui.py
 python tests/test_campaign_seo.py
+python tests/test_campaign_layout.py
+python tests/test_campaign_research.py
 python tests/test_campaign_export.py
 ```
 

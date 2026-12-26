@@ -682,7 +682,7 @@
   --cp-mono:var(--mono,Consolas,monospace);
   position:fixed;z-index:30;top:calc(50% - 40px);left:50%;right:auto;bottom:auto;margin:0;transform:translate(-50%,-50%);
   width:min(560px,calc(100vw - 28px));max-width:calc(100vw - 28px);
-  max-height:min(78dvh,calc(100dvh - 150px));display:flex;flex-direction:column;overflow:hidden;
+  max-height:min(78dvh,calc(100dvh - 150px));display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;
   pointer-events:auto;
   scrollbar-width:thin;scrollbar-color:#2c6070 transparent;color:#eaf8ff;padding:clamp(17px,2.4vw,26px) clamp(17px,2.6vw,28px);
   border:1px solid #60c2d2;border-radius:clamp(16px,2vw,23px);
@@ -709,9 +709,10 @@
 #cabinet-page .cp-dialog :is(.context,#intent) p {margin:.25em 0 0;color:#e6f7fb;font-size:1.05em}
 #cabinet-page .cp-dialog #intent .eyebrow {display:block;margin:0 0 .6em;color:#88aabe}
 #cabinet-page .cp-dialog form {
-  display:flex;flex:1 1 auto;flex-direction:column;gap:1em;min-height:0;overflow:auto;overscroll-behavior:contain;
-  margin-top:1em;padding:0 .12em .2em 0;scrollbar-width:thin;scrollbar-color:#2c6070 transparent
+  display:flex;flex:none;flex-direction:column;gap:1em;min-height:0;overflow:visible;
+  margin-top:1em;padding:.2em .2em .3em;scrollbar-width:thin;scrollbar-color:#2c6070 transparent
 }
+#cabinet-page .cp-dialog form>* {flex-shrink:0;min-width:0}
 #cabinet-page .cp-dialog form>label {display:grid;gap:.45em;font-size:.95em;font-weight:550}
 #cabinet-page .cp-dialog :is(input,select,textarea) {
   width:100%;min-width:0;border:1px solid #38768a;border-radius:.58em;
@@ -721,9 +722,8 @@
 #cabinet-page .cp-dialog :is(input,select,textarea):focus-visible {outline:2px solid #8cf5ff;outline-offset:2px;border-color:#8cf5ff}
 #cabinet-page .cp-dialog form .guide {margin:0}
 #cabinet-page .cp-dialog .dialogActions {
-  position:sticky;z-index:5;bottom:0;flex:none;justify-content:flex-end;flex-wrap:wrap;margin-top:auto;
-  padding:.7em 0 .15em;background:linear-gradient(180deg,#071b2ae8 0%,#071b2a 38%);
-  box-shadow:0 -.7em 1em #071b2a
+  position:static;flex:none;justify-content:flex-end;flex-wrap:wrap;margin-top:auto;
+  padding:.7em 0 .15em
 }
 #cabinet-page .cp-dialog .btn {
   display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-width:6.5em;min-height:2.65em;
@@ -732,16 +732,29 @@
 }
 #cabinet-page .cp-dialog .btn.hot {color:#03222e;border-color:#a7f9ff;background:linear-gradient(125deg,#65e4f6,#adfaff)}
 #cabinet-page .cp-dialog .btn:hover {filter:brightness(1.15)}
-#cabinet-page .cp-dialog :is(.options,#matchList,.sourceList) {
-  display:grid;gap:.45em;max-height:38dvh;overflow:auto;scrollbar-width:thin;scrollbar-color:#4585a1 transparent
+#cabinet-page .cp-dialog :where(.options,#matchList,.sourceList) {
+  display:grid;grid-auto-rows:max-content;align-content:start;gap:.45em;max-height:none;overflow:visible;
+  padding:3px;scrollbar-width:thin;scrollbar-color:#4585a1 transparent
 }
-#cabinet-page .cp-dialog #matchList {max-height:30dvh}
+/* Hold actions in view when there is space. Keep each row at its full height. */
+@media(min-height:640px) and (min-width:761px) {
+  #cabinet-page .cp-dialog form:has(>.options,>.sourceList) {flex:1 1 auto}
+  #cabinet-page .cp-dialog form>:is(.options,.sourceList) {
+    flex-shrink:1;min-height:96px;overflow:auto;scroll-padding:4px
+  }
+}
+@media(max-width:760px) and (min-height:561px) {
+  body.cabinet-mode:not(.keyboard-open) #cabinet-page .cp-dialog {
+    top:calc(50% - 64px);max-height:calc(100dvh - 160px)
+  }
+}
 #cabinet-page .cp-dialog .option,
 #cabinet-page .cp-dialog .sourceList>div {
   justify-content:flex-start;text-align:left;padding:.72em .85em;border:1px solid #78b8c633;
   border-radius:.7em;background:#0e2c3d;color:#eaf8ff
 }
 #cabinet-page .cp-dialog .option:is(.chosen,:hover) {background:#144358;border-color:#287e8d}
+#cabinet-page .cp-dialog :is(.option,.btn,.icoBtn,a):focus-visible {outline:2px solid #8cf5ff;outline-offset:2px}
 #cabinet-page .cp-dialog .option>span {flex:1;min-width:0;color:#eefcfe;font-size:1em;overflow-wrap:anywhere}
 #cabinet-page .cp-dialog .option .ico,
 #cabinet-page .cp-dialog .referenceTitle .ico {flex:none;color:var(--cp-ice)}
@@ -753,7 +766,7 @@
 #cabinet-page .cp-dialog .scheduleRows input[type="checkbox"] {flex:none;width:1.15em;height:1.15em;margin:0;accent-color:var(--cp-mint);cursor:pointer}
 #cabinet-page .cp-dialog .scheduleRows strong {font-weight:500}
 #cabinet-page .cp-dialog .scheduleRows select {padding:.45em .65em;font-size:.92em;cursor:pointer}
-#cabinet-page .cp-dialog .sourceList {margin:.8em 0 1em;max-height:50dvh}
+#cabinet-page .cp-dialog .sourceList {margin:.8em 0 1em}
 #cabinet-page .cp-dialog .sourceList>div {min-width:0;gap:.6em}
 #cabinet-page .cp-dialog .sourceList>div>small:first-child {
   flex:none;width:2em;color:#8dc6d0;text-align:center;font:500 .78em/1 var(--cp-mono)
@@ -779,13 +792,13 @@
 #cabinet-page .cp-dialog .sourceList strong {display:grid;flex:1;min-width:0;gap:.2em;font-size:.95em;font-weight:500}
 #cabinet-page .cp-dialog .sourceList strong>a,
 #cabinet-page .cp-dialog .sourceList strong>span {
-  display:block;min-width:0;overflow:hidden;color:#f2fbff;text-decoration:none;text-overflow:ellipsis;white-space:nowrap
+  display:block;min-width:0;color:#f2fbff;text-decoration:none;white-space:normal;overflow-wrap:anywhere
 }
 #cabinet-page .cp-dialog .sourceList strong>a:hover {color:#aefaff;text-decoration:underline}
 #cabinet-page .cp-dialog .sourceList strong>a:focus-visible {outline-offset:1px}
 #cabinet-page .cp-dialog .sourceList strong>small {
-  display:block;min-width:0;overflow:hidden;color:#9ebfce;font-size:.78em;font-weight:400;
-  line-height:1.25;text-overflow:ellipsis;white-space:nowrap
+  display:block;min-width:0;color:#9ebfce;font-size:.78em;font-weight:400;
+  line-height:1.25;white-space:normal;overflow-wrap:anywhere
 }
 #cabinet-page .cp-dialog .sourceList>div>.btn {flex:none;min-width:3.3em;padding-inline:.65em}
 #cabinet-page .cp-dialog .largeVideo {

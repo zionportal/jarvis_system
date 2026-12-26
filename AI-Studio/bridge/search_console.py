@@ -1,6 +1,7 @@
 """Read a fixed Search Console window for a locally reviewed Cabinet project."""
 import datetime as dt
 import hashlib
+import ipaddress
 import json
 import math
 import re
@@ -110,6 +111,171 @@ def snapshot(home, root, alias, info, terms, prop, get, protect):
         return rows
 
 
+def public_hostname(value):
+    if (not isinstance(value, str) or not value or len(value) > 253
+            or not value.isascii() or value != value.lower()):
+        return False
+    try:
+        ipaddress.ip_address(value)
+        return False
+    except ValueError:
+        pass
+    labels = value.split(".")
+    label = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
+    if len(labels) < 2 or any(not label.fullmatch(part) for part in labels):
+        return False
+    suffix = labels[-1]
+    if not (re.fullmatch(r"[a-z]{2,63}", suffix)
+            or re.fullmatch(r"xn--[a-z0-9-]{2,59}", suffix)):
+        return False
+    reserved = ("localhost", "local", "internal", "invalid", "test", "example",
+                "home", "lan", "onion", "arpa")
+    if any(value == name or value.endswith("." + name) for name in reserved):
+        return False
+    return True
+
+
+def canonical_host(value):
+    return value.removeprefix("www.")
+
+
+def checked_top(top, site_host, position, depth):
+    check(isinstance(top, list) and len(top) == 5
+          and all(public_hostname(name) for name in top))
+    domains = [canonical_host(name) for name in top]
+    matches = [i + 1 for i, name in enumerate(domains) if name == site_host]
+    if position is None or position > 5:
+        check(not matches)
+    else:
+        check(matches and matches[0] == position)
+    return list(top)
+
+
+def iso_day(value):
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise ValueError("Invalid organic date")
+    parsed = dt.date.fromisoformat(value)
+    check(parsed.isoformat() == value)
+    return parsed
+
+
+def organic(data, info, terms):
+    """Validate and sanitize a locally reviewed organic rank snapshot."""
+    check(isinstance(data, dict) and isinstance(info, dict) and isinstance(terms, dict))
+    allowed = {"source", "market", "device", "day", "site", "rows"}
+    check(set(data) == allowed or set(data) == allowed | {"update"})
+    check(data.get("source") in ("serpclean", "serpapi"))
+    check(isinstance(data.get("market"), str) and 1 <= len(data["market"]) <= 100
+          and data["market"].strip() and data["market"].isprintable())
+    check(data.get("device") == "desktop")
+    day = iso_day(data.get("day"))
+    site = data.get("site")
+    check(site == info.get("site"))
+    host = urlsplit(site).hostname
+    check(public_hostname(host))
+    site_host = canonical_host(host)
+    rows = data.get("rows")
+    check(isinstance(rows, list) and len(rows) <= min(50, len(terms)))
+    seen = set()
+    safe_rows = []
+    for row in rows:
+        check(isinstance(row, dict))
+        row_allowed = {"term", "position", "title", "second", "top", "history"}
+        optional = set()
+        if "depth" in row:
+            optional.add("depth")
+        if "crossCheck" in row:
+            optional.add("crossCheck")
+        check(set(row) == row_allowed | optional)
+        term = row.get("term")
+        check(isinstance(term, str) and term.strip() == term and term.isprintable()
+              and 0 < len(term) <= 160)
+        key = term.lower()
+        check(key not in seen)
+        seen.add(key)
+        position = row.get("position")
+        title = row.get("title")
+        second = row.get("second")
+        if data["source"] == "serpclean" and "depth" not in row:
+            depth = 20
+        else:
+            depth = row.get("depth")
+        check(type(depth) is int and 5 <= depth <= 20)
+        check(position is None or (type(position) is int and 1 <= position <= depth))
+        check(second is None or (type(second) is int and position is not None
+                                 and second > position and second <= depth))
+        if position is None:
+            check(data["source"] == "serpapi" and second is None and title == "")
+        else:
+            check(isinstance(title, str) and 1 <= len(title) <= 200
+                  and title.strip() and title.isprintable())
+        top = checked_top(row.get("top"), site_host, position, depth)
+        if second is not None and second <= 5:
+            later = [rank for rank in range(position + 1, 6)
+                     if canonical_host(top[rank - 1]) == site_host]
+            check(later and later[0] == second)
+        elif position is not None and position <= 5:
+            check(not any(canonical_host(name) == site_host for name in top[position:]))
+        history = row.get("history")
+        check(isinstance(history, list) and len(history) <= 7)
+        safe_history = []
+        previous = None
+        for observation in history:
+            check(isinstance(observation, dict))
+            history_allowed = {"day", "position"}
+            if "depth" in observation:
+                history_allowed.add("depth")
+            if "source" in observation:
+                history_allowed.add("source")
+            check({"day", "position"}.issubset(observation)
+                  and set(observation) == history_allowed)
+            observation_day = iso_day(observation.get("day"))
+            source = observation.get("source", data["source"])
+            check(source in ("serpclean", "serpapi"))
+            check(previous is None or observation_day > previous)
+            check(observation_day < day)
+            previous = observation_day
+            old_depth = observation.get("depth")
+            if "depth" in observation:
+                check(type(old_depth) is int and 5 <= old_depth <= 20)
+            old_position = observation.get("position")
+            check(old_position is None or (type(old_position) is int and 1 <= old_position <= 20
+                                           and (old_depth is None or old_position <= old_depth)))
+            safe = {"day": observation_day.isoformat(), "position": old_position, "source": source}
+            if old_depth is not None:
+                safe["depth"] = old_depth
+            safe_history.append(safe)
+        safe_row = {"term": terms.get(key, term), "position": position, "title": title,
+                    "second": second, "top": top, "history": safe_history, "depth": depth}
+        if "crossCheck" in row:
+            cross = row["crossCheck"]
+            check(data["source"] == "serpclean" and isinstance(cross, dict)
+                  and set(cross) == {"source", "day", "depth", "position", "top"})
+            check(cross["source"] == "serpapi")
+            cross_day = iso_day(cross["day"])
+            cross_depth = cross["depth"]
+            cross_position = cross["position"]
+            check(cross_day == day and type(cross_depth) is int and 5 <= cross_depth <= 20)
+            check(cross_position is None or
+                  (type(cross_position) is int and 1 <= cross_position <= cross_depth))
+            cross_top = checked_top(cross["top"], site_host, cross_position, cross_depth)
+            safe_row["crossCheck"] = {"source": "serpapi", "day": day.isoformat(),
+                                       "depth": cross_depth, "position": cross_position,
+                                       "top": cross_top}
+        if key in terms:
+            safe_rows.append(safe_row)
+    result = {"source": data["source"], "market": data["market"], "device": "desktop",
+              "day": day.isoformat(), "site": site, "rows": safe_rows}
+    if "update" in data:
+        update = data["update"]
+        check(isinstance(update, dict) and set(update) == {"state", "due"}
+              and update.get("state") in {"current", "checking", "paused", "unavailable", "limited"})
+        due = iso_day(update.get("due"))
+        result["update"] = {"state": update["state"], "due": due.isoformat()}
+    check(len(json.dumps(result, ensure_ascii=True, separators=(",", ":")).encode("ascii")) <= 131072)
+    return result
+
+
 def read(home, root, provider, protect):
     """The signed request provides only a Drive root. No remote site, terms or dates."""
     path = home / "search-projects.json"
@@ -119,6 +285,19 @@ def read(home, root, provider, protect):
     info, terms = project(data)
     info["status"] = "unavailable"
     output = {"baseline": None, "info": info}
+    if "organic" in data:
+        try:
+            output["organic"] = organic(data["organic"], info, terms)
+        except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
+            pass
+    if output.get("organic") is not None and data.get("refreshOrganic") is True:
+        try:
+            from rank_refresh import latest
+            refreshed = latest(home, root, output["organic"], info, terms, protect, organic)
+            output["organic"] = organic(refreshed, info, terms)
+        except Exception:
+            # A failed optional refresh must not discard a valid reviewed snapshot.
+            pass
     site, alias = info["site"], data["account"]
     domain = "sc-domain:" + urlsplit(site).hostname.removeprefix("www.")
     try:

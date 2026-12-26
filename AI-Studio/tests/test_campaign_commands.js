@@ -134,3 +134,34 @@ for(const phrase of ['Save changes','Select keyword 0','Show missing keywords an
   assert.equal(parse(phrase,seo),null);
 }
 console.log('PASS read-only search report commands');
+
+const research={...active,editor:'research'};
+for(const [phrase,expected] of [
+  ['Ava, show me the rankings.',{action:'researchKeywords'}],
+  ['Show rankings. Show rankings.',{action:'researchKeywords'}],
+  ['Show opportunities',{action:'researchGaps'}],
+  ['Show conflicts',{action:'researchReview'}],
+  ['Inspect keyword fourteen',{action:'inspectKeyword',value:13}],
+  ['Where do we rank for river tours?',{action:'researchFilter',value:'river tours'}],
+  ['Research coastal walks',{action:'researchFilter',value:'coastal walks'}],
+  ['Refresh rankings',{action:'refreshResearch'}]
+]){
+  for(const context of [active,research])assert.deepEqual(parse(phrase,context),expected,phrase);
+  for(const context of [editor,outside])assert.equal(parse(phrase,context),null,phrase);
+}
+for(const [phrase,expected] of [
+  ['Compare site one',{action:'compareSite',value:0}],
+  ['Open related keyword two',{action:'relatedTerm',value:1}],
+  ['Go back',{action:'researchBack'}],
+  ['Show Drive ideas',{action:'driveIdeas'}],
+  ['Open suggested page',{action:'openResearchPage'}],
+  ['Show sources',{action:'researchFiles'}],
+  ['Work on this keyword',{action:'workKeyword'}],
+  ['Add a note',{action:'researchNote'}],
+  ['Add an angle',{action:'researchAngle'}],
+  ['Show Search Console',{action:'showSeoBaseline'}]
+])assert.deepEqual(parse(phrase,research),expected,phrase);
+for(const phrase of ['Compare site zero','Inspect keyword zero','Work on this keyword and publish','Save changes','Record rank four',
+  'Save changes. Save changes.', 'Show rankings. Add a note.', 'Show rankings. Show conflicts.'])
+  assert.equal(parse(phrase,research),null,phrase);
+console.log('PASS scoped keyword research commands');

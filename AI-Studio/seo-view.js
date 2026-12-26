@@ -157,5 +157,6 @@
       '<p class="seo-foot">Page suggestions use site content. Google metrics use exact queries. Select a keyword to return to the campaign.</p></section>';
   }
 
+  render.pageFor=(keyword,info)=>topicalPage(keyword,info,safeSite(info));
   scope.studioSeoView = render;
 })(window);

@@ -31,6 +31,9 @@ def handle(route):
     if request.url.split('?')[0] == f['site'] + 'api/workspace':
         body = request.post_data_json
         action = body.get('action')
+        if action == 'campaign-baseline':
+            assert body['folderId']=='demo' and body['id'] in [campaign['id'], *[v['id'] for v in additional]]
+            return route.fulfill(json={'baseline': None, 'info': None})
         if action in ('campaign-list', 'campaign-save'):
             if not f['signed']:
                 return route.fulfill(status=401, json={'error': 'Please sign in.'})

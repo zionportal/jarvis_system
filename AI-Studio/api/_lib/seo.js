@@ -1,6 +1,7 @@
 // Project data comes from the signed, encrypted Jupiter relay. Keep the response
 // bounded and expose only the keywords in the owner's selected campaign.
 'use strict';
+const {isIP}=require('node:net');
 const ensure = ok => { if(!ok)throw Error('Invalid search report'); };
 const key = value => value.trim().toLowerCase();
 const count = n => Number.isSafeInteger(n) && n>=0;
@@ -16,10 +17,77 @@ function pageUrl(value,origin){
   ensure(url.origin===origin&&url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash);
   return url.href;
 }
+const exact=(v,names)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&
+  Object.keys(v).sort().join('\0')===names.slice().sort().join('\0');
+const printable=(v,n)=>typeof v==='string'&&v.length<=n&&!/\p{C}/u.test(v);
+function hostname(value){
+  ensure(typeof value==='string'&&value.length<=253&&value===value.toLowerCase()&&
+    /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(value)&&
+    !isIP(value)&&!/(?:^|\.)(?:localhost|local|internal|lan|home)$/.test(value));
+  ensure(new URL('https://'+value+'/').hostname===value);
+  return value;
+}
+function organicReport(value,site,terms){
+  ensure(exact(value,['source','market','device','day','site','rows',...(Object.hasOwn(value||{},'update')?['update']:[])])&&
+    ['serpclean','serpapi'].includes(value.source)&&value.device==='desktop'&&value.site===site&&
+    printable(value.market,100)&&!!value.market.trim()&&Array.isArray(value.rows)&&value.rows.length<=50);
+  day(value.day);
+  const own=hostname(new URL(site).hostname).replace(/^www\./,''), seen=new Set(), rows=[];
+  for(const row of value.rows){
+    const depth=Object.hasOwn(row||{},'depth')?row.depth:value.source==='serpclean'?20:null;
+    ensure(exact(row,['term','position','title','second','top','history',...(Object.hasOwn(row||{},'depth')?['depth']:[]),...(Object.hasOwn(row||{},'crossCheck')?['crossCheck']:[])])&&
+      Number.isInteger(depth)&&depth>=5&&depth<=20&&printable(row.term,160)&&
+      !!key(row.term)&&!seen.has(key(row.term))&&
+      (Number.isInteger(row.position)&&row.position>=1&&row.position<=depth||
+        value.source==='serpapi'&&row.position===null&&row.second===null&&row.title==='')&&
+      printable(row.title,200)&&(row.second===null||Number.isInteger(row.second)&&row.position!==null&&row.second>row.position&&row.second<=depth)&&
+      Array.isArray(row.top)&&row.top.length===5&&Array.isArray(row.history)&&row.history.length<=7);
+    seen.add(key(row.term));
+    const top=row.top.map(hostname), same=h=>h.replace(/^www\./,'')===own;
+    const first=top.findIndex(same);
+    ensure(row.position!==null&&row.position<=5?first===row.position-1:first===-1);
+    if(row.second!==null&&row.second<=5){
+      ensure(top.findIndex((h,i)=>i>first&&same(h))===row.second-1);
+    }else if(row.position!==null&&row.position<=5){
+      ensure(top.findIndex((h,i)=>i>first&&same(h))===-1);
+    }
+    let previous='';
+    const history=row.history.map(entry=>{
+      const hasDepth=Object.hasOwn(entry||{},'depth'), hasSource=Object.hasOwn(entry||{},'source');
+      const priorDepth=hasDepth?entry.depth:20, priorSource=hasSource?entry.source:value.source;
+      ensure(exact(entry,['day','position',...(hasDepth?['depth']:[]),...(hasSource?['source']:[])])&&
+        day(entry.day)&&entry.day<value.day&&entry.day>previous&&['serpclean','serpapi'].includes(priorSource)&&
+        Number.isInteger(priorDepth)&&priorDepth>=5&&priorDepth<=20&&
+        (entry.position===null||Number.isInteger(entry.position)&&entry.position>=1&&entry.position<=priorDepth));
+      previous=entry.day;
+      return {day:entry.day,position:entry.position,source:priorSource,...(hasDepth?{depth:priorDepth}:{})};
+    });
+    let crossCheck;
+    if(Object.hasOwn(row,'crossCheck')){
+      const check=row.crossCheck;
+      ensure(value.source==='serpclean'&&exact(check,['source','day','depth','position','top'])&&
+        check.source==='serpapi'&&day(check.day)===value.day&&Number.isInteger(check.depth)&&
+        check.depth>=5&&check.depth<=20&&
+        (check.position===null||Number.isInteger(check.position)&&check.position>=1&&check.position<=check.depth)&&
+        Array.isArray(check.top)&&check.top.length===5);
+      const checkTop=check.top.map(hostname), checkFirst=checkTop.findIndex(same);
+      ensure(check.position!==null&&check.position<=5?checkFirst===check.position-1:checkFirst===-1);
+      crossCheck={source:check.source,day:check.day,depth:check.depth,position:check.position,top:checkTop};
+    }
+    if(terms.has(key(row.term)))rows.push({term:row.term,position:row.position,title:row.title,
+      second:row.second,top,history,depth,...(crossCheck?{crossCheck}:{})});
+  }
+  const result={source:value.source,market:value.market,device:value.device,day:value.day,site:value.site,rows};
+  if(Object.hasOwn(value,'update')){
+    ensure(exact(value.update,['state','due'])&&['current','checking','paused','unavailable','limited'].includes(value.update.state));
+    day(value.update.due);result.update={state:value.update.state,due:value.update.due};
+  }
+  return result;
+}
 function projectReport(data,keywords){
   ensure(data && !data.error && Buffer.byteLength(JSON.stringify(data))<=45000);
   const {baseline,info}=data;
-  if(info===null && baseline===null)return {baseline:null,info:null};
+  if(info===null && baseline===null){ensure(!Object.hasOwn(data,'organic'));return {baseline:null,info:null};}
   const terms=new Set(keywords.map(k=>key(k.term)));
   const {site,status,checkedAt,pages,matches}=info;
   const origin=new URL(site).origin;
@@ -44,6 +112,7 @@ function projectReport(data,keywords){
   ensure(Date.parse(day(checkedAt))-Date.parse(info.end)>=3*86400000);
   const result={baseline:null,info:{site,checkedAt,status,start:info.start,end:info.end,matches:links,
     pages:[...used].map(url=>pageMap.get(url))}};
+  if(Object.hasOwn(data,'organic'))result.organic=organicReport(data.organic,site,terms);
   if(baseline===null)return result;
   const {property,start,end,source,rows}=baseline;
   const hostname=new URL(site).hostname;

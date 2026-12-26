@@ -1,0 +1,118 @@
+/* Research stays inside the open project. Only the two reading panes scroll. */
+#cabinet-page .cp-dialog.cp-research{
+  --kr-line:#39667899;--kr-dim:#a1bfce;
+  width:min(1100px,calc(100vw - 136px));height:min(784px,calc(100dvh - 138px));
+  max-height:calc(100dvh - 138px);padding:clamp(16px,2vw,26px);overflow:hidden;
+  background:radial-gradient(ellipse at 10% -16%,#174759,transparent 55%),linear-gradient(135deg,#0a2131,#061421);
+  border-color:#5eb0bf;color:#e6f5fd;font:400 14px/1.42 var(--cp-ui)
+}
+#cabinet-page .cp-research .dialogHead {margin-bottom:10px}
+#cabinet-page .cp-research .dialogHead p {font-size:12px;letter-spacing:.025em}
+#cabinet-page .cp-research .dialogHead h2 {font-size:clamp(20px,2.15vw,26px)}
+#cabinet-page .cp-research form {margin:0;flex:1 1 auto;min-height:0;gap:6px;padding:0}
+#cabinet-page .cp-research .cp-warning:empty {display:none}
+#cabinet-page .cp-research form>.kr-body {
+  flex:1 1 auto;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:13px;
+}
+#cabinet-page .kr-body :is(button,a) {font:inherit;border-radius:8px;color:inherit;cursor:pointer}
+#cabinet-page .kr-body :is(a,button,[tabindex]):focus-visible {outline:2px solid var(--cp-ice);outline-offset:-2px}
+#cabinet-page .kr-body :is(a,button):hover {color:#c8ffff;background-color:#2058727d}
+#cabinet-page .kr-body :is(.kr-summary,.kr-summary>div+div,.kr-bottom,.kr-query,.kr-site,.kr-term,
+  .kr-filters,.kr-filters button,.kr-position,.kr-back,.kr-page,.kr-log p,a) {display:flex;align-items:center;gap:9px}
+#cabinet-page .kr-body :is(.kr-bottom,.kr-summary,.kr-page,.kr-filters){flex-wrap:wrap}
+#cabinet-page .kr-summary{justify-content:space-between;padding-bottom:11px;border-bottom:1px solid var(--kr-line)}
+#cabinet-page .kr-summary b {color:#d8fcfc;font-weight:600;margin-right:1em}
+#cabinet-page .kr-summary :is(small,span),#cabinet-page .kr-dim {color:var(--kr-dim);font-size:12px}
+#cabinet-page .kr-body .icoBtn {padding:7px;color:var(--cp-ice);flex:none;display:grid;place-items:center;border:1px solid #386174}
+#cabinet-page .kr-body .ico {width:16px;height:16px;flex:none}
+#cabinet-page .kr-columns {min-height:0;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.22fr);gap:16px}
+#cabinet-page .kr-shelf {min-width:0;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:9px}
+#cabinet-page .kr-body .kr-query {gap:6px;position:relative;padding:2px}
+#cabinet-page .kr-body .kr-query>.ico {position:absolute;left:13px;color:#8fbbcc}
+#cabinet-page .kr-body .kr-query input {font-size:14px;padding:9px 12px 9px 34px}
+#cabinet-page .kr-body .kr-query button {width:39px;height:39px}
+#cabinet-page .kr-body .kr-filters {gap:4px;padding:0 2px}
+#cabinet-page .kr-filters button,#cabinet-page .kr-body .kr-back {
+  color:#b6cfdb;min-height:30px;font:500 12px/1.25 var(--cp-ui);padding:6px 10px;border:1px solid transparent
+}
+#cabinet-page .kr-filters button[aria-pressed=true],#cabinet-page .kr-filters .kr-crumb {
+  color:#b9f9ff;background:#133e4e;border-color:#3c7d91;overflow-wrap:anywhere;text-align:left
+}
+#cabinet-page .kr-filters small {margin-left:auto;font:11px var(--cp-mono);color:#a4c6d4}
+#cabinet-page .kr-body .kr-list,#cabinet-page .kr-body .kr-detail {
+  overflow:auto;overscroll-behavior:contain;min-width:0;min-height:0;scrollbar-width:thin;
+  scrollbar-color:#377184 transparent;scroll-padding:5px
+}
+#cabinet-page .kr-body .kr-list {padding-right:6px}
+#cabinet-page .kr-body :is(.kr-term,.kr-site){
+  min-width:0;width:100%;min-height:42px;padding:8px 10px;text-align:left;line-height:1.4;
+  border:1px solid transparent;border-bottom-color:#31546869
+}
+#cabinet-page .kr-body .kr-term {min-height:45px;margin-bottom:3px}
+#cabinet-page .kr-body .kr-term[aria-pressed=true] {
+  color:#f0ffff;background:linear-gradient(100deg,#154e618a,#103c5077);
+  border-color:#367d92;box-shadow:inset 2px 0 #7bf5ff
+}
+#cabinet-page .kr-body :is(.kr-term,.kr-site) span {flex:1;min-width:0;overflow-wrap:anywhere}
+#cabinet-page .kr-body :is(.kr-term,.kr-site) small {width:1.55em;color:#86aebf;font:12px var(--cp-mono)}
+#cabinet-page .kr-body :is(.kr-term,.kr-site) b {min-width:2.15em;text-align:right;color:#c7f7ff;font:600 13px var(--cp-mono)}
+#cabinet-page .kr-body :is(.kr-term,.kr-site) em {color:#a7c9d9;font:12px var(--cp-ui);flex:none}
+#cabinet-page .kr-body .kr-term b.kr-first,#cabinet-page .kr-body .kr-site.kr-own {color:var(--cp-mint)}
+#cabinet-page .kr-body .kr-term b.kr-uncertain {color:#ffd295}
+#cabinet-page .kr-body .kr-detail {
+  padding:clamp(12px,1.65vw,22px);border:1px solid var(--kr-line);border-radius:15px;
+  background:linear-gradient(145deg,#0e2c3f,#081b2b 68%);overflow-wrap:anywhere
+}
+#cabinet-page .kr-body h3 {font:600 14px/1.45 var(--cp-ui);color:#d7f5ff;margin:18px 0 7px}
+#cabinet-page .kr-body h3 small {margin-left:.55em;color:var(--kr-dim);font-size:12px;font-weight:400}
+#cabinet-page .kr-body .kr-name {font-size:clamp(17px,1.6vw,22px);letter-spacing:-.02em;line-height:1.25;margin:0 0 .55em;color:#f2fbff}
+#cabinet-page .kr-body .kr-back {padding-left:3px;color:var(--cp-ice);margin:-5px 0 6px}
+#cabinet-page .kr-body .kr-position {gap:14px;flex-wrap:wrap}
+#cabinet-page .kr-body .kr-position>strong {color:var(--cp-ice);font:600 28px/1 var(--cp-ui);letter-spacing:-.045em}
+#cabinet-page .kr-body .kr-position b {font:550 13px/1.6 var(--cp-ui)}
+#cabinet-page .kr-body :is(.kr-caption,.kr-position span,.kr-page,.kr-log p,.kr-pivot p) {
+  font-size:12px;color:#aecbda;line-height:1.5;margin:6px 0
+}
+#cabinet-page .kr-body .kr-position span {display:block;margin:0}
+#cabinet-page .kr-body .kr-verify {background:#49341e96;color:#ffdda9;border-left:2px solid #ffc37d;margin:12px 0;padding:9px 12px;font-size:13px}
+#cabinet-page .kr-body .kr-page {gap:7px}
+#cabinet-page .kr-body .kr-page small {font:inherit}
+#cabinet-page .kr-body a {display:inline-flex;gap:3px;text-decoration:none;color:#8ce8f7}
+#cabinet-page .kr-body .kr-pivot {border-bottom:1px solid var(--kr-line);padding-bottom:7px;margin-bottom:14px}
+#cabinet-page .kr-body .kr-site {min-height:34px;padding:6px 8px;font-size:13px}
+#cabinet-page .kr-body .kr-site.kr-own {background:#12646638}
+#cabinet-page .kr-body .kr-site>.ico {width:13px;color:#7ec4d1}
+#cabinet-page .kr-body .kr-log b {margin-left:auto}
+#cabinet-page .kr-body .kr-bottom {border-top:1px solid var(--kr-line);padding:12px 0 0}
+#cabinet-page .kr-body .kr-bottom .btn {min-width:0;min-height:37px;line-height:1.3;font-size:13px;padding:7px 12px}
+#cabinet-page .kr-body .kr-bottom .btn:last-child {margin-left:auto}
+#cabinet-page .cp-board .cp-explore,#cabinet-page .cp-dialog .kr-open {
+  display:flex;align-items:center;gap:.55em;border:1px solid #4685998a;color:#a7f3fa;background:#10465d4d;
+  font:500 clamp(11px,1.3cqw,14px)/1.4 var(--cp-ui);border-radius:.65em;padding:.7em;margin:.4em 0 .65em;text-align:left
+}
+#cabinet-page .cp-board .cp-explore {flex:none}
+#cabinet-page .cp-board .cp-explore:hover,#cabinet-page .cp-dialog .kr-open:hover {background:#135875}
+#cabinet-page .cp-dialog .kr-open {font-size:13px;width:100%;margin-bottom:12px}
+#cabinet-page :is(.cp-explore,.kr-open) .ico {width:1.2em;height:1.2em;flex:none}
+#cabinet-page .kr-open span {flex:1}
+#cabinet-page .cp-board .rankScore small {margin:0;font-size:clamp(10px,1.3cqw,13px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:901px) and (max-width:1250px){
+  #cabinet-page .cp-dialog.cp-research {left:calc(50% + 34px)}
+}
+@media(max-width:900px){
+  #cabinet-page .cp-dialog.cp-research {width:calc(100vw - 30px)}
+}
+@media(max-width:760px),(max-height:560px) {
+  #cabinet-page .cp-dialog.cp-research {height:auto;overflow:auto;max-height:calc(100dvh - 114px);padding:16px}
+  #cabinet-page .cp-research form,#cabinet-page .cp-research form>.kr-body {flex:none}
+  #cabinet-page .cp-research form>.kr-body,#cabinet-page .kr-columns {display:flex;flex-direction:column}
+  #cabinet-page .kr-body .kr-shelf {grid-template-rows:auto auto clamp(120px,26dvh,220px)}
+  #cabinet-page .kr-body .kr-detail {overflow:visible}
+  #cabinet-page .kr-body .kr-bottom {gap:6px}
+  #cabinet-page .kr-body .kr-bottom .btn {flex:1 1 118px}
+  #cabinet-page .kr-body .kr-summary {gap:3px}
+  #cabinet-page .kr-summary b {display:block}
+  #cabinet-page .kr-summary>div+div {justify-content:space-between;width:100%}
+  #cabinet-page .kr-body .kr-term {font-size:13px}
+  #cabinet-page .kr-body .kr-filters button {font-size:11.5px;padding:4px 7px}
+}

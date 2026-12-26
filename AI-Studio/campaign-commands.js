@@ -26,6 +26,8 @@
       .replace(/^(?:(?:hey|okay|ok)[ ,]+)?ava[ ,]+/i,'')
       .replace(/^(?:(?:can|could|would|will) you )?(?:please )?/i,'')
       .replace(/^(?:go ahead and )/i,'').trim();
+    // Local dictation can echo a short question. Only collapse exact read-only repetitions.
+    input=input.replace(/^(show (?:rankings|opportunities|conflicts|drive ideas))[.!?]+ \1[.!?]*$/i,'$1');
     if(!input||input.length>4000||/[\r\n\0]/.test(input))return null;
     const phrase=input.replace(/[.!?]+$/,'').trim(), lower=phrase.toLowerCase();
     // Compound instructions must be handled separately, never partially executed.
@@ -36,6 +38,37 @@
       match=/^open (?:the )?([\p{L}\p{N}][\p{L}\p{N}'’&. -]{0,99}?) campaign(?: tracker)?$/iu.exec(phrase);
       if(match && !/\b(?:email|mail|inbox|message|publish|send|delete|upload|share|post)\b/i.test(match[1]))
         return {action:'openProject',value:match[1].trim()};
+      return null;
+    }
+    if(context.active && (!context.editor||['research','seo','keywords'].includes(context.editor))){
+      if(/^(?:show|open|check|view)(?: me)? (?:the |my )?(?:(?:keyword|google|organic|local|desktop) )?(?:rankings|keyword research|research desk)$/.test(lower))
+        return {action:'researchKeywords'};
+      if(/^(?:show|open)(?: me)? (?:the )?(?:drive ideas|keyword suggestions)$/.test(lower))return {action:'driveIdeas'};
+      if(/^(?:show|find)(?: me)? (?:the )?(?:opportunities|keywords outside (?:the )?top (?:three|3))$/.test(lower))return {action:'researchGaps'};
+      if(/^(?:show|review)(?: me)? (?:the )?(?:conflicts|disagreements|disputed rankings|rank conflicts)$/.test(lower))return {action:'researchReview'};
+      if(/^(?:refresh|update|reload) (?:the )?(?:keyword |organic )?rankings$/.test(lower))return {action:'refreshResearch'};
+      match=/^(?:research|inspect|explore|open|show)(?: me)? (?:the )?keyword (\d+|[a-z]+)$/.exec(lower);
+      if(match&&number(match[1]))return {action:'inspectKeyword',value:number(match[1])-1};
+      match=/^(?:research (?!keywords?$|angles?$|sources?$|desk$)(?:keywords? (?:for |about )?)?|find keywords? (?:for |about )|where (?:do we|does [\p{L} ]{1,40}) rank for )(.+)$/iu.exec(phrase);
+      if(match&&!/^(?:keywords?|angles?|sources?|desk)$/i.test(match[1])&&match[1].length<=160)
+        return {action:'researchFilter',value:match[1].trim()};
+    }
+    if(context.editor==='research'){
+      if(/^(?:go back|back|previous view)$/.test(lower))return {action:'researchBack'};
+      if(/^(?:cancel|close|close (?:the )?(?:keyword )?research)$/.test(lower))return {action:'cancel'};
+      if(/^(?:show|view|research)(?: me)? (?:all |the )?keywords$/.test(lower))return {action:'researchAll'};
+      if(/^(?:open|show|view)(?: me)? (?:the )?(?:seo baseline|search console)$/.test(lower))return {action:'showSeoBaseline'};
+      if(/^(?:show|open)(?: me)? (?:the |my )?(?:project )?(?:sources|files)$/.test(lower))return {action:'researchFiles'};
+      if(/^(?:add|take|edit|open|show) (?:a |the |my )?(?:campaign )?note$/.test(lower))return {action:'researchNote'};
+      if(/^(?:add|new|create|start) (?:a |an |new )?angle$/.test(lower))return {action:'researchAngle'};
+      if(/^(?:work on|use|focus on) (?:this |the )?keyword$/.test(lower))return {action:'workKeyword'};
+      if(/^(?:open|visit) (?:the )?(?:suggested |target )?page$/.test(lower))return {action:'openResearchPage'};
+      if(/^(?:open|visit) (?:the |this )?(?:website|site|domain)$/.test(lower))return {action:'visitDomain'};
+      match=/^(?:show|open|select|compare|inspect|choose) (?:the )?(site|result|competitor|keyword|related keyword) (\d+|[a-z]+)$/.exec(lower);
+      if(match&&number(match[2]))return {action:match[1]==='keyword'?'inspectKeyword':match[1]==='related keyword'?'relatedTerm':'compareSite',value:number(match[2])-1};
+      if(/^(?:track|add) (?:a )?keyword$/.test(lower))return {action:'driveIdeas'};
+      match=/^(?:track|add) (?:a )?keyword (.+)$/i.exec(phrase);
+      if(match&&match[1].length<=160)return {action:'trackKeyword',value:match[1]};
       return null;
     }
     if(context.editor==='seo'){

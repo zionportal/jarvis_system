@@ -29,7 +29,9 @@ def main():
                   "My emails, new messages, unread mail and inbox. "
                   "Open Audio Library, Narration, Podcast or Story. "
                   "Set the guest voice to Zira. Use David for the host. Add a scene. "
-                  "Show SEO baseline. Review headings. Show reported or missing keywords. Close baseline.")
+                  "Show SEO baseline. Review headings. Show reported or missing keywords. Close baseline. "
+                  "Research keywords. Show rankings. Inspect keyword fourteen. Compare site one. "
+                  "Show opportunities. Go back. Show sources. Work on this keyword. Add an angle.")
     segments, _ = model.transcribe(np.pad(samples, (2400, 3200)), language="en", beam_size=2,
                                    temperature=0, condition_on_previous_text=False,
                                    initial_prompt=vocabulary, max_new_tokens=48)

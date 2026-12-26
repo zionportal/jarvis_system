@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+from types import SimpleNamespace
+from unittest.mock import patch
 import unittest
 from urllib.error import HTTPError
 
@@ -12,11 +14,30 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bridge"))
 import search_console as sc
 
 SITE, DOMAIN = "https://example.test/", "sc-domain:example.test"
+ORGANIC_SITE = "https://example.com/"
 TERMS = ["Ocean guide", "Coast (east)+", "C++ [docs]?", "Sun. and | sky", "Quiet beach"]
 PROJECT = dict(account="workspace", site=SITE, checkedAt="2023-02-03",
                start="2023-01-01", end="2023-01-28",
                pages=[dict(url=SITE, title="Guide", h1="Ocean", marketMentioned=True)],
                matches=[dict(term=k, url=SITE) for k in TERMS])
+
+
+def organic_fixture():
+    return dict(source="serpclean", market="Coastal market", device="desktop", day="2023-01-28",
+                site=ORGANIC_SITE, rows=[dict(
+                    term=TERMS[0], position=2, title="Ocean guide", second=9, depth=20,
+                    top=["news.example.net", "www.example.com", "docs.example.org", "archive.example.info", "forum.example.co"],
+                    history=[dict(day="2023-01-10", position=12),
+                             dict(day="2023-01-20", position=8, source="serpapi", depth=20)])])
+
+
+def organic_project(value=None):
+    data = copy.deepcopy(PROJECT)
+    data["site"] = ORGANIC_SITE
+    data["pages"] = [dict(url=ORGANIC_SITE, title="Guide", h1="Ocean", marketMentioned=True)]
+    data["matches"] = [dict(term=k, url=ORGANIC_SITE) for k in TERMS]
+    data["organic"] = organic_fixture() if value is None else value
+    return data
 
 
 def protect(value, decrypt=False):
@@ -148,6 +169,160 @@ class SearchConsoleTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.read()
         self.assertFalse(self.calls)
+
+    def test_reviewed_organic_is_sanitized_and_independent_of_google_access(self):
+        data = organic_project()
+        self.configure(data)
+        self.sites = [{"siteUrl": ORGANIC_SITE, "permissionLevel": "siteFullUser"},
+                      {"siteUrl": "sc-domain:example.com", "permissionLevel": "siteRestrictedUser"}]
+        result = self.read()
+        organic = result["organic"]
+        self.assertEqual(result["info"]["status"], "available")
+        self.assertEqual(organic["source"], "serpclean")
+        self.assertNotIn("account", json.dumps(result["info"]))
+        row = organic["rows"][0]
+        self.assertEqual(row["term"], TERMS[0])
+        self.assertEqual(row["depth"], 20)
+        self.assertEqual(row["history"][0]["source"], "serpclean")
+        self.assertEqual(row["history"][1]["source"], "serpapi")
+        self.assertEqual(row["history"][1]["depth"], 20)
+        self.sites = []
+        denied = self.read()
+        self.assertEqual(denied["info"]["status"], "access-required")
+        self.assertIsNone(denied["baseline"])
+        self.assertIn("organic", denied)
+        def failed(_alias):
+            raise PermissionError()
+        disconnected = sc.read(self.home, "approved_root", failed, protect)
+        self.assertEqual(disconnected["info"]["status"], "grant-required")
+        self.assertIn("organic", disconnected)
+
+    def test_optional_refresh_update_is_sanitized_and_failure_keeps_initial(self):
+        config = organic_project()
+        config["refreshOrganic"] = True
+        self.configure(config)
+        self.sites = []  # Organic refresh is independent of Search Console permission.
+        def latest(home, root, snapshot, info, terms, protect_fn, validate):
+            updated = copy.deepcopy(snapshot)
+            updated["update"] = {"state": "checking", "due": "2023-02-04"}
+            return validate(updated, info, terms)
+        with patch.dict(sys.modules, {"rank_refresh": SimpleNamespace(latest=latest)}):
+            result = self.read()
+        self.assertEqual(result["organic"]["update"], {"state": "checking", "due": "2023-02-04"})
+        def failed(*_args):
+            raise RuntimeError("private updater error")
+        with patch.dict(sys.modules, {"rank_refresh": SimpleNamespace(latest=failed)}):
+            fallback = self.read()
+        self.assertNotIn("update", fallback["organic"])
+        self.assertEqual(fallback["info"]["status"], "access-required")
+
+    def test_serpapi_missing_and_serpclean_cross_check(self):
+        data = organic_fixture()
+        data["source"] = "serpapi"
+        row = data["rows"][0]
+        row.update(position=None, title="", second=None, depth=8)
+        row["top"] = ["news.example.net", "docs.example.org", "archive.example.info",
+                      "forum.example.co", "papers.example.edu"]
+        result = sc.organic(data, {"site": ORGANIC_SITE}, {term.lower(): term for term in TERMS})
+        self.assertIsNone(result["rows"][0]["position"])
+        self.assertEqual(result["rows"][0]["title"], "")
+
+        data = organic_fixture()
+        row = data["rows"][0]
+        row.pop("depth")  # Initial SerpClean snapshots default to depth 20.
+        row["crossCheck"] = {"source": "serpapi", "day": data["day"], "depth": 8,
+                             "position": None,
+                             "top": ["news.example.net", "docs.example.org", "archive.example.info",
+                                     "forum.example.co", "papers.example.edu"]}
+        result = sc.organic(data, {"site": ORGANIC_SITE}, {term.lower(): term for term in TERMS})
+        self.assertEqual(result["rows"][0]["depth"], 20)
+        self.assertEqual(result["rows"][0]["crossCheck"]["source"], "serpapi")
+        self.assertNotIn("crossCheck", organic_fixture()["rows"][0])
+        self.assertEqual(result["rows"][0]["top"][1], "www.example.com")
+
+    def test_duplicate_competitors_and_repeated_target_ranks(self):
+        data = organic_fixture()
+        row = data["rows"][0]
+        row["second"] = 4
+        row["top"] = ["news.example.net", "www.example.com", "news.example.net",
+                      "example.com", "forum.example.co"]
+        result = sc.organic(data, {"site": ORGANIC_SITE}, {term.lower(): term for term in TERMS})
+        self.assertEqual(result["rows"][0]["second"], 4)
+        self.assertEqual(result["rows"][0]["top"][0], result["rows"][0]["top"][2])
+
+    def test_invalid_optional_organic_is_omitted_without_breaking_gsc(self):
+        self.sites = [{"siteUrl": ORGANIC_SITE, "permissionLevel": "siteFullUser"}]
+        invalid = []
+        value = organic_fixture()
+        value["site"] = "https://other.example.com/"
+        invalid.append(value)
+        value = organic_fixture()
+        value["rows"][0]["term"] = "Not reviewed"
+        unreviewed = value
+        value = organic_fixture()
+        value["rows"].append(copy.deepcopy(value["rows"][0]))
+        invalid.append(value)
+        value = organic_fixture()
+        value["rows"][0]["position"] = 3  # Site still appears at position two.
+        invalid.append(value)
+        value = organic_fixture()
+        value["rows"][0]["top"][0] = "Private.Host"
+        invalid.append(value)
+        value = organic_fixture()
+        value["rows"][0]["depth"] = 1
+        invalid.append(value)
+        value = organic_fixture()
+        value["rows"][0]["second"] = 2
+        invalid.append(value)
+        value = organic_fixture()
+        value["rows"][0]["history"][1]["day"] = "2023-01-09"
+        invalid.append(value)
+        value = organic_fixture()
+        del value["rows"][0]["history"][0]["position"]
+        invalid.append(value)
+        value = organic_fixture()
+        value["rows"][0]["history"][0]["depth"] = None
+        invalid.append(value)
+        value = organic_fixture()
+        value["rows"][0]["crossCheck"] = {"source": "serpapi", "day": "2023-01-27", "depth": 8,
+                                           "position": None, "top": value["rows"][0]["top"]}
+        invalid.append(value)
+        value = organic_fixture()
+        value["privateNote"] = "do not return"
+        invalid.append(value)
+        for candidate in invalid:
+            self.configure(organic_project(candidate))
+            result = self.read()
+            self.assertIsNone(result.get("organic"))
+            self.assertIsNotNone(result["baseline"])
+        self.configure(organic_project(unreviewed))
+        result = self.read()
+        self.assertEqual(result["organic"]["rows"], [])
+        self.assertIsNotNone(result["baseline"])
+
+    def test_public_hostname_checks_and_serpapi_null_constraints(self):
+        for host in ("localhost", "printer.local", "host.test", "127.0.0.1", "10.0.0.2",
+                     "Private.example.com", "bad..example.com", "-bad.example.com", "example.123"):
+            self.assertFalse(sc.public_hostname(host), host)
+        self.assertTrue(sc.public_hostname("www.example.com"))
+        data = organic_fixture()
+        data["source"] = "serpapi"
+        row = data["rows"][0]
+        row.update(position=None, title="", second=None, depth=8)
+        row["top"] = ["news.example.net", "docs.example.org", "archive.example.info",
+                      "forum.example.co", "papers.example.edu"]
+        missing_rank = copy.deepcopy(data)
+        del missing_rank["rows"][0]["depth"]
+        with self.assertRaises(ValueError):
+            sc.organic(missing_rank, {"site": ORGANIC_SITE}, {term.lower(): term for term in TERMS})
+        wrong_title = copy.deepcopy(data)
+        wrong_title["rows"][0]["title"] = "Unexpected result"
+        with self.assertRaises(ValueError):
+            sc.organic(wrong_title, {"site": ORGANIC_SITE}, {term.lower(): term for term in TERMS})
+        visible_site = copy.deepcopy(data)
+        visible_site["rows"][0]["top"][1] = "www.example.com"
+        with self.assertRaises(ValueError):
+            sc.organic(visible_site, {"site": ORGANIC_SITE}, {term.lower(): term for term in TERMS})
 
 
 if __name__ == "__main__":
