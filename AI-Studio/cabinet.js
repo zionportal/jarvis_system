@@ -153,6 +153,7 @@ window.studioCabinet = (() => {
     return cabinet;
   }
   function shell(title) {
+    window.desktopVoice?.refreshHints?.();
     const bar = el('div','cb-bar'), path = el('div','cb-path'), ops = el('div','cb-actions');
     if (view?.folder) {
       const desk = button('Desk','back',backToDesk,'cb-crumb');
@@ -322,6 +323,7 @@ window.studioCabinet = (() => {
     request = view = detail = previousFocus = null;
     saving = false;
     root.replaceChildren();
+    window.desktopVoice?.refreshHints?.();
   }
   async function open(target={}) {
     if (!active()) return;
@@ -751,7 +753,7 @@ window.studioCabinet = (() => {
     const context={
       home:window.workspacePage()==='overview' || active(),
       project:!!controller, active:!!controller?.active, board:!!view?.board, editor:controller?.editor||'',
-      folderName:view?.folder?.title,assistantName:document.getElementById('desktop-voice-label')?.textContent||'Ava',
+      folderName:view?.folder?.title,assistantName:window.desktopVoice?.assistantName||'Ava',
       competitors:controller?.competitors,
       inquiry:controller?.editor==='inquiry'||controller?.editor==='research'||!!(controller?.active&&view?.board)
     };

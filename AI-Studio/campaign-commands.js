@@ -23,7 +23,7 @@
   function parse(text, context) {
     if(typeof text!=='string'||!context||typeof context!=='object')return null;
     let input=text.trim().replace(/\s+/g,' ')
-      .replace(/^(?:(?:hey|okay|ok)[ ,]+)?ava[ ,]+/i,'')
+      .replace(/^(?:(?:hey|okay|ok)[,.! ]+)?ava[,.! ]+/i,'')
       .replace(/^(?:(?:can|could|would|will) you )?(?:please )?/i,'')
       .replace(/^(?:go ahead and )/i,'').trim();
     // Local dictation can echo a short question. Only collapse exact read-only repetitions.

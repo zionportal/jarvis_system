@@ -3,6 +3,17 @@
   const button=el('desktop-voice'), chat=el('desktop-chat'), label=el('desktop-voice-label');
   const status=el('desktop-voice-status'), toggle=el('desktop-options'), menu=el('desktop-voice-menu');
   const question=el('desktop-question');
+  // The label temporarily changes to "Listening…" or "Cancel" during a request.
+  const assistantName=label.textContent.trim()||'Ava';
+  function refreshHints(){
+    const campaign=!!window.studioCabinet?.activeCampaign?.();
+    const duration='Up to '+(campaign?24:6)+' seconds on Jupiter';
+    button.title='Speak to '+assistantName+' · '+duration;
+    el('desktop-clip').querySelector('small').textContent='WAV · '+duration;
+    el('desktop-ask-form').querySelector('label span').textContent=campaign?'Campaign research':'Audio, Calendar or Gmail';
+    question.placeholder=campaign?'Who is ahead of us?':'Show all unread emails';
+  }
+  window.addEventListener('workspace-page',refreshHints);
   let request=0, preparing=false, quick=null, typing=false, switching=false;
 
   const clock=el('ava-clock');
@@ -30,14 +41,14 @@
     const active=live||!!quick;
     button.classList.toggle('active',active);
     button.setAttribute('aria-pressed',String(active||preparing));
-    button.setAttribute('aria-label',quick?'Cancel question':live||preparing?'Stop or cancel voice conversation':'Speak to Ava');
+    button.setAttribute('aria-label',quick?'Cancel question':live||preparing?'Stop or cancel voice conversation':'Speak to '+assistantName);
     toggle.hidden=active||preparing;
     chat.hidden=!live;
     if(toggle.hidden)options(false);
     if(quick)return;
     delete button.dataset.stage;
     button.style.removeProperty('--voice-level');
-    label.textContent=preparing?'Cancel':live?(state==='connecting'?'Cancel voice':'Stop voice'):'Ava';
+    label.textContent=preparing?'Cancel':live?(state==='connecting'?'Cancel voice':'Stop voice'):assistantName;
     status.textContent=preparing?'Opening voice…':live&&microphone?'Microphone on':
       state==='error'?el('vibe-voice-status').textContent:'';
   }
@@ -113,7 +124,7 @@
     switching=true;
     try{window.workspaceNavigate('overview');}finally{switching=false;}
   }
-  window.desktopVoice={startLive,cancelQuick,signIn,isAsking:()=>!!quick,ask,showDesktop};
+  window.desktopVoice={assistantName,refreshHints,startLive,cancelQuick,signIn,isAsking:()=>!!quick,ask,showDesktop};
   window.addEventListener('studio-session',({detail})=>{
     if(detail.signedIn&&!quick&&!preparing&&!window.vibeIsActive())status.textContent='';
   });
