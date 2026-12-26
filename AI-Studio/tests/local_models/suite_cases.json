@@ -1,0 +1,157 @@
+{
+  "train": {
+    "test_campaign_commands": [
+      "A spoken instruction parses to the wrong campaign action",
+      "Interpret a dictated change to the draft date",
+      "The campaign does not recognize a spoken number",
+      "Detect compound instructions in the command parser",
+      "What does saying expand this campaign mean?",
+      "Typing a request to change the keyword should produce an intent",
+      "Do not interpret the words save edits inside a headline as a save",
+      "Saying track keyword seven while on the board misreads a number",
+      "Voice parsing of a request to gather the campaign fails",
+      "Asking to save an angle is routed to the wrong campaign command"
+    ],
+    "test_campaign_ui": [
+      "Campaign workspace overflows in narrow browsers",
+      "The editor window on a tablet is too tall",
+      "Switching from the board to my notebook loses the focused angle",
+      "Opening audio from a campaign and returning to my draft",
+      "Click a source in the campaign picker",
+      "Board layout should fit a laptop screen",
+      "Form in the campaign editor clips the content",
+      "Cancelling in the editor changes the selected asset",
+      "Wrong campaign panel stays highlighted after clicking next"
+    ],
+    "test_campaigns": [
+      "Reject malformed campaign data on the server",
+      "A stale revision should not replace a draft",
+      "Backend campaign creation should be idempotent",
+      "Restrict campaign writes to their owner",
+      "Folder mismatch during server persistence",
+      "Reject too many keywords in the saved payload",
+      "Return a conflict when saving with an outdated version"
+    ],
+    "test_campaign_export": [
+      "Downloading a template PNG at a specified aspect ratio",
+      "Export a silent WebM title card",
+      "Text wrapping on a portrait blog graphic",
+      "Short animation rendering and codec support",
+      "Choose a crop on an image and verify the exported canvas",
+      "Test orientation of downloaded artwork",
+      "Stop a media recorder after six seconds"
+    ],
+    "test_cabinet_files": [
+      "List documents in Google Drive subfolders",
+      "Detect duplicates across pages in the listing",
+      "Only index project files from the allowed root",
+      "Classify Drive metadata and folder paths",
+      "Resolve paths of PDFs in deep directories",
+      "Respect limits for recursive folder discovery",
+      "Project file titles and types from the Drive adapter"
+    ],
+    "test_audio_scripts": [
+      "Splitting narration into speakers from dialogue",
+      "Parse a cast with special characters in each name",
+      "Handle a colon within a character's line",
+      "Validate a script with two hosts",
+      "Read imported plain text scenes",
+      "Scene headings in the story parser",
+      "Separate lines in a multivoice recording script"
+    ],
+    "test_audio_studio": [
+      "Clicking on an audio entry should show the excerpt",
+      "Rendering a narration in the audio editor",
+      "Switching between saved recordings in the library",
+      "Audio studio playback controls are disabled",
+      "Select a different voice for each speaker in the window",
+      "Play a preview with local voices",
+      "Open the library and return to the last audio project"
+    ],
+    "test_voice_commands": [
+      "Recognize a calendar question",
+      "Interpret an inbox request by voice",
+      "Parser for checking tomorrow's meetings",
+      "Find recent emails without sending mail",
+      "Extract a sender filter from a voice request",
+      "Ask for Gmail and a list of appointments",
+      "Resolve this week from a calendar question"
+    ]
+  },
+  "development": {
+    "test_campaign_commands": [
+      "When I say 'record rank eight' in a campaign, it opens the rank form but leaves the position blank.",
+      "Typed 'gather the board' should return to the folder view, but nothing happens.",
+      "After I say 'select keyword two,' it selects the second story angle instead."
+    ],
+    "test_campaign_ui": [
+      "On a phone-sized screen, the board panels collapse into thin strips and become unusable.",
+      "If I edit a headline and cancel, the previous board selection should remain in place.",
+      "The save button is clipped at the bottom of a long source picker."
+    ],
+    "test_campaigns": [
+      "A signed-in owner can update a campaign from another folder by supplying its identifier.",
+      "The save service accepts an unsupported workflow state and stores it.",
+      "Two edits based on the same saved version overwrite each other instead of returning a conflict."
+    ],
+    "test_campaign_export": [
+      "The downloaded portrait design cuts off the headline even though there is room for another line.",
+      "The silent video card download ends early instead of running for the full preview.",
+      "Choosing the rightmost crop produces the same downloaded image as the middle crop."
+    ],
+    "test_cabinet_files": [
+      "The project index includes a shortcut that points outside the approved folder tree.",
+      "Searching by title misses a matching item inside a nested folder.",
+      "When results span multiple pages, the index shows a wrong folder path for some items."
+    ],
+    "test_audio_scripts": [
+      "A podcast line with a colon in the spoken dialogue gets split into a new speaker.",
+      "After importing a story with two scene headings, the second scene is merged into the first.",
+      "A character name with an accent is lost when the cast is matched to the script."
+    ],
+    "test_audio_studio": [
+      "Selecting a saved narration does not load it into the playback panel.",
+      "Preview audio keeps playing after I switch to a different recording.",
+      "After a podcast render, the library shows the old duration and its play control does nothing."
+    ],
+    "test_voice_commands": [
+      "Saying 'check my calendar tomorrow' opens email search instead of showing tomorrow's events.",
+      "The phrase 'find unread email from Morgan' is interpreted as a request to send a reply.",
+      "When I ask what is on my calendar today, 'today' is treated as a literal search word instead of a date."
+    ]
+  },
+  "evaluation": {
+    "test_campaign_commands": [
+      "A numbered keyword selection accepts zero, producing a negative index that can select the wrong item.",
+      "A compound voice request is partly executed before the parser notices the request to publish."
+    ],
+    "test_campaign_ui": [
+      "On a narrow phone, the campaign plan extends beneath the voice controls and its last item cannot be tapped.",
+      "Returning from the source picker resets the selected keyword and displays a different campaign angle."
+    ],
+    "test_campaigns": [
+      "A save using an outdated revision overwrites a newer campaign instead of returning a conflict.",
+      "The API accepts an invalid calendar date inside a rank entry and stores it as valid data."
+    ],
+    "test_campaign_export": [
+      "A portrait PNG stretches the background image instead of cropping it proportionally.",
+      "Cancelling a WebM export leaves the canvas capture track running after the promise rejects."
+    ],
+    "test_cabinet_files": [
+      "The index endpoint accepts a caller-supplied Drive root instead of resolving the approved project link.",
+      "Two approved links named Project folder cause the endpoint to choose the first rather than reject the ambiguous root."
+    ],
+    "test_audio_scripts": [
+      "A malformed scene delimiter is silently included in narration instead of producing a syntax error.",
+      "An empty speaker label passes validation and produces a script with no identifiable speaker."
+    ],
+    "test_audio_studio": [
+      "Stopping a recording leaves the microphone track active after the recording controls close.",
+      "Switching library items during playback leaves the previous audio playing underneath the new selection."
+    ],
+    "test_voice_commands": [
+      "The phrase 'show unread email' drops the unread filter and returns the full inbox query.",
+      "A combined calendar and email request loses the requested tomorrow range when constructing the calendar query."
+    ]
+  }
+}

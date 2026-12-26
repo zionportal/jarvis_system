@@ -27,7 +27,14 @@ Keep the center clear until I ask for something. Let me bring up a short list of
 
 **Working today.** Supabase keeps owner-only drafts, target dates, manual rank observations, notes and reviewed Drive references. Each angle has six deliverables. The browser exports text, image designs and a silent video title card. A saved narration can go to Audio Studio. The original Drive files stay unchanged.
 
-**Next.** Check available search performance sources and their account permissions before importing measured results. Keep manual observations distinct. Saving an exported asset into Drive still needs a destination review, an approved write scope and confirmation. Opening an editor or marking an item ready never publishes it.
+**Next for the campaign board.** These are proposed steps. Opening an editor or marking an item ready never publishes it.
+
+1. Establish a search baseline. Verify the property, account and available measurements. Keep manually entered positions separate from imported results. Show the source, query, page and date range so a reviewer can tell what changed.
+2. Save approved exports to the correct Drive folder. Show the destination, filename and any existing match before the owner confirms. Verify write access and the resulting file ID, then attach it to the original draft. A retry should never create an extra copy.
+3. Bring work back to the same angle. Return the rendered audio from Audio Studio, assemble a full video from approved assets and attach the finished files. Preserve the current download options.
+4. Make the project easier to review. Show overdue work, missing sources and items awaiting approval across angles. Keep the selected angle's six-item count separate from project totals.
+
+**Interaction gaps.** “Show sources” and “Save plan” work. Check “Show my project sources” and “Save the plan” in both the text and dictation paths before supporting those variants. If the campaign request fails, distinguish that from a folder without a campaign and offer a retry.
 
 **Opening Cabinet.** The desk shows the signed-in owner's closed frosted folders. Cabinet shrinks to the bottom right. Select it or say or type “Restore the Cabinet” to see the drawers. “Back to the desk” returns to the covers. Select a cover to load its contents. “Open the folder” works with one choice. A unique project name still opens that project directly. The cover uses the saved title and Cabinet name. Keep contact notes and other details inside.
 

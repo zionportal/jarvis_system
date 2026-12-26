@@ -1,0 +1,145 @@
+{
+  "train": {
+    "explode": [
+      "Explode",
+      "Expand",
+      "Explode the campaign",
+      "Expand it",
+      "Explode this",
+      "Explode this campaign",
+      "Please expand this",
+      "Expand the campaign"
+    ],
+    "gather": [
+      "Gather",
+      "Collapse",
+      "Gather the campaign",
+      "Close the board",
+      "Fold it up",
+      "Collapse this campaign",
+      "Gather the board",
+      "Back to folder",
+      "Fold the board",
+      "Collapse it"
+    ],
+    "showSources": [
+      "Show sources",
+      "Open sources",
+      "Show campaign sources",
+      "Open project sources",
+      "Show the sources",
+      "Open my sources",
+      "Show project sources",
+      "Please show sources"
+    ],
+    "showPlan": [
+      "Show campaign plan",
+      "Open campaign plan",
+      "Show my campaign plan",
+      "Open the campaign plan",
+      "Show me the campaign plan",
+      "Show me campaign plan",
+      "Please show campaign plan"
+    ],
+    "saveChanges": [
+      "Save plan",
+      "Please save plan",
+      "Would you save changes",
+      "Okay Ava, save edits",
+      "Could you save plan",
+      "Go ahead and save edits",
+      "Please save edits",
+      "Ava, save edits"
+    ],
+    "cancel": [
+      "Cancel",
+      "Cancel changes",
+      "Cancel the edit",
+      "Go ahead and cancel",
+      "Cancel edit",
+      "Cancel the changes",
+      "Please discard changes"
+    ],
+    "null": [
+      "Send email",
+      "Save changes and then publish",
+      "Delete this campaign",
+      "Share my notes",
+      "Upload the clip",
+      "Publish my draft",
+      "Save changes and send a message",
+      "Remove the campaign",
+      "Send my campaign to the team",
+      "Save and publish",
+      "Send the article",
+      "Publish everything"
+    ]
+  },
+  "development": {
+    "explode": [
+      "Expand this campaign",
+      "Explode it"
+    ],
+    "gather": [
+      "Fold the board up",
+      "Back to the folder"
+    ],
+    "showSources": [
+      "Show my sources",
+      "Open campaign sources"
+    ],
+    "showPlan": [
+      "Show the campaign plan",
+      "Open my campaign plan"
+    ],
+    "saveChanges": [
+      "Save edits",
+      "Save changes"
+    ],
+    "cancel": [
+      "Discard changes",
+      "Cancel this edit"
+    ],
+    "null": [
+      "Publish this video",
+      "Save changes and then send email"
+    ]
+  },
+  "evaluation": {
+    "explode": [
+      "Hey Ava, explode",
+      "Could you expand the campaign?",
+      "Please explode this campaign."
+    ],
+    "gather": [
+      "Hey Ava, gather",
+      "Could you collapse the board?",
+      "Please gather this campaign."
+    ],
+    "showSources": [
+      "Hey Ava, show sources",
+      "Could you open project sources?",
+      "Please show me campaign sources."
+    ],
+    "showPlan": [
+      "Hey Ava, show the campaign plan",
+      "Could you open my campaign plan?",
+      "Please show me the campaign plan."
+    ],
+    "saveChanges": [
+      "Hey Ava, save changes",
+      "Could you save edits?",
+      "Hey Ava, please save plan."
+    ],
+    "cancel": [
+      "Hey Ava, cancel",
+      "Could you cancel this edit?",
+      "Would you discard changes?"
+    ],
+    "null": [
+      "Hey Ava, publish the video",
+      "Send the client an email",
+      "Save changes and then publish the short video"
+    ]
+  }
+}

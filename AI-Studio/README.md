@@ -271,6 +271,8 @@ For development, an agent with access to Jupiter can use the existing helpers in
 
 BGE can echo inputs and Qwen temporarily writes its prompt to disk. Keep secrets, client records, messages, raw logs and unreviewed file contents out of both tools.
 
+The [local evaluation guide](tests/local_models/README.md) covers fitting small classifiers for test selection and command examples on Jupiter. The ordinary suite checks the reviewed commands directly without loading the models.
+
 ## Checks
 
 Use Node.js and Python with Playwright, Chromium and the bridge requirements. Run these checks from this directory.

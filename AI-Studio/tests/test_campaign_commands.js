@@ -54,6 +54,9 @@ assert.equal(parse('Set date to 2028-02-29 and then publish',editor),null);
 assert.deepEqual(parse('Set date to January 5th, 2027.',editor),{action:'setDate',value:'2027-01-05'});
 assert.deepEqual(parse('Set date to 2027-01-05.',editor),{action:'setDate',value:'2027-01-05'});
 assert.deepEqual(parse('Set date to February 28, 2021',editor),{action:'setDate',value:'2021-02-28'});
+// A century year has a leap day only when it is divisible by 400.
+assert.deepEqual(parse('Set date to 2000-02-29',editor),{action:'setDate',value:'2000-02-29'});
+assert.equal(parse('Set date to 1900-02-29',editor),null);
 for(const input of ['Set date to 2028-02-29','Set date to February 29th, 2028.']){
   assert.deepEqual(parse(input,editor),{action:'setDate',value:'2028-02-29'},input);
 }
@@ -103,3 +106,15 @@ assert.deepEqual(parse('review draft',active),{action:'markReady'});
 for(const type of ['sources','keywords','draft','note','rank','new']){
   assert.deepEqual(parse('Save changes.',{...active,editor:type}),{action:'saveChanges'});
 }
+
+// The reviewed examples double as regression cases. No model supplies the expected action.
+const examples=require('./local_models/command_cases.json');
+for(const split of Object.values(examples)){
+  for(const [action,phrases] of Object.entries(split)){
+    const context=['cancel','saveChanges','null'].includes(action)?editor:{...active,board:true};
+    for(const phrase of phrases){
+      assert.deepEqual(parse(phrase,context),action==='null'?null:{action},phrase);
+    }
+  }
+}
+console.log('PASS reviewed campaign command examples');
