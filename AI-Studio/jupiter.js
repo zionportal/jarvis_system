@@ -288,7 +288,8 @@ window.jupiter = (() => {
       await recognize(input,signal,progress,onLevel);
     if(typeof input!=='string' && window.audioStudio.command(text))return true;
     const action=window.quickVoice.field(text||'',window.mailCenter.active);
-    if((action||reads) && window.workspacePage()==='studio')window.desktopVoice.showDesktop();
+    if(!action&&!reads&&window.studioCabinet?.command(text))return true;
+    if((action||reads) && ['studio','cabinet'].includes(window.workspacePage()))window.desktopVoice.showDesktop();
     if(action&&available('inbox')&&(window.workspacePage()==='overview'||window.mailCenter.active)){
       progress('reading',action.kind==='contacts'?'Opening contacts…':action.kind==='navigate'?'Opening email…':'Checking unread mail…');
       await window.mailCenter.run(action,signal);

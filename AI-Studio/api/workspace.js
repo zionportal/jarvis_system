@@ -1,5 +1,6 @@
 const relay = require('./_lib/relay');
 const inbox = require('./_lib/inbox');
+const cabinet = require('./_lib/cabinet');
 const {OWNER,supa,identity,authenticate}=require('./_lib/session');
 const {createHmac, randomUUID} = require('node:crypto');
 const services = new Map([
@@ -120,6 +121,8 @@ module.exports = async function(req,res) {
     if (['password-login','restore','link-session','logout'].includes(action))return await authenticate(req,res);
     const user = await identity(req);
     if (!user) return fail(res,401,'Please sign in to use your account.');
+    if (['cabinet-list','cabinet-open','cabinet-add','cabinet-update'].includes(action))
+      return await cabinet.handle(action,req.body,user,res);
     if (action === 'jupiter-oauth' || action === 'jupiter-dictate' || action === 'jupiter-speech') return await ticket(req.body,res,req.body.mode!=='local');
     if (action === 'jupiter-read' || action === 'jupiter-remote')
       return await ticket(req.body,res,action==='jupiter-remote',user);

@@ -131,7 +131,8 @@ with sync_playwright() as pw:
     page = setup()
     q = page.locator
     expect(q("#desktop-voice-label")).to_be_hidden()
-    expect(q(".sidebar .nav")).to_have_count(5)
+    expect(q(".sidebar .nav")).to_have_count(6)
+    expect(q(".sidebar .nav").nth(1)).to_have_attribute("data-page","cabinet")
     assert "audio-library" not in calls
     page.click("[data-page=studio]")
     expect(q("#library-page")).to_be_visible()

@@ -43,22 +43,26 @@ window.audioStudio = (() => {
   }
   resetEditors();
 
+  let returnToCabinet = false;
   function navigate(next, target) {
     if (next === 'vibe') { window.dotShowConversation(); return; }
     if (Object.hasOwn(modes,next)) {
       target = next;
       next = 'studio';
     }
-    if (!['overview','studio','account'].includes(next)) return;
+    if (!['overview','studio','account','cabinet'].includes(next)) return;
     const audio = next === 'studio';
+    if (audio && page !== 'studio') returnToCabinet = page === 'cabinet';
     window.dotBeforeNavigate?.(next, page);
     page = next;
     document.body.classList.toggle('overview-mode', page !== 'account');
     document.body.classList.toggle('audio-mode', audio);
+    document.body.classList.toggle('cabinet-mode', page === 'cabinet');
+    $('cabinet-page').hidden = page !== 'cabinet';
     $('overview-page').hidden = page === 'account';
     $('account-page').hidden = page !== 'account';
     studio.hidden = !audio;
-    $('crumb').textContent = {overview:'Overview',studio:'Audio',account:'Settings'}[page];
+    $('crumb').textContent = {overview:'Overview',studio:'Audio',account:'Settings',cabinet:'Cabinet'}[page];
     document.querySelectorAll('.nav').forEach(b => {
       const active = b.dataset.page === page;
       b.classList.toggle('active', active);
@@ -77,6 +81,7 @@ window.audioStudio = (() => {
       if (page === 'account') window.accountOpen();
     }
     window.dispatchEvent(new CustomEvent('workspace-page',{detail:page}));
+    if (page === 'cabinet') window.studioCabinet?.open(target);
   }
   window.workspaceNavigate = navigate;
   window.workspacePage = () => page;
@@ -92,7 +97,8 @@ window.audioStudio = (() => {
   function leave(minimize) {
     if (!minimize) busy?.abort();
     minimized = minimize;
-    navigate('overview');
+    if (returnToCabinet && auth.signedIn) navigate('cabinet',{resume:true});
+    else navigate('overview');
     $('desktop-voice').focus({preventScroll:true});
   }
   $('audio-minimize').onclick = () => leave(true);

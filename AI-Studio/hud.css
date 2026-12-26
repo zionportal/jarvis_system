@@ -80,7 +80,7 @@ body{--text:#e3f5ff;--accent:var(--ice);--muted:#94adbf;--border:#244056;
 }
 
 /* Place the text menu over the dial so the toggle stays under the pointer. */
-body.overview-mode:not(.audio-mode):not(:has(#mail-center:not([hidden]),#mail-restore:not([hidden]),#desktop-results:not([hidden]),#cards-restore:not([hidden]),#vibe-page:not([hidden]),#desktop-chat:not([hidden]),dialog[open])){
+body.overview-mode:not(.audio-mode,.cabinet-mode):not(:has(#mail-center:not([hidden]),#mail-restore:not([hidden]),#desktop-results:not([hidden]),#cards-restore:not([hidden]),#vibe-page:not([hidden]),#desktop-chat:not([hidden]),dialog[open])){
   --dial:min(54dvh,52vw,488px);
   --center:50%;
   @media(max-width:760px){--center:55%;--dial:min(46dvh,78vw,396px)}

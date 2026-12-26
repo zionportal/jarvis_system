@@ -8,6 +8,7 @@ Audio opens to Library, with **Narration | Podcast | Story** in the same window.
 
 - `index.html`, `style.css`, `os.css` and `hud.css` provide the desktop interface.
 - `app.js` and `audio-studio.css` provide the shared Audio window. Include `audio-library.js`, `audio-scripts.js` and `audio-engine.js` before `app.js` on every deployment. `audio-scripts.js` defines the three editors, scene data, examples, text import and validation.
+- [The dock and desk task log](docs/tasklog.md) keeps the design decisions and open questions together. `cabinet.js`, `cabinet.css` and `api/_lib/cabinet.js` implement the first private folder.
 - The [interface field guide](docs/interface-references.md) maps the 37 design references to AVA and separates proposed work from existing features.
 - `api/`: Vercel serverless endpoints for Gemini and the owner workspace.
 - `orb-states.png`: the original DOT orb artwork.
@@ -40,6 +41,22 @@ Use the gear in the dock for **Settings**. The owner can sign in with a password
 The old app kept only a short-lived access grant. A valid old tab can migrate until that grant expires. Sign in once with this version to enable renewal. **Sign out** in Settings clears this browser's session and alerts other open Studio tabs on the same origin. Other devices keep their own sessions.
 
 `session.js` removes email credentials from the URL fragment and serializes renewal across tabs where Web Locks are available. `api/_lib/session.js` checks the owner for every protected operation. Only a pre-dispatch 401 can trigger a single retry. Keep both files in the deployment and never cache workspace API responses.
+
+## Cabinet
+
+Open the brass drawer below Overview, or say or type “Open the Cabinet”. Use “Open the [project name] folder” to go straight to a project. A shorter two-word name works when it uniquely identifies a folder. Ambiguous names leave the choice to you. “Explode” and “Gather” switch between the two inside covers and a board over the same items. Closing Audio returns to the folder if you started there. Audio's browser-local library is still separate.
+
+- Sources open in a separate tab. They are reviewed HTTPS links. Studio does not load their contents or execute instructions from them.
+- Use **+ Note** or **+ Task** to prepare an entry. Try “Add a note Review dates”, “Set the note text to Check the report” and “Save note”. Open an existing task to review it, then choose **Complete task** or **Reopen task**. Changes affect the Studio copy only. Cancel leaves the stored item alone.
+- Items load from Supabase on demand. Refresh the folder to see changes from another device. A stale edit is rejected. Copy unsaved text before refreshing. Signing out clears the private views. The initial inventory is a dated snapshot. No background file import, mail action or publishing job is enabled.
+
+### Cabinet storage
+
+The one-time [Cabinet migration](database/ai-studio-cabinet.sql) targets the same Supabase project as the confirmed Studio owner. Use a trusted database administration session. Verify the project and owner first. Apply the file in one transaction with `app.studio_owner` set locally using a bound parameter. The migration creates two new tables with owner-specific row policies and an update guard. It does not include client records. An existing schema or an ambiguous owner aborts setup. Do not rerun it on an initialized project.
+
+Provision reviewed folders and source links privately under the verified owner's ID. Keep project data out of this repository and deployment assets. The app only uses the verified user's token for Cabinet operations. It cannot create folders, change reference destinations, transfer ownership or delete items. Each saved note or task has a unique ID and a revision to guard against duplicates and stale changes.
+
+For a release, check the owner view, denied access for another identity, and a synthetic edit in a rolled-back transaction. Run the UI tests with fixtures. Include the three Cabinet files in the existing deployment's file list. If needed, restore the prior Vercel deployment and leave the new tables intact so saved work is preserved.
 
 ## Audio
 
@@ -202,6 +219,7 @@ node tests/test_voice_commands.js
 node tests/test_sessions.js
 node tests/test_audio_owner.js
 node tests/test_audio_scripts.js
+node tests/test_cabinet.js
 python tests/test_google_consent.py
 python tests/test_dictation.py
 python tests/test_speech_relay.py
@@ -214,6 +232,7 @@ python tests/test_quiet_voice.py
 python tests/test_connections.py
 python tests/test_desktop_cards.py
 python tests/test_audio_studio.py
+python tests/test_cabinet_ui.py
 ```
 
 The audio browser suite can use the installed desktop voices by setting `STUDIO_TEST_SPEECH` to `windows`. It also accepts `STUDIO_TEST_SITE` to check deployed static assets. All cloud operations still use fixtures. Preview deployments intentionally omit production credentials.

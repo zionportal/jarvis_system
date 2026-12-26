@@ -1,0 +1,213 @@
+"""Cabinet UI integration. Fixture data only, no external writes or real microphones."""
+import io
+import os
+from pathlib import Path
+import wave
+
+from playwright.sync_api import expect, sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+site = os.environ.get("STUDIO_TEST_SITE", "https://studio.test/").rstrip("/") + "/"
+folder = dict(id="demo", cabinet="River Studio", title="Blue Coast Report", summary="Research")
+signed = True
+ambiguous = False
+offline = False
+speech = ""
+writes, other, errors = [], [], []
+items = [
+    dict(id="ref", kind="link", title="Public site", body="", url="https://example.org/"),
+    dict(id="bad", kind="link", title="Unsafe", body="", url="javascript:alert(1)"),
+    dict(id="notes", kind="note", title="Brief <strong>one</strong>", body="Draft", revision=1),
+    dict(id="task", kind="task", title="Check dates", body="Verify the inventory.", done=False, revision=1),
+]
+sample = io.BytesIO()
+with wave.open(sample, "wb") as wav:
+    wav.setparams((1, 2, 16000, 0, "NONE", ""))
+    wav.writeframes(bytes(32000))
+
+
+def handle(route):
+    request = route.request
+    if not request.url.startswith(site):
+        return route.abort()
+    path = request.url[len(site):].split("?")[0]
+    if path == "api/workspace":
+        body = request.post_data_json
+        action = body.pop("action")
+        if action == "restore":
+            return route.fulfill(json={"signedIn": signed})
+        if action == "logout":
+            return route.fulfill(json={"signedIn": False})
+        if not signed:
+            return route.fulfill(status=401, json={"error": "Please sign in."})
+        if action in ("history", "session", "account"):
+            return route.fulfill(json={"ok": True, "messages": [], "role": "super_admin", "email": "demo@example.test"})
+        if action == "audio-library":
+            return route.fulfill(json={"material": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
+        if action == "jupiter-dictate":
+            return route.fulfill(json={"text": speech})
+        if action == "cabinet-list":
+            if offline:
+                return route.fulfill(status=503, json={"error": "Offline"})
+            choices = [folder]
+            if ambiguous:
+                choices.append({**folder, "id": "alt", "cabinet": "Other"})
+            return route.fulfill(json={"folders": choices})
+        if action == "cabinet-open":
+            assert body == {"folderId": "demo"}
+            return route.fulfill(json={"items": items})
+        if action in ("cabinet-add", "cabinet-update"):
+            assert body.pop("folderId") == "demo"
+            writes.append(action)
+            if action == "cabinet-add":
+                row = {**body, "revision": 1, "done": False}
+                items.append(row)
+            else:
+                row = next(x for x in items if x["id"] == body["id"])
+                if row["revision"] != body["revision"]:
+                    return route.fulfill(status=409, json={"error": "This Cabinet item changed."})
+                row.update(body)
+                row["revision"] += 1
+            return route.fulfill(json={"item": row})
+        other.append(action)
+        return route.abort()
+    if request.method != "GET" or path.startswith("api/"):
+        other.append(path)
+        return route.abort()
+    if site != "https://studio.test/":
+        return route.continue_()
+    asset = root / (path or "index.html")
+    return route.fulfill(path=str(asset)) if asset.is_file() else route.abort()
+
+
+def navigate(text):
+    if q("#direction").is_visible():
+        field = q("#direction")
+    else:
+        q("#desktop-options").click()
+        field = q("#desktop-question")
+    field.fill(text)
+    field.press("Enter")
+
+
+def speak(text):
+    global speech
+    speech = text
+    q("#desktop-options").click()
+    q("#desktop-recording").set_input_files(
+        {"name": "example.wav", "mimeType": "audio/wav", "buffer": sample.getvalue()})
+
+
+def fits(*selectors):
+    for selector in selectors:
+        element = q(selector).first
+        expect(element).to_be_visible()
+        assert element.evaluate("""el=>{
+            const r=el.getBoundingClientRect();
+            return r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&
+              el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+        }"""), (selector, element.bounding_box(), page.viewport_size)
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch()
+    page = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    page.set_default_timeout(5000)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("**/*", handle)
+    page.goto(site, wait_until="networkidle")
+    q = page.locator
+    expect(q("#cabinet-page")).to_be_hidden()
+    expect(q(".sidebar .nav").nth(1)).to_have_attribute("data-page", "cabinet")
+    q('[data-page="cabinet"]').click()
+    page.mouse.move(800, 80)
+    expect(q(".cb-file")).to_contain_text("Blue Coast Report")
+    q(".cb-file").click()
+    expect(q(".cb-source")).to_have_count(1)
+    expect(q(".cb-source")).to_have_attribute("rel", "noopener noreferrer")
+    expect(q(".cb-note")).to_contain_text("Brief <strong>one</strong>")
+    expect(q(".cb-note strong strong")).to_have_count(0)
+    fits(".cb-note", ".cb-task", ".cb-switch", "#direction", "#desktop-voice", "#desktop-options")
+    navigate("Explode")
+    expect(q(".cb-board")).to_be_visible()
+    speak("Gather")
+    expect(q(".cb-board")).to_have_count(0)
+    navigate("Show the evidence board")
+    expect(q(".cb-board")).to_be_visible()
+    speak("Together.")
+    expect(q(".cb-board")).to_have_count(0)
+    q(".cb-task").click()
+    expect(q(".cb-save")).to_have_text("Complete task")
+    q('.cb-editor-actions button').first.click()
+    assert writes == []
+    navigate("Open task one")
+    expect(q(".cb-editor")).to_be_visible()
+    navigate("Complete task")
+    expect(q(".cb-done")).to_be_visible()
+    q(".cb-note").click()
+    q(".cb-editor textarea").fill("Edited on the desk")
+    q(".cb-save").click()
+    expect(q(".cb-note")).to_contain_text("Edited on the desk")
+    navigate("Add a note Keep this in the folder")
+    expect(q(".cb-editor input")).to_have_value("Keep this in the folder")
+    navigate("Set the note text to Verify the dates")
+    expect(q(".cb-editor textarea")).to_have_value("Verify the dates")
+    navigate("Save note")
+    expect(q(".cb-note")).to_have_count(2)
+    q(".cb-pad .cb-add").click()
+    q(".cb-editor input").fill("Verify the date")
+    q(".cb-save").click()
+    expect(q(".cb-task")).to_have_count(2)
+    assert writes == ["cabinet-update", "cabinet-update", "cabinet-add", "cabinet-add"]
+    q(".cb-note").first.click()
+    items[2]["revision"] += 1
+    q(".cb-save").click()
+    expect(q(".cb-report")).to_contain_text("changed")
+    q(".cb-editor-actions button").first.click()
+    q(".cb-switch").click()
+    navigate("Open audio studio")
+    expect(q("#library-page")).to_be_visible()
+    q("#audio-close").click()
+    expect(q(".cb-board")).to_be_visible()
+    q(".cb-switch").click()
+    page.reload(wait_until="networkidle")
+    expect(q("#cabinet-page")).to_be_hidden()
+    speak("Open River's Coast Report folder")
+    expect(q(".cb-note")).to_have_count(2)
+    expect(q(".cb-done")).to_have_count(1)
+    navigate("Close cabinet")
+    expect(q("#cabinet-page")).to_be_hidden()
+    navigate("Show my cabinet")
+    expect(q(".cb-file")).to_be_visible()
+    ambiguous = True
+    navigate("Open Coast Report")
+    expect(q(".cb-file")).to_have_count(2)
+    expect(q(".cb-status")).to_contain_text("Choose")
+    ambiguous = False
+    offline = True
+    q('[aria-label="Refresh Cabinet"]').click()
+    expect(q(".cb-blank")).to_contain_text("could not load")
+    offline = False
+    q(".cb-blank button").click()
+    q(".cb-file").click()
+    expect(q(".cb-source")).to_be_visible()
+    for width, height in ((1440, 900), (1280, 720), (1024, 768), (820, 1180), (390, 844), (320, 640)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(290)
+        fits(".cb-source", ".cb-switch", "#desktop-voice", "#direction", "[data-page=cabinet]")
+        assert q("html").evaluate("el => el.scrollWidth <= innerWidth+1")
+        if width <= 760:
+            q(".cb-task").first.click()
+            fits(".cb-save")
+            q(".cb-editor-actions button").first.click()
+            q(".cb-source").first.scroll_into_view_if_needed()
+    signed = False
+    page.evaluate("window.studioSession.logout()")
+    expect(q(".cb-blank")).to_contain_text("Sign in")
+    assert not q("#cabinet-page").get_by_text("Coast Report", exact=False).count()
+    assert not page.evaluate("""()=>[localStorage, sessionStorage].some(s=>
+      Object.values(s).some(value=>/Coast Report|Edited on the desk/.test(value)))""")
+    assert not errors, errors
+    assert not other, other
+    browser.close()
+    print("PASS Cabinet layout, access, links, voice and text, record changes, conflict, reload, Audio return and logout")

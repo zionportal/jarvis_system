@@ -9,11 +9,13 @@
   <link rel="stylesheet" href="/hud.css">
   <link rel="stylesheet" href="/mail-center.css">
   <link rel="stylesheet" href="/audio-studio.css">
+  <link rel="stylesheet" href="/cabinet.css">
 </head>
 <body class="overview-mode">
   <aside class="sidebar" aria-label="Application dock">
     <nav aria-label="Workspace tools">
       <button class="nav active" type="button" data-page="overview" aria-label="Overview" title="Overview"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="dock-label">Overview</span></button>
+      <button class="nav" type="button" data-page="cabinet" aria-label="Cabinet" title="Cabinet" aria-controls="cabinet-page"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="2.5" width="18" height="19" rx="2.5"/><path d="M3 12h18M10 6.7h4M10 16.5h4"/></svg><span class="dock-label">Cabinet</span></button>
       <button class="nav" type="button" data-request="Show all unread emails" aria-label="Email" title="Email"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 6l10 7 10-7"/></svg><span class="dock-label">Email</span></button>
       <button class="nav" type="button" data-request="Check my calendar today" aria-label="Calendar" title="Calendar"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v16H3ZM3 10h18M8 3v4m8-4v4"/></svg><span class="dock-label">Calendar</span></button>
       <button class="nav " type="button" data-page="studio" aria-label="Audio" title="Audio"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2m4-6v10m4-14v18m4-14v10m4-6v2"/></svg><span class="dock-label">Audio</span></button>
@@ -281,6 +283,7 @@
     <div id="cards-grid" role="list" aria-label="Results"></div>
   </section>
   <div id="voice-home"></div>
+  <section id="cabinet-page" aria-label="Cabinet" hidden></section>
   <div id="voice-control" class="voice-control">
     <button id="mail-restore" type="button" aria-controls="mail-center" hidden></button>
     <button id="cards-restore" type="button" aria-controls="desktop-results" hidden></button>
@@ -510,5 +513,6 @@
   <script src="/dot.js"></script>
   <script src="/voice-control.js"></script>
   <script src="/mail-center.js"></script>
+  <script src="/cabinet.js"></script>
 </body>
 </html>

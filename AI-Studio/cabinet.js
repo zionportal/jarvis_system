@@ -1,0 +1,433 @@
+// A Cabinet is a view over owner-authorized folders. Never cache its contents on disk.
+window.studioCabinet = (() => {
+  'use strict';
+  const root = document.getElementById('cabinet-page');
+  const session = window.studioSession;
+  const active = () => window.workspacePage() === 'cabinet';
+  let request, saving = false, view, detail, previousFocus;
+  const shapes = {
+    cabinet:'M4 3h16v18H4zM4 12h16M10 7.5h4m-4 9h4',
+    folder:'M2 7V4h7l3 3h10v13H2zM2 10h20',
+    back:'M20 12H4m7-7-7 7 7 7', close:'M5 5l14 14M5 19 19 5',
+    reload:'M20 6v5h-5M4 18v-5h5M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3',
+    explode:'M9 4H4v5m0-5 6 6m5-6h5v5m0-5-6 6m-5 10H4v-5m0 5 6-6m5 6h5v-5m0 5-6-6',
+    gather:'M4 4l5 5H4m5 0V4m11 0-5 5h5m-5 0V4M4 20l5-5H4m5 0v5m11 0-5-5h5m-5 0v5',
+    link:'M14 4h6v6m0-6-9 9M9 5H4v15h15v-5', task:'M4 5h16v16H4zM8 12l3 3 6-6',
+    note:'M5 3h10l4 4v14H5zM14 3v6h5M8 13h8M8 17h5', plus:'M12 5v14M5 12h14',
+    arrow:'M4 12h16m-6-6 6 6-6 6', check:'M4 13l5 5L20 6', next:'M9 6l6 6-6 6',
+    globe:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20',
+    audio:'M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4'
+  };
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function glyph(key) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const path = document.createElementNS(svg.namespaceURI,'path');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    path.setAttribute('d',shapes[key]);
+    svg.append(path);
+    return svg;
+  }
+  function button(label, icon, click, cls='cb-btn', compact=false) {
+    const b = el('button',cls);
+    b.type = 'button';
+    if (icon) b.append(glyph(icon));
+    if (compact) { b.title = label; b.setAttribute('aria-label',label); }
+    else b.append(el('span','',label));
+    b.addEventListener('click',click);
+    return b;
+  }
+  function message(value) {
+    const target = root.querySelector('.cb-status');
+    if (target) target.textContent = value;
+  }
+  // This intentionally accepts only HTTPS sources supplied by the owner inventory.
+  function source(item) {
+    let url;
+    try { url = new URL(item.url); } catch { return null; }
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    const a = el('a','cb-source');
+    a.href = url.href;
+    a.rel = 'noopener noreferrer';
+    a.referrerPolicy = 'no-referrer';
+    a.target = '_blank';
+    const label = el('span');
+    label.append(el('strong','',item.title),el('small','',url.hostname.replace(/^www\./,'')));
+    a.append(glyph('globe'),label,glyph('link'));
+    if (item.body) a.title = item.body;
+    return a;
+  }
+  function shell(title) {
+    const bar = el('div','cb-bar'), path = el('div','cb-path'), ops = el('div','cb-actions');
+    if (view?.folder) {
+      path.append(button('Cabinet','cabinet',()=>open(),'cb-crumb'),glyph('next'),
+        el('span','cb-cabinet-name',view.folder.cabinet),glyph('next'));
+      ops.append(button(view.board?'Gather':'Explode',view.board?'gather':'explode',()=>toggleBoard(!view.board),'cb-btn cb-switch'));
+    }
+    const h = el('h1','',title);
+    h.tabIndex = -1;
+    path.append(h);
+    ops.append(button('Refresh Cabinet','reload',reload,'cb-plain',true),
+      button('Close Cabinet','close',()=>window.workspaceNavigate('overview'),'cb-plain',true));
+    bar.append(path,ops);
+    const content = el('div','cb-content');
+    const status = el('div','cb-status');
+    status.setAttribute('role','status');
+    root.replaceChildren(bar,content,status);
+    return content;
+  }
+  function blank(title, action, label) {
+    const block = el('div','cb-blank');
+    block.append(glyph('cabinet'),el('p','',title));
+    if (action) block.append(button(label,'arrow',action));
+    shell('Cabinet').append(block);
+  }
+  function list(folders, notice) {
+    view = {folders};
+    const content = shell('Cabinet'), cabinets = new Map();
+    if (!folders.length) { blank('No project folders yet.'); return; }
+    for (const f of folders) {
+      if (!cabinets.has(f.cabinet)) cabinets.set(f.cabinet,[]);
+      cabinets.get(f.cabinet).push(f);
+    }
+    const drawers = el('div','cb-drawers');
+    for (const [name,entries] of cabinets) {
+      const drawer = el('section','cb-drawer');
+      const tray = el('div','cb-files');
+      for (const f of entries) {
+        const b = el('button','cb-file');
+        b.type = 'button';
+        b.append(el('span','cb-filetab',f.title),el('span','cb-filedesc',f.summary));
+        const jump = el('span','cb-pull','Open folder');
+        jump.append(glyph('arrow'));
+        b.append(jump);
+        b.onclick = () => loadFolder(f);
+        tray.append(b);
+      }
+      const front = el('div','cb-front');
+      front.append(el('h2','',name),el('i','cb-handle'));
+      drawer.append(tray,front);
+      drawers.append(drawer);
+    }
+    content.append(drawers);
+    message(notice || '');
+  }
+  const clean = text => text.toLowerCase().normalize('NFKC')
+    .replace(/['’]s\b/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  // A shortened project name must still select exactly one authorized folder.
+  function match(folders, query) {
+    const key = clean(query);
+    const exact = folders.filter(f => clean(f.title) === key);
+    if (exact.length) return exact;
+    const contains = (str, word) => (' '+str+' ').includes(' '+word+' ');
+    return folders.filter(f => {
+      const title = clean(f.title), cabinet = clean(f.cabinet), first = cabinet.split(' ')[0];
+      const tokens = key.split(' ');
+      if (tokens.length > 1 && contains(title,key)) return true;
+      for (const owner of [cabinet,first]) {
+        const sub = key.startsWith(owner+' ') ? key.slice(owner.length+1) :
+          key.endsWith(' for '+owner) ? key.slice(0,-5-owner.length) : '';
+        if (sub && (title === sub || (sub.includes(' ') && contains(title,sub)))) return true;
+      }
+      return false;
+    });
+  }
+  function beginRequest() {
+    request?.abort();
+    request = new AbortController();
+    return request.signal;
+  }
+  function reset() {
+    request?.abort();
+    request = view = detail = previousFocus = null;
+    saving = false;
+    root.replaceChildren();
+  }
+  async function open(target={}) {
+    if (!active()) return;
+    if (target?.resume && view && root.childNodes.length && session.signedIn) return;
+    reset();
+    const signal = beginRequest();
+    blank('Opening Cabinet…');
+    try {
+      const authorized = await session.ready();
+      if (signal.aborted) return;
+      if (!authorized) {
+        blank('Sign in to open your Cabinet.',()=>window.dotShowConversation(),'Sign in');
+        return;
+      }
+      const {folders} = await session.request('cabinet-list',{}, {signal});
+      if (signal.aborted) return;
+      if (target?.name || target?.id) {
+        const choices = target.id ? folders.filter(f=>f.id === target.id) : match(folders,target.name);
+        if (choices.length === 1) return loadFolder(choices[0],target.board);
+        list(folders,choices.length?'Choose which folder to open.':'No matching folder. Choose a folder below.');
+      } else list(folders);
+    } catch {
+      if (!signal.aborted) blank('Cabinet could not load your folders.',()=>open(target),'Try again');
+    }
+  }
+  async function loadFolder(folder, board=false) {
+    const signal = beginRequest();
+    detail = previousFocus = view = null;
+    blank('Opening folder…');
+    try {
+      const {items} = await session.request('cabinet-open',{folderId:folder.id},{signal});
+      if (signal.aborted) return;
+      view = {folder,items,board};
+      render();
+    } catch {
+      if (!signal.aborted) blank('This folder is unavailable.',()=>open(),'Back to Cabinet');
+    }
+  }
+  function reload() {
+    if (saving || detail) return message('Finish or cancel the open item before refreshing.');
+    return open(view?.folder ? {id:view.folder.id,board:view.board} : {});
+  }
+  function block(label,count) {
+    const h = el('div','cb-section-title',label);
+    if (typeof count === 'number') h.append(el('span','',String(count).padStart(2,'0')));
+    return h;
+  }
+  function itemButton(item) {
+    const note = item.kind === 'note';
+    const b = el('button', note ? 'cb-note' : 'cb-task'+(item.done?' cb-done':''));
+    b.type = 'button';
+    if (note) b.append(glyph('note'));
+    else {
+      const check = el('span','cb-box');
+      if (item.done) check.append(glyph('check'));
+      b.append(check);
+      b.setAttribute('aria-label',(item.done?'Completed task, ':'Task, ')+item.title);
+    }
+    const label = el('span','cb-item-label');
+    label.append(el('strong','',item.title));
+    if (item.body && (note || view.board)) label.append(el('small','',item.body));
+    b.append(label,glyph('next'));
+    b.onclick = () => edit(item);
+    return b;
+  }
+  function render() {
+    const {folder,items,board} = view;
+    const content = shell(folder.title);
+    const links = items.filter(i=>i.kind==='link'), notes = items.filter(i=>i.kind==='note');
+    const tasks = items.filter(i=>i.kind==='task'), left = el('section','cb-left');
+    const spread = el('div',board?'cb-spread cb-board':'cb-spread');
+    const sources = el('div','cb-sources');
+    sources.append(block('Sources',links.length));
+    for (const item of links) {
+      const link = source(item);
+      if (link) sources.append(link);
+    }
+    if (!links.length) sources.append(el('p','cb-empty','No saved sources.'));
+    const pocket = el('div','cb-pocket');
+    const noteBar = block('Project notes',notes.length);
+    noteBar.append(button('Note','plus',()=>edit({kind:'note'}),'cb-add'));
+    pocket.append(noteBar,...notes.map(itemButton));
+    if (!notes.length) pocket.append(el('p','cb-empty','Keep a note with this folder.'));
+    left.append(sources,pocket);
+    const right = el('section','cb-right');
+    const pad = el('div','cb-pad'), cap = el('div','cb-padhead');
+    cap.append(el('h2','','Tasks'),button('Task','plus',()=>edit({kind:'task'}),'cb-add'));
+    const list = el('div','cb-checklist');
+    const pending = tasks.filter(t=>!t.done);
+    list.append(...pending.map(itemButton),...tasks.filter(t=>t.done).map(itemButton));
+    if (!tasks.length) list.append(el('p','cb-empty','No tasks yet.'));
+    pad.append(cap,list,el('div','cb-summary',pending.length+' open  /  '+(tasks.length-pending.length)+' completed'));
+    right.append(pad);
+    spread.append(left,right);
+    content.append(spread);
+  }
+  function toggleBoard(value) {
+    if (detail || saving) return message('Finish or cancel this item first.');
+    if (!view?.folder) return message('Open a folder first.');
+    view.board = value;
+    render();
+    root.querySelector('.cb-switch').focus({preventScroll:true});
+  }
+  function closeDetail() {
+    if (!detail || saving) return;
+    detail.dialog.close();
+    detail.dialog.remove();
+    root.querySelector('.cb-content').inert = false;
+    detail = null;
+    previousFocus?.focus({preventScroll:true});
+    previousFocus = null;
+  }
+  function edit(item, draft='') {
+    if (detail || saving || !view?.folder) return;
+    const isTask = item.kind==='task', existing = !!item.id;
+    const dialog = el('dialog','cb-editor');
+    dialog.setAttribute('aria-label',existing?item.title:'New '+item.kind);
+    const form = el('form'), header = block(view.folder.title);
+    const dismiss = button('Cancel','close',closeDetail,'cb-plain',true);
+    header.append(dismiss);
+    form.append(header);
+    const review = isTask && existing;
+    let title, body;
+    if (review) form.append(el('h2','',item.title),el('p','cb-task-body',item.body || 'This changes only the task in this folder.'));
+    else {
+      title = el('input');
+      title.value = item.title||draft;
+      title.maxLength = 160; title.required = true;
+      title.autocomplete = 'off';
+      title.placeholder = isTask?'Task title':'Note title';
+      title.setAttribute('aria-label',title.placeholder);
+      body = el('textarea');
+      body.value = item.body||''; body.maxLength=10000;
+      body.placeholder = isTask?'Details (optional)':'Write a note…';
+      body.setAttribute('aria-label',isTask?'Task details':'Note text');
+      form.append(title,body);
+    }
+    const report = el('div','cb-report');
+    report.setAttribute('role','alert');
+    const buttons = el('div','cb-editor-actions');
+    const cancel = button('Cancel',null,closeDetail,'cb-btn');
+    const submit = el('button','cb-btn cb-save',review ? (item.done?'Reopen task':'Complete task') :
+      (existing?'Save note':isTask?'Add task':'Save note'));
+    submit.type = 'submit';
+    buttons.append(cancel,submit);
+    form.append(report,buttons);
+    dialog.append(form);
+    previousFocus = document.activeElement;
+    detail = {dialog,form};
+    const id = item.id||crypto.randomUUID();
+    dialog.oncancel = event => {event.preventDefault(); closeDetail();};
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (saving || !active()) return;
+      if (title && !title.value.trim()) { title.focus(); report.textContent='Enter a title.'; return; }
+      const params = {folderId:view.folder.id,id};
+      if (existing) params.revision = item.revision;
+      else params.kind = item.kind;
+      if (review) params.done = !item.done;
+      else { params.title=title.value.trim(); params.body=body.value; }
+      const signal = beginRequest();
+      const lock = busy => {
+        saving=busy;
+        for (const field of form.elements) field.disabled=busy;
+      };
+      lock(true);
+      report.textContent='Saving…';
+      try {
+        const result = await session.request(existing?'cabinet-update':'cabinet-add',params,{signal});
+        if (signal.aborted) return;
+        if (!result.item || result.item.id!==id) throw Error();
+        if (existing) view.items[view.items.indexOf(item)] = result.item;
+        else view.items.push(result.item);
+        lock(false);
+        closeDetail();
+        render();
+        message(isTask?'Task saved.':'Note saved.');
+      } catch (error) {
+        if (signal.aborted) return;
+        lock(false);
+        report.textContent=error.message?.includes('changed') ?
+          'This item changed. Copy any edits, cancel and refresh before saving.' :
+          'Save unconfirmed. Check the folder before trying again.';
+      }
+    };
+    root.append(dialog);
+    dialog.show();
+    root.querySelector('.cb-content').inert = true;
+    (title||cancel).focus();
+  }
+
+  function command(text) {
+    const spoken = String(text||'').trim().replace(/^(?:hey\s+)?ava[ ,]+/i,'')
+      .replace(/^(?:(?:can|could|would) you )?(?:please )?/i,'').replace(/[.?!]+$/,'');
+    const words = clean(spoken);
+    if (active()) {
+      if (detail) {
+        if (/^(cancel|cancel (?:this |the )?(?:note|task|edit)|go back)$/.test(words)) {
+          closeDetail(); return true;
+        }
+        const set = spoken.match(/^(?:set|change|replace) (?:the )?(title|note text|task details|details|body) (?:to|with) (.+)$/i);
+        if (set) {
+          const field = detail.form.querySelector(set[1].toLowerCase()==='title' ? 'input' : 'textarea');
+          if (!field || set[2].length>field.maxLength) return false;
+          field.value=set[2];
+          field.focus();
+          return true;
+        }
+        if (words === clean(detail.form.querySelector('.cb-save').textContent)) {
+          detail.form.requestSubmit(); return true;
+        }
+        return false;
+      }
+      if (/^(close (?:the )?cabinet|go home)$/.test(words)) { window.workspaceNavigate('overview'); return true; }
+      if (view?.folder) {
+        if (/^(?:(?:explode|expand)(?: it| this| the folder| this folder)?|show (?:the )?(?:evidence )?board)$/.test(words)) {
+          toggleBoard(true); return true;
+        }
+        // Jupiter can transcribe an isolated “gather” as “together”. Only
+        // interpret that variant while the board is actually open.
+        if ((view.board && words==='together') ||
+            /^(?:(?:gather|collapse)(?: it| the board| the folder| this folder)?(?: together)?|bring it together|close the board)$/.test(words)) {
+          toggleBoard(false); return true;
+        }
+        if (/^(?:close (?:this |the )?folder|back to (?:the )?cabinet)$/.test(words)) { open(); return true; }
+        const add = spoken.match(/^(?:add|make|new|create|write)(?: a| an| new)? (note|task)(?:\s*[:,]?\s+(.+))?$/i);
+        if (add) {
+          if ((add[2]||'').length>160) message('Use a shorter title and put details in the body.');
+          else edit({kind:add[1].toLowerCase()},add[2]);
+          return true;
+        }
+        const pick = /^(?:open|show)(?: me)? (?:the )?(note|task) (.+)$/.exec(words);
+        if (pick) {
+          const rows=view.items.filter(i=>i.kind===pick[1]);
+          if (pick[1]==='task') rows.sort((a,b)=>Number(a.done)-Number(b.done));
+          const index = ['zero','one','two','three','four','five','six','seven','eight','nine','ten'].indexOf(pick[2]);
+          const at = index>=0 ? index : Number(pick[2]);
+          const choices = Number.isInteger(at) ? [rows[at-1]].filter(Boolean) : rows.filter(i=>clean(i.title)===pick[2]);
+          if (choices.length===1) edit(choices[0]);
+          else message('Choose an item by its number or full title.');
+          return true;
+        }
+      }
+    }
+    const location = words.replace(/^(?:open|show(?: me)?|go to|pull (?:up|out)|bring up)(?: the| my)? /,'');
+    if (/^(?:file )?cabinet$/.test(location)) {
+      window.workspaceNavigate('cabinet');
+      return true;
+    }
+    // Resolve only explicit folder/project requests or an exact, unambiguous
+    // stored project name. A miss must never open the first folder by default.
+    const target = /^(?:(?:project|folder) (.+)|(.+?) (?:folder|project)( for .+)?)$/.exec(location);
+    if (target || (/^(?:open|pull up|bring up) /.test(words) &&
+        location.includes(' ') && !/\b(?:contact|contacts|calendar|email|emails|mail|inbox|message|messages|agenda|schedule)\b/.test(location))) {
+      const name = target ? target[1]||(target[2]+(target[3]||'')) : location;
+      window.workspaceNavigate('cabinet',{name});
+      return true;
+    }
+    return false;
+  }
+
+  window.addEventListener('studio-session',({detail:state})=>{
+    if (!state.signedIn) {
+      reset();
+      if (active()) blank('Sign in to open your Cabinet.',()=>window.dotShowConversation(),'Sign in');
+    } else if (active() && !state.startup) open();
+  });
+  window.addEventListener('workspace-page',({detail:page})=>{
+    if (page==='cabinet') return;
+    if (page==='studio' && view && !saving && !detail) return;
+    reset();
+  });
+  window.addEventListener('pagehide',reset);
+  window.addEventListener('pageshow',event=>{if(event.persisted && active())open();});
+  document.addEventListener('keydown',event=>{
+    if (!active() || event.key!=='Escape' || event.defaultPrevented ||
+        document.querySelector('dialog[open]:not(.cb-editor),#vibe-page:not([hidden])')) return;
+    if (detail) closeDetail();
+    else if (view?.board) toggleBoard(false);
+    else if (view?.folder) open();
+    else window.workspaceNavigate('overview');
+  });
+  return {open,command};
+})();

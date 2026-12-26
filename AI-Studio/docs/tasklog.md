@@ -4,7 +4,9 @@
 
 This is the working record of the idea. Update each entry here as decisions change. Keep the examples even when the implementation changes. The [README](../README.md) covers the current app and the [interface field guide](interface-references.md) holds the design references.
 
-**As of December 25, 2026** the [dock in the source](../index.html) has Overview, Email, Calendar, Audio and Settings. **Existing** means present in the code. **Planned** means we want it. **Idea** means it's still up for discussion. The examples describe how the tools should work. Details for new tools are proposals until we settle them. Live access needs its own check.
+**As of December 25, 2026** the [dock in the source](../index.html) has Overview, Cabinet, Email, Calendar, Audio and Settings. **Existing** means present in the code. **Planned** means we want it. **Idea** means it's still up for discussion. The examples describe how the tools should work. Details for new tools are proposals until we settle them. Live access needs its own check.
+
+**Dock mock-up.** Keep Cabinet one click below Home, with a brass handle. The expanded layout groups Email, Calendar, Tasks and Contacts under **Daily**, Audio, Video, Images and Writing under **Create**, and Research, SEO, Finance and Workflows under **Manage**. Activity and Settings sit at the foot. The grouped launcher is a proposal. Keep the working dock limited to available tools.
 
 ## How the desk works
 
@@ -19,11 +21,13 @@ This is the working record of the idea. Update each entry here as decisions chan
 
 Keep the center clear until I ask for something. Let me bring up a short list of what changed, what needs a decision and where I left off across tools. Open any entry in its original folder. Let me narrow the list to the current project.
 
-### Cabinet and Workbench — Planned
+### Cabinet and Workbench — First private folder in place, more clip types planned
+
+**First working example.** An owner-only Supabase folder brings together reviewed public links, editable notes and a checklist. Open it by name, expand it with “Explode” and return with “Gather”. Marking a task complete changes only its Studio record. Closing Audio returns to the folder. The local source inventory is a snapshot and the audio library remains separate. See the [Cabinet guide](../README.md#cabinet).
 
 Pull a folder onto the desk. Open the frosted cover in place. Small clips fan out **inside the covers**. A paper note, a checklist, a PDF page, a slide, a spreadsheet, an envelope, a logo, a social post, a photo, a video frame or an audio waveform should look like the thing it represents. A folder can contain smaller folders for images, video or documents.
 
-Select a clip to work on it. Say or type **“Explode”** to spread the open folder's contents into an evidence board. Keep each clip linked to its source, page, cell or playback position. Distinguish a saved snapshot from live data. Gather the board back into the folder without losing edits, selection or arrangement. Cabinet placement in the dock is still open.
+Select a clip to work on it. Say or type **“Explode”** to spread the open folder's contents into an evidence board. Keep each clip linked to its source, page, cell or playback position. Distinguish a saved snapshot from live data. Gather the board back into the folder without losing edits, selection or arrangement.
 
 ### Email and Contacts — Existing focus view, planned refinements
 
@@ -96,4 +100,4 @@ Jupiter's [mail reader](../bridge/mail_agent.py) can prepare unread messages ahe
 2. **Next walkthrough.** Simulate one urgent email during that edit. Try both voice and text. Verify one alert, the right reply draft, no send on cancellation, no cross-folder disclosure and a return to the original edit.
 3. **Later, multiple screens.** Keep one dock on the primary device. A TV above could show four emails, related tasks and Calendar. A tablet to the right could show two emails and Contacts. Support eight directions relative to the primary device, eventually with HoloHands. Keep a single-screen layout fully usable.
 
-**Still open** — where the Cabinet lives, which tools deserve a permanent dock icon, what counts as urgent, and which displays may show private material. When a decision lands, update the relevant entry and the next walkthrough here.
+**Still open** — which other tools deserve a permanent dock icon, what counts as urgent, and which displays may show private material. When a decision lands, update the relevant entry and the next walkthrough here.
