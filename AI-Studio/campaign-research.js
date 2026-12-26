@@ -176,13 +176,20 @@
           button('relatedTerm-'+i,'<small>'+(i+1)+'</small><span>'+esc(keywords[index].term)+'</span><b>'+
             esc(badge(lookup(data,keywords[index])))+'</b>','kr-site')).join('')+'</div>':'')+hist;
       detail.scrollTop=reset?0:old;
-      const count=files?.snapshot?matches(word).length:0;
-      const sources=count?count+' Drive '+(count===1?'match':'matches'):'Project files';
+      // Only replace the count on a Drive refresh. Preserve focus, filters and scroll.
       q('.kr-bottom').innerHTML=button('workKeyword','Work on keyword '+icon('arrow'),'btn hot')+
-        button('researchFiles',icon('folder')+esc(sources),'btn','Show project sources')+
+        button('researchFiles',icon('folder')+'<span class="kr-file-count"></span>','btn','Show project sources')+
         button('researchNote',icon('edit')+'Note','btn','Edit the campaign note')+
         button('researchAngle',icon('light')+'New angle','btn')+
         button('showSeoBaseline','Search Console','btn');
+      updateFiles();
+    }
+    function updateFiles(){
+      const label=q('.kr-file-count');
+      if(!label)return;
+      const count=files?.snapshot?matches(current()).length:0;
+      label.textContent=files?.failure?'Drive unavailable':count?count+(files.snapshot.partial?'+':'')+
+        ' Drive '+(count===1&&!files.snapshot.partial?'match':'matches'):'Project files';
     }
     function draw(reset=false){
       search.value=view.query;
@@ -236,7 +243,7 @@
     });
     draw(true);
     if(restore)shelf.scrollTop=view.offset;
-    return {draw,act,where,get index(){return list.length?view.index:null;}};
+    return {draw,act,where,updateFiles,get index(){return list.length?view.index:null;}};
   }
   window.studioKeywordResearch={mount,present,summary};
 })();

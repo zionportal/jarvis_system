@@ -85,6 +85,25 @@ with g["sync_playwright"]() as pw:
                     r('.kr-bottom').bottom<=e.getBoundingClientRect().bottom;
             }"""),(width,height)
     page.set_viewport_size({"width":1366,"height":768})
+    # Age the Drive index without waiting. Hidden research must not use a lookup.
+    def resume_after(minutes, hidden=False):
+        page.evaluate("""([m,hidden])=>{
+            window.startClock??=Date.now;
+            Date.now=()=>window.startClock()+m*60000;
+            Object.defineProperty(document,'hidden',{configurable:true,value:hidden});
+            document.dispatchEvent(new Event('visibilitychange'));
+        }""",[minutes,hidden])
+
+    assert f["reads"].count("cabinet-files")==1
+    f["index_fixture"]["files"].append(["fixture_new_10","Lighthouse guide.pdf",0,1761234999,1])
+    q("[name=findTerm]").fill("lighthouse")
+    resume_after(29)
+    resume_after(31,True)
+    assert f["reads"].count("cabinet-files")==1
+    resume_after(31)
+    expect(q(".kr-file-count")).to_have_text("1 Drive match")
+    expect(q("[name=findTerm]")).to_have_value("lighthouse")
+    assert f["reads"].count("cabinet-files")==2 and len(checks)==1
     q("[name=findTerm]").fill("nonexistent")
     expect(q(".kr-name")).to_have_text("No matching keywords")
     expect(q(".kr-bottom button")).to_have_count(0)
@@ -161,8 +180,25 @@ with g["sync_playwright"]() as pw:
     type_it("Show Drive ideas")
     expect(q(".cp-dialog [name=keyword]")).to_be_visible()
     q(".cp-dialog [name=keyword]").fill("Unfinished phrase")
+    resume_after(65)
     type_it("Show rankings")
     expect(q(".cp-dialog [name=keyword]")).to_have_value("Unfinished phrase")
+    assert f["reads"].count("cabinet-files")==2
+    q(".cp-dialog [name=keyword]").fill("")
+    f["index_fixture"]["files"].append(["fixture_new_11","Lighthouse guide.pdf",0,1761234999,1])
+    resume_after(66)
+    expect(q(".options .option").filter(has_text="Lighthouse guide")).to_contain_text("2 project files")
+    assert f["reads"].count("cabinet-files")==3
+    type_it("Cancel")
+    expect(q(".kr-name")).to_have_text(terms[2])
+    # A slow response from an earlier panel must not replace the current file list.
+    f["hold_files"]=True
+    with page.expect_request(lambda req: 'cabinet-files' in (req.post_data or '')):
+        resume_after(98)
+    type_it("Show Drive ideas")
+    f["hold_files"]=False
+    f["delayed"].pop().fulfill(json={**f["index_fixture"],"files":[]})
+    expect(q(".options .option").filter(has_text="Lighthouse guide")).to_contain_text("2 project files")
     type_it("Cancel")
     expect(q(".kr-name")).to_have_text(terms[2])
     # An in-progress batch gets a follow-up only while visible. No real clock waits.

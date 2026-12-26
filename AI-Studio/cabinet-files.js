@@ -127,17 +127,23 @@ window.studioProjectFiles = (() => {
       } else sources.append(slot);
       updateEntry();
     }
-    async function load() {
+    async function load({stillReading}={}) {
       if (disposed || request) return;
       const controller=new AbortController();
       request=controller;
-      index=null; error=''; selected=''; page=0;
-      updateEntry();
-      if (visible) draw();
+      // A quiet title refresh leaves the current index usable until the read completes.
+      if (!stillReading) {
+        index=null; error=''; selected=''; page=0;
+        updateEntry();
+        if (visible) draw();
+      }
+      const accepted=()=>!disposed && session.signedIn && (!stillReading || stillReading());
+      let changed=false;
       try {
         const result=await session.request('cabinet-files',{folderId},{signal:controller.signal});
-        if (disposed || !session.signedIn) return;
+        if (!accepted()) return;
         index=unpack(result,root);
+        changed=true; error='';
         // Keep the meaningful end of long folder names. The full path stays
         // available on the link, including for two branches with the same name.
         for (const path of index.paths) {
@@ -154,15 +160,16 @@ window.studioProjectFiles = (() => {
           pendingFolder='';
         }
       } catch (err) {
-        if (disposed) return;
+        if (!accepted()) return;
+        changed=true; index=null;
         error=err.message?.includes('account and access') ? 'Check the Drive connection for this project.' :
           'Drive files are unavailable. Check Jupiter or open Drive directly.';
       } finally {
         request=null;
         if (!disposed) {
           if (visible) draw();
-          else updateEntry();
-          indexChanged?.();
+          else if (changed) updateEntry();
+          if (changed) indexChanged?.();
         }
       }
     }

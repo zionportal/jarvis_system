@@ -332,14 +332,32 @@ window.studioCampaign = (() => {
       }
       timer=requestAnimationFrame(tick);
     }
+    // Read Drive titles separately from rank lookups, only during active research.
+    const titleLifetime=30*60*1000;
+    let driveDue=Date.now()+titleLifetime,driveTimer;
+    function checkTitles(){
+      clearTimeout(driveTimer);
+      const panel=editor;
+      if(!files||!current()||!active||document.hidden||!['research','keywords'].includes(panel?.type))return;
+      const reading=()=>current()&&editor===panel&&!document.hidden&&!files.visible&&!busy&&
+        (panel.type==='research'||(!field('keyword').value&&!panel.el.querySelector('.option:focus')));
+      const remaining=driveDue-Date.now();
+      if(remaining<=0&&!files.loading&&reading()){
+        driveDue=Date.now()+titleLifetime;
+        files.load({stillReading:reading});
+      }
+      driveTimer=setTimeout(checkTitles,Math.max(60000,driveDue-Date.now()));
+    }
+    document.addEventListener('visibilitychange',checkTitles,{signal});
     function filesChanged() {
+      driveDue=Date.now()+titleLifetime;
       if(!active||!surface?.isConnected||!current())return;
       const slipNode=surface.querySelector('.slip'),fileNode=surface.querySelector('.files');
       if(slipNode)slipNode.innerHTML=slip();
       if(fileNode)fileNode.innerHTML=sourceView();
       if(editor?.type==='sources')drawSources();
       if(editor?.type==='keywords')suggest();
-      if(editor?.type==='research')editor.draw();
+      if(editor?.type==='research')editor.research.updateFiles();
     }
     function mount(content) {
       if(reportId!==campaign.id){
@@ -396,6 +414,7 @@ window.studioCampaign = (() => {
     }
     function dismiss(){
       if(!editor)return;
+      clearTimeout(driveTimer);
       editor.request?.abort();
       editor.el.close();
       editor.el.remove();
@@ -435,6 +454,7 @@ window.studioCampaign = (() => {
         read:()=>report,esc,button,icon,normal,matches:matchingRows,files,restore,warn});
       panel.draw=()=>panel.research.draw();
       field('findTerm').focus({preventScroll:true});
+      checkTitles();
       if(reportId!==campaign.id||report.error)loadReport();
     }
     function leaveEditor(){
@@ -610,7 +630,7 @@ window.studioCampaign = (() => {
           modify(d=>d.keywords.push(nextKeyword(term)),()=>{termIndex=list.length;angleIndex=0;project.board=true;});
         });
       field('keyword').addEventListener('input',suggest);
-      suggest();
+      suggest();checkTitles();
     }
 
     // Drive is read-only. Reference IDs are private project metadata. Use only current,
