@@ -14,7 +14,7 @@ before = copy.deepcopy(data)
 
 # Only the two reviewed pages have new topics. The file title is already tracked.
 f['index_fixture']['files'] = [['fixture_map', 'Coastal trail map.pdf', 0, 1761234567, 1]]
-topics = ['Coastal trail parking', 'Coastal trail access']
+topics = ['Coastal trail map for wheelchair users in River City', 'Coastal trail access']
 env['info']['pages'] = [
     dict(url=env['url'], title='Coastal trail map', h1='Coastal trail map', marketMentioned=True),
     *[dict(url=env['site'] + title.lower().replace(' ', '-') + '/', title=title,
@@ -60,12 +60,14 @@ with g['sync_playwright']() as pw:
     expect(discovery.get_by_role('heading', name='Keyword discovery', exact=True)).to_be_visible()
     expect(picks.first).to_have_attribute('aria-pressed', 'true')
     expect(picks.nth(1)).to_be_visible()
-    for w, h in ((1536, 694), (1229, 555), (1024, 768), (320, 640)):
+    for w, h in ((1920, 870), (1536, 694), (1280, 503), (1229, 555), (1024, 768), (320, 640)):
         page.set_viewport_size({'width': w, 'height': h})
         assert discovery.evaluate('e => e.clientWidth > .95 * e.parentElement.clientWidth')
         assert discovery.locator('.kd-focus').evaluate(
             'e => e.scrollWidth <= e.clientWidth+2 && e.scrollHeight <= e.clientHeight+2')
         assert discovery.locator('.kd-body').evaluate('e => e.clientHeight > 80')
+        if w >= 1024:
+            assert discovery.locator('.kd-body').evaluate('e => e.scrollHeight <= e.clientHeight + 1'), (w, h)
         assert picks.first.evaluate('e => e.clientHeight >= 42 && e.scrollHeight <= e.clientHeight+1')
     page.set_viewport_size({'width': 1536, 'height': 694})
     choices = picks.all_inner_texts()
