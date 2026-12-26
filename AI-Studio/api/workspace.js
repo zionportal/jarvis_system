@@ -1,6 +1,7 @@
 const relay = require('./_lib/relay');
 const inbox = require('./_lib/inbox');
 const cabinet = require('./_lib/cabinet');
+const campaigns = require('./_lib/campaigns');
 const {OWNER,supa,identity,authenticate}=require('./_lib/session');
 const {createHmac, randomUUID} = require('node:crypto');
 const services = new Map([
@@ -126,6 +127,7 @@ module.exports = async function(req,res) {
     if (!user) return fail(res,401,'Please sign in to use your account.');
     // Never expose cabinet-index on the general ticket endpoint. Only Cabinet
     // can supply a Drive root after looking it up under the signed-in owner.
+    if (['campaign-list','campaign-save'].includes(action)) return await campaigns.handle(action,req.body,user,res);
     if (['cabinet-list','cabinet-open','cabinet-files','cabinet-add','cabinet-update'].includes(action))
       return await cabinet.handle(action,req.body,user,res,
         root=>relay.call(signTicket('cabinet-index','local',root)));

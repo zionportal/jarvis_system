@@ -1,0 +1,681 @@
+// The campaign stays inside the open Cabinet project. All private state dies with the folder.
+window.studioCampaign = (() => {
+  "use strict";
+  const paths={
+  download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
+  home:'M3 10 12 3l9 7v11h-6v-7H9v7H3z',
+  box:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM3 12h18M10 7h4m-4 9h4',
+  mail:'M2 5h20v14H2z M2 6l10 7L22 6',
+  folder:'M2 6V5q0-2 2-2h5l3 3h8q2 0 2 2v10q0 2-2 2H4q-2 0-2-2zM2 10h20',
+  calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2Zm2-3v6m10-6v6M3 11h18m-14 4h2m3 0h2m3 0h.2',
+  wave:'M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4',
+  mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5.5 11a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6',
+  target:'M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12l6-6m-1-3v4h4M18 6l3-3',
+  video:'M4 5h10q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM16 10l6-4v12l-6-4',
+  film:'M3 3h18v18H3zM7 3v18M17 3v18M3 8h4m-4 4h4m-4 4h4m10-8h4m-4 4h4m-4 4h4M7 12h10',
+  paper:'M5 2h10l5 5v15H5zM14 2v6h6M9 12h7m-7 4h7',
+  photos:'M3 5h18v14H3ZM3 17l6-6 5 5 3-3 4 4M16 9h.01',
+  thumb:'M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2zM10 8l6 4-6 4z',
+  pin:'M8 21c1.7-4.7 2.4-10.4 3.2-11.7 1.8-2.9 3.6.2 2 2.8-1.5 3.8 5.8 4.1 5.8-2.6C19 4 12.8 1.2 7.8 4.4 4.1 6.7 4 13 6.6 14.1 M10.5 15c1.6 3.2 9.5 3.3 10-5.2',
+  portrait:'M6 2h12q2 0 2 2v16q0 2-2 2H6q-2 0-2-2V4q0-2 2-2ZM4 16l5-5 5 5 3-3 3 3M14 7h.1',
+  graph:'M3 18V4m0 14h18M6 14l5-5 3 3 7-8m-5 0h5v5',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
+  light:'M9 18h6m-5 3h4M9 15C9 13 5 13 5 8a7 6 0 1 1 14 0c0 5-4 5-4 7z',
+  stack:'M2 7l10-5 10 5-10 5-10-5Zm0 5 10 5 10-5M2 17l10 5 10-5',
+  expand:'M9 3H3v6m0-6 7 7m5-7h6v6m0-6-7 7M3 15v6h6m-6 0 7-7m11 1v6h-6m6 0-7-7',
+  gather:'M10 4v6H4m6 0L3 3m11 1v6h6m-6 0 7-7M10 20v-6H4m6 0-7 7m11-1v-6h6m-6 0 7 7',
+  arrow:'M3 12h17m-7-7 7 7-7 7',right:'M9 5l7 7-7 7',back:'M15 5l-7 7 7 7',down:'M5 9l7 7 7-7',
+  out:'M5 19 19 5M7 5h12v12',return:'M21 5v10H4m5-5-5 5 5 5',
+  plus:'M12 4v16M4 12h16',close:'M5 5l14 14M19 5 5 19',
+  tick:'M4 12l5 5L20 6',check:'M21 12a9 9 0 1 1-9-9q2.5 0 4 .8M8 11l4 4 9-10',
+  play:'M7 4l13 8-13 8z',pause:'M7 5v14M17 5v14',rewind:'M6 5v14m12-14L8 12l10 7z',
+  edit:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',save:'M3 3h14l4 4v14H3z M8 3v7h8V3m-9 18v-7h10v7',
+  keyboard:'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2zM6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15h6',
+  list:'M9 6h12M9 12h12M9 18h12M3 5l1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2',
+  location:'M12 22s7-7 7-13A7 7 0 1 0 5 9c0 6 7 13 7 13Zm2.5-13a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+  time:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 6v6l4 2',
+  soundoff:'M3 9h3l6-5v16l-6-5H3zM16 10l5 5m0-5-5 5',
+  info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v6m0-10v.1',
+  clapper:'M3 10h18v11H3ZM3 10 2 6l18-4 1 4zM6 5l3 3m3-4 3 3'
+  };
+  const icon=(key,cl='')=>'<svg class="ico '+cl+'" aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[key]+'"/></svg>';
+  const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
+  const pad2=n=>String(n).padStart(2,'0');
+  const button=(act,body,cls='',label='',more='')=>'<button type="button" class="'+cls+'" data-act="'+act+'" '+(label?'aria-label="'+esc(label)+'" title="'+esc(label)+'" ':'')+more+'>'+body+'</button>';
+  const formats=[
+    {id:'article',name:'Article',plan:'Blog article',task:'Outline the article',icon:'paper',edit:'Edit article',unit:'Article outline',detail:'Web article'},
+    {id:'audio',name:'Audio',plan:'Voice-over',task:'Write the voice-over',icon:'wave',edit:'Edit narration',unit:'Narration script',detail:'Narration'},
+    {id:'video',name:'Video',plan:'Short video',task:'Create a short video',icon:'video',edit:'Edit script',unit:'Video script',detail:'16∶9  /  6 sec'},
+    {id:'thumb',name:'Thumbnail',plan:'Thumbnail',task:'Design a thumbnail',icon:'thumb',edit:'Edit headline',unit:'Thumbnail design',detail:'1280 × 720'},
+    {id:'blog',name:'Blog image',plan:'Blog image',task:'Choose a blog image',icon:'photos',edit:'Edit image text',unit:'Blog image',detail:'1200 × 630'},
+    {id:'pin',name:'Pinterest',plan:'Pinterest pin',task:'Lay out a Pinterest pin',icon:'portrait',edit:'Edit pin',unit:'Pinterest layout',detail:'1000 × 1500'}
+  ];
+  const kinds={pdf:['PDF','#c43f43','PDFs'],doc:['DOC','#2862a9','Docs'],slides:['PPT','#c57221','Slides'],
+    sheet:['XLS','#207753','Sheets'],audio:['WAV','#704c91','Audio'],video:['VID','#316490','Video'],
+    image:['IMG','#ca5360','Images'],archive:['ZIP','#827442','ZIPs'],file:['FILE','#456078','Other']};
+  const miniDoc=([ext,color])=>'<span class="doc" style="--ink:'+color+'"><i></i><b>'+ext+'</b></span>';
+  const titleBar=(glyph,label,end='')=>'<div class="panelTitle">'+icon(glyph)+'<h2>'+label+'</h2>'+end+'</div>';
+  const action=(act,glyph,label)=>button(act,icon(glyph),'icoBtn',label);
+  const selected=flag=>'aria-pressed="'+!!flag+'"';
+  const shortDay=d=>d?new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}):'';
+  const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Chicago'});
+  const normal=s=>s.normalize('NFKC').toLowerCase().trim().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const nextAngle=term=>({question:'What questions come up around '+term+'?',note:'',assets:{}});
+  const nextKeyword=term=>({term,ranks:[],angles:[nextAngle(term)]});
+  const dates=k=>k.ranks.slice().sort((a,b)=>a.day.localeCompare(b.day));
+  function measure(k) {
+    const log=dates(k),position=log.at(-1)?.position,move=log.length<2?0:log.at(-2).position-position;
+    return {log,rank:position?'#'+position:'—',delta:log.length<2?'':move>0?'↑ '+move:move<0?'↓ '+(-move):'–',
+      color:move>0?'gain':move<0?'loss':''};
+  }
+  function trend(log) {
+    if (!log.length) return '';
+    const nums=log.map(r=>r.position),low=Math.min(...nums),high=Math.max(...nums);
+    const times=log.map(r=>Date.parse(r.day)),span=times.at(-1)-times[0];
+    const dots=nums.map((n,i)=>[span?4+292*(times[i]-times[0])/span:150,high===low?35:6+58*(n-low)/(high-low)]);
+    return '<svg class="trend" viewBox="0 0 300 70" preserveAspectRatio="none" role="img" aria-label="Recorded positions. Higher is better.">'+
+      '<path d="M0 10H300M0 35H300M0 60H300" fill="none" stroke="#79e3ce40" stroke-dasharray="4 6"/>'+
+      '<polyline points="'+dots.join(' ')+'" stroke="#71eec5" fill="none" stroke-linejoin="round" stroke-width="2"/>'+
+      dots.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="#a6ffe3"><title>'+log[i].day+' · #'+nums[i]+'</title></circle>').join('')+'</svg>';
+  }
+  const photoClip='<svg class="clip" viewBox="0 0 29 89" fill="none" stroke-linecap="round"><path d="M4 38V15a10 10 0 1 1 20 0v58a8 8 0 1 1-16 0V26a5 5 0 1 1 10 0v42" stroke="#435565" stroke-width="4"/><path d="M4 38V15a10 10 0 1 1 20 0v58a8 8 0 1 1-16 0V26a5 5 0 1 1 10 0v42" stroke="#e5e5dc" stroke-width="2"/></svg>';
+  const sleeve='<div class="pocket"><svg viewBox="0 0 580 232" preserveAspectRatio="none"><defs><linearGradient id="cpGlass" x1=".19" x2=".27" y1="0" y2="1"><stop stop-color="#9cdfe0" stop-opacity=".96"/><stop offset=".3" stop-color="#428d9d" stop-opacity=".95"/><stop offset=".74" stop-color="#125064" stop-opacity=".95"/><stop offset="1" stop-color="#0a3346" stop-opacity=".99"/></linearGradient><linearGradient id="cpSeam"><stop stop-color="#97e4ed"/><stop offset=".2" stop-color="#caffff"/><stop offset=".7" stop-color="#67b6c0"/><stop offset="1" stop-color="#acdff0"/></linearGradient></defs><path d="M0 0C92 0 87 90 259 95L556 104Q580 104 580 129V232H0Z" fill="url(#cpGlass)"/><path d="M0 1C92 1 87 90 259 95L556 104Q580 104 580 129" stroke="url(#cpSeam)" stroke-width="3" style="filter:drop-shadow(0 1px 4px #a6f4ff98)" fill="none"/></svg></div>';
+  const sketch=button('format-video','<svg viewBox="0 0 147 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m10 17 116-9 7 67-118 10-7-65 119-11" stroke-width="2.1"/><path d="m18 61 27-30 16 14 12-12 11 14m-66 20 38-5m56-5 13-1M21 71l28-3m46 0 19-2m-66 14 37 10-3-4m3 4-8 2M13 55l21-21m72-8a7 7 0 1 0-1.2.1" stroke-width="1.3"/><path d="M50 46c-5-29 37-34 40-5 4 30-39 32-40 5zm13-11 16 8-14 11z" stroke-width="2.4" fill="#fcf0d8"/></svg>','sketch','Open short video');
+
+  return function create({root,session,project,records,render,message,board,preferred,reload,isCurrent}) {
+    const {folder,files}=project;
+    const aborter=new AbortController(),signal=aborter.signal;
+    const current=()=>!signal.aborted && isCurrent();
+    let campaign=records?.find(c=>c.id===preferred?.id)||records?.[0];
+    let active=!!campaign && preferred!==false;
+    let termIndex=campaign?.data.keywords[preferred?.keyword]?preferred.keyword:0;
+    let angleIndex=campaign?.data.keywords[termIndex].angles[preferred?.angle]?preferred.angle:0;
+    let format=formats.find(f=>f.id===preferred?.format)?.id||'video';
+    let surface,editor,busy=false,exporter,timer,clock=0,crop,wasBoard=false;
+    const locked=()=>!!editor||busy||!!exporter;
+    const focus=()=>formats.find(f=>f.id===format);
+    const keyword=()=>campaign.data.keywords[termIndex];
+    const angle=()=>keyword().angles[angleIndex];
+    const market=()=>campaign.data.market||folder.title;
+    const entry=(key=format)=>angle().assets[key]||{title:angle().question.slice(0,160),body:'',day:'',status:'planned',refs:[],style:0};
+    const total=()=>formats.filter(f=>entry(f.id).status==='ready').length;
+    const rows=()=>files?.snapshot?.rows||[];
+    function fileSummary() {
+      if(!files)return 'No Drive folder';
+      if(files.failure)return 'Drive unavailable';
+      if(!files.snapshot)return 'Checking Drive…';
+      return rows().length+(files.snapshot.partial?'+':'')+(rows().length===1?' file':' files');
+    }
+    // Derive suggestions from file titles only. Never infer that content is approved.
+    function matchingRows() {
+      const words=text=>new Set(normal(text).split(' ').filter(Boolean));
+      const query=words(keyword().term),place=words(campaign.data.market);
+      // A state abbreviation can be omitted from a title, but the city still matters.
+      const optional=w=>place.has(w)&&/^[a-z]{2}$/.test(w);
+      return rows().filter(row=>{
+        const title=words(row.title);
+        return query.size>0 && [...query].some(w=>!optional(w)) &&
+          [...query].every(w=>optional(w)||title.has(w)) && [...title].every(w=>optional(w)||query.has(w));
+      });
+    }
+    function groups(list=rows()) {
+      const counts={};
+      for(const row of list)counts[row.kind]=(counts[row.kind]||0)+1;
+      return Object.keys(kinds).filter(k=>counts[k]).slice(0,3).map(key=>({key,doc:kinds[key],n:counts[key]}));
+    }
+    function slip() {
+      return '<strong>Project files</strong><span class="fan">'+groups().reverse().map(d=>miniDoc(d.doc)).join('')+
+        '</span><small>'+esc(fileSummary())+' '+icon('out')+'</small>';
+    }
+    function folderView() {
+      const {log,rank,delta,color}=measure(keyword()),count=total();
+      return '<section class="cb-left" aria-label="Campaign pocket">'+
+        button('format-blog','<span></span><em>'+esc(market())+'</em>'+photoClip,'photo','Open blog image')+
+        button('showSources',slip(),'slip','Browse project files')+
+        button('explode','<span class="strip"><span class="eyebrow">'+icon('target')+'Campaign tracker</span>'+
+          '<span class="pledge"><i></i>'+(count===6?'Ready':'In progress')+'</span></span><strong>'+esc(campaign.title)+'</strong>'+
+          '<span class="searchterm">'+esc(keyword().term)+'</span><span class="rankBlock"><b>'+rank+'</b><em class="'+color+'">'+delta+'</em>'+
+          '<small>'+(log.length?shortDay(log.at(-1).day):'Rank pending')+'</small>'+trend(log)+'</span>','trackerCard','Explode campaign tracker')+
+        sleeve+'<div class="pocketLinks">'+button('researchKeywords',icon('search')+'Research')+button('explode',icon('clapper')+'Create')+
+        button('showPlan',icon('calendar')+'Plan')+'</div></section>'+
+        '<section class="cb-right" aria-label="Campaign plan"><div class="cp-pad"><div class="padTop"><span class="mono">'+esc(folder.title)+'</span>'+
+        button('showPlan',icon('edit')+' Edit plan')+'</div><div class="padHead"><h2>Campaign plan</h2><small>'+count+' / 6 ready</small></div>'+
+        '<div class="promptLabel"><span class="mark">Story angle</span>'+button('showAngles',icon('right'),'','Change story angle')+'</div>'+
+        button('showAngles',esc(angle().question),'question','Explore this angle')+'<div class="tasks">'+formats.map(f=>{
+          const done=entry(f.id).status==='ready';
+          return button('format-'+f.id,'<i class="paperCheck">'+(done?icon('tick'):'')+'</i><span>'+f.task+'</span>',
+            'task '+(done?'done':'')+(format===f.id?' now':''),f.task,selected(format===f.id));
+        }).join('')+'</div>'+button('openNote','<span class="tape"></span><b>'+esc(angle().note||'Jot down a note…')+'</b>'+icon('edit'),
+          'note','Edit campaign note')+sketch+'</div></section>';
+    }
+
+    function researchView() {
+      const {log,rank,delta,color}=measure(keyword());
+      const terms=campaign.data.keywords, first=log[0], last=log.at(-1);
+      return '<div class="rail west"><section class="module tracking">'+
+        titleBar('graph','Keyword tracker',action('researchKeywords','plus','Research and track keywords'))+
+        '<div class="trackSub">'+icon('location')+esc(market())+'<span>'+terms.length+' tracked</span></div>'+
+        '<div class="rankScore"><strong>'+rank+'</strong><span class="'+color+'">'+delta+'</span>'+
+        button('recordRank',icon('edit')+' Record rank','link cp-rank','Record a search position')+'</div>'+
+        (last?'<div class="chart">'+trend(log)+'</div><div class="axis"><span>'+shortDay(first.day)+'</span><span>Manual</span><span>'+
+          (log.length>1?shortDay(last.day):'')+'</span></div>':'<div class="cp-no-rank">No recorded position yet</div>')+
+        '<div class="keys">'+terms.map((k,i)=>{
+          const m=measure(k);
+          return button('selectKeyword-'+i,'<i></i><span>'+esc(k.term)+'</span><b>'+m.rank+'</b><em class="'+m.color+'">'+m.delta+'</em>',
+            'key '+(i===termIndex?'sel':''),'Keyword '+(i+1)+' · '+k.term,selected(i===termIndex));
+        }).join('')+'</div></section><section class="module research">'+
+        titleBar('light','Research angles',action('addAngle','plus','Add an angle'))+
+        '<div class="angles">'+keyword().angles.map((a,i)=>button('selectAngle-'+i,'<span>'+pad2(i+1)+'</span><strong>'+esc(a.question)+'</strong>'+
+          icon('right'),'angle '+(angleIndex===i?'sel':''),a.question,selected(angleIndex===i))).join('')+'</div>'+
+        button('openNote',icon('edit')+(angle().note?'View note':'Add note'),'link cp-annotation')+'</section></div>';
+    }
+    function sourceView() {
+      const matches=matchingRows(),groupsNow=groups(matches.length?matches:rows()),n=entry().refs.length;
+      const label=matches.length?matches.length+' title matches':fileSummary();
+      return titleBar('folder','Source files',button('showSources',esc(label)+' '+icon('out'),'link','Browse all project sources'))+
+        '<div class="docset">'+(groupsNow.length?groupsNow.map(g=>button('group-'+g.key,miniDoc(g.doc)+'<span>'+g.doc[2]+
+          ' <b>'+g.n+'</b></span>','docBox','Browse project '+g.doc[2])).join(''):button('showSources',icon('folder')+' Browse sources','docBox'))+'</div>'+
+        button('showSources',icon('folder')+(n?n+' linked to '+focus().name.toLowerCase():'Project folder')+
+          (matches.length?' · '+fileSummary():'')+icon('right'),'projectRef');
+    }
+    function planView() {
+      const count=total(),due=formats.map(f=>entry(f.id).day).filter(Boolean).sort();
+      return '<div class="rail east"><section class="module plan">'+
+        titleBar('calendar','Campaign plan',action('showPlan','edit','Edit the content plan'))+
+        '<div class="week"><strong>'+count+' <span>of 6 ready</span></strong><span>'+(due.length?
+          shortDay(due[0])+(due[0]===due.at(-1)?'':' – '+shortDay(due.at(-1))):'Unscheduled')+'</span></div>'+
+        '<div class="progress6" aria-hidden="true">'+formats.map((_,i)=>'<i class="'+(i<count?'solid':i===count?'next':'')+'"></i>').join('')+
+        '</div><div class="deliverables">'+formats.map(f=>{
+          const v=entry(f.id),ready=v.status==='ready';
+          return button('format-'+f.id,'<span class="dow">'+(shortDay(v.day)||'—')+'</span>'+icon(f.icon)+'<strong>'+f.plan+'</strong><span class="status '+
+            (ready?'ready':format===f.id?'working':'')+'">'+(ready?icon('tick')+'Ready':v.status==='draft'?'Draft':'Planned')+'</span>',
+            'deliver '+(f.id===format?'sel':''),'Open '+f.plan,selected(f.id===format));
+        }).join('')+'</div></section><section class="module files">'+sourceView()+'</section></div>';
+    }
+    function cover(cls) {
+      const v=entry(),t=v.title||angle().question;
+      return '<div class="cover '+cls+(t.length>44?' long':'')+'" data-pos="'+(crop??v.style)+'"><div class="still"></div>'+
+        '<div class="coverCopy"><div class="byline"><b></b>'+esc(folder.title)+'</div><strong>'+esc(t)+'</strong><span>'+esc(market())+'</span></div></div>';
+    }
+    function mediaView() {
+      const v=entry(),f=focus();
+      if(format==='article')return '<div class="paperPreview"><div class="mast still"><div class="byline"><b></b>'+esc(folder.title)+'</div></div>'+
+        '<div class="copy"><strong>'+esc(v.title)+'</strong><p>'+esc(v.body||'Open the editor to start writing.')+'</p></div></div>';
+      if(format==='audio')return '<div class="record"><div class="recordTitle"><div class="still"></div><span><small class="eyebrow">Voice-over</small>'+
+        '<strong>'+esc(v.title)+'</strong></span></div><div class="scriptText">'+esc(v.body||'Write your narration here, then choose a voice in Audio Studio.')+'</div></div>'+
+        '<div class="imgTools"><strong>'+v.body.trim().split(/\s+/).filter(Boolean).length+' words</strong>'+
+        button('openAudioStudio',icon('wave')+'Open in Audio Studio','link')+'</div>';
+      if(format==='video')return '<div class="cp-movie artFrame">'+cover('widescreen')+'</div><div class="transport">'+
+        button('playPreview',icon('play'),'play','Play silent title card')+
+        '<div class="timecode"><span class="current">00:00</span> <b>/</b> 00:06</div><span class="descriptor">'+icon('soundoff')+
+        ' Silent title card</span>'+action('changeCrop','photos','Change crop')+'</div>'+
+        '<div class="timeline" style="--at:0%"><div class="cuts"><span class="still"></span><span class="still"></span>'+
+        '<span class="still"></span></div><div class="headmark"></div><input type="range" aria-label="Preview time in seconds" min="0" max="6" step="0.05" value="0"></div>';
+      return '<div class="canvas '+f.id+'">'+cover('graphic')+'</div><div class="imgTools"><strong>'+f.unit+'</strong><span>'+f.detail+'</span>'+
+        button('changeCrop',icon('photos')+'Change crop','link')+'</div>';
+    }
+    function studioView() {
+      const f=focus(),v=entry(),ready=v.status==='ready';
+      const ext=format==='video'?'WebM':['article','audio'].includes(format)?'text':'PNG';
+      const saved=angle().assets[format] && crop==null;
+      return '<section class="module studio">'+titleBar('clapper','Content studio',
+        '<span class="studioStat '+(ready?'gain':'')+'">'+(crop!=null?'Unsaved crop':ready?'Ready for review':v.status==='draft'?'Draft':'Planned')+'</span>')+
+        '<div class="formatTray" aria-label="Formats">'+formats.map(g=>button('format-'+g.id,icon(g.icon)+'<span>'+g.name+'</span>',
+          'format '+(g===f?'sel':''),'Open '+g.name,selected(g===f))).join('')+'</div>'+
+        '<div class="work" data-format="'+format+'">'+mediaView()+'</div><div class="studioTools">'+
+        button('editScript',icon('edit')+f.edit,'btn')+action('download','download','Download '+ext)+'<div class="hr"></div>'+
+        (saved?button(ready?'showPlan':'markReady',ready?'View plan':'Review draft','btn hot'):
+          button('saveDraft','Save draft'+icon('arrow'),'btn hot'))+'</div></section>';
+    }
+
+    function timeAt(value) {
+      const track=surface?.querySelector('.timeline');
+      if(!track)return;
+      clock=Math.min(6,Math.max(0,value));
+      track.style.setProperty('--at',(clock/6*100)+'%');
+      track.querySelector('input').value=clock;
+      surface.querySelector('.current').textContent='00:'+pad2(Math.floor(clock));
+      surface.querySelector('.coverCopy').style.opacity=String(Math.min(1,clock/1.4));
+    }
+    function pause() {
+      cancelAnimationFrame(timer);
+      timer=0;
+      const control=surface?.querySelector('.play');
+      if(control){
+        control.dataset.act='playPreview';
+        control.setAttribute('aria-label','Play silent title card');
+        control.innerHTML=icon('play');
+      }
+    }
+    function play() {
+      if(format!=='video')return message('Select the short video first.');
+      if(!project.board)board(true);
+      if(timer)return;
+      const control=surface.querySelector('.play');
+      control.dataset.act='pausePreview';
+      control.setAttribute('aria-label','Pause silent title card');
+      control.innerHTML=icon('pause');
+      const start=performance.now()-(clock===6?0:clock*1000);
+      function tick(now){
+        timeAt((now-start)/1000);
+        if(clock>=6||!current())return pause();
+        timer=requestAnimationFrame(tick);
+      }
+      timer=requestAnimationFrame(tick);
+    }
+    function filesChanged() {
+      if(!active||!surface?.isConnected||!current())return;
+      const slipNode=surface.querySelector('.slip'),fileNode=surface.querySelector('.files');
+      if(slipNode)slipNode.innerHTML=slip();
+      if(fileNode)fileNode.innerHTML=sourceView();
+      if(editor?.type==='sources')drawSources();
+      if(editor?.type==='keywords')suggest();
+    }
+    function mount(content) {
+      pause();
+      clock=0;
+      surface=document.createElement('div');
+      surface.className='cb-spread cp-surface '+(project.board?'cp-board':'cb-book');
+      surface.innerHTML=project.board?researchView()+studioView()+planView():folderView();
+      content.replaceChildren(surface);
+      surface.addEventListener('click',click);
+      surface.querySelector('.timeline input')?.addEventListener('input',e=>{pause();timeAt(Number(e.target.value));});
+      for(const el of surface.querySelectorAll('.keys .sel,.angles .sel')) {
+        const list=el.parentElement;
+        const y=el.getBoundingClientRect().top-list.getBoundingClientRect().top;
+        if(y+el.offsetHeight>list.clientHeight)list.scrollTop+=y;
+      }
+      if(project.board&&!wasBoard&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+        for(const [i,panel] of [...surface.querySelectorAll('.module')].entries()){
+          const x=i<2?'55%':i>2?'-55%':'0%';
+          panel.animate([{opacity:0,transform:'translate('+x+',15%) scale(.78)'},{opacity:1,transform:'none'}],
+            {duration:430,delay:Math.abs(i-2)*40,fill:'backwards',easing:'cubic-bezier(.2,.8,.25,1)'});
+        }
+      }
+      wasBoard=project.board;
+    }
+    function click(event){
+      const act=event.target.closest('button[data-act]')?.dataset.act;
+      if(!act)return;
+      const [name,n]=act.split('-');
+      run(name,n!=null&&/^\d+$/.test(n)?Number(n):n);
+    }
+
+    const input=(key,name,value,max,required=true)=>'<label>'+name+'<input autocomplete="off" name="'+key+'" maxlength="'+max+'" value="'+esc(value)+'"'+(required?' required':'')+'></label>';
+    const area=(key,name,value,max,lines)=>'<label>'+name+'<textarea name="'+key+'" rows="'+lines+'" maxlength="'+max+'">'+esc(value)+'</textarea></label>';
+    const dayField=(value,required=false)=>'<label>'+(required?'Observation date':'Target date · optional')+
+      '<input name="day" type="date" value="'+esc(value)+'"'+(required?' required max="'+today()+'"':'')+'></label>';
+    const guide=text=>'<p class="guide">'+esc(text)+'</p>';
+    const option=(act,name,detail='',chosen=false)=>button(act,'<span>'+esc(name)+(detail?'<small>'+esc(detail)+'</small>':'')+'</span>'+
+      icon(chosen?'tick':'right'),'option'+(chosen?' chosen':''));
+    const field=name=>editor?.el.querySelector('[name="'+name+'"]');
+    function warn(text){
+      if(!editor)return message(text);
+      const status=editor.el.querySelector('.cp-warning');
+      status.textContent=text;
+      if(text)status.scrollIntoView({block:'nearest'});
+    }
+    function dismiss(){
+      if(!editor)return;
+      editor.el.close();
+      editor.el.remove();
+      editor.inert.forEach(n=>n.inert=false);
+      editor.restore?.focus({preventScroll:true});
+      editor=null;
+    }
+    function open(type,title,html,submit,saveLabel='Save changes') {
+      pause();
+      dismiss();
+      const el=document.createElement('dialog'),restore=document.activeElement;
+      el.className='cp-dialog';
+      el.setAttribute('aria-label',title);
+      el.innerHTML='<div class="dialogHead"><div><p>'+esc(active?campaign.title:folder.title)+'</p><h2>'+esc(title)+'</h2></div>'+
+        action('cancel','close','Close without saving')+'</div><form autocomplete="off">'+html+
+        '<div class="cp-warning" role="alert"></div>'+(submit?'<div class="dialogActions">'+button('cancel','Cancel','btn')+
+        '<button type="submit" class="btn hot">'+esc(saveLabel)+'</button></div>':'')+'</form>';
+      const inert=[...root.querySelectorAll('.cb-content,.cb-bar,.cb-mini-cabinet')].filter(n=>!n.inert);
+      inert.forEach(n=>n.inert=true);
+      editor={el,type,restore,inert,submit};
+      el.addEventListener('click',click);
+      el.querySelector('form').addEventListener('submit',event=>{
+        event.preventDefault();
+        if(!busy&&submit)submit(Object.fromEntries(new FormData(event.currentTarget)));
+      });
+      root.append(el);
+      // Nonmodal so the primary Ava microphone and the text control remain usable.
+      el.show();
+      el.querySelector('input,textarea,.option')?.focus({preventScroll:true});
+      el.scrollTop=0;
+    }
+    async function save(data,after,created) {
+      if(busy||!current()||!editor)return;
+      const rec=created||campaign;
+      if(new TextEncoder().encode(JSON.stringify(data)).length>252000)return warn('This campaign is full. Start a new campaign or shorten the draft.');
+      busy=true;
+      const form=editor.el.querySelector('form');
+      form.inert=true;
+      warn('Saving…');
+      try {
+        const {campaign:saved}=await session.request('campaign-save',{folderId:folder.id,id:rec.id,title:rec.title,
+          revision:rec.revision,data},{signal});
+        if(!current())return;
+        if(saved?.id!==rec.id||saved.revision!==rec.revision+1)throw Error();
+        const i=records.findIndex(r=>r.id===saved.id);
+        if(i<0)records.push(saved);else records[i]=saved;
+        campaign=saved;
+        active=true;
+        dismiss();
+        crop=undefined;
+        after?.();
+        render();
+        message('Campaign saved.');
+      } catch(err) {
+        if(!current())return;
+        const conflict=/changed|conflict/i.test(err.message);
+        warn(conflict?'This campaign changed or the name is taken. Your edits are still here. Copy them before refreshing.':
+          'Couldn’t verify this save. Your changes are still here. Check the fields or try again.');
+      } finally {
+        busy=false;
+        form.inert=false;
+      }
+    }
+    function modify(change,after){
+      const data=structuredClone(campaign.data),k=data.keywords[termIndex];
+      change(data,k,k.angles[angleIndex]);
+      return save(data,after);
+    }
+    function campaigns() {
+      if(!records)return reload();
+      open('campaigns','Campaigns','<div class="options">'+records.map((c,i)=>
+        option('chooseCampaign-'+i,(i+1)+' · '+c.title,c.data.market,active&&c===campaign)).join('')+'</div>'+
+        button('addCampaign',icon('plus')+'New campaign','btn'));
+    }
+    function createCampaign() {
+      if(!records)return reload();
+      const id=crypto.randomUUID();
+      open('new','New campaign',input('title','Campaign name','',160)+input('market','Market','',80,false)+
+        input('keyword','First keyword','',160)+guide('Save a private plan in this project. You can add more keywords and angles later.'),values=>{
+          const title=values.title.trim(),term=values.keyword.trim();
+          if(!title||!term)return warn('Enter a name and your first keyword.');
+          if(records.some(c=>normal(c.title)===normal(title)))return warn('Choose a different campaign name.');
+          save({market:values.market.trim(),keywords:[nextKeyword(term)]},()=>{
+            termIndex=angleIndex=0;format='video';project.board=false;
+          },{id,title,revision:0});
+        });
+    }
+    function writeDraft(status) {
+      const f=focus(),v=entry();
+      const label=['audio','video'].includes(format)?'Script':format==='article'?'Article':'Caption or image notes';
+      const stages={planned:'Planned',draft:'Draft',ready:'Ready for review'};
+      const initial=status|| (v.status==='planned'?'draft':v.status);
+      open('draft',f.plan,input('title','Headline',v.title,160)+area('body',label,v.body,10000,5)+
+        '<label>Status<select name="status">'+Object.keys(stages).map(k=>'<option value="'+k+'"'+(initial===k?' selected':'')+'>'+stages[k]+'</option>').join('')+
+        '</select></label>'+dayField(v.day)+guide('Private campaign plan. Saving here never schedules a post or publishes it.'),values=>{
+          const title=values.title.trim();
+          if(!title)return warn('Enter a headline.');
+          if(values.status==='ready'&&['article','audio','video'].includes(format)&&!values.body.trim())return warn('Add the copy or script before marking this ready.');
+          modify((_d,_k,a)=>a.assets[format]={...v,title,body:values.body,status:values.status,day:values.day,style:crop??v.style});
+        });
+    }
+    function plan(){
+      open('plan','Campaign plan',guide(angle().question)+'<div class="options">'+formats.map(f=>{
+        const v=entry(f.id);
+        return option('edit-'+f.id,f.plan,(v.day||'No target date')+' · '+(v.status==='ready'?'Ready for review':v.status),format===f.id);
+      }).join('')+'</div>'+guide('Choose an item to edit its content, status or target date.'));
+    }
+    function editNote() {
+      open('note','Campaign note',guide(angle().question)+area('note','Note',angle().note,500,5),
+        values=>modify((_d,_k,a)=>a.note=values.note));
+    }
+    function recordRank(value){
+      const log=dates(keyword()).reverse(),recent=log.slice(0,4);
+      open('rank','Record a search position',guide(keyword().term+' · '+market())+
+        '<label>Observed rank<input name="rank" type="number" min="1" max="1000" step="1" value="'+(value||'')+'" required></label>'+
+        dayField(today(),true)+guide('One result per day. Saving another position for the same date replaces that observation.')+
+        (recent.length?'<div class="context">'+recent.map(r=>'<p>'+r.day+' · #'+r.position+'</p>').join('')+'</div>':''),values=>{
+          const day=values.day,position=Number(values.rank);
+          if(log.length>=90&&!log.some(r=>r.day===day))return warn('This keyword has reached 90 observations.');
+          modify((_d,k)=>{k.ranks=k.ranks.filter(r=>r.day!==day).concat({day,position}).sort((a,b)=>a.day.localeCompare(b.day));});
+        });
+    }
+    function chooseAngle() {
+      open('angles','Story angles',guide(keyword().term)+'<div class="options">'+keyword().angles.map((a,i)=>
+        option('selectAngle-'+i,(i+1)+' · '+a.question,'',angleIndex===i)).join('')+'</div>'+button('addAngle',icon('plus')+'Add an angle','btn'));
+    }
+    function addAngle(value='') {
+      const arr=keyword().angles;
+      if(arr.length>=12)return warn('This keyword has reached 12 angles.');
+      open('angle','Add an angle',guide(keyword().term)+input('angle','Story question',value,200)+area('note','Note · optional','',500,3),values=>{
+        const question=values.angle.trim();
+        if(!question||arr.some(a=>normal(a.question)===normal(question)))return warn('Enter a new question for this keyword.');
+        modify((_d,k)=>k.angles.push({question,note:values.note,assets:{}}),()=>angleIndex=arr.length);
+      });
+    }
+    function suggest(){
+      const q=normal(field('keyword').value);
+      const results=new Map();
+      for(const r of rows()) {
+        if(!r.topic||r.title.length>160||!normal(r.topic).includes(q))continue;
+        const item=results.get(r.topic)||{name:r.title,n:0};
+        item.n++;
+        results.set(r.topic,item);
+      }
+      editor.matches=[...results.values()].sort((a,b)=>b.n-a.n).slice(0,8);
+      editor.el.querySelector('.options').innerHTML=editor.matches.map((v,i)=>
+        option('suggest-'+i,(i+1)+' · '+v.name,v.n+' project file'+(v.n===1?'':'s'))).join('')||
+        guide(files?.snapshot?'No matching file titles. You can still track this term.':fileSummary());
+    }
+    function research(value='') {
+      const list=campaign.data.keywords;
+      open('keywords','Research keywords',input('keyword','Target keyword',value,160)+
+        guide('Suggestions come from Drive titles. Counts show matching project files.')+'<div class="options"></div>',values=>{
+          const term=values.keyword.trim();
+          if(!term)return warn('Enter a keyword.');
+          if(list.some(k=>normal(k.term)===normal(term)))return warn('You’re already tracking this term.');
+          if(list.length>=50)return warn('This campaign has reached 50 keywords.');
+          modify(d=>d.keywords.push(nextKeyword(term)),()=>{termIndex=list.length;angleIndex=0;project.board=true;});
+        });
+      field('keyword').addEventListener('input',suggest);
+      suggest();
+    }
+
+    // Drive is read-only. Reference IDs are private project metadata. Use only current,
+    // validated index rows to construct links, even if the stored draft is stale.
+    function sources(kind='') {
+      const refs=new Set(entry().refs);
+      open('sources','Project sources',input('filter','Search project files','',160,false)+
+        '<div class="cp-count"></div><div class="sourceList"></div>',()=>{
+          const known=new Set(rows().map(r=>r.id));
+          if([...refs].some(id=>!known.has(id)&&!entry().refs.includes(id)))return warn('The index changed. Reopen sources and review your selection.');
+          if(JSON.stringify([...refs])===JSON.stringify(entry().refs))return dismiss();
+          modify((_d,_k,a)=>a.assets[format]={...entry(),refs:[...refs]});
+        },'Save changes');
+      editor.refs=refs;
+      editor.kind=kind;
+      field('filter').addEventListener('input',()=>{editor.kind='';drawSources();});
+      drawSources();
+    }
+    function drawSources() {
+      const {el,refs,kind}=editor,list=el.querySelector('.sourceList'),filter=normal(field('filter').value);
+      const words=normal(keyword().term).split(' ').filter(w=>w.length>2);
+      // Prioritize actual saved references, then file names by overlapping words.
+      const ids=new Set(rows().map(r=>r.id));
+      const missing=entry().refs.filter(id=>!ids.has(id)).map(id=>({id,missing:true,name:'Reference unavailable',kind:'file'}));
+      const matches=new Set(matchingRows().map(r=>r.id));
+      const suggestions=rows().filter(r=>(!kind||r.kind===kind&&(!matches.size||matches.has(r.id)))&&normal(r.name).includes(filter)).map(row=>{
+        const name=normal(row.topic).split(' ');
+        return {row,score:entry().refs.includes(row.id)?1000:matches.has(row.id)?500:words.filter(w=>name.includes(w)).length};
+      }).sort((a,b)=>b.score-a.score).map(v=>v.row);
+      editor.rows=(!kind&&!filter?missing:[]).concat(suggestions);
+      el.querySelector('.cp-count').textContent=fileSummary()+' · '+refs.size+' linked to '+focus().plan.toLowerCase()+
+        (kind?' · '+kinds[kind][2]:'')+(files?.snapshot?.partial?' · Partial index':'');
+      const y=list.scrollTop;
+      list.innerHTML=editor.rows.map((r,i)=>{
+        const picked=refs.has(r.id);
+        const path=r.missing?'Missing from the current Drive index':(matches.has(r.id)?'Title match · ':'')+files.snapshot.paths[r.parent].path;
+        const label=esc(r.name);
+        const link=r.missing?'<span>'+label+'</span>':'<a target="_blank" rel="noopener noreferrer" href="https://drive.google.com/open?id='+
+          encodeURIComponent(r.id)+'" data-source="'+i+'">'+label+'</a>';
+        return '<div><small>'+pad2(i+1)+'</small>'+miniDoc(kinds[r.kind])+'<strong>'+link+'<small>'+esc(path)+'</small></strong>'+
+          button((picked?'unlinkSource':'linkSource')+'-'+i,picked?'Unlink':'Link','btn'+(picked?'':' hot'),
+            (picked?'Unlink ':'Link ')+r.name,selected(picked))+'</div>';
+      }).join('')||guide(files?.snapshot?'No matching files.':fileSummary());
+      list.scrollTop=y;
+    }
+    function sourceAction(act,index) {
+      if(editor?.type!=='sources')sources();
+      const {rows:options,refs,el}=editor;
+      const row=options[index];
+      if(!row)return warn('Choose a numbered file in the list.');
+      if(act==='openSource'){
+        const link=el.querySelector('[data-source="'+index+'"]');
+        if(!link)return warn('That file isn’t available in the current Drive index.');
+        link.focus();link.click();
+        return warn('If Drive didn’t open, select the file name.');
+      }
+      if(act==='linkSource'){
+        if(refs.size>=20&&!refs.has(row.id))return warn('Each draft can reference up to 20 files.');
+        refs.add(row.id);
+      }else refs.delete(row.id);
+      drawSources();
+      warn('Review the selection and save changes to update this draft.');
+    }
+    async function download() {
+      pause();
+      const v=entry(),title=v.title||angle().question;
+      const job=new AbortController();
+      exporter=job;
+      try{
+        const plain=['article','audio'].includes(format);
+        message(format==='video'?'Rendering six seconds of silent video…':'Preparing download…');
+        const {blob,extension}=plain?{blob:new Blob([title+'\n\n'+v.body],{type:'text/plain;charset=utf-8'}),extension:'txt'}:
+          await window.studioCampaignExport({format,title,project:folder.title,market:market(),style:crop??v.style,signal:job.signal});
+        if(!current()||job.signal.aborted)return;
+        const url=URL.createObjectURL(blob),a=document.createElement('a');
+        a.href=url;
+        a.download=(normal(title).slice(0,80)||'campaign')+'-'+format+'.'+extension;
+        try{a.click();}finally{setTimeout(()=>URL.revokeObjectURL(url),30000);}
+        message('Download prepared. No upload was made.');
+      }catch{
+        if(current())message(job.signal.aborted?'Export canceled.':'Couldn’t export here. Check browser media support and try again.');
+      }finally{exporter=null;}
+    }
+    function showNotebook(){
+      if(locked())return;
+      pause();
+      active=false;project.board=false;
+      render();
+    }
+    function activate(record) {
+      dismiss();
+      if(record!==campaign){termIndex=angleIndex=0;format='video';crop=undefined;}
+      if(files?.visible)files.close();
+      campaign=record;
+      active=true;
+      project.board=false;
+      render();
+    }
+    function hint(){
+      if(busy||exporter)return message('Finishing your request…');
+      warn(editor?.submit?'Say “Save changes” or “Cancel” after reviewing your edits.':'Select an item or say “Cancel”.');
+    }
+    function setField(key,value){
+      const node=field(key);
+      if(!node)return hint();
+      if(node.maxLength>0 && String(value).length>node.maxLength)return warn('That value is too long for this field.');
+      const old=node.value;
+      node.value=String(value);
+      if(value!==''&&!node.value){node.value=old;return warn('Enter a valid value.');}
+      node.dispatchEvent(new Event('input',{bubbles:true}));
+      warn('');
+    }
+    function run(act,value) {
+      if(!current())return;
+      if(busy)return hint();
+      if(act==='cancel'){if(exporter)exporter.abort();else dismiss();return;}
+      if(exporter)return hint();
+      if(editor) {
+        if(act==='saveChanges')return editor.submit?editor.el.querySelector('form').requestSubmit():hint();
+        const fields={setHeadline:'title',setName:'title',setMarket:'market',setKeyword:'keyword',setAngle:'angle',
+          setNote:'note',setDate:'day',setStatus:'status',setScript:'body',setRank:'rank',filterSources:'filter'};
+        if(Object.hasOwn(fields,act))return setField(fields[act],value);
+        if(act==='suggest'||(editor.type==='keywords'&&act==='selectKeyword')){
+          const result=editor.matches[value];
+          return result?setField('keyword',result.name):warn('Choose a suggested keyword.');
+        }
+        if(editor.type==='keywords'&&act==='trackKeyword')return setField('keyword',value);
+        if(editor.type==='sources'&&!['linkSource','unlinkSource','openSource'].includes(act)){
+          if(act!=='format'||JSON.stringify([...editor.refs])!==JSON.stringify(entry().refs))return hint();
+        }
+        if(editor.type==='plan'&&act==='format')act='edit';
+      }
+      if(act==='openTracker'){
+        if(!records)return reload();
+        if(campaign)return activate(campaign);
+        return createCampaign();
+      }
+      if(act==='showCampaigns')return campaigns();
+      if(act==='addCampaign')return createCampaign();
+      if(act==='chooseCampaign')return records?.[value]?activate(records[value]):warn('Choose an available campaign number.');
+      if(!active)return;
+      if(act==='closeCampaign')return showNotebook();
+      if(act==='explode'||act==='gather')return board(act==='explode');
+      if(act==='showPlan')return plan();
+      if(act==='openNote')return editNote();
+      if(act==='showSources'||act==='group')return sources(value);
+      if(['linkSource','unlinkSource','openSource'].includes(act))return sourceAction(act,value);
+      if(act==='researchKeywords'||act==='trackKeyword')return research(value);
+      if(act==='recordRank')return recordRank(value);
+      if(act==='showAngles')return chooseAngle();
+      if(act==='addAngle')return addAngle(value);
+      if(act==='selectKeyword'||act==='selectAngle'){
+        if(act==='selectKeyword'){
+          if(!campaign.data.keywords[value])return warn('Choose a tracked keyword number.');
+          termIndex=value;angleIndex=0;
+        }else{
+          if(!keyword().angles[value])return warn('Choose an angle number for this keyword.');
+          angleIndex=value;
+        }
+        dismiss();crop=undefined;
+        return render();
+      }
+      if(act==='format'||act==='edit'){
+        if(!formats.some(f=>f.id===value))return;
+        dismiss();
+        if(format!==value)crop=undefined;
+        format=value;
+        if(act==='edit')return writeDraft();
+        return board(true);
+      }
+      if(act==='editScript')return writeDraft();
+      if(act==='saveDraft'||act==='markReady'){
+        if(value==='video'&&format!=='video'){crop=undefined;format=value;render();}
+        return writeDraft(act==='markReady'?'ready':'draft');
+      }
+      if(act==='download')return download();
+      if(act==='playPreview')return play();
+      if(act==='pausePreview')return pause();
+      if(act==='changeCrop'){
+        if(['article','audio'].includes(format))return message('Choose a video or image first.');
+        crop=((crop??entry().style)+1)%3;
+        return board(true);
+      }
+      if(act==='openAudioStudio'){
+        const audio=entry('audio');
+        if(!audio.body.trim()){format='audio';crop=undefined;render();return writeDraft();}
+        pause();
+        if(!window.audioStudio.fromCampaign(audio.title,audio.body))message('Finish the active audio job before opening this script.');
+        return;
+      }
+    }
+    function dispose(){
+      aborter.abort();
+      exporter?.abort();
+      pause();dismiss();
+      surface=null;
+    }
+    return {get active(){return active;},get title(){return campaign?.title;},get locked(){return locked();},
+      get editor(){return editor?.type;},get selection(){return active?{id:campaign.id,keyword:termIndex,angle:angleIndex,format}:false;},
+      mount,filesChanged,run,showNotebook,dispose,hint};
+  };
+})();

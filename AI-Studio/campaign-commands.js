@@ -1,0 +1,128 @@
+// Deterministic routing only: no effects, storage, network or model calls.
+(function (scope) {
+  'use strict';
+  const numbers = ['zero','one','two','three','four','five','six','seven','eight','nine','ten',
+    'eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
+  function number(value) {
+    const s=value.toLowerCase();
+    const n=/^\d+$/.test(s)?Number(s):numbers.indexOf(s);
+    return Number.isSafeInteger(n) && n>=1 && n<=1000?n:null;
+  }
+  function calendarDay(raw) {
+    const months='january february march april may june july august september october november december'.split(' ');
+    let value=raw.toLowerCase().replace(/[.!?]+$/,'').trim();
+    const date=/^([a-z]+) (?:the )?(\d{1,2})(?:st|nd|rd|th)?,? (\d{4})$/.exec(value);
+    if(date){
+      const month=months.indexOf(date[1])+1;
+      value=[date[3],String(month).padStart(2,'0'),date[2].padStart(2,'0')].join('-');
+    }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||value.startsWith('0000'))return null;
+    const d=new Date(value+'T00:00:00Z');
+    return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===value?value:null;
+  }
+  function parse(text, context) {
+    if(typeof text!=='string'||!context||typeof context!=='object')return null;
+    let input=text.trim().replace(/\s+/g,' ')
+      .replace(/^(?:(?:hey|okay|ok)[ ,]+)?ava[ ,]+/i,'')
+      .replace(/^(?:(?:can|could|would|will) you )?(?:please )?/i,'')
+      .replace(/^(?:go ahead and )/i,'').trim();
+    if(!input||input.length>4000||/[\r\n\0]/.test(input))return null;
+    const phrase=input.replace(/[.!?]+$/,'').trim(), lower=phrase.toLowerCase();
+    // Compound instructions must be handled separately, never partially executed.
+    if(/\b(?:and then|(?:and|then) (?:send|publish|post|delete|upload|share|buy|spend))\b/i.test(phrase))return null;
+    let match;
+    if(!context.active&&!context.project) {
+      if(context.home && /^(?:open|show)(?: me)? (?:the |my )?campaign tracker$/.test(lower))return {action:'openTracker'};
+      match=/^open (?:the )?([\p{L}\p{N}][\p{L}\p{N}'’&. -]{0,99}?) campaign(?: tracker)?$/iu.exec(phrase);
+      if(match && !/\b(?:email|mail|inbox|message|publish|send|delete|upload|share|post)\b/i.test(match[1]))
+        return {action:'openProject',value:match[1].trim()};
+      return null;
+    }
+    const pickers={sources:['filterSources','linkSource','unlinkSource','openSource','format'],campaigns:['chooseCampaign','addCampaign'],angles:['selectAngle','addAngle'],plan:['format'],keywords:['selectKeyword','trackKeyword','researchKeywords']};
+    if(context.editor && Object.hasOwn(pickers,context.editor)) {
+      if(/^(?:cancel|close|go back)$/.test(lower))return {action:'cancel'};
+      if(context.editor==='keywords'||context.editor==='sources'){
+        const edit=parse(text,{...context,active:true,editor:'draft'});
+        if(edit?.action==='saveChanges'||(context.editor==='keywords'&&edit?.action==='setKeyword'))return edit;
+      }
+      const intent=parse(text,{...context,active:true,editor:''});
+      return intent && pickers[context.editor].includes(intent.action)?intent:null;
+    }
+    if(!context.active && !(context.project && context.editor==='new')) {
+      if(/^(?:open|show)(?: me)? (?:the |my )?campaign tracker$/.test(lower))return {action:'openTracker'};
+      if(/^(?:open|show)(?: me)? (?:the |my )?campaigns$/.test(lower))return {action:'showCampaigns'};
+      return null;
+    }
+    if(context.editor) {
+      match=/^set (?:the )?rank (?:to|with) (\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)$/i.exec(phrase);
+      if(match){const value=number(match[1]);return value===null?null:{action:'setRank',value};}
+      match=/^set (?:the )?status (?:to|as) (ready|planned|draft)$/i.exec(phrase);
+      if(match)return {action:'setStatus',value:match[1].toLowerCase()};
+      if(/^clear (?:the )?date$/.test(lower))return {action:'setDate',value:''};
+      match=/^(?:set|change|replace) (?:the )?(headline|script|campaign name|market|keyword|angle|note|date) (?:to|with) (.+)$/i.exec(input);
+      if(match && match[2].trim()) {
+        const names={'headline':'setHeadline','script':'setScript','campaign name':'setName','market':'setMarket','keyword':'setKeyword','angle':'setAngle','note':'setNote','date':'setDate'};
+        const value=match[1].toLowerCase()==='date'?calendarDay(match[2]):match[2].trim();
+        if(value===null)return null;
+        return {action:names[match[1].toLowerCase()],value};
+      }
+      if(/^(?:save changes|save edits|save plan)$/.test(lower))return {action:'saveChanges'};
+      if(/^(?:cancel|cancel (?:the |this )?(?:edit|changes)|discard changes)$/.test(lower))return {action:'cancel'};
+      return null;
+    }
+    const fixed=[
+      [/^(?:open|show)(?: me)? (?:the |my )?campaign tracker$/,'openTracker'],
+      [/^(?:open|show)(?: me)? (?:the |my )?campaigns$/,'showCampaigns'],
+      [/^(?:close (?:the |this |my )?campaign|(?:show|open) (?:the |my |project )?notebook)$/,'closeCampaign'],
+      [/^(?:pick|change|choose) (?:the |my )?campaign$/,'showCampaigns'],
+      [/^(?:explode|expand)(?: (?:it|this|the campaign|this campaign))?$/,'explode'],
+      [/^(?:gather|collapse)(?: (?:it|the board|the campaign|this campaign))?$|^(?:close the board|fold (?:it|the board)(?: up)?|back to (?:the )?folder)$/,'gather'],
+      [/^review (?:the )?draft$/,'markReady'],
+      [/^(?:play|play (?:the )?(?:preview|storyboard))$/,'playPreview'],
+      [/^(?:pause|pause (?:the )?(?:preview|storyboard))$/,'pausePreview'],
+      [/^(?:edit (?:the |my )?(?:draft|headline|article)|(?:edit|open) (?:the |my )?(?:video |audio )?script)$/,'editScript'],
+      [/^(?:download|export)(?: (?:the |this )?(?:video|image|graphic|draft))?$/,'download'],
+      [/^(?:add|create) (?:an? |the )?angle$/,'addAngle'],
+      [/^save (?:the |this |my )?video draft$/,'saveVideoDraft'],
+      [/^save (?:the |this |my )?draft$/,'saveDraft'],
+      [/^mark (?:it |this |the draft )?ready for review$/,'markReady'],
+      [/^(?:show|open)(?: me)? (?:the |my )?campaign plan$/,'showPlan'],
+      [/^(?:research|find|add) (?:a |the |my )?keywords?$/,'researchKeywords'],
+      [/^(?:show|open)(?: me)? (?:the |my |research )?angles$/,'showAngles'],
+      [/^(?:show|open)(?: me)? (?:the |my |campaign |project )?sources$/,'showSources'],
+      [/^(?:add|create|new) (?:a |new )?campaign$/,'addCampaign'],
+      [/^(?:(?:open|show|edit)(?: me)? (?:the |my )?)?campaign note$/,'openNote'],
+      [/^(?:record|set) (?:the )?rank$/,'recordRank'],
+      [/^(?:change|adjust) (?:the )?crop$/,'changeCrop'],
+      [/^open (?:it |this |the audio )?in (?:the )?audio studio$/,'openAudioStudio']
+    ];
+    for(const [re,action] of fixed)if(re.test(lower))return action==='saveVideoDraft'?{action:'saveDraft',value:'video'}:{action};
+    const formats=[['article',/^(?:open|show|create|make|switch to) (?:an? |the )?(?:article|blog post)$/],
+      ['audio',/^(?:open|show|create|make|switch to) (?:an? |the )?(?:audio|voice ?over|narration)(?: draft)?$/],
+      ['video',/^(?:open|show|create|make|switch to) (?:an? |the )?(?:video|short video)(?: draft)?$/],
+      ['thumb',/^(?:open|show|create|make|switch to) (?:an? |the )?thumbnail$/],
+      ['blog',/^(?:open|show|create|make|switch to) (?:an? |the )?blog image$/],
+      ['pin',/^(?:open|show|create|make|switch to) (?:an? |the )?(?:pinterest(?: pin)?|pin)$/]];
+    for(const [value,re] of formats)if(re.test(lower))return {action:'format',value};
+    match=/^(?:select|choose|open|link|unlink) (?:the )?(keyword|angle|campaign|source|file) (\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)$/i.exec(phrase);
+    if(match) {
+      const n=number(match[2]);if(n===null)return null;
+      const verb=lower.split(' ')[0],kind=match[1].toLowerCase()==='file'?'source':match[1].toLowerCase();
+      if(kind==='source'&&!['open','link','unlink'].includes(verb))return null;
+      if(kind!=='source'&&!['select','choose'].includes(verb))return null;
+      return {action:kind==='source'?(verb==='open'?'openSource':verb==='unlink'?'unlinkSource':'linkSource'):
+        kind==='campaign'?'chooseCampaign':kind==='keyword'?'selectKeyword':'selectAngle',value:n-1};
+    }
+    match=/^search (?:the )?sources for (.+)$/i.exec(phrase);
+    if(match&&match[1].trim().length<=160)return {action:'filterSources',value:match[1].trim()};
+    match=/^(?:track|add) (?:a |the )?keyword\s+(.+)$/i.exec(phrase);
+    if(match&&match[1].trim().length<=160)return {action:'trackKeyword',value:match[1].trim()};
+    match=/^(?:add|create) (?:an? |the )?angle\s+(.+)$/i.exec(input);
+    if(match&&match[1].trim())return {action:'addAngle',value:match[1].trim().slice(0,200)};
+    match=/^(?:record|set) (?:the )?rank (?:to )?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)$/i.exec(phrase);
+    if(match){const value=number(match[1]);return value===null?null:{action:'recordRank',value};}
+    return null;
+  }
+  scope.studioCampaignCommand=parse;
+  if(typeof module!=='undefined'&&module.exports)module.exports=parse;
+})(typeof window!=='undefined'?window:globalThis);

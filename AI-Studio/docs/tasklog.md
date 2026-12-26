@@ -21,7 +21,13 @@ This is the working record of the idea. Update each entry here as decisions chan
 
 Keep the center clear until I ask for something. Let me bring up a short list of what changed, what needs a decision and where I left off across tools. Open any entry in its original folder. Let me narrow the list to the current project.
 
-### Cabinet and Workbench — desk, pocket, notepad and Drive index in place, Audio save planned
+### Cabinet and Workbench — desk, notebook, Drive index and campaign board in place
+
+**Campaigns.** A project can open on its [campaign tracker](../README.md#campaign-tracker). “Explode” puts keyword positions and angles on the left, the selected work in the center and its plan and Drive sources on the right. “Gather the board” keeps the selection. Voice and text share one command parser and one review form. Notebook and Campaigns switch between views of the same project.
+
+**Working today.** Supabase keeps owner-only drafts, target dates, manual rank observations, notes and reviewed Drive references. Each angle has six deliverables. The browser exports text, image designs and a silent video title card. A saved narration can go to Audio Studio. The original Drive files stay unchanged.
+
+**Next.** Check available search performance sources and their account permissions before importing measured results. Keep manual observations distinct. Saving an exported asset into Drive still needs a destination review, an approved write scope and confirmation. Opening an editor or marking an item ready never publishes it.
 
 **Opening Cabinet.** The desk shows the signed-in owner's closed frosted folders. Cabinet shrinks to the bottom right. Select it or say or type “Restore the Cabinet” to see the drawers. “Back to the desk” returns to the covers. Select a cover to load its contents. “Open the folder” works with one choice. A unique project name still opens that project directly. The cover uses the saved title and Cabinet name. Keep contact notes and other details inside.
 
@@ -67,7 +73,7 @@ Show the project's photos, logos, brand samples, social clippings and versions t
 
 Keep personal, client and business views separate. Start with read-only receipts, invoices, expenses and cash received. Tie each figure to a record and date range. “What's still unpaid?” should separate outstanding invoices from money actually received. Connecting an account or moving money needs separate approval.
 
-### SEO — Planned
+### SEO — Manual keyword tracking in Cabinet, connected measurements planned
 
 Group sites, target queries, pages, rankings and dated performance snapshots by project. Compare equivalent periods from the same source, show what changed and link the affected page. “Which pages lost visibility this week?” should show the evidence and offer a follow-up task. Keep search, social and video measurements distinct.
 

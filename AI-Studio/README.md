@@ -51,6 +51,33 @@ Select the small Cabinet or use “Restore the Cabinet” to browse the drawers.
 
 Use “Open the [project name] folder” to go straight to a project. A shorter two-word name works when it uniquely identifies a folder. Ambiguous names leave the choice to you. “Explode” and “Gather” switch between the two inside covers and a board over the same items. Closing Audio returns to the folder if you started there. Audio's browser-local library is still separate.
 
+### Campaign tracker
+
+Open a folder with a campaign or say or type “Open [project name] campaign tracker”. A folder without campaigns starts in the notebook. Choose **Campaigns** there to start a private campaign. Give it a name, a market and the first keyword. The campaign selector switches plans in the same folder. **Notebook** returns to the existing project notes, links and tasks.
+
+Use the main microphone or the text field for the same commands.
+
+| Goal | Try saying or typing |
+| --- | --- |
+| Spread out the plan and bring it back | “Explode”, “Gather the board” or “Collapse” |
+| Research from Drive titles | “Research keywords”, “Track keyword coastal trails”, “Save changes” |
+| Change focus | “Select keyword two”, “Show angles”, “Select angle one” |
+| Record a manual search position | “Record rank eight”, “Set date to 2026-12-10”, “Save changes” |
+| Prepare a draft | “Open video”, “Edit script”, “Set headline to Coastal trails”, “Set script to Welcome to the coast”, “Save changes” |
+| Plan a deliverable | “Show campaign plan”, “Open video”, “Set status to ready”, “Save changes” |
+| Review the evidence | “Show sources”, “Search sources for trails”, “Open source one” |
+| Keep a reference in the selected draft | “Link source one”, “Save changes”. Use “Unlink source one” and save to detach it. |
+| Take a narration to Audio Studio | “Open audio”, “Edit script”, “Set script to Welcome to the coast”, “Save changes”, “Open in Audio Studio” |
+| Export the selected work | “Download”, or select the download icon. |
+
+Each keyword has its own dated rank observations and angles. Each angle has a private note and six independent items for an article, narration, video, thumbnail, blog image and Pinterest pin. The ready count refers to this angle. New items start as plans. Choosing a status or a date has no effect on publishing or Calendar. Review form edits, then save or cancel. Reusing an observation date replaces that day's position. The board calculates movement from the last two observations. There is no automated rank or search-volume feed.
+
+**Source files** uses the folder’s verified Drive index. It suggests files with the keyword’s words in their titles and can omit a two-letter market abbreviation. The file-type buttons narrow those matches. Open **Project folder** to search the entire index. Suggestions make no claim about document contents. Saving a selection records only file IDs on that item. Unavailable IDs never become clickable links. Drive access stays read-only.
+
+The browser can download text for articles and narrations, PNG designs and a six-second silent WebM title card on compatible browsers. Artwork uses a supplied template. Change crop, review and save to retain a variation. **Open in Audio Studio** copies a saved script to a narration editor with a local voice. Audio generation and library saves are separate actions. Closing Audio returns to the campaign. These commands use the existing local recognition path and deterministic logic. No new provider, tracking subscription or background worker is required.
+
+**Storage and recovery.** Apply [the campaign schema](database/ai-studio-campaigns.sql) once after the Cabinet schema, in a transaction with the verified owner set locally through a bound `app.studio_owner` value. It adds an owner-scoped table, access policies and a revision trigger. Do not place the owner, project titles, Drive IDs or seed data in the release bundle. The signed-in API uses `campaign-list` and `campaign-save` with a Cabinet folder ID. Save checks the expected revision before changing data. A conflict keeps the form open so edits can be copied before refreshing. Restoring the previous web deployment leaves campaign records intact and ordinary notebook data available.
+
 ### Inside a folder
 
 - **Left pocket.** Select a shortcut or open the front card. The lighthouse marks a Photos folder when there’s a single matching shortcut. It’s AVA artwork. The browser doesn’t download any client images. Use “Open the pocket” for the full list of links and notes. “Close the pocket” or **Esc** tucks it away again.
@@ -248,6 +275,8 @@ node tests/test_sessions.js
 node tests/test_audio_owner.js
 node tests/test_audio_scripts.js
 node tests/test_cabinet.js
+node tests/test_campaign_commands.js
+node tests/test_campaigns.js
 python tests/test_google_consent.py
 python tests/test_dictation.py
 python tests/test_cabinet_files.py
@@ -262,6 +291,8 @@ python tests/test_connections.py
 python tests/test_desktop_cards.py
 python tests/test_audio_studio.py
 python tests/test_cabinet_ui.py
+python tests/test_campaign_ui.py
+python tests/test_campaign_export.py
 ```
 
 The audio browser suite can use the installed desktop voices by setting `STUDIO_TEST_SPEECH` to `windows`. It also accepts `STUDIO_TEST_SITE` to check deployed static assets. All cloud operations still use fixtures. Preview deployments intentionally omit production credentials.

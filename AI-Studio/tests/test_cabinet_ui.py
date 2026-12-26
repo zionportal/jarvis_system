@@ -66,6 +66,8 @@ def handle(route):
             return route.fulfill(json={"material": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
         if action == "jupiter-dictate":
             return route.fulfill(json={"text": speech})
+        if action == "campaign-list":
+            return route.fulfill(json={"campaigns": []})
         if action == "cabinet-list":
             reads.append(action)
             if offline:

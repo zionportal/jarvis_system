@@ -1,0 +1,100 @@
+// Fixed-shape, owner-scoped campaign records; all database calls use the owner's token.
+const {supa}=require('./session');
+const {isDeepStrictEqual}=require('node:util');
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const DRIVE=/^[a-zA-Z0-9_-]{10,128}$/;
+const TABLE='/rest/v1/ai_studio_campaigns', FOLDERS='/rest/v1/ai_studio_cabinet_folders';
+const FIELDS='id,title,revision,data', LIMIT=262144;
+const formats=['article','audio','video','thumb','blog','pin'];
+const exact=(v,keys)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join('\0')===keys.slice().sort().join('\0');
+const str=(v,max,required=false)=>typeof v==='string'&&v.length<=max&&!v.includes('\0')&&(!required||!!v.trim());
+const uuid=v=>typeof v==='string'&&UUID.test(v);
+function day(v,empty=false){
+  if(empty&&v==='')return true;
+  if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||v.startsWith('0000'))return false;
+  const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===v;
+}
+function unique(values){return new Set(values.map(v=>v.trim().toLowerCase())).size===values.length;}
+function valid(data){
+  if(!exact(data,['market','keywords'])||!str(data.market,80)||!Array.isArray(data.keywords)||
+     data.keywords.length<1||data.keywords.length>50)return false;
+  if(!data.keywords.every(k=>exact(k,['term','ranks','angles'])&&str(k.term,160,true)&&
+     Array.isArray(k.ranks)&&k.ranks.length<=90&&k.ranks.every(r=>exact(r,['day','position'])&&day(r.day)&&
+       Number.isInteger(r.position)&&r.position>=1&&r.position<=1000)&&
+     new Set(k.ranks.map(r=>r.day)).size===k.ranks.length&&Array.isArray(k.angles)&&
+     k.angles.length>=1&&k.angles.length<=12&&k.angles.every(a=>
+       exact(a,['question','note','assets'])&&str(a.question,200,true)&&str(a.note,500)&&
+       !!a.assets&&typeof a.assets==='object'&&!Array.isArray(a.assets)&&
+       Object.keys(a.assets).every(key=>formats.includes(key)&&
+         exact(a.assets[key],['title','body','status','day','refs','style'])&&
+         str(a.assets[key].title,160)&&str(a.assets[key].body,10000)&&
+         ['planned','draft','ready'].includes(a.assets[key].status)&&day(a.assets[key].day,true)&&
+         Array.isArray(a.assets[key].refs)&&a.assets[key].refs.length<=20&&
+         a.assets[key].refs.every(id=>typeof id==='string'&&DRIVE.test(id))&&
+         new Set(a.assets[key].refs).size===a.assets[key].refs.length&&
+         Number.isInteger(a.assets[key].style)&&a.assets[key].style>=0&&a.assets[key].style<=2))&&
+     unique(k.angles.map(a=>a.question))))return false;
+  return unique(data.keywords.map(k=>k.term))&&Buffer.byteLength(JSON.stringify(data),'utf8')<=LIMIT;
+}
+function validRow(row){return exact(row,['id','title','revision','data'])&&uuid(row.id)&&str(row.title,160,true)&&
+  Number.isSafeInteger(row.revision)&&row.revision>=1&&row.revision<=2147483647&&valid(row.data);}
+const result=(res,status,value)=>res.status(status).json(value);
+const invalid=res=>result(res,400,{error:'Invalid campaign request.'});
+const conflict=res=>result(res,409,{error:'Campaign changed or is unavailable. Refresh and try again.'});
+const unavailable=res=>result(res,503,{error:'Campaign storage is unavailable. Try again shortly.'});
+const options={redirect:'error'};
+async function read(path,user,opts={}){return supa(path,user.token,{...options,signal:AbortSignal.timeout(10000),...opts});}
+async function array(response){const data=await response.json().catch(()=>null);if(!Array.isArray(data))throw Error('database');return data;}
+async function folder(folderId,user){
+  const r=await read(FOLDERS+'?id=eq.'+folderId+'&owner_id=eq.'+user.id+'&select=id&limit=1',user);
+  if(!r.ok)throw Error('database');return (await array(r)).length===1;
+}
+async function handle(action,body,user,res){
+  try{
+    const list=action==='campaign-list';
+    if(!(list?exact(body,['action','folderId']):action==='campaign-save'&&exact(body,['action','folderId','id','title','revision','data']))||
+      !uuid(body.folderId))return invalid(res);
+    if(!list&&(!uuid(body.id)||!str(body.title,160,true)||!Number.isSafeInteger(body.revision)||
+       body.revision<0||body.revision>2147483646||!valid(body.data)))return invalid(res);
+    if(!await folder(body.folderId,user))return result(res,404,{error:'Cabinet folder is unavailable.'});
+    if(list){
+      const r=await read(TABLE+'?folder_id=eq.'+body.folderId+'&owner_id=eq.'+user.id+'&select='+FIELDS+'&order=title.asc,id.asc&limit=101',user);
+      if(!r.ok)throw Error('database');
+      const campaigns=await array(r);
+      if(campaigns.length>100||!campaigns.every(validRow)||Buffer.byteLength(JSON.stringify(campaigns),'utf8')>4194304)throw Error('invalid records');
+      return result(res,200,{campaigns});
+    }
+    const title=body.title.trim();
+    if(body.revision===0){
+      const row={id:body.id,owner_id:user.id,folder_id:body.folderId,title,revision:1,data:body.data};
+      const r=await read(TABLE+'?select='+FIELDS,user,{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(row)});
+      if(r.ok){const rows=await array(r);return rows.length===1&&validRow(rows[0])?result(res,200,{campaign:rows[0]}):unavailable(res);}
+      if(r.status!==409)return [400,401,403].includes(r.status)?conflict(res):unavailable(res);
+      const prior=await read(TABLE+'?id=eq.'+body.id+'&owner_id=eq.'+user.id+'&select='+FIELDS+',folder_id',user);
+      if(!prior.ok)throw Error('database');
+      const rows=await array(prior), item=rows.length===1?rows[0]:null;
+      if(item&&item.folder_id===body.folderId&&item.title===title&&item.revision===1&&isDeepStrictEqual(item.data,body.data)){
+        const {folder_id,...campaign}=item;return validRow(campaign)?result(res,200,{campaign}):unavailable(res);
+      }
+      return conflict(res);
+    }
+    const qs=new URLSearchParams({id:'eq.'+body.id,folder_id:'eq.'+body.folderId,owner_id:'eq.'+user.id,
+      title:'eq.'+title,revision:'eq.'+body.revision,select:FIELDS});
+    const r=await read(TABLE+'?'+qs,user,{method:'PATCH',headers:{Prefer:'return=representation'},
+      body:JSON.stringify({revision:body.revision+1,data:body.data})});
+    if(!r.ok)return [400,401,403,409].includes(r.status)?conflict(res):unavailable(res);
+    const rows=await array(r);
+    if(rows.length===1)return validRow(rows[0])?result(res,200,{campaign:rows[0]}):unavailable(res);
+    if(rows.length!==0)return unavailable(res);
+    // A lost response may be retried once. Equivalent data at exactly the next
+    // revision already satisfies this request; any different state is stale.
+    const prior=await read(TABLE+'?id=eq.'+body.id+'&owner_id=eq.'+user.id+'&select='+FIELDS+',folder_id',user);
+    if(!prior.ok)throw Error('database');
+    const found=await array(prior), item=found.length===1?found[0]:null;
+    if(item&&item.folder_id===body.folderId&&item.title===title&&item.revision===body.revision+1&&isDeepStrictEqual(item.data,body.data)){
+      const {folder_id,...campaign}=item;return validRow(campaign)?result(res,200,{campaign}):unavailable(res);
+    }
+    return conflict(res);
+  }catch{return unavailable(res);}
+}
+module.exports={handle};

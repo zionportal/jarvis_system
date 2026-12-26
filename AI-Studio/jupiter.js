@@ -278,7 +278,9 @@ window.jupiter = (() => {
     return {text,reads:window.quickVoice.parse(text||'')};
   }
   async function desktopQuestion(input,signal,progress,onLevel){
-    if(typeof input==='string' && window.audioStudio.command(input))return true;
+    // Context takes priority for overlapping commands such as “Open audio”.
+    // Wait for the same session check on typed and transcribed campaign requests.
+    if(typeof input==='string' && window.workspacePage()!=='cabinet' && window.audioStudio.command(input))return true;
     if(pending||question||dialog.open||(window.vibeIsActive()&&typeof input!=='string'))throw Error('Finish the other voice or sign-in request first.');
     if(!await window.studioSession.ready())return false;
     signal.throwIfAborted();
@@ -286,7 +288,8 @@ window.jupiter = (() => {
     signal.throwIfAborted();
     const {text,reads}=typeof input==='string'?{text:input,reads:window.quickVoice.parse(input)}:
       await recognize(input,signal,progress,onLevel);
-    if(typeof input!=='string' && window.audioStudio.command(text))return true;
+    if(window.studioCabinet?.campaignCommand?.(text))return true;
+    if((typeof input!=='string'||window.workspacePage()==='cabinet') && window.audioStudio.command(text))return true;
     const action=window.quickVoice.field(text||'',window.mailCenter.active);
     if(!action&&!reads&&window.studioCabinet?.command(text))return true;
     if((action||reads) && ['studio','cabinet'].includes(window.workspacePage()))window.desktopVoice.showDesktop();

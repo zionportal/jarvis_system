@@ -1233,5 +1233,11 @@ window.audioStudio = (() => {
     minimized = false;
     if (page === 'studio') navigate('overview');
   });
-  return {command, pause:() => { player.pause(); $('sample-audio').pause(); }};
+  function fromCampaign(title,text) {
+    if (page!=='cabinet'||busy||!auth.signedIn||!text.trim()||text.length>10000) return false;
+    navigate('studio','library');
+    useProject({...blank('narration'),title:title.slice(0,160),text});
+    return true;
+  }
+  return {command,fromCampaign, pause:() => { player.pause(); $('sample-audio').pause(); }};
 })();

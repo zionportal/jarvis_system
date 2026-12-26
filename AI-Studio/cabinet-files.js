@@ -68,7 +68,7 @@ window.studioProjectFiles = (() => {
     return {rows,paths,partial,checkedAt};
   }
 
-  function create({folderId,items,session,el,glyph,button,clean,message,redraw}) {
+  function create({folderId,items,session,el,glyph,button,clean,message,redraw,indexChanged}) {
     const links = items.filter(i=>i.kind==='link');
     const roots = links.filter(i=>clean(i.title)==='project folder');
     const root = roots.length===1 && /^https:\/\/drive\.google\.com\/drive\/folders\/([\w-]{10,128})\/?$/.exec(roots[0].url)?.[1];
@@ -162,6 +162,7 @@ window.studioProjectFiles = (() => {
         if (!disposed) {
           if (visible) draw();
           else updateEntry();
+          indexChanged?.();
         }
       }
     }
@@ -381,6 +382,7 @@ window.studioProjectFiles = (() => {
       return true;
     }
     return {load,mount,panel,back,close,command,get visible(){return visible;},
+      get snapshot(){return index;},get failure(){return error;},get loading(){return !!request;},
       dispose(){disposed=true;request?.abort();index=slot=fan=panelNode=null;choices=[];}};
   }
   return create;
