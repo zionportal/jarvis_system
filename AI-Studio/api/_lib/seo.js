@@ -123,28 +123,26 @@ function reviewReport(value,pageMap,terms,links){
   }
   return clean;
 }
-// A Drive folder may contain campaigns targeting different cities. Compare
-// the full city and state, allowing the common US postal abbreviation.
-const states=('AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|'+
-  'DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|'+
-  'KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|'+
-  'MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|'+
-  'NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|'+
-  'SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|'+
-  'WV West Virginia|WI Wisconsin|WY Wyoming').toLowerCase().split('|');
-function sameMarket(campaign,source){
-  const normal=v=>key(v).replace(/[,.\s]+/g,' ').replace(/ (?:us|usa|united states)$/,'').trim();
-  const target=normal(campaign),market=normal(source);
-  if(!target)return false;
-  if(target===market)return true;
-  const parts=source.toLowerCase().split(',').map(p=>p.trim());
-  if(parts.length<2||parts.length>3||parts[2]&&!['us','usa','united states'].includes(parts[2]))return false;
-  const state=states.find(s=>s.slice(3)===parts[1]||s.slice(0,2)===parts[1]);
-  return !!state&&[state.slice(3),state.slice(0,2)].some(s=>target===normal(parts[0])+' '+s);
+const {sameMarket}=require('../../campaign-market');
+// Only allow public query strings paired with an observed, in-scope seed.
+// Never pass through provider links, snippets or fields from another campaign.
+function relatedSearches(groups,organic){
+  if(organic?.source!=='serpapi'||!Array.isArray(groups)||groups.length>20)return [];
+  const allowed=new Map(organic.rows.map(row=>[key(row.term),row.term])),accepted=[];
+  for(const group of groups){
+    if(!group||!printable(group.term,160)||!Array.isArray(group.queries)||group.queries.length>3)continue;
+    const term=allowed.get(key(group.term));
+    if(!term)continue;
+    allowed.delete(key(group.term));
+    const queries=group.queries.filter(q=>printable(q,100)&&q===q.trim()&&q.length>1&&
+      /^[\p{L}\p{N}][\p{L}\p{N} '&’.,?-]+$/u.test(q)&&!/(?:\d[ -]?){7}|\.\p{L}{2,}\b/u.test(q));
+    if(queries.length)accepted.push({term,queries});
+  }
+  return accepted;
 }
 function projectReport(data,keywords,market){
   ensure(data&&typeof data==='object'&&!Array.isArray(data)&&!data.error);
-  const bounded={...data};delete bounded.reviews;
+  const bounded={...data};delete bounded.reviews;delete bounded.relatedSearches;
   ensure(Buffer.byteLength(JSON.stringify(bounded))<=45000);
   const {baseline,info}=data;
   if(info===null && baseline===null){ensure(!Object.hasOwn(data,'organic')&&!Object.hasOwn(data,'reviews'));return {baseline:null,info:null};}
@@ -181,6 +179,16 @@ function projectReport(data,keywords,market){
   if(!result.marketMismatch&&Object.hasOwn(data,'reviews')){
     try{result.reviews=reviewReport(data.reviews,pageMap,reviewedTerms,links);}catch{}
   }
+  // An extra page must be specifically reviewed for this market. Its project
+  // targets must all belong to the active campaign. Never widen rank queries.
+  if(!result.marketMismatch&&links.length&&links.length===matches.length&&market){
+    for(const page of pages){
+      if(!used.has(page.url)&&page.marketMentioned&&text(page.discoveryMarket,100)&&sameMarket(market,page.discoveryMarket))
+        result.info.pages.push(pageMap.get(page.url));
+    }
+  }
+  const related=relatedSearches(data.relatedSearches,result.organic);
+  if(related.length&&Buffer.byteLength(JSON.stringify(related))<=11000)result.relatedSearches=related;
   if(baseline===null){ensure(Buffer.byteLength(JSON.stringify(result))<=80000);return result;}
   const {property,start,end,source,rows}=baseline;
   const hostname=new URL(site).hostname;

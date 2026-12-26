@@ -8,6 +8,20 @@
     const n=/^\d+$/.test(s)?Number(s):numbers.indexOf(s);
     return Number.isSafeInteger(n) && n>=1 && n<=1000?n:null;
   }
+  function discoveryCommand(phrase) {
+    const ask=phrase.replace(/[,.!? ]+/g,' ').trim().replace(/ please$/,'');
+    if(/^what (?:do|would) you recommend$/.test(ask))return {action:'discoveryRecommend'};
+    if(/^why (?:this|that) (?:one|keyword|opportunity)$/.test(ask))return {action:'discoveryWhy'};
+    if(/^(?:show (?:me )?(?:the )?)?next opportunity$/.test(ask))return {action:'discoveryNext'};
+    if(/^(?:show (?:me )?(?:the )?)?previous opportunity$/.test(ask))return {action:'discoveryPrevious'};
+    if(/^(?:(?:go )?back to (?:the )?campaign|close (?:keyword )?discovery)$/.test(ask))return {action:'discoveryClose'};
+    if(/^(?:read (?:that|this|it|the answer)(?: back| aloud)?|read back|speak)$/.test(ask))return {action:'discoveryRead'};
+    if(/^(?:stop|stop speaking|stop reading|quiet)$/.test(ask))return {action:'discoveryStop'};
+    if(/^track this (?:keyword|opportunity)$/.test(ask))return {action:'discoveryTrack'};
+    const pick=/^(show(?: me)?|select|open|tell me about|track) (?:the )?(?:opportunity (?:number )?|number )#?(\d+|[a-z]+)$/.exec(ask);
+    const value=pick&&number(pick[2]);
+    return value?{action:pick[1]==='track'?'discoveryTrack':'discoveryPick',value}:null;
+  }
   function calendarDay(raw) {
     const months='january february march april may june july august september october november december'.split(' ');
     let value=raw.toLowerCase().replace(/[.!?]+$/,'').trim();
@@ -23,7 +37,7 @@
   function parse(text, context) {
     if(typeof text!=='string'||!context||typeof context!=='object')return null;
     let input=text.trim().replace(/\s+/g,' ')
-      .replace(/^(?:(?:hey|okay|ok)[,.! ]+)?ava[,.! ]+/i,'')
+      .replace(/^(?:(?:hey|okay|ok)[,.!? ]+)?ava[,.!? ]+/i,'')
       .replace(/^(?:(?:can|could|would|will) you )?(?:please )?/i,'')
       .replace(/^(?:go ahead and )/i,'').trim();
     // Local dictation can echo a short question. Only collapse exact read-only repetitions.
@@ -32,6 +46,12 @@
     const phrase=input.replace(/[.!?]+$/,'').trim(), lower=phrase.toLowerCase();
     // Compound instructions must be handled separately, never partially executed.
     if(/\b(?:and then|(?:and|then) (?:send|publish|post|delete|upload|share|buy|spend))\b/i.test(phrase))return null;
+    if(context.active===true&&context.discovery===true&&(!context.editor||['discovery','research','inquiry','seo'].includes(context.editor))){
+      if(/[\r\n\0]/.test(text))return null;
+      const control=discoveryCommand(lower);
+      if(control)return control;
+    }
+    if(context.editor==='discovery')return null;
     let match;
     if(!context.active&&!context.project) {
       if(context.home && /^(?:open|show)(?: me)? (?:the |my )?campaign tracker$/.test(lower))return {action:'openTracker'};

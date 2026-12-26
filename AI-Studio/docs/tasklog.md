@@ -102,6 +102,8 @@ For an opted-in project, the existing Jupiter connection refreshes a reviewed se
 
 **Distribution and results.** Keep public links and dated owner measurements with the topic in Supabase. Use the Workspace connection for view-only public YouTube checks. Compare the same channel and period. Treat unlinked media, missing counts and unknown outcomes separately. Future automatic imports for other channels need an authorized account, explicit project mapping, compatible retention and a verified free allowance. Reuse the same investigation when opening a different business, store or channel.
 
+**Keyword discovery.** Ask “What keywords are we missing?” in an active campaign. Explode compares the tracker with project evidence and separates new topics, new wording, search suggestions and hypotheses. Inspect an idea, ask why it came first and review the next step. Saving one phrase keeps its source note in that campaign. See [source limits, commands and recovery](../README.md#keyword-discovery). An untracked term has no presumed traffic or position.
+
 **Next for cross-project research**
 
 Start with a question. Collect sources, quotes, PDFs, website clips, emails and audio excerpts in the folder. “Show me the evidence” should open the relevant page or timestamp. Separate verified findings, interpretations and unanswered questions. Keep source links when a finding moves into a draft.
@@ -111,6 +113,16 @@ Start with a question. Collect sources, quotes, PDFs, website clips, emails and 
 Build briefs, articles, social posts and campaign plans from the project's research, brand material and media. Track drafts, review and publication separately. A finished draft stays private until I approve publishing it.
 
 ### Workflow Manager — Idea
+
+**Morning overview and project handoff — proposed sequence**
+
+1. **Prepare.** On Jupiter, reuse each approved read once per freshness window. Keep a dated result per folder with the source, account, market, suggested action, evidence, uncertainty, effort and next check. Retain failures and the last reliable result. The current ranking check runs on an active view. Overnight project preparation needs a separate approved trigger and a verified run.
+2. **Brief.** “Give me an overview of the day” should begin with urgent mail, calendar conflicts and decisions due. Include authorized local weather and relevant news. Summarize overnight work under finished, blocked and awaiting approval. Show up to five recommendations across projects and a count of the rest. Favor deadlines, useful evidence, strategic value and low effort. Suppress repeats until something changes. Only show private panels on approved displays.
+3. **Explore.** “Show me the store”, “Open category seven”, “Why this one?” and “Explode” should preserve the selected folder, sources and return path. For a shop, connect demand and competitive evidence to a product, artwork, listing and distribution brief. For a utility or lead generation site, connect a verified problem to an audience, build cost and conversion test. For video and live channels, compare formats and retention against that channel’s own history.
+4. **Act.** Prepare dated campaign tasks, titles, descriptions, scripts, images, distribution options and measurement criteria. Keep work private until the owner approves the specified destination, account, content and any cost. Record the approval and verify provider receipts before retrying. A planned upload is never counted as a published asset.
+5. **Review.** “What changed since Monday?” should compare like dates and sources, show progress and separate exposure, clicks, qualified responses and realized revenue. Recommend one next experiment, hold or stop. Return to the same project after using a dock tool. All selections, approvals and readbacks must work by voice and text.
+
+**Acceptance test for the next phase.** Open the morning overview from either input, select one suggestion, inspect its sources and return with the same item focused. Disconnect one source and verify the briefing names the missing data without treating it as zero. Require a single review before any outside action. No cross-project briefing, unattended publishing or overnight scheduler is active in keyword discovery.
 
 Let me see what can run, what triggered it, which account it uses, the last result and what needs approval. Include pause, resume and safe retry. A sample workflow could spot an important email, suggest a task and prepare a reply. Sending remains a separate decision.
 

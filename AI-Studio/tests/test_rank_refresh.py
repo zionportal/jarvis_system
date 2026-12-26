@@ -103,6 +103,10 @@ class RankRefreshTests(unittest.TestCase):
         self.assertEqual(params, expected)
         return dict(search_metadata={'status': 'Success', 'created_at': '2026-12-26 12:00:00 UTC'},
                     search_parameters={**expected, 'location_used': MARKET},
+                    related_searches=[
+                        {'query': params['q']}, {'query': 'Coastal  trail access', 'link': 'https://example.org'},
+                        {'query': 'Coastal trail access'}, {'query': 'name@example.org'}, {'query': '<script>'},
+                        {'query': 'https://example.org'}, {'query': None}, {}, 'malformed'],
                     organic_results=[dict(position=i, link='https://' + host + '/', title='Result')
                                      for i, host in enumerate(TOP, 1)])
 
@@ -145,6 +149,9 @@ class RankRefreshTests(unittest.TestCase):
         self.requests.clear()
         again = self.latest()
         self.assertEqual(again['source'], 'serpapi')
+        self.assertEqual(again['relatedSearches'],
+                         [dict(term=t, queries=['Coastal trail access']) for t in TERMS.values()])
+        self.assertNotIn('relatedSearches', stored['report'])  # older readers keep their rank history
         self.assertEqual(again['update'], {'state': 'current', 'due': '2027-01-02'})
         self.assertFalse(self.requests)
         self.assertFalse(DeferredThread.pending)
@@ -156,6 +163,7 @@ class RankRefreshTests(unittest.TestCase):
         stored = self.cache()
         self.assertEqual(stored['state'], 'unavailable')
         self.assertEqual(stored['report'], self.seed)
+        self.assertFalse(stored.get('related'))
         self.assertEqual(stored['report']['rows'][0]['crossCheck'], self.seed['rows'][0]['crossCheck'])
         self.assertEqual(stored['due'], '2027-01-02')
         self.assertEqual([x[0] for x in self.requests], ['account', 'search', 'search'])

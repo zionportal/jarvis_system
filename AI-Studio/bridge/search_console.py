@@ -365,7 +365,10 @@ def read(home, root, provider, protect):
         try:
             from rank_refresh import latest
             refreshed = latest(home, root, output["organic"], info, terms, protect, organic)
+            related = refreshed.pop("relatedSearches", None)
             output["organic"] = organic(refreshed, info, terms)
+            if related and output["organic"]["source"] == "serpapi":
+                output["relatedSearches"] = related
         except Exception:
             # A failed optional refresh must not discard a valid reviewed snapshot.
             pass

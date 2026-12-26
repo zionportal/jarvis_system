@@ -61,6 +61,7 @@ Use the main microphone or the text field for the same commands.
 | --- | --- |
 | Spread out the plan and bring it back | “Explode”, “Gather the board” or “Collapse” |
 | Explore rankings | “Show rankings”, “Show opportunities”, “Inspect keyword fourteen”, “Compare site one”, “Go back” |
+| Find untracked phrases | “What keywords are we missing in River City, Georgia?”, “Show opportunity two”, “Why this one?”, “Track this keyword” |
 | Follow a lead | “Research coastal walks”, “Open related keyword one”, “Show sources”, “Cancel”, “Work on this keyword” |
 | Build a private ranking plan | “Build me a plan to get Blue into the top 3”, “Show step two”, “Save plan” |
 | Add a keyword from Drive titles | “Show Drive ideas”, “Track keyword coastal trails”, “Save changes” |
@@ -113,6 +114,22 @@ Select **Research** in the folder or open the magnifying glass in the keyword tr
 3. The first authorized campaign read at least seven local calendar days after the snapshot starts a refresh on Jupiter. The visible campaign checks due dates every 30 minutes and checks a running batch every 30 seconds. “Refresh rankings” rereads the snapshot and respects the same limits. Closing the app before a check becomes due defers it until the next open. No scheduled job is installed.
 4. Only a complete valid batch replaces the previous one. The adapter checks the exact phrase, city, device, date and contiguous organic positions. Ads and map listings are excluded. The Windows-protected cache holds up to seven earlier observations per term and reserves the week before the first search. An interrupted search batch preserves the prior report until the next eligible week. A failed account preflight can retry the next day. Trends require two consecutive positions from the same provider. Manual entries and Search Console averages remain separate.
 5. To pause new requests, remove `refreshOrganic` or set it to false. Keep the protected cache intact for recovery. Restore the previous project mapping, web release and adapter together for a full rollback. No campaign rows or Google files need to change.
+
+### Keyword discovery
+
+Open a campaign. Use the lightbulb in **Keyword tracker** or say or type “What keywords are we missing?” from the folder, Explode, Research or an investigation. A named location must match the campaign market, including the state when one is configured. The same question rechecks available evidence. Use “Show opportunities” in Research to see **tracked** terms outside the top three, and “Show missing keywords” inside SEO for exact Search Console rows missing from the report.
+
+Explode keeps the current draft and displays the shortlist, one recommendation and its dated evidence. “What do you recommend?”, “Show opportunity two”, “Next opportunity”, “Previous opportunity”, “Why this one?”, “Read that back”, “Stop” and “Back to campaign” work with either input. The order stays fixed until you ask again. Spoken answers use an available local device voice.
+
+- Compare the current tracker with reviewed site headings and titles, Google related searches when available, organic result titles and relevant project file titles. Exclude tracked phrases after matching case, punctuation and market variations. Prefer new reviewed topics, then observed related searches, alternative wording, result titles and Drive leads. Corroboration from different sources can move an idea up. Equal evidence keeps source order.
+- The tracker alone can suggest up to three combinations when two other topics use both endings after the same noun. These appear as **Phrase to test**. A file title indicates possible material only. Missing from this list never proves absence from Google or the website. No candidate is assigned search volume, traffic, difficulty or rank.
+- “Track this keyword” or “Track opportunity two” opens a review. “Cancel” keeps the current idea. “Save changes” adds one private keyword with a source note and no ranking to the existing Supabase campaign, subject to its 50-keyword cap and revision check. Replacing the proposed phrase drops its source note. Reopening discovery removes tracked ideas. The reviewed provider list, site and Drive stay unchanged.
+
+**Project setup and recovery.** Use the same private search mapping, Drive root and owner checks as the baseline. No changes to the owner database or credentials are needed. To include an extra reviewed page, add its canonical page record under `pages`, with `marketMentioned` true and `discoveryMarket` set to the reviewed campaign market. Keep the review date accurate. The server exposes these additional same-site pages only to a matching market containing all the reviewed targets. Never add an unapproved search to `matches`. Remove the optional page records to retire a source.
+
+Discovery makes no additional provider or model requests. When the existing opt-in weekly check runs, Jupiter retains at most three [related search phrases](https://serpapi.com/related-searches) per approved Google query from the same successful batch. It keeps these in the existing Windows-protected cache alongside the report. Incomplete batches do not replace the previous evidence. No extra search, timer or scheduled job is introduced. An older cache or missing provider data simply omits this signal. Each response filters suggestions to the campaign's own observed seeds and matching market. The campaign still works with only its own tracker and files.
+
+Release `campaign-market.js` with both the web UI and the SEO function. Update `bridge/rank_refresh.py` and `bridge/search_console.py` together on Jupiter. Restore the preceding site and matching adapter modules for rollback. Older versions ignore optional page metadata and the extra cache field. Leave the protected allowance ledger intact. Reviewed keywords and notes use the existing campaign format.
 
 ### Top three plans
 
@@ -362,6 +379,7 @@ node tests/test_audio_scripts.js
 node tests/test_cabinet.js
 node tests/test_campaign_commands.js
 node tests/test_campaign_analysis.js
+node tests/test_campaign_discovery.js
 node tests/test_campaign_intent.js
 node tests/test_campaign_plan.js
 node tests/test_campaign_followups.js
@@ -391,6 +409,7 @@ python tests/test_campaign_seo.py
 python tests/test_campaign_layout.py
 python tests/test_campaign_research.py
 python tests/test_campaign_inquiry.py
+python tests/test_campaign_discovery.py
 python tests/test_campaign_plan.py
 python tests/test_campaign_videos.py
 python tests/test_campaign_voice_ui.py

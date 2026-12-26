@@ -198,6 +198,18 @@ const report={property:'https://example.test/',source:'search-console',start:'20
   r=await run();assert.equal(r.statusCode,200);assert.deepEqual(r.value,{...baselineResult,organic:normalizedOrganic});
   const projectReport=require('../api/_lib/seo').projectReport;
   const geo={...baselineResult,organic:{...organic,market:'River City,Georgia,United States'}};
+  const more={url:info.site+'parking/',title:'Trail parking',h1:'Trail parking',marketMentioned:true};
+  const reviewInfo={...info,pages:[...info.pages,{...more,discoveryMarket:'River City, Georgia'}]};
+  const scope=(extra={})=>projectReport({...geo,info:reviewInfo,...extra},campaign.data.keywords,'River City GA');
+  assert.deepEqual(scope().info.pages,[...info.pages,more]);
+  assert.deepEqual(scope({info:{...reviewInfo,matches:reviewInfo.matches.concat({term:'Different campaign',url:more.url})}}).info.pages,info.pages);
+  assert.deepEqual(projectReport({...geo,info:reviewInfo},campaign.data.keywords,'Other City GA').info.pages,info.pages);
+  const relatedSearches=[{term:'coastal guide',queries:['Coastal trail parking','name@example.com','https://invalid.example']},
+    {term:'other campaign',queries:['Unrelated private search']}];
+  const feed={...geo.organic,source:'serpapi',rows:normalizedOrganic.rows};
+  assert.deepEqual(scope({organic:feed,relatedSearches}).relatedSearches,[{term:'COASTAL GUIDE',queries:['Coastal trail parking']}]);
+  assert.equal(scope({relatedSearches}).relatedSearches,undefined);
+  assert.equal(scope({organic:feed,relatedSearches:[{}]}).relatedSearches,undefined);
   for(const target of ['River City, GA','River City GA','River City, Georgia','River City, Georgia, USA'])
     assert.equal(projectReport(geo,campaign.data.keywords,target).organic.rows.length,1);
   for(const target of ['','River City','River City, FL','Other City, GA']){

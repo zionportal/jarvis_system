@@ -109,10 +109,13 @@ window.studioCampaign = (() => {
     const videoCache=new Map();
     // A preview never enters another save. Only "Save plan" attaches it to this keyword.
     const drafts=new Map(),goalUI=window.studioRankPlan;
+    const discoveryUI=window.studioDiscovery;
+    let discovery=null;
     let goalOpen=false,stepIndex=0,chosen=Number.isInteger(preferred?.keyword),queued;
     const rankDraft=()=>drafts.get(keyword().term)||keyword().rankPlan;
     const onPlan=()=>active&&project.board&&goalOpen&&!!rankDraft();
     function clearGoals(){
+      discovery=null;
       drafts.clear();goalOpen=chosen=false;queued=null;
       window.studioInquiry?.quiet();
     }
@@ -192,6 +195,80 @@ window.studioCampaign = (() => {
       if(spoken||act==='rankSpeak')window.studioInquiry.speak('Step '+(i+1)+'. '+item.title+'. '+
         (item.done?'Complete. ':'Due '+shortDay(item.day)+'. ')+item.detail,warn);
     }
+    function discoveryState(spoken=false){
+      const loading=!!(report.loading||files?.loading);
+      const ideas=loading?[]:discoveryUI.collect(campaign.data,report,rows());
+      const alert=report.marketMismatch?'This search report covers a different market. Only project files were checked.':
+        report.error?'Jupiter could not refresh the search report. Showing available project evidence.':
+        files?.failure?'Drive titles are unavailable.':files?.snapshot?.partial?'Only part of the Drive index was available.':'';
+      const empty=alert||(!report.info&&!rows().length?'Connect project sources or review public pages for this market first.':
+        'No additional phrases surfaced in the available project evidence. Review more pages or add relevant project files.');
+      return {market:campaign.data.market,tracked:campaign.data.keywords.length,ideas,index:0,loading,spoken,empty,alert};
+    }
+    function openDiscovery(place,spoken){
+      if(place&&!discoveryUI.sameMarket(place,campaign.data.market)){
+        const reason=campaign.data.market?'This campaign covers '+campaign.data.market+'. Choose a campaign for that market first.':
+          'Choose a campaign with a matching market first.';
+        warn(reason);
+        if(spoken)window.studioInquiry.speak(reason,warn);
+        return;
+      }
+      dismiss();window.studioInquiry.quiet();
+      voiceContext={};
+      project.board=true;
+      discovery=discoveryState(spoken);
+      render();
+      if(spoken&&!discovery.loading)window.studioInquiry.speak(discoveryUI.summary(discovery),warn);
+    }
+    // Keep opportunity numbers stable while a person is deciding. A new
+    // question rebuilds the shortlist from the most recent complete evidence.
+    function finishDiscovery(){
+      if(!discovery?.loading||!current()||!active||report.loading||files?.loading)return;
+      const {spoken}=discovery;
+      discovery=discoveryState();
+      render();
+      if(spoken&&!editor)window.studioInquiry.speak(discoveryUI.summary(discovery),warn);
+    }
+    function discoveryAction(act,value,spoken){
+      const state=discovery,n=state.ideas.length;
+      window.studioInquiry.quiet();
+      if(act==='discoveryStop'){state.spoken=false;return;}
+      if(act==='discoveryClose'||act==='cancel'){
+        discovery=null;voiceContext={};render();return;
+      }
+      if(!n){
+        const text=discoveryUI.summary(state);
+        if(spoken||act==='discoveryRead')window.studioInquiry.speak(text,warn);
+        return message(text);
+      }
+      let i=state.index;
+      if(value!=null)i=value-1;
+      if(act==='discoveryNext')i=(i+1)%n;
+      if(act==='discoveryPrevious')i=(i+n-1)%n;
+      if(act==='discoveryRecommend')i=0;
+      const item=state.ideas[i];
+      if(!item)return warn('Choose an opportunity from 1 to '+n+'.');
+      if(i!==state.index){
+        state.index=i;
+        const target=surface.contains(document.activeElement)?document.activeElement.dataset.act:null;
+        const list=surface.querySelector('.kd-picks');
+        const offset=list.scrollTop;
+        surface.innerHTML=discoveryUI.view(state,{esc,button,icon,titleBar});
+        const picks=surface.querySelector('.kd-picks'),pick=picks.querySelector('[aria-pressed=true]');
+        picks.scrollTop=offset;
+        const rect=pick.getBoundingClientRect(),box=picks.getBoundingClientRect();
+        if(rect.top<box.top||rect.bottom>box.bottom)picks.scrollTop+=rect.top-box.top;
+        if(target)surface.querySelector('[data-act="'+target+'"]')?.focus({preventScroll:true});
+      }
+      if(act==='discoveryTrack'){
+        research(item.term,item);
+        if(spoken)window.studioInquiry.speak('Review '+item.term+'. Say Save changes or Cancel.',warn);
+        return;
+      }
+      if(act==='discoveryWhy')message(item.why);
+      if(act==='discoveryRecommend')message('Start with “'+item.term+'”. '+item.why);
+      if(spoken||act==='discoveryRead')window.studioInquiry.speak(discoveryUI.summary(state,act==='discoveryWhy'),warn);
+    }
     function displayRank(k){
       const local=researchUI.present(report.organic,k);
       return local?{...local,source:report.organic.source==='serpclean'?'SerpClean':'SerpApi',
@@ -239,7 +316,8 @@ window.studioCampaign = (() => {
       try{
         const data=await session.request('campaign-baseline',{folderId:folder.id,id},{signal:job.signal});
         if(!current()||campaign?.id!==id||reportRequest!==job)return;
-        report={baseline:data.baseline,info:data.info,organic:data.organic,marketMismatch:data.marketMismatch,reviews:data.reviews||[]};
+        report={baseline:data.baseline,info:data.info,organic:data.organic,marketMismatch:data.marketMismatch,
+          reviews:data.reviews||[],relatedSearches:data.relatedSearches||[]};
       }catch(error){
         if(!current()||campaign?.id!==id||reportRequest!==job)return;
         report={...report,loading:false,error:error.message||'Check the connection to Jupiter.'};
@@ -247,6 +325,7 @@ window.studioCampaign = (() => {
         if(reportRequest===job)reportRequest=null;
       }
       updateRanks();
+      finishDiscovery();
       if(queued){
         const pending=queued;queued=null;
         if(active&&pending.context===voiceContext&&pending.panel===editor&&pending.surface===surface)
@@ -310,7 +389,8 @@ window.studioCampaign = (() => {
       const caption=source?source+' · '+shortDay(day)+(disputed?' · Verify':''):null;
       const compare=source?button('researchKeywords',icon('search')+esc(disputed?'Sources differ · Inspect':rank==='—'?
         'Outside first '+depth+' · Research':researchUI.summary(report.organic)),'cp-explore','Research keywords'):'';
-      return titleBar('graph','Keyword tracker',action('investigate','target','Investigate this campaign')+action('researchKeywords','search','Research and track keywords'))+
+      return titleBar('graph','Keyword tracker',action('discoverKeywords','light','Discover missing keywords')+
+        action('investigate','target','Investigate this campaign')+action('researchKeywords','search','Research and track keywords'))+
         '<div class="trackSub">'+icon('location')+'<b>'+esc(market())+'</b><span>'+terms.length+' tracked</span>'+seoButton()+'</div>'+
         '<div class="rankScore"><strong>'+rank+'</strong><span class="'+color+'">'+delta+'</span>'+
         (source?'<small>'+esc(caption)+'</small>':'')+
@@ -473,6 +553,7 @@ window.studioCampaign = (() => {
     function filesChanged() {
       driveDue=Date.now()+titleLifetime;
       if(!active||!surface?.isConnected||!current())return;
+      if(discovery)return finishDiscovery();
       const slipNode=surface.querySelector('.slip'),fileNode=surface.querySelector('.files');
       if(slipNode)slipNode.innerHTML=slip();
       if(fileNode)fileNode.innerHTML=sourceView();
@@ -490,7 +571,9 @@ window.studioCampaign = (() => {
       clock=0;
       surface=document.createElement('div');
       surface.className='cb-spread cp-surface '+(project.board?'cp-board':'cb-book');
-      surface.innerHTML=project.board?researchView()+(onPlan()?goalPanels():studioView()+planView()):folderView();
+      if(!project.board&&discovery){discovery=null;voiceContext={};window.studioInquiry.quiet();}
+      surface.innerHTML=discovery?discoveryUI.view(discovery,{esc,button,icon,titleBar}):
+        project.board?researchView()+(onPlan()?goalPanels():studioView()+planView()):folderView();
       content.replaceChildren(surface);
       surface.addEventListener('click',click);
       surface.querySelector('.timeline input')?.addEventListener('input',e=>{pause();timeAt(Number(e.target.value));});
@@ -870,16 +953,27 @@ window.studioCampaign = (() => {
         option('suggest-'+i,(i+1)+' · '+v.name,v.n+' project file'+(v.n===1?'':'s'))).join('')||
         guide(files?.snapshot?'No matching file titles. You can still track this term.':fileSummary());
     }
-    function research(value='') {
+    function research(value='',idea=null) {
       const list=campaign.data.keywords;
       open('keywords','Track a keyword',input('keyword','Target keyword',value,160)+
-        guide('Suggestions come from Drive titles. Counts show matching project files.')+'<div class="options"></div>',values=>{
+        (idea?guide('Add this phrase and its source note to the private campaign. Editing the phrase drops the note. This does not start automatic rank checks.')+
+          guide(discoveryUI.note(idea)):guide('Suggestions come from Drive titles. Counts show matching project files.')+'<div class="options"></div>'),values=>{
           const term=values.keyword.trim();
           if(!term)return warn('Enter a keyword.');
           if(list.some(k=>normal(k.term)===normal(term)))return warn('You’re already tracking this term.');
           if(list.length>=50)return warn('This campaign has reached 50 keywords.');
-          modify(d=>d.keywords.push(nextKeyword(term)),()=>{termIndex=list.length;chosen=true;goalOpen=false;angleIndex=0;project.board=true;});
+          const added=nextKeyword(term);
+          if(idea&&term===idea.term)added.angles[0].note=discoveryUI.note(idea);
+          modify(d=>d.keywords.push(added),()=>{
+            discovery=null;termIndex=list.length;chosen=true;goalOpen=false;angleIndex=0;project.board=true;
+          });
         });
+      if(idea){
+        editor.matches=[];
+        const sourceNote=editor.el.querySelector('.guide:last-of-type');
+        field('keyword').addEventListener('input',()=>{sourceNote.hidden=field('keyword').value.trim()!==idea.term;});
+        return;
+      }
       field('keyword').addEventListener('input',suggest);
       suggest();checkTitles();
     }
@@ -967,6 +1061,7 @@ window.studioCampaign = (() => {
     }
     function showNotebook(){
       if(locked())return;
+      discovery=null;
       pause();
       goalOpen=false;queued=null;window.studioInquiry?.quiet();
       active=false;project.board=false;
@@ -975,6 +1070,7 @@ window.studioCampaign = (() => {
     }
     function activate(record) {
       dismiss();
+      discovery=null;
       if(record!==campaign){clearGoals();voiceContext={};videoCache.clear();termIndex=angleIndex=0;format='video';crop=undefined;}
       if(files?.visible)files.close();
       campaign=record;
@@ -1001,6 +1097,14 @@ window.studioCampaign = (() => {
       if(!current())return;
       if(busy)return hint();
       queued=null;
+      if(act==='discoverKeywords'&&active&&!exporter&&(!editor||['research','inquiry','seo'].includes(editor.type)))
+        return openDiscovery(value,spoken);
+      if(discovery&&!editor){
+        if(act.startsWith('discovery')||act==='cancel')return discoveryAction(act,value,spoken);
+        if(!['gather','showCampaigns','closeCampaign','showSeoBaseline','researchKeywords','researchGaps','selectKeyword','driveIdeas'].includes(act))
+          return warn('Try “Show opportunity two”, “Track this keyword” or “Back to campaign”.');
+        discovery=null;voiceContext={};window.studioInquiry.quiet();render();
+      }
       if(act==='cancel'){if(exporter)exporter.abort();else leaveEditor();return;}
       if(exporter)return hint();
       if((act==='buildRankPlan'||act==='openRankPlan')&&active&&(!editor||editor.type==='inquiry'||editor.type==='research'))
@@ -1130,7 +1234,7 @@ window.studioCampaign = (() => {
       videoCache.clear();
       surface=null;
     }
-    return {get rankPlan(){return onPlan();},get competitors(){return editor?.inquiry?.result.leaders.map(({name,label})=>({name,label}));},
+    return {get discovery(){return !!discovery;},get rankPlan(){return !discovery&&onPlan();},get competitors(){return editor?.inquiry?.result.leaders.map(({name,label})=>({name,label}));},
       get voiceContext(){return voiceContext;},get active(){return active;},get title(){return campaign?.title;},get locked(){return locked();},
       get editor(){return editor?.type;},get selection(){return active?{id:campaign.id,keyword:termIndex,angle:angleIndex,format}:false;},
       mount,filesChanged,run,showNotebook,dispose,hint};

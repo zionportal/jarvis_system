@@ -67,8 +67,27 @@ def _allowance(account, count):
     return 'current'
 
 
+def _related(payload, term):
+    """Reuse query text on this exact result page. No links or extra requests."""
+    found = []
+    items = payload.get('related_searches')
+    if isinstance(items, list):
+        for item in items[:12]:
+            value = item.get('query') if isinstance(item, dict) else None
+            if (not isinstance(value, str) or not 2 <= len(value) <= 100 or not value.isprintable()
+                    or not value[0].isalnum() or any(not (c.isalnum() or c in " '&’.,?-") for c in value)
+                    or re.search(r'(?:\d[ -]?){7}|\.[a-zA-Z]{2,}\b', value)):
+                continue
+            query = ' '.join(value.split())
+            if query.casefold() != term.casefold() and query not in found:
+                found.append(query)
+            if len(found) == 3:
+                break
+    return found
+
+
 def _collect(key, previous, day):
-    rows = []
+    rows, related = [], []
     for last in previous['rows']:
         term = last['term']
         payload = _get(key, 'search', engine='google', device='desktop',
@@ -83,8 +102,11 @@ def _collect(key, previous, day):
         row['history'] = (last['history'] + [dict(day=previous['day'], position=last['position'],
                                                 depth=last['depth'], source=previous['source'])])[-7:]
         rows.append(row)
-    return dict(source='serpapi', site=previous['site'], market=previous['market'],
-                device='desktop', day=day.isoformat(), rows=rows)
+        queries = _related(payload, term)
+        if queries:
+            related.append(dict(term=term, queries=queries))
+    return (dict(source='serpapi', site=previous['site'], market=previous['market'],
+                 device='desktop', day=day.isoformat(), rows=rows), related)
 
 
 def _save(path, protect, data):
@@ -104,7 +126,7 @@ def _cache_path(home, root, seed):
     return home / ('organic-' + hashlib.sha256(json.dumps(signature).encode()).hexdigest() + '.dpapi')
 
 
-def _refresh(path, prior, day, validate, protect):
+def _refresh(path, prior, day, validate, protect, related):
     # A failure before the first search can be rechecked the next day. Once a
     # batch starts, reserve its whole week durably, including across restarts.
     retry = day + dt.timedelta(days=1)
@@ -114,8 +136,10 @@ def _refresh(path, prior, day, validate, protect):
         state = _allowance(_get(key, 'account'), len(prior['rows']))
         if state == 'current':
             state, retry = 'unavailable', day + WEEK
-            _save(path, protect, dict(report=prior, state=state, due=retry.isoformat()))
-            report = validate(_collect(key, prior, day))
+            _save(path, protect, dict(report=prior, state=state, due=retry.isoformat(), related=related))
+            batch, fresh = _collect(key, prior, day)
+            report = validate(batch)
+            related = fresh
             state = 'current'
     except (PermissionError, FileNotFoundError):
         state = 'paused'
@@ -125,7 +149,7 @@ def _refresh(path, prior, day, validate, protect):
     finally:
         with _LOCK:
             try:
-                _save(path, protect, dict(report=report, state=state, due=retry.isoformat()))
+                _save(path, protect, dict(report=report, state=state, due=retry.isoformat(), related=related))
             except Exception:
                 pass
             _RUNNING.discard(path)
@@ -142,7 +166,7 @@ def latest(home, root, seed, info, terms, protect, organic):
 
     path = _cache_path(home, root, seed)
     today = dt.date.today()
-    report, state = seed, 'current'
+    report, state, related = seed, 'current', []
     due = dt.date.fromisoformat(seed['day']) + WEEK
     with _LOCK:
         if path.exists():
@@ -153,6 +177,8 @@ def latest(home, root, seed, info, terms, protect, organic):
                     report = cached
                     due = max(dt.date.fromisoformat(prior['due']), dt.date.fromisoformat(report['day']) + WEEK)
                     state = prior['state']
+                    if cached['source'] == 'serpapi' and isinstance(prior.get('related'), list):
+                        related = prior['related']
             except Exception:
                 # A broken ledger must not cause an unbudgeted batch.
                 return dict(seed, update=dict(state='unavailable', due=due.isoformat()))
@@ -163,10 +189,13 @@ def latest(home, root, seed, info, terms, protect, organic):
         elif today >= due:
             _RUNNING.add(path)
             try:
-                threading.Thread(target=_refresh, args=(path, report, today, validate, protect),
+                threading.Thread(target=_refresh, args=(path, report, today, validate, protect, related),
                                  name='studio-organic', daemon=True).start()
                 state = 'checking'
             except RuntimeError:
                 _RUNNING.discard(path)
                 state = 'unavailable'
-    return dict(report, update=dict(state=state, due=due.isoformat()))
+    result = dict(report, update=dict(state=state, due=due.isoformat()))
+    if related and len(json.dumps(related).encode()) <= 11000:
+        result['relatedSearches'] = related
+    return result

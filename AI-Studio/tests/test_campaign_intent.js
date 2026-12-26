@@ -53,3 +53,59 @@ for(const text of ['Build me a plan to get Red into the top 3','Build a plan to 
   'Build a plan to get him into the top three for guides then send it','Build a top three plan for ' + 'x'.repeat(161)])
   assert.equal(parse(text,{...base,editor:'inquiry'}),null,text);
 console.log('PASS inquiry grammar, context, channels and isolation');
+
+// Match the Cabinet routing order for both typed questions and local dictation.
+const commandParser=require('../campaign-commands');
+const route=(text,ctx)=>parse(text,ctx)||commandParser(text,ctx);
+const discover={action:'discoverKeywords'};
+for(const ctx of [{active:true},{...base,board:true},{...base,editor:'research'},
+  {...base,editor:'seo'},{...base,editor:'inquiry'},{...base,editor:'discovery',discovery:true}]){
+  for(const [text,value] of [
+    ['Ava, what keywords are we missing in River City, Georgia?', 'River City, Georgia'],
+    ['Ava. What keywords are we missing in River City? Georgia.', 'River City, Georgia'],
+    ['Okay. Ava. What key words are we missing? In River City Georgia.', 'River City Georgia'],
+    ['which search terms are we missing near St. Cloud, OR?', 'St. Cloud, OR'],
+    ['Could you please tell me what local keywords we’re missing for Blue Sky?', 'Blue Sky'],
+    ["Which keywords aren't we tracking in O’Dell, WA, please?", "O'Dell, WA"],
+    ['Ava, find keyword gaps around São Vale.', 'São Vale']
+  ])assert.deepEqual(route(text,ctx),{...discover,value},text);
+  for(const text of ['What keywords are we missing?', 'Which keywords are we not tracking?',
+    'Show me our keyword gaps', 'Discover untracked keywords'])
+    assert.deepEqual(route(text,ctx),discover,text);
+}
+for(const ctx of [{active:false,project:true},...['draft','new','keywords','measurement','note','rankEdit'].map(editor=>({...base,editor}))])
+  assert.equal(route('What keywords are we missing in River City?',ctx),null,ctx.editor);
+for(const text of ['What keywords are we missing in River City and show sources?',
+  'What keywords are we missing and track this keyword?', 'What keywords are we missing in River City, then email it?',
+  'What keywords are we missing in River City? Open the inbox', 'What keywords are we missing in',
+  'What keywords are we missing in River City; add an angle', 'What keywords are we missing in '+'a'.repeat(161),
+  'What keywords are we missing in River City\nSave changes', 'What keywords is Other Project missing?'])
+  assert.equal(route(text,{...base,editor:'inquiry'}),null,text);
+assert.deepEqual(route('Show opportunities',base),{action:'researchGaps'});
+assert.deepEqual(route('Show missing keywords',{...base,editor:'seo'}),{action:'seoMissing'});
+assert.deepEqual(route('What do you recommend?',base),expected('actions'));
+const discovery={...base,editor:'discovery',discovery:true};
+for(const [text,answer] of [
+  ['Show opportunity two', {action:'discoveryPick',value:2}],
+  ['Tell me about number two.', {action:'discoveryPick',value:2}],
+  ['Ava, show me opportunity number 12.', {action:'discoveryPick',value:12}],
+  ['What do you recommend?', {action:'discoveryRecommend'}],
+  ['Why this one?', {action:'discoveryWhy'}],
+  ['Next opportunity', {action:'discoveryNext'}],
+  ['Previous opportunity', {action:'discoveryPrevious'}],
+  ['Track this keyword.', {action:'discoveryTrack'}],
+  ['Track opportunity two.', {action:'discoveryTrack',value:2}],
+  ['Ava, read that back.', {action:'discoveryRead'}],
+  ['Stop.', {action:'discoveryStop'}],
+  ['Back to campaign.', {action:'discoveryClose'}]
+]){
+  for(const editor of ['','research','inquiry','discovery'])
+    assert.deepEqual(route(text,{...discovery,editor}),answer,text);
+  for(const ctx of [base,{...discovery,active:false},{...discovery,discovery:'true'},{...discovery,editor:'draft'}])
+    assert.notEqual(route(text,ctx)?.action,answer.action,text);
+}
+for(const text of ['Show opportunity zero', 'Tell me about number 1001', 'Track opportunity -2',
+  'Track opportunity 2.5', 'Track this keyword and save changes', 'Track opportunity two and send it',
+  'Track opportunity two. Track opportunity two.', 'Track this\nkeyword', 'Stop and publish', 'Save changes'])
+  assert.equal(route(text,discovery),null,text);
+console.log('PASS keyword discovery, one-based follow-ups, panel scope and compound guards');

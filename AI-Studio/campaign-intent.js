@@ -8,20 +8,40 @@
   const channels={video:'video',videos:'video',youtube:'youtube',pinterest:'pinterest',bluesky:'bluesky',
     reddit:'reddit',twitch:'twitch',etsy:'etsy',website:'website'};
   function parse(phrase,context){
-    if(!context || context.active!==true || !['','research','inquiry','performance',undefined,null].includes(context.editor) ||
+    if(!context || context.active!==true || !['','research','inquiry','performance','seo','discovery',undefined,null].includes(context.editor) ||
+      (context.editor==='discovery'&&context.discovery!==true) ||
       typeof phrase!=='string' || !phrase.trim() || phrase.length>1200 || /[\r\n\0]/.test(phrase))return null;
-    let text=phrase.trim().replace(/\b(blue sky|you tube)\b/gi,s=>s.replace(' ','')).replace(/\s+/g,' ').replace(/[’]/g,"'");
-    const assistant=typeof context.assistantName==='string'?context.assistantName.trim():'';
+    let text=phrase.trim().replace(/\s+/g,' ').replace(/[’]/g,"'");
+    const assistant=typeof context.assistantName==='string'?context.assistantName.trim():'Ava';
     // Addressing a supplied assistant is optional and never interpreted as a topic.
     if(assistant && assistant.length<=60){
       const safe=assistant.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-      text=text.replace(new RegExp('^(?:(?:hey|hi|okay|ok|well)[,.! ]+)?'+safe+'[,.! ]+','i'),'');
+      text=text.replace(new RegExp('^(?:(?:hey|hi|okay|ok|well)[,.!? ]+)?'+safe+'[,.!? ]+','i'),'');
     }
     text=text.replace(/^(?:(?:okay|ok|well|um|uh)[,.! ]+)+/i,'')
       .replace(/^(?:(?:can|could|would|will) you |please )/i,'').trim();
-    const lower=text.toLowerCase().replace(/\s+/g,' ').trim();
     // Compound external actions must never be partially handled.
-    if(/\b(?:publish|post|upload|send|email|save|delete|remove|edit|change my|change the|archive|erase|subscribe|buy|spend|share|dispatch|launch|deploy|purchase)\b/i.test(lower))return null;
+    if(/\b(?:publish|post|upload|send|email|save|delete|remove|edit|change my|change the|archive|erase|subscribe|buy|spend|share|dispatch|launch|deploy|purchase)\b/i.test(text))return null;
+    // Parse the question separately so dictation pauses do not strip punctuation from a place.
+    const request=text.replace(/[.!?,]+$/,'').replace(/,? please$/i,'').trim();
+    const place=/[,.!? ]+(?:in|for|around|near)[,.!? ]+(.+)$/i.exec(request);
+    const ask=(place?request.slice(0,place.index):request).toLowerCase().replace(/[,.!? ]+/g,' ').trim()
+      .replace(/^(?:please |so )+/,'').replace(/\bkey word(s?)\b/g,'keyword$1');
+    const question=/^(?:(?:tell|show) me )?(?:what|which) (?:local )?(?:keywords?|search terms?) (.+)$/.exec(ask);
+    if(question&&/^(?:(?:are we|am i|we're|we are) missing(?: out on)?|are we not tracking|aren't we tracking|are missing)$/.test(question[1]) ||
+       /^(?:find|discover|show|identify|check)(?: me)? (?:our |the )?(?:missing keywords|keyword gaps|untracked keywords|new keyword opportunities)$/.test(ask)){
+      if(context.editor==='performance'||(context.editor==='seo'&&!place&&/^show (?:me )?(?:the )?missing keywords$/.test(ask)))return null;
+      if(!place)return {action:'discoverKeywords'};
+      // Local dictation sometimes ends a question between a city and its state.
+      const value=place[1].replace(/[!?]+(?= )/g,',');
+      if(value.length>160||!/^[\p{L}\p{N}][\p{L}\p{M}\p{N}'., -]*$/u.test(value)||
+        /\b(?:and|then|also|or(?= )|inbox|password|account|calendar|open|show|track|add|create|write|schedule|message|update|run|switch)\b/i.test(value))return null;
+      return {action:'discoverKeywords',value};
+    }
+    // Discovery controls use the exact command grammar. The inquiry classifier cannot override them.
+    if(context.discovery===true||context.editor==='seo'||(question&&/\b(?:missing|tracking)\b/.test(question[1])))return null;
+    text=text.replace(/\b(blue sky|you tube)\b/gi,s=>s.replace(' ',''));
+    const lower=text.toLowerCase();
     if(/^(?:show|open|view|check) (?:the |my )?(?:rankings|opportunities|sources|links)[.!?]*$/i.test(lower))return null;
     // Any explicit named subject must match this project's title or first name.
     const folder=typeof context.folderName==='string'?context.folderName.trim().toLowerCase():'';
