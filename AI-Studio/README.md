@@ -9,6 +9,7 @@ Audio opens to Library, with **Narration | Podcast | Story** in the same window.
 - `index.html`, `style.css`, `os.css` and `hud.css` provide the desktop interface.
 - `app.js` and `audio-studio.css` provide the shared Audio window. Include `audio-library.js`, `audio-scripts.js` and `audio-engine.js` before `app.js` on every deployment. `audio-scripts.js` defines the three editors, scene data, examples, text import and validation.
 - [The dock and desk task log](docs/tasklog.md) keeps the design decisions and open questions together. `cabinet.js`, `cabinet.css`, `notebook.css` and `api/_lib/cabinet.js` implement the private folders.
+- `cabinet-files.js`, `cabinet-files.css` and `bridge/cabinet_files.py` provide the project brief and file index.
 - The [interface field guide](docs/interface-references.md) maps the 37 design references to AVA and separates proposed work from existing features.
 - `api/`: Vercel serverless endpoints for Gemini and the owner workspace.
 - `orb-states.png`: the original DOT orb artwork.
@@ -57,11 +58,25 @@ Use “Open the [project name] folder” to go straight to a project. A shorter 
 - **Writing and tasks.** “Save note” saves the title and full body. Cancel discards the draft. Select a checkbox to review a task before confirming a change. The notebook uses the existing owner records and adds no background jobs or new storage.
 - On narrow screens the pad sits below the pocket. Editing a note gives the pad the available space. Reduced motion skips the cover turn.
 
-- Sources open in a separate tab. They are reviewed HTTPS links. Studio does not load their contents or execute instructions from them.
+- Reviewed sources and selected files open in a separate tab. Studio never downloads the documents or executes instructions from them.
 - The project tray groups one reviewed Google Drive link titled **Project folder**, its referenced folders and a Sheets link. Say or type “Show project files” to focus the tray, “Open the Articles folder” to follow a named link, or “Open the project sheet”. The new tab uses the browser’s signed-in Google account. If the browser blocks the tab, select the highlighted link. “Open the contact note” displays the saved project contact.
 - The project contact note is a saved copy with the exact Cabinet name as its title and only the contact email in its body. It stays with the project and is separate from Contacts. The Drive references and note are owner-only Supabase rows. This setup adds no Google grants or background sync.
 - Use **+ Note** or **+ Task** to prepare an entry. Try “Add a note Review dates”, “Set the note text to Check the report” and “Save note”. Open an existing task to review it, then choose **Complete task** or **Reopen task**. Changes affect the Studio copy only. Cancel leaves the stored item alone.
 - Items load from Supabase on demand. Refresh the folder to see changes from another device. A stale edit is rejected. Copy unsaved text before refreshing. Signing out clears the private views. The initial inventory is a dated snapshot. No background file import, mail action or publishing job is enabled.
+
+### Project brief and Drive files
+
+Open a project with one approved Drive root. While you read the notebook, Jupiter checks for files. Click the stack of papers or the file count for the project brief. The number beside a shortcut counts files under that folder. Click the number to browse inside the cover or the folder name to open Drive.
+
+- **Find work by title.** The brief groups matching names after removing known format extensions. Select a title to see individual files, dates and locations. Each keeps its own Drive ID. A match says nothing about contents, approval or publication. Studio draws the colored paper icons from file types without requesting file contents or thumbnails.
+- **Use voice or text.** Try “Show the project brief”, “Show PDFs”, “Show documents”, “Show spreadsheets”, “Show files in Articles”, “Show files about the launch”, “Next files”, “Open file two”, “Back to files”, “Back to the pocket” or “Refresh project files”. Numbers restart on each page. Opening a group shows its files. Opening a file takes you to Drive. If a browser blocks a new tab, select the focused link.
+- **Keep your place.** Explode and Gather keep the filter and note page. The file list stays in memory only for this project. Sign-out, leaving the project or refreshing Cabinet clears it. There is no polling or copy of the files. The notepad and saved links still work when Jupiter is offline.
+
+The owner-only `cabinet-files` action accepts just a Cabinet folder ID. Vercel resolves a single reviewed **Project folder** URL from the owner's Supabase rows. Only canonical `https://drive.google.com/drive/folders/<id>` links qualify. General Jupiter actions cannot issue a `cabinet-index` ticket. The existing encrypted relay carries the read. Previews use fixtures because the production connector key is absent.
+
+To enable a project, verify its Drive identity and folder. Add the approved root ID to `cabinetRoots` for exactly one profile in Jupiter’s private `accounts.json` and restart the connector. Never commit this file. Ambiguous or missing mappings fail closed. The adapter verifies identity, root ownership, child relationships and folder membership. It includes only owned, non-trashed items and skips shortcuts. A scan allows 48 folders including the root, 512 files, six levels, 20 listing pages and 46,000 response bytes. Partial results are labeled. Use Drive for the full view if a limit is reached. Concurrent edits can change the list between reads.
+
+Update `bridge/jupiter.py` and `bridge/cabinet_files.py` together before releasing the web files. Restore matching adapter modules with a rollback. The index needs no new database objects.
 
 ### Cabinet storage
 
@@ -235,6 +250,7 @@ node tests/test_audio_scripts.js
 node tests/test_cabinet.js
 python tests/test_google_consent.py
 python tests/test_dictation.py
+python tests/test_cabinet_files.py
 python tests/test_speech_relay.py
 python tests/test_mail_headers.py
 python tests/test_mail_agent.py

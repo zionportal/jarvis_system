@@ -105,16 +105,32 @@ async function update(body,user,res){
   return item?result(res,200,{item}):conflict(res);
 }
 
-async function handle(action,body,user,res){
+async function driveIndex(items,read,res){
+  const roots=items.filter(i=>i.kind==='link'&&i.title.trim().toLowerCase()==='project folder');
+  const root=roots.length===1 && /^https:\/\/drive\.google\.com\/drive\/folders\/([a-zA-Z0-9_-]{10,128})\/?$/.exec(roots[0].url);
+  if(!root)return result(res,404,{error:'A single reviewed Drive folder is required.'});
+  try{
+    const data=await read(root[1]);
+    if(data?.error)return result(res,502,{error:'Jupiter could not read this Drive folder. Check its account and access.'});
+    if(data?.folders?.[0]?.[0]!==root[1]||!Array.isArray(data.files)||!Array.isArray(data.types)||
+       !Number.isSafeInteger(data.checkedAt)||typeof data.partial!=='boolean')throw Error('invalid index');
+    const {folders,files,types,checkedAt,partial}=data;
+    return result(res,200,{folders,files,types,checkedAt,partial});
+  }catch{return result(res,503,{error:'Drive index unavailable. Check Jupiter and try again.'});}
+}
+
+async function handle(action,body,user,res,read){
   try{
     if(action==='cabinet-list'){
       if(!exact(body,['action']))return invalid(res);
       return result(res,200,await readFolders(user));
     }
-    if(action==='cabinet-open'){
+    if(action==='cabinet-open'||action==='cabinet-files'){
       if(!exact(body,['action','folderId'])||!uuid(body.folderId))return invalid(res);
       const opened=await openFolder(body.folderId,user);
-      return opened?result(res,200,opened):result(res,404,{error:'Cabinet folder is unavailable.'});
+      if(!opened)return result(res,404,{error:'Cabinet folder is unavailable.'});
+      if(action==='cabinet-files')return await driveIndex(opened.items,read,res);
+      return result(res,200,opened);
     }
     if(action==='cabinet-add')return await add(body,user,res);
     if(action==='cabinet-update')return await update(body,user,res);

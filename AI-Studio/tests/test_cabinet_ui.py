@@ -16,6 +16,24 @@ speech = ""
 writes, other, errors = [], [], []
 reads, delayed = [], []
 hold_open = False
+hold_files = False
+index_error = False
+index_fixture = dict(folders=[["drive_fixture_01", "Project folder", -1], ["pdfs_fixture", "Work", 0],
+                              ["folder_nested", "Guides", 0], ["folder_part", "More PDFs", 2]],
+                     files=[["fixture_file_01", "Lighthouse.pdf", 0, 1761234567, 1],
+                            ["fixture_file_02", "Lighthouse.docx", 1, 1761234167, 2],
+                            ["fixture_file_03", "Lighthouse", 2, 1761234157, 0],
+                            ["fixture_file_04", "Revenue.xlsx", 3, 1761111133, 2],
+                            ["fixture_file_05", "Coast.jpg", 4, 1761111132, 2],
+                            ["fixture_file_06", "Coast.mp4", 5, 1761111131, 2],
+                            ["fixture_file_07", "Signal.wav", 6, 1761111130, 2],
+                            ["fixture_file_08", "<img src=x onerror=throw(1)>.zip", 7, 1761111100, 0],
+                            ["fixture_file_09", "Lighthouse.pdf", 0, 1761111000, 3],
+                            *[["fixture_code_"+str(i), "Guide "+str(i)+".pdf", 0, 1761110000-i, 3] for i in range(8)]],
+                     types=["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            "application/vnd.google-apps.presentation", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            "image/jpeg", "video/mp4", "audio/wav", "application/zip"],
+                     partial=False, checkedAt=1761234567)
 items = [
     dict(id="ref", kind="link", title="Public site", body="", url="https://example.org/"),
     dict(id="bad", kind="link", title="Unsafe", body="", url="javascript:alert(1)"),
@@ -63,6 +81,15 @@ def handle(route):
                 delayed.append(route)
                 return
             return route.fulfill(json={"items": items})
+        if action == "cabinet-files":
+            assert body == {"folderId": "demo"}
+            reads.append(action)
+            if hold_files:
+                delayed.append(route)
+                return
+            if index_error:
+                return route.fulfill(status=503, json={"error": "Offline"})
+            return route.fulfill(json=index_fixture)
         if action in ("cabinet-add", "cabinet-update"):
             assert body.pop("folderId") == "demo"
             writes.append(action)
@@ -443,12 +470,109 @@ with sync_playwright() as pw:
     expect(q('.cb-task').first).to_be_visible()
     assert writes == before
     items[:] = saved_items
+    assert "cabinet-files" not in reads  # No approved root yet.
+    for row in items:
+        if row["id"] == "drive":
+            row["url"] = "https://drive.google.com/drive/folders/drive_fixture_01"
+        elif row["id"] == "pdfs":
+            row["url"] = "https://drive.google.com/drive/folders/pdfs_fixture"
     q('[aria-label="Refresh Cabinet"]').click()
     expect(q('.cb-note').first).to_be_visible()
+    expect(q('.cb-index-open')).to_have_text("17 files")
+    expect(q('.cb-slip .cb-folder-count')).to_have_text('1')
+    q('.cb-folder-count').click()
+    expect(q('.cb-index-item')).to_have_count(1)
+    page.keyboard.press("Escape")
+    for width, height in ((320, 640), (390, 844), (1280, 720)):
+        page.set_viewport_size({"width": width, "height": height})
+        q(".cb-fan").scroll_into_view_if_needed()
+        fits(".cb-fan", ".cb-index-open", ".cb-open-pocket")
+        q(".cb-fan").click()
+        fits(".cb-index-back", ".cb-brief input", ".cb-index-item")
+        assert q('html').evaluate('el=>el.scrollWidth<=innerWidth+1')
+        expect(q(".cb-index-title")).to_contain_text("17 files")
+        expect(q(".cb-index-item").first).to_contain_text("4 files")
+        q(".cb-index-item").first.click()
+        expect(q(".cb-index-item")).to_have_count(4)
+        expect(q(".cb-index-list .cb-paper-pdf")).to_have_count(2)
+        expect(q(".cb-index-list .cb-paper-doc")).to_have_count(1)
+        expect(q(".cb-index-list .cb-paper-slides")).to_have_count(1)
+        expect(q(".cb-index-list")).to_contain_text("PDF document · 1 of 2")
+        expect(q(".cb-index-list")).to_contain_text("PDF document · 2 of 2")
+        expect(q(".cb-index-list")).to_contain_text("Word document")
+        assert len(set(q(".cb-index-item").evaluate_all("xs=>xs.map(x=>x.href)"))) == 4
+        page.keyboard.press("Escape")
+        q(".cb-index-back").click()
+        expect(q(".cb-index-open")).to_be_focused()
+    navigate("Show the project brief")
+    q(".cb-brief input").fill("revenue")
+    expect(q(".cb-index-item")).to_have_count(1)
+    expect(q(".cb-index-list .cb-paper-sheet")).to_be_visible()
+    q(".cb-brief input").fill("nothing matches")
+    expect(q(".cb-index-empty")).to_have_text("No matching files.")
+    navigate("Show PDFs")
+    expect(q(".cb-range")).to_have_text("1–8 of 10 files")
+    speak("Next files")
+    expect(q(".cb-range")).to_have_text("9–10 of 10 files")
+    navigate("Show files in PDFs")
+    expect(q(".cb-index-item")).to_have_count(1)
+    link = q(".cb-index-item").first
+    expect(link).to_have_attribute("href", "https://drive.google.com/open?id=fixture_file_01")
+    expect(link).to_have_attribute("rel", "noopener noreferrer")
+    expect(link).to_have_attribute("referrerpolicy", "no-referrer")
+    page.evaluate("""() => document.querySelector('.cb-index-list').addEventListener('click', e=>{
+      e.preventDefault(); e.currentTarget.dataset.link = e.target.closest('a').href;
+    })""")
+    speak("Open file one")
+    expect(q(".cb-index-list")).to_have_attribute("data-link", "https://drive.google.com/open?id=fixture_file_01")
+    navigate("Show files in missing folder")
+    expect(q(".cb-index-empty")).to_have_text("Choose a folder from the list.")
+    expect(q(".cb-index-item")).to_have_count(0)
+    speak("Show spreadsheets")
+    expect(q(".cb-index-list .cb-paper-sheet")).to_be_visible()
+    navigate("Explode")
+    expect(q(".cb-board .cb-paper-sheet")).to_be_visible()
+    navigate("Gather")
+    expect(q(".cb-book .cb-paper-sheet")).to_be_visible()
+    for request, kind in [("Show audio files", "audio"), ("Show my videos", "video"),
+                          ("Show images", "image"), ("Show archives", "archive")]:
+        navigate(request)
+        expect(q(".cb-index-list .cb-paper-"+kind)).to_be_visible()
+    expect(q(".cb-index-list img")).to_have_count(0)
+    expect(q(".cb-index-item")).to_contain_text("<img src=x")
+    navigate("Show files about Lighthouse")
+    expect(q(".cb-index-item")).to_have_count(1)
+    expect(q(".cb-index-item")).to_contain_text("4 files")
+    assert reads.count("cabinet-files") == 1
+    index_error = True
+    navigate("Refresh project files")
+    expect(q(".cb-index-empty")).to_contain_text("unavailable")
+    expect(q(".cb-index-item")).to_have_count(0)
+    index_error = False
+    index_fixture["partial"] = True
+    q(".cb-index-empty button").click()
+    expect(q(".cb-partial")).to_be_visible()
+    hold_files = True
+    with page.expect_request(lambda req: 'cabinet-files' in (req.post_data or '')):
+        navigate("Refresh project files")
+    navigate("Back to the desk")
+    expect(q(".cb-desk")).to_be_visible()
+    assert delayed
+    delayed.pop().fulfill(json=index_fixture)
+    expect(q(".cb-brief")).to_have_count(0)
+    hold_files = False
+    navigate("Open the folder")
+    expect(q(".cb-fan")).to_be_visible()
+    q(".cb-index-open").click()
+    expect(q(".cb-index-item").first).to_be_visible()
+    assert before == writes
     signed = False
     page.evaluate("window.studioSession.logout()")
     expect(q(".cb-blank")).to_contain_text("Sign in")
     expect(q('.cb-contact,.cb-drive')).to_have_count(0)
+    expect(q('.cb-brief,.cb-fan,.cb-paper')).to_have_count(0)
+    assert not page.evaluate("""()=>[localStorage, sessionStorage].some(s=>
+      Object.values(s).some(value=>/Lighthouse|fixture_file_01|drive_fixture_01/.test(value)))""")
     assert 'river@example.test' not in q('#cabinet-page').inner_text()
     assert not q("#cabinet-page").get_by_text("Coast Report", exact=False).count()
     assert not page.evaluate("""()=>[localStorage, sessionStorage].some(s=>

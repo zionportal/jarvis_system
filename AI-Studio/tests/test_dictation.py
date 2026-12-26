@@ -41,6 +41,27 @@ class Dictation(unittest.TestCase):
             with self.assertRaises(ValueError):
                 jupiter.authorize(signed, self.key)
 
+    def test_cabinet_index_is_bound_to_one_approved_profile(self):
+        root = "synthetic_root_01"
+        config = {"workspace": {}, "stacks": {"cabinetRoots": [root]}}
+        signed = self.ticket(service="cabinet-index", query=root)
+        args = jupiter.authorize(signed, self.key)
+        with self.assertRaises(ValueError):
+            jupiter.authorize(signed, self.key)
+        for invalid in (self.ticket(service="cabinet-index", account="stacks", query=root),
+                        self.ticket(service="cabinet-index", query=root + "' or trashed = false")):
+            with self.assertRaises(ValueError):
+                jupiter.authorize(invalid, self.key)
+        with patch.object(jupiter, "google") as google, patch.object(jupiter.cabinet_files, "scan") as scan:
+            for profiles in ({}, {"stacks": {"cabinetRoots": [root + "x"]}},
+                             {"workspace": config["stacks"], "stacks": config["stacks"]}):
+                self.assertIn("error", jupiter.dispatch(*args, profiles))
+            google.assert_not_called()
+            scan.return_value = {"files": []}
+            self.assertEqual(jupiter.dispatch(*args, config), {"files": []})
+            google.assert_called_once_with("stacks", "drive", config["stacks"])
+            scan.assert_called_once_with(google.return_value, root)
+
     def test_signed_render(self):
         args = dict(voice="Zira", text="A short test.", speed=1)
         data = json.dumps(args)

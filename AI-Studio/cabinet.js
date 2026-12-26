@@ -120,6 +120,7 @@ window.studioCabinet = (() => {
     const pick = /^open (?:the )?(.+) in (?:google )?drive$/.exec(words);
     const short = /^open (?:the )?(.+ folder|project sheet)$/.exec(words);
     if (!show && !pick && !short) return false;
+    if (view.files?.visible) view.files.close();
     if (show && !view.board) setPocket(true);
     const main = root.querySelector('.cb-drive-open');
     if (!main) {
@@ -221,6 +222,7 @@ window.studioCabinet = (() => {
     });
   }
   function showDesk(folders,notice='',animate=true) {
+    view?.files?.dispose();
     if (!folders.length) { blank('No project folders yet.'); return; }
     view = {folders,desk:true};
     const content = shell('Desk'), desk = el('div','cb-desk');
@@ -243,6 +245,7 @@ window.studioCabinet = (() => {
     showDrawers(view.folders);
   }
   function showDrawers(folders) {
+    view?.files?.dispose();
     view = {folders,drawers:true};
     const content = shell('Cabinet'), cabinets = new Map();
     for (const f of folders) {
@@ -299,6 +302,7 @@ window.studioCabinet = (() => {
     return request.signal;
   }
   function reset() {
+    view?.files?.dispose();
     request?.abort();
     request = view = detail = previousFocus = null;
     saving = false;
@@ -333,6 +337,7 @@ window.studioCabinet = (() => {
     }
   }
   async function loadFolder(folder, board=false, folders=view.folders) {
+    view?.files?.dispose();
     const signal = beginRequest();
     // Leave the chosen cover on the desk while the private contents arrive.
     // Going back or restoring the drawers cancels this read.
@@ -347,8 +352,11 @@ window.studioCabinet = (() => {
       const cover = root.querySelectorAll('.cb-desk .cb-folio')[folders.indexOf(folder)];
       const origin = cover?.getBoundingClientRect();
       view = {folder,items,board,folders};
+      view.files = window.studioProjectFiles({folderId:folder.id,items,session,el,glyph,button,
+        clean,message,redraw:renderPocket});
       render();
       if (!board && origin?.width) unfold(cover,origin);
+      view.files?.load();
     } catch {
       if (!signal.aborted) {
         view = null;
@@ -442,6 +450,7 @@ window.studioCabinet = (() => {
     return lip;
   }
   function setPocket(expanded) {
+    if (view.files?.visible) view.files.close();
     if (view.board || expanded===!!view.pocket) return;
     view.pocket = expanded;
     renderPocket();
@@ -451,8 +460,9 @@ window.studioCabinet = (() => {
   }
   function renderPocket() {
     const {items,board,pocket:expanded} = view;
-    const compact = !board && !expanded;
+    const compact = !board && !expanded && !view.files?.visible;
     const left = root.querySelector('.cb-left');
+    left.classList.toggle('cb-show-files',!!view.files?.visible);
     left.classList.toggle('cb-packed',compact);
     const links = items.filter(i=>i.kind==='link'), notes = items.filter(i=>i.kind==='note');
     const sources = sourceGroup(links), pocket = el('div','cb-pocket');
@@ -466,6 +476,12 @@ window.studioCabinet = (() => {
     }
     pocket.append(...notes.map(itemButton));
     if (!notes.length) pocket.append(el('p','cb-empty','No notes yet.'));
+    if (view.files?.visible) {
+      left.replaceChildren(view.files.panel());
+      if (board) left.append(pocket);
+      left.scrollTop = 0;
+      return;
+    }
     left.replaceChildren(sources,pocket);
     if (!board) {
       const control = button(expanded?'Close pocket':'Open pocket',expanded?'back':'pocket',
@@ -474,6 +490,7 @@ window.studioCabinet = (() => {
       if (compact) left.append(sleeveEdge(),control);
       else left.prepend(control);
     }
+    view.files?.mount(left,sources,compact);
     left.scrollTop = 0;
   }
   function pages() {
@@ -662,6 +679,7 @@ window.studioCabinet = (() => {
   function projectRead(text) {
     if (!active() || !session.signedIn || !view?.folder || detail || saving) return false;
     const words = clean(direction(text));
+    if (view.files?.command(words)) return true;
     if (/^(?:open|show(?: me)?|close|hide) (?:the |my |project )?pocket$/.test(words)) {
       if (view.board) toggleBoard(false);
       setPocket(!/^(?:close|hide)/.test(words));
@@ -784,6 +802,7 @@ window.studioCabinet = (() => {
     if (!active() || event.key!=='Escape' || event.defaultPrevented ||
         document.querySelector('dialog[open]:not(.cb-editor),#vibe-page:not([hidden])')) return;
     if (detail) closeDetail();
+    else if (view?.files?.visible) view.files.back();
     else if (view?.board) toggleBoard(false);
     else if (view?.pocket) setPocket(false);
     else if (view?.folder || view?.drawers || view?.opening) backToDesk();

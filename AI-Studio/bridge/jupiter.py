@@ -13,6 +13,7 @@ import time
 import tempfile
 import urllib.error
 import google_consent
+import cabinet_files
 import mail_content
 import local_speech
 import urllib.parse as parse
@@ -35,6 +36,7 @@ GROUPS = {"workspace": "Workspace", "stacks": "CaptainMorganStacks", "creator": 
 ALLOWED = {"profiles": ("local",), "speech": ("local",), "dictate": ("local",), "calendar": GROUPS, "drive": GROUPS, "inbox": ("workspace",),
            "contacts": ("workspace",), "youtube": ("workspace", "creator"), "images": ("vault",), "mail-bubbles": ("workspace",),
            "unread-list": ("workspace",), "unread-header": ("workspace",), "mail-focus": ("workspace",)}
+ALLOWED["cabinet-index"] = ("local",)
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
 consent = google_consent.Consent()
 lock = threading.Lock()
@@ -59,6 +61,9 @@ def authorize(body, key):
             raise ValueError()
     elif service == "speech":
         local_speech.params(query)
+    elif service == "cabinet-index":
+        if not cabinet_files.valid_root(query):
+            raise ValueError()
     elif service == "contacts":
         if not CONTACT_PAGE.fullmatch(query):
             raise ValueError()
@@ -449,8 +454,25 @@ def contact_page(account, query, config):
     return {"contacts": rows, "next": more, "total": result.get("totalItems")}
 
 
+def cabinet_index(account, query, config):
+    """Map an approved project to exactly one verified, existing Drive account."""
+    if account != "local" or not cabinet_files.valid_root(query):
+        raise ValueError()
+    matches = []
+    for alias in GROUPS:
+        roots = config.get(alias, {}).get("cabinetRoots", [])
+        if isinstance(roots, list) and query in roots:
+            matches.append(alias)
+    if len(matches) != 1:
+        raise PermissionError()
+    alias = matches[0]
+    return cabinet_files.scan(google(alias, "drive", config[alias]), query)
+
+
 def dispatch(service, account, query, config):
     try:
+        if service == "cabinet-index":
+            return cabinet_index(account, query, config)
         if service == "dictate":
             return dictate(query)
         if service == "speech":

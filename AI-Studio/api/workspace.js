@@ -18,6 +18,11 @@ const services = new Map([
   ['verify',['workspace','stacks','creator']]
 ]);
 
+function signTicket(service,account,query) {
+  const payload = JSON.stringify({service,account,query,expires:Math.floor(Date.now()/1000)+45,nonce:randomUUID()});
+  return {payload,signature:createHmac('sha256',relay.secret()).update(payload).digest('hex')};
+}
+
 async function ticket(body,res,remote=false,user=null) {
   const {service,account,query=''} = body;
   const isConsent=body.action==='jupiter-oauth';
@@ -68,13 +73,11 @@ async function ticket(body,res,remote=false,user=null) {
     return fail(res,400,'Invalid unread message.');
   if (!valid || (service==='mail-bubbles' && query!=='' && !/^[a-f0-9]{64}$/.test(query)))
     return fail(res,400,'Unsupported read. No changes were made.');
-  const key = process.env.AI_STUDIO_BRIDGE_KEY;
-  if (!key) return fail(res,503,'Jupiter is unavailable on this deployment.');
-  const payload = JSON.stringify({service,account,query,expires:Math.floor(Date.now()/1000)+45,nonce:randomUUID()});
-  const signature = createHmac('sha256',Buffer.from(key,'base64')).update(payload).digest('hex');
-  if (!remote) return res.status(200).json({payload,signature});
+  if (!process.env.AI_STUDIO_BRIDGE_KEY) return fail(res,503,'Jupiter is unavailable on this deployment.');
+  const signed = signTicket(service,account,query);
+  if (!remote) return res.status(200).json(signed);
   try {
-    const data=await relay.call({payload,signature});
+    const data=await relay.call(signed);
     return res.status(data.error?502:200).json(data);
   } catch {
     return res.status(503).json({error:'Jupiter is offline or unreachable. Check the connector or try this computer.'});
@@ -121,8 +124,11 @@ module.exports = async function(req,res) {
     if (['password-login','restore','link-session','logout'].includes(action))return await authenticate(req,res);
     const user = await identity(req);
     if (!user) return fail(res,401,'Please sign in to use your account.');
-    if (['cabinet-list','cabinet-open','cabinet-add','cabinet-update'].includes(action))
-      return await cabinet.handle(action,req.body,user,res);
+    // Never expose cabinet-index on the general ticket endpoint. Only Cabinet
+    // can supply a Drive root after looking it up under the signed-in owner.
+    if (['cabinet-list','cabinet-open','cabinet-files','cabinet-add','cabinet-update'].includes(action))
+      return await cabinet.handle(action,req.body,user,res,
+        root=>relay.call(signTicket('cabinet-index','local',root)));
     if (action === 'jupiter-oauth' || action === 'jupiter-dictate' || action === 'jupiter-speech') return await ticket(req.body,res,req.body.mode!=='local');
     if (action === 'jupiter-read' || action === 'jupiter-remote')
       return await ticket(req.body,res,action==='jupiter-remote',user);

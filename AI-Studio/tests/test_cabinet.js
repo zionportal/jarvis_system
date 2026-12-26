@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict');
-const {randomUUID}=require('node:crypto');
+const {randomUUID,createHmac}=require('node:crypto');
+const relay=require('../api/_lib/relay');
 const handler=require('../api/workspace');
 
 const root='https://fixture.supabase.co';
@@ -89,6 +90,89 @@ async function post(body,authorization='Bearer fixture-session',origin='https://
 }
 function dbCalls(){return calls.filter(call=>call.url.includes('/rest/v1/'));}
 
+async function testCabinetFiles(){
+  const priorKey=process.env.AI_STUDIO_BRIDGE_KEY, priorCall=relay.call;
+  const snapshot=items.slice(), priorIdentity=identity;
+  const key=Buffer.alloc(32,42), rootId='synthetic_ROOT-123';
+  const files={folders:[[rootId,'Demo',-1]],types:[],files:[],partial:false,checkedAt:1761234567};
+  const tickets=[];
+  let relayResult=files, shouldThrow=false;
+  const approved={id:randomUUID(),owner_id:ownerId,folder_id:folderId,kind:'link',title:'Project folder',body:'',
+    url:'https://drive.google.com/drive/folders/'+rootId,done:false,revision:1,position:10,
+    created_at:'2026-01-01T00:00:00.000Z'};
+  try {
+    process.env.AI_STUDIO_BRIDGE_KEY=key.toString('base64');
+    relay.call=async ticket=>{tickets.push(ticket);if(shouldThrow)throw Error('synthetic offline');return relayResult;};
+    const action={action:'cabinet-files',folderId};
+    assert.equal((await post(action,'')).statusCode,401);
+    identity={...priorIdentity,app_metadata:{ai_studio_role:'member'}};
+    assert.equal((await post(action)).statusCode,401);
+    identity=priorIdentity;
+    for(const extra of [{url:approved.url},{root:rootId},{profile:'local'},{account:'local'},{query:rootId}])
+      assert.equal((await post({...action,...extra})).statusCode,400);
+    assert.equal((await post({...action,folderId:'not-a-uuid'})).statusCode,400);
+    assert.equal((await post({...action,folderId:foreignFolder})).statusCode,404);
+    assert.equal((await post(action)).statusCode,404); // no approved root
+    assert.equal(tickets.length,0);
+
+    items.push(approved);
+    const before=Math.floor(Date.now()/1000);
+    const result=await post(action);
+    const after=Math.floor(Date.now()/1000);
+    assert.equal(result.statusCode,200);
+    assert.deepEqual(result.value,files);
+    assert.equal(tickets.length,1);
+    const ticket=tickets[0], payload=JSON.parse(ticket.payload);
+    assert.equal(ticket.signature,createHmac('sha256',key).update(ticket.payload).digest('hex'));
+    assert.equal(payload.service,'cabinet-index');
+    assert.equal(payload.account,'local');
+    assert.equal(payload.query,rootId);
+    assert(payload.expires>=before+45 && payload.expires<=after+45);
+    assert.match(payload.nonce,/^[0-9a-f-]{36}$/i);
+
+    const count=tickets.length;
+    for(const api of ['jupiter-read','jupiter-remote']) {
+      const denied=await post({action:api,service:'cabinet-index',account:'local',query:rootId});
+      assert.equal(denied.statusCode,400);
+      assert.equal(tickets.length,count);
+      assert.equal(denied.value.payload,undefined);
+    }
+    for(const url of [
+      'http://drive.google.com/drive/folders/'+rootId,
+      'https://drive.google.com.example.org/drive/folders/'+rootId,
+      'https://user@drive.google.com/drive/folders/'+rootId,
+      'https://drive.google.com/drive/folders/short',
+      'https://drive.google.com/drive/folders/'+('x'.repeat(129)),
+      'https://drive.google.com/drive/folders/'+rootId+'/extra',
+      'https://drive.google.com/drive/folders/'+rootId+'?redirect=other',
+      'https://drive.google.com/drive/folders/'+rootId+'#fragment'
+    ]) {
+      approved.url=url;
+      assert.equal((await post(action)).statusCode,404,url);
+    }
+    approved.url='https://drive.google.com/drive/folders/'+rootId;
+    items.push({...approved,id:randomUUID()});
+    assert.equal((await post(action)).statusCode,404); // ambiguous root
+    items.pop();
+    assert.equal(tickets.length,count);
+
+    relayResult={error:'synthetic failure'};
+    const failed=await post(action);
+    assert.notEqual(failed.statusCode,200);
+    assert(!('files' in failed.value));
+    shouldThrow=true;
+    const offline=await post(action);
+    assert.notEqual(offline.statusCode,200);
+    assert(!('files' in offline.value));
+  } finally {
+    items.splice(0,items.length,...snapshot);
+    identity=priorIdentity;
+    relay.call=priorCall;
+    if(priorKey===undefined)delete process.env.AI_STUDIO_BRIDGE_KEY;
+    else process.env.AI_STUDIO_BRIDGE_KEY=priorKey;
+  }
+}
+
 (async()=>{
   let res=await post({action:'cabinet-list'},'');
   assert.equal(res.statusCode,401);assert.equal(dbCalls().length,0);
@@ -160,5 +244,6 @@ function dbCalls(){return calls.filter(call=>call.url.includes('/rest/v1/'));}
   assert(updateCalls.every(call=>call.url.includes('owner_id=eq.'+ownerId)));
   assert(updateCalls.every(call=>call.url.includes('revision=eq.')));
   assert(updateCalls.every(call=>call.init.headers.Prefer==='return=representation'));
+  await testCabinetFiles();
   console.log('PASS Cabinet owner isolation, fixed actions, idempotent create, optimistic updates and stale-write conflicts');
 })().catch(error=>{console.error(error);process.exitCode=1;});
