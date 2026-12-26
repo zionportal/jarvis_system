@@ -62,6 +62,7 @@ Use the main microphone or the text field for the same commands.
 | Spread out the plan and bring it back | “Explode”, “Gather the board” or “Collapse” |
 | Explore rankings | “Show rankings”, “Show opportunities”, “Inspect keyword fourteen”, “Compare site one”, “Go back” |
 | Follow a lead | “Research coastal walks”, “Open related keyword one”, “Show sources”, “Cancel”, “Work on this keyword” |
+| Build a private ranking plan | “Build me a plan to get Blue into the top 3”, “Show step two”, “Save plan” |
 | Add a keyword from Drive titles | “Show Drive ideas”, “Track keyword coastal trails”, “Save changes” |
 | Change focus | “Select keyword two”, “Show angles”, “Select angle one” |
 | Record a manual search position | “Record rank eight”, “Set date to 2026-12-10”, “Save changes” |
@@ -112,6 +113,21 @@ Select **Research** in the folder or open the magnifying glass in the keyword tr
 3. The first authorized campaign read at least seven local calendar days after the snapshot starts a refresh on Jupiter. The visible campaign checks due dates every 30 minutes and checks a running batch every 30 seconds. “Refresh rankings” rereads the snapshot and respects the same limits. Closing the app before a check becomes due defers it until the next open. No scheduled job is installed.
 4. Only a complete valid batch replaces the previous one. The adapter checks the exact phrase, city, device, date and contiguous organic positions. Ads and map listings are excluded. The Windows-protected cache holds up to seven earlier observations per term and reserves the week before the first search. An interrupted search batch preserves the prior report until the next eligible week. A failed account preflight can retry the next day. Trends require two consecutive positions from the same provider. Manual entries and Search Console averages remain separate.
 5. To pause new requests, remove `refreshOrganic` or set it to false. Keep the protected cache intact for recovery. Restore the previous project mapping, web release and adapter together for a full rollback. No campaign rows or Google files need to change.
+
+### Top three plans
+
+Use the main voice or text control in a campaign, keyword research or an investigation. Say “Build me a plan to get Blue into the top three” for a project named Blue Coast. A named subject must match the open project. To specify a keyword, add “for coastal trail map”, select it in the tracker or ask from its investigation. The target button on **Campaign plan** and **Build top 3 plan** in **Next steps** use the same action.
+
+An explicit keyword or the current investigation takes priority. On a fresh board, Ava can reopen the sole existing plan. Otherwise she uses the nearest undisputed organic position outside the top three. A reviewed comparison for a matching page breaks a tie only when it identifies one keyword. Choose a term if the match is ambiguous. Missing, mismatched, conflicting and already top-three results cannot seed a new plan. Existing work stays accessible when a later reading changes.
+
+Explode shows the six steps in **Campaign plan** and the selected step in the center. These are private, editable targets for a single change. The two weekly review dates assume approval on the proposed day. Adjust them if the actual change happens later. A saved starting rank remains dated and separate from new readings in the tracker. Compare like providers. Two comparable top-three readings are the proposed success criterion. Completing tasks never changes a measured rank.
+
+- “Next step”, “Read step two”, “Complete step one” and “Reopen step one” navigate and update the draft.
+- “Edit step three”, “Set title to Test one heading”, “Set details to Compare the previous wording”, “Set date to January 9, 2027” and “Apply to draft” prepare a change.
+- “How are we doing the keyword research?” opens **Evidence**. Drive titles measure file coverage only. A reviewed URL is a suggested destination. Confirm the actual landing page and get owner approval before making changes.
+- “Open content studio” returns to the original assets. “Show my top three plan” returns to your work. Use **Save plan** or say “Save plan” before leaving the campaign. Only this explicit action saves the plan under the selected keyword in the existing owner-only Supabase campaign. No Calendar, website, Drive or publishing action runs. Creating the plan uses the current report and local rules, with no new search or paid model request.
+
+**Recovery.** No SQL migration is needed. After saving a plan, keep the API validator that understands the optional `rankPlan` field when rolling back the UI. An older strict validator cannot read a campaign with this field. Keep the owner records intact.
 
 ### Campaign investigations
 
@@ -347,6 +363,7 @@ node tests/test_cabinet.js
 node tests/test_campaign_commands.js
 node tests/test_campaign_analysis.js
 node tests/test_campaign_intent.js
+node tests/test_campaign_plan.js
 node tests/test_campaign_followups.js
 node tests/test_campaign_metrics.js
 node tests/test_campaign_voice.js
@@ -374,6 +391,7 @@ python tests/test_campaign_seo.py
 python tests/test_campaign_layout.py
 python tests/test_campaign_research.py
 python tests/test_campaign_inquiry.py
+python tests/test_campaign_plan.py
 python tests/test_campaign_videos.py
 python tests/test_campaign_voice_ui.py
 python tests/test_campaign_export.py

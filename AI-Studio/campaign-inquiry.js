@@ -156,6 +156,7 @@ window.studioInquiry=(()=>{
         case 'proof':return proof();
         case 'actions':return '<ol class="iq-steps">'+steps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol>'+
           (choice?para('Working keyword · '+choice.term):'')+
+          (choice?.hit?.position>3&&!choice.dispute?control('buildRankPlan','Build top 3 plan','target','hot'):'')+
           '<small>Draft an angle for review. Nothing is published from this view.</small>';
         case 'performance':return performance();
         default:return '<div class="iq-lead">'+para(s.ranks)+'</div>'+
@@ -278,7 +279,7 @@ window.studioInquiry=(()=>{
         else if(heading)elAnswer.scrollTop=0;
       }
       if(refresh)auto();
-      if(waiting&&!fetching&&(!report.loading||view.focus==='performance')){
+      if(waiting&&(!fetching||view.focus!=='performance')&&(!report.loading||view.focus==='performance')){
         waiting=false;readBack();
       }
     }
@@ -353,5 +354,5 @@ window.studioInquiry=(()=>{
         '<label>'+label+'<input inputmode="numeric" maxlength="16" pattern="[0-9]*" placeholder="—"'+val(k,'')+'></label>').join('')+'</div>'+
       '<small>One manual reading per link and date, in Central time. Live video data stays out of the saved record.</small></div>';
   }
-  return {mount,measurement,quiet,videoText};
+  return {mount,measurement,quiet,speak,videoText};
 })();

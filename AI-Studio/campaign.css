@@ -569,6 +569,67 @@
 #cabinet-page .cp-board .studioTools .hr::before {display:none}
 
 /* Plan and source-file rails. */
+/* The goal and its checklist occupy the existing studio and plan panels. */
+#cabinet-page .cp-board .rp-scroll {
+  min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:#387489 transparent;overflow-wrap:anywhere;padding-right:.24em
+}
+#cabinet-page .cp-board .rp-target {
+  display:flex;align-items:center;gap:1em;justify-content:space-between;flex-wrap:wrap;
+  padding:clamp(10px,3.2cqh,23px) 0;border-bottom:1px solid #75c9dd42
+}
+#cabinet-page .cp-board .rp-target>div {flex:1 1 210px;min-width:0}
+#cabinet-page .cp-board .rp-target strong {font:600 clamp(16px,3.15cqw,23px)/1.27 var(--cp-ui);color:#ebfaff}
+#cabinet-page .cp-board .rp-target small {
+  display:block;margin-top:.6em;color:#99c6d8;font:500 clamp(10px,1.9cqw,13px)/1.35 var(--cp-mono)
+}
+#cabinet-page .cp-board .rp-target b {
+  display:flex;align-items:center;gap:.5em;color:#f7c579;font:600 clamp(16px,3.65cqw,25px)/1 var(--cp-mono)
+}
+#cabinet-page .cp-board .rp-target b .ico {color:#73b4c7;width:1em;height:1em}
+#cabinet-page .cp-board .rp-target b em {font-style:normal;color:#94f6ff}
+#cabinet-page .cp-board .rp-meta {
+  display:flex;align-items:center;gap:.6em;margin:clamp(8px,2.5cqh,18px) 0 .55em;
+  color:var(--cp-ice);font:600 clamp(11px,2cqw,14px)/1.3 var(--cp-mono)
+}
+#cabinet-page .cp-board .rp-meta span {text-transform:uppercase;letter-spacing:.06em;margin-right:auto}
+#cabinet-page .cp-board .rp-meta time {color:#bad4e1;margin-right:.5em}
+#cabinet-page .cp-board .rp-meta button {width:30px;height:30px}
+#cabinet-page .cp-board .rp-focus h3 {
+  color:#f2fbff;font:620 clamp(19px,4.55cqw,31px)/1.12 var(--cp-ui);letter-spacing:-.03em;margin:0
+}
+#cabinet-page .cp-board .rp-focus article p {
+  color:#c5e1ec;font:400 clamp(14px,2.8cqw,19px)/1.5 var(--cp-ui);margin:.68em 0 0;white-space:pre-line
+}
+#cabinet-page .cp-board .rp-proof {
+  width:100%;display:flex;align-items:center;gap:.85em;text-align:left;color:#94f3ff;
+  border:1px solid #33667a;border-radius:12px;background:#14394f69;padding:.8em .95em;margin-top:1.1em
+}
+#cabinet-page .cp-board .rp-proof:hover {background:#21526880;border-color:#68d7e5}
+#cabinet-page .cp-board .rp-proof span {flex:1;min-width:0}
+#cabinet-page .cp-board .rp-proof b {font:600 clamp(12px,2.45cqw,16px)/1.3 var(--cp-ui)}
+#cabinet-page .cp-board .rp-proof small {display:block;color:#adcbd9;margin-top:.3em;font:450 clamp(11px,2.12cqw,14px)/1.35 var(--cp-ui)}
+#cabinet-page .cp-board .rp-proof .ico {width:1.18em;height:1.18em;flex:none}
+#cabinet-page .cp-board .rp-focus .studioTools .icoBtn {width:34px;height:34px}
+#cabinet-page .cp-board .rp-num {font:550 11px/1 var(--cp-mono);color:#87bacb;min-width:1.2em}
+#cabinet-page .cp-board .rp-num .ico {color:#73e7cb;width:1em;height:1em}
+#cabinet-page .cp-board .rp-complete strong {color:#9fd5c9}
+#cabinet-page .cp-board .rail.rp-side {grid-template-rows:minmax(0,1.38fr) minmax(140px,.7fr)}
+#cabinet-page .cp-board .rp-side .deliver {min-height:clamp(29px,5.3cqh,42px);gap:.45em;padding:0 .35em}
+#cabinet-page .cp-board .rp-side .deliver strong {font-size:clamp(11px,3.8cqw,15px)}
+#cabinet-page .cp-board .rp-side .week {margin:.4em 0}
+#cabinet-page .cp-board .rp-side .progress6 {margin-bottom:.45em}
+@container (max-width:320px) {
+  #cabinet-page .cp-board .rp-focus .studioTools {flex-wrap:wrap;gap:.3em}
+  #cabinet-page .cp-board .rp-focus .studioTools .btn {padding:0 .55em}
+  #cabinet-page .cp-board .rp-focus .studioTools .btn svg {display:none}
+  #cabinet-page .cp-board .rp-focus .panelTitle {gap:.25em}
+}
+@container (max-height:480px) {
+  #cabinet-page .cp-board .rail.rp-side .plan {padding-block:9px}
+  #cabinet-page .cp-board .rp-side .deliverables {gap:0}
+  #cabinet-page .cp-board .rp-side .deliver {min-height:27px}
+}
 #cabinet-page .cp-board .week {flex:none;gap:.5em;margin:.75em 0 .55em}
 #cabinet-page .cp-board .week strong {color:#e6f9ff;font:600 clamp(18px,2.2cqw,23px)/1.15 var(--cp-ui)}
 #cabinet-page .cp-board .week strong span {color:#bad4e1;font-size:clamp(11px,1.5cqw,15px);font-weight:450}

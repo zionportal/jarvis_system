@@ -754,7 +754,7 @@ window.studioCabinet = (() => {
       home:window.workspacePage()==='overview' || active(),
       project:!!controller, active:!!controller?.active, board:!!view?.board, editor:controller?.editor||'',
       folderName:view?.folder?.title,assistantName:window.desktopVoice?.assistantName||'Ava',
-      competitors:controller?.competitors,
+      competitors:controller?.competitors,rankPlan:controller?.rankPlan,
       inquiry:controller?.editor==='inquiry'||controller?.editor==='research'||!!(controller?.active&&view?.board)
     };
     const intent=window.studioInquiryIntent?.(text,context)||window.studioCampaignCommand(text,context);

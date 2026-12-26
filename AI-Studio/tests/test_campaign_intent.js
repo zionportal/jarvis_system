@@ -33,4 +33,23 @@ assert.equal(parse('How is Pinterest doing?',{...base,active:false}),null);
 assert.deepEqual(parse('How is Pinterest doing?',{...base,inquiry:false}),expected('performance','','pinterest'));
 assert.equal(parse('Where is Other ranking?',{...base,folderName:''}),null);
 assert.equal(parse(null,base),null);
+const plan={action:'buildRankPlan'};
+const command='Ava, build me a plan to get Blue into the top 3.';
+for(const state of [{inquiry:false},{board:true},{editor:'research'},{editor:'inquiry'}]){
+  const ctx={...base,...state};
+  assert.deepEqual(parse(command,ctx),plan);
+  assert.deepEqual(parse('Okay Ava, could you please make a plan to get Blue Coast in to the top three?',ctx),plan);
+  assert.deepEqual(parse('Build us a plan to move Blue Coast Studio into the top-three',ctx),plan);
+  assert.deepEqual(parse('Create a plan to get into the top 3',ctx),plan);
+  assert.deepEqual(parse('Build a top three plan',ctx),plan);
+  assert.deepEqual(parse('Hey Ava, build me a plan to get him into the top three for 18 mile trail guides River City.',ctx),
+    {...plan,value:'18 mile trail guides River City'});
+}
+for(const state of [{active:false},{folderName:''},{editor:'draft'},{editor:'performance'},{editor:'seo'}])
+  assert.equal(parse(command,{...base,...state}),null);
+for(const text of ['Build me a plan to get Red into the top 3','Build a plan to get Blue Ridge into the top three',
+  'Build a plan to get him into the top 30','Build a plan to get us into the top three and publish it',
+  'Build a plan to get Blue into the top 3 for trail guides and show sources',
+  'Build a plan to get him into the top three for guides then send it','Build a top three plan for ' + 'x'.repeat(161)])
+  assert.equal(parse(text,{...base,editor:'inquiry'}),null,text);
 console.log('PASS inquiry grammar, context, channels and isolation');

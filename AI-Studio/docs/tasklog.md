@@ -98,6 +98,8 @@ For an opted-in project, the existing Jupiter connection refreshes a reviewed se
 
 **Shared investigation.** The [campaign investigation](../README.md#campaign-investigations) connects a spoken or typed topic to its keywords, rivals, dated page comparisons and suggested tests. Follow the same selection through supporting sources and back to the working draft. Show the current provider and flag conflicts. A ranking is evidence of visibility. Any proposed explanation needs a source and a way to test it.
 
+**Top three plans.** Say or type the goal from a campaign or investigation to populate Explode with six editable steps for the working keyword. Reuse a reviewed comparison to propose one test. Check the actual URL and require approval before changing a site. Save the private checklist explicitly and keep the baseline distinct from later positions, clicks and inquiries. [Commands and recovery](../README.md#top-three-plans).
+
 **Distribution and results.** Keep public links and dated owner measurements with the topic in Supabase. Use the Workspace connection for view-only public YouTube checks. Compare the same channel and period. Treat unlinked media, missing counts and unknown outcomes separately. Future automatic imports for other channels need an authorized account, explicit project mapping, compatible retention and a verified free allowance. Reuse the same investigation when opening a different business, store or channel.
 
 **Next for cross-project research**

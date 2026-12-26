@@ -27,6 +27,19 @@
     const folder=typeof context.folderName==='string'?context.folderName.trim().toLowerCase():'';
     const allowed=folder?new Set([folder,folder.split(/\s+/)[0]]):new Set();
     if(folder)allowed.add(folder.split(/\s+/).slice(0,2).join(' '));
+    // Resolve an explicit goal before the inquiry paraphrase matcher can choose a different view.
+    const build=/^(?:please )?(?:go ahead and )?(?:build|make|create|draft|give|put together)(?: me| us)? (?:a |the )?/i.exec(text);
+    if(build&&/\btop[ -]?(?:3|three)\b/i.test(text)){
+      if(context.editor==='performance')return null;
+      const request=text.slice(build[0].length).replace(/[.!?]+$/,'').replace(/,? please$/i,'').trim();
+      const plan=/^(?:plan to (?:get|move|bring) (?:(.{1,80}?) )?(?:into|in to|in|to) (?:the )?top[ -]?(?:3|three)|top[ -]?(?:3|three) plan)(?: for (.{1,160}))?$/i.exec(request);
+      if(!plan)return null;
+      const target=plan[1]?.toLowerCase();
+      if(target&&!allowed.has(target)&&!['us','him','her','them','me','it','this site','our site','the site'].includes(target))return null;
+      const keyword=plan[2];
+      if(keyword&&(/\b(?:and|then|also|or|inbox|password|account|calendar)\b|[;!?]/i.test(keyword)||!/[\p{L}\p{N}]/u.test(keyword)))return null;
+      return keyword?{action:'buildRankPlan',value:keyword}:{action:'buildRankPlan'};
+    }
     const subject=/(?:\bwhere\s+(?:(?:is|does|are|do)\s+)?|\bhow\s+(?:is|are)\s+|\bdoes\s+)([a-z][a-z'-]*(?:\s+[a-z][a-z'-]*){0,3}?)\s+(?:is\s+)?(?:actually\s+)?(?:ranking|rank|doing)\b/i.exec(text)
       || /\b(?:how (?:is|are)|what (?:does|do)|show(?: me)?)\s+([a-z][a-z'-]*(?:\s+[a-z][a-z'-]*){0,2}?)'s\s+(?:videos?|youtube|pinterest|bluesky|reddit|twitch|etsy|website)\b/i.exec(text)
       || /\bwho(?:'s| is| are) (?:beating|outranking|ahead of) ([a-z][a-z'-]*(?: [a-z][a-z'-]*){0,2}?)(?=[?!.,]|$| and | on | for )/i.exec(text);
@@ -38,6 +51,8 @@
       if(!rival&&!['we','our','i','him','them','us','me','he','she','they','it','his','her','their','the site','the website','the campaign','videos','my videos','our videos'].includes(who)&&!Object.hasOwn(channels,who)&&!/^(?:his|her|their|our|the) (?:videos?|youtube|pinterest|bluesky|reddit|twitch|etsy|website)$/.test(who)&&!allowed.has(who))return null;
     }
     const intent=(focus,topic='',channel)=>({action:'investigate',value:{topic,focus,...(channel?{channel}:{})}});
+    if(/^(?:exactly )?how (?:(?:are (?:we|you)|is ava) doing|do (?:we|you) do) (?:our |the |this )?keyword research[?.!]*$/.test(lower))
+      return intent('proof');
     let m=/\b(?:go|going|goes|go down|dive|dig|head|look)\s+(?:down\s+)?(?:the |this |that )?(.{1,160}?)\s+rabbit\s*hole\b/i.exec(text);
     if(m){
       const topic=m[1].replace(/^(?:about|on|into)\s+/i,'').trim().replace(/[,.;:!?]+$/,'');

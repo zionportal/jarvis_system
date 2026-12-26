@@ -135,7 +135,10 @@
       moves.filter(r=>r.delta>0).length+' moved up and '+moves.filter(r=>r.delta<0).length+' moved down across '+plural(changes.length,'comparable search')+'.':
       'Positions held steady across '+plural(changes.length,'comparable search')+'.':
       'We need two comparable readings. Changes of provider and disputed positions are excluded from trends.';
-    const proof=measured.length?source(report.organic.source)+' supplied the desktop results on '+report.organic.day+'. '+
+    const proof=measured.length?'We check tracked phrases in Google’s desktop organic results for '+
+      (data.market||report.organic.market||'the campaign market')+
+      '. '+source(report.organic.source)+' supplied the domain positions on '+report.organic.day+'. We exclude ads and Maps. '+
+      'Drive matches count project file titles. Search volume is unknown. '+
       (conflicts.length?'The sources disagree on '+plural(conflicts.length,'search')+'. Compare the two result lists below. ':'')+
       'A domain result does not identify the exact page that ranked.':'Only saved project evidence is available for this selection.';
     let performance='';

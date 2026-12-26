@@ -107,6 +107,91 @@ window.studioCampaign = (() => {
     let report={},reportId,reportRequest,reportTimer;
     let voiceContext={};
     const videoCache=new Map();
+    // A preview never enters another save. Only "Save plan" attaches it to this keyword.
+    const drafts=new Map(),goalUI=window.studioRankPlan;
+    let goalOpen=false,stepIndex=0,chosen=Number.isInteger(preferred?.keyword),queued;
+    const rankDraft=()=>drafts.get(keyword().term)||keyword().rankPlan;
+    const onPlan=()=>active&&project.board&&goalOpen&&!!rankDraft();
+    function clearGoals(){
+      drafts.clear();goalOpen=chosen=false;queued=null;
+      window.studioInquiry?.quiet();
+    }
+    function openGoal(query,spoken,existingOnly=false){
+      const iq=editor?.inquiry;
+      const previous=onPlan()?termIndex:null;
+      let index=editor?.research?.index??(iq?iq.result.choice?.index:chosen?termIndex:null);
+      if(!query&&((iq&&index==null)||(editor?.research&&editor.research.index==null)))return warn('Select a matching keyword first.');
+      const fail=text=>{warn(text);if(spoken)window.studioInquiry.speak(text,warn);};
+      if(!report.organic&&report.loading&&!existingOnly){
+        queued={query,spoken,context:voiceContext,panel:editor,surface};
+        return warn('Checking the saved rankings…');
+      }
+      const picked=goalUI.select(campaign.data,report,{query,index,stored:[...drafts.keys()]});
+      if(picked.error)return fail(picked.error);
+      index=picked.index;
+      const k=campaign.data.keywords[index];
+      let p=drafts.get(k.term)||k.rankPlan;
+      if(!p){
+        if(existingOnly)return fail('No top three plan for this keyword yet. Say “Build a top three plan”.');
+        const result=goalUI.build(campaign.data,report,index,today(),iq?.view.rival);
+        if(result.error)return fail(result.error);
+        p=result.plan;
+        drafts.set(k.term,p);
+      }
+      dismiss();
+      if(index!==termIndex){termIndex=index;angleIndex=0;crop=undefined;}
+      chosen=goalOpen=project.board=true;
+      if(previous!==index)stepIndex=Math.max(0,p.steps.findIndex(s=>!s.done));
+      render();
+      const note=p===k.rankPlan?'Saved plan.':'Private draft. Say “Save plan” to keep it.';
+      message(note);
+      if(spoken)window.studioInquiry.speak(k.term+'. Starting at #'+p.position+'. Goal, top three. '+note+
+        ' Step '+(stepIndex+1)+'. '+p.steps[stepIndex].title+'.',warn);
+    }
+    function goalAction(act,value,spoken){
+      const p=rankDraft();
+      window.studioInquiry.quiet();
+      if(act==='exitRankPlan'){goalOpen=false;return render();}
+      if(act==='rankEvidence')return investigate({focus:'proof'},spoken);
+      if(act==='rankSave'){
+        if(p===keyword().rankPlan)return message('This plan is already saved.');
+        const data=structuredClone(campaign.data);
+        data.keywords[termIndex].rankPlan=p;
+        return save(data,()=>{
+          drafts.delete(keyword().term);
+          if(spoken)window.studioInquiry.speak('Top three plan saved for '+keyword().term+'.',warn);
+        },null,true);
+      }
+      if(act==='rankStop')return window.studioInquiry?.quiet();
+      if(act==='rankNext')value=(stepIndex+1)%p.steps.length;
+      if(act==='rankPrev')value=(stepIndex+p.steps.length-1)%p.steps.length;
+      if(value!=null&&!p.steps[value])return warn('Choose a step from 1 to 6.');
+      const i=value??stepIndex,step=p.steps[i];
+      function change(fields){
+        const next=structuredClone(p);
+        Object.assign(next.steps[i],fields);
+        drafts.set(keyword().term,next);
+      }
+      if(act==='rankEdit'){
+        open('rankEdit','Edit step '+(i+1),input('title','Step title',step.title,100)+area('note','Details',step.detail,1200,4)+
+          '<label>Target date<input type="date" name="day" value="'+step.day+'" required></label>'+
+          guide('Apply to the draft, then save the plan to keep your changes.'),v=>{
+            if(!v.title.trim()||!v.note.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(v.day))return warn('Add a title, details and a target date.');
+            change({title:v.title.trim(),detail:v.note.trim(),day:v.day});
+            dismiss();stepIndex=i;render();
+          },'Apply to draft');
+        return;
+      }
+      if(act==='rankDone'||act==='rankComplete'||act==='rankReopen'){
+        const done=act==='rankDone'?!step.done:act==='rankComplete';
+        if(step.done!==done)change({done});
+      }
+      stepIndex=i;
+      if(act!=='rankSpeak'||value!=null)render();
+      const item=rankDraft().steps[i];
+      if(spoken||act==='rankSpeak')window.studioInquiry.speak('Step '+(i+1)+'. '+item.title+'. '+
+        (item.done?'Complete. ':'Due '+shortDay(item.day)+'. ')+item.detail,warn);
+    }
     function displayRank(k){
       const local=researchUI.present(report.organic,k);
       return local?{...local,source:report.organic.source==='serpclean'?'SerpClean':'SerpApi',
@@ -162,6 +247,11 @@ window.studioCampaign = (() => {
         if(reportRequest===job)reportRequest=null;
       }
       updateRanks();
+      if(queued){
+        const pending=queued;queued=null;
+        if(active&&pending.context===voiceContext&&pending.panel===editor&&pending.surface===surface)
+          openGoal(pending.query,pending.spoken);
+      }
       const update=report.organic?.update;
       if(update||report.error)reportTimer=setTimeout(checkDue,report.error?300000:update.state==='checking'?30000:1800000);
     }
@@ -249,10 +339,39 @@ window.studioCampaign = (() => {
         button('showSources',icon('folder')+(n?n+' linked to '+focus().name.toLowerCase():'Project folder')+
           (matches.length?' · '+fileSummary():'')+icon('right'),'projectRef');
     }
+    function goalPanels(){
+      const p=rankDraft(),items=p.steps,item=items[stepIndex],done=items.filter(s=>s.done).length;
+      const saved=p===keyword().rankPlan;
+      const controls=button('rankPrev',icon('back'),'icoBtn','Previous step')+
+        button('rankNext',icon('right'),'icoBtn','Next step');
+      const center='<section class="module studio rp-focus" aria-label="Top 3 plan">'+
+        titleBar('target','Top 3 plan','<span class="studioStat '+(saved?'gain':'')+'">'+(saved?'Saved':'Private draft')+'</span>'+
+          action('exitRankPlan','clapper','Return to Content studio'))+
+        '<div class="rp-scroll" tabindex="0"><div class="rp-target"><div><strong>'+esc(keyword().term)+'</strong><small>'+
+        esc(window.studioCampaignAnalysis.source(p.source)+' · '+p.observed+' · Desktop')+'</small></div>'+
+        '<b aria-label="Baseline number '+p.position+', goal top three">#'+p.position+icon('arrow')+'<em>Top 3</em></b></div>'+
+        '<article aria-live="polite"><div class="rp-meta"><span>Step '+pad2(stepIndex+1)+' / 06</span><time datetime="'+item.day+'">'+
+        esc(shortDay(item.day))+'</time>'+controls+'</div><h3>'+esc(item.title)+'</h3><p>'+esc(item.detail)+'</p></article>'+
+        button('rankEvidence',icon('search')+'<span><b>How we measured this</b><small>Google organic · Ads and Maps excluded · Volume unknown</small></span>'+icon('right'),
+          'rp-proof','Show ranking evidence')+'</div>'+
+        '<div class="studioTools">'+button('rankDone',icon('check')+(item.done?'Reopen':'Complete'),'btn',item.done?'Reopen step':'Complete step',selected(item.done))+
+        action('rankEdit','edit','Edit step')+
+        (saved?button('exitRankPlan','Content studio'+icon('arrow'),'btn hot'):
+          button('rankSave',icon('save')+'Save plan','btn hot'))+'</div></section>';
+      const side='<div class="rail east rp-side"><section class="module plan">'+
+        titleBar('calendar','Campaign plan',action('exitRankPlan','list','Show content plan'))+
+        '<div class="week"><strong>'+done+' <span>of 6 done</span></strong><span>Top 3 · '+(saved?'Saved':'Draft')+'</span></div>'+
+        '<div class="progress6" aria-hidden="true">'+items.map((s,i)=>'<i class="'+(s.done?'solid':i===stepIndex?'next':'')+'"></i>').join('')+
+        '</div><div class="deliverables">'+items.map((s,i)=>button('rankStep-'+i,
+          '<span class="rp-num">'+(s.done?icon('tick'):pad2(i+1))+'</span><strong>'+esc(s.title)+'</strong><span class="dow">'+esc(shortDay(s.day))+'</span>',
+          'deliver '+(i===stepIndex?'sel':'')+(s.done?' rp-complete':''),'Step '+(i+1)+' · '+s.title+(s.done?' · Done':''),selected(i===stepIndex))).join('')+
+        '</div></section><section class="module files">'+sourceView()+'</section></div>';
+      return center+side;
+    }
     function planView() {
       const count=total(),due=formats.map(f=>entry(f.id).day).filter(Boolean).sort();
       return '<div class="rail east"><section class="module plan">'+
-        titleBar('calendar','Campaign plan',action('showPlan','edit','Edit the content plan'))+
+        titleBar('calendar','Campaign plan',action('buildRankPlan','target',rankDraft()?'Open top 3 plan':'Build top 3 plan')+action('showPlan','edit','Edit the content plan'))+
         '<div class="week"><strong>'+count+' <span>of 6 ready</span></strong><span>'+(due.length?
           shortDay(due[0])+(due[0]===due.at(-1)?'':' – '+shortDay(due.at(-1))):'Unscheduled')+'</span></div>'+
         '<div class="progress6" aria-hidden="true">'+formats.map((_,i)=>'<i class="'+(i<count?'solid':i===count?'next':'')+'"></i>').join('')+
@@ -371,11 +490,11 @@ window.studioCampaign = (() => {
       clock=0;
       surface=document.createElement('div');
       surface.className='cb-spread cp-surface '+(project.board?'cp-board':'cb-book');
-      surface.innerHTML=project.board?researchView()+studioView()+planView():folderView();
+      surface.innerHTML=project.board?researchView()+(onPlan()?goalPanels():studioView()+planView()):folderView();
       content.replaceChildren(surface);
       surface.addEventListener('click',click);
       surface.querySelector('.timeline input')?.addEventListener('input',e=>{pause();timeAt(Number(e.target.value));});
-      for(const el of surface.querySelectorAll('.keys .sel,.angles .sel')) {
+      for(const el of surface.querySelectorAll('.keys .sel,.angles .sel,.rp-side .deliver.sel')) {
         const list=el.parentElement;
         const y=el.getBoundingClientRect().top-list.getBoundingClientRect().top;
         if(y+el.offsetHeight>list.clientHeight)list.scrollTop+=y;
@@ -525,6 +644,7 @@ window.studioCampaign = (() => {
         editor.origin=state;
         return;
       }
+      chosen=true;goalOpen=false;
       if(termIndex!==index){termIndex=index;angleIndex=0;crop=undefined;}
       if(act==='iqWork')project.board=true;
       render();
@@ -597,6 +717,7 @@ window.studioCampaign = (() => {
       if(index===null)return warn('Select a matching keyword first.');
       if(act==='researchAngle'&&campaign.data.keywords[index].angles.length>=12)return warn('This keyword has reached 12 angles.');
       dismiss();
+      chosen=true;goalOpen=false;
       if(index!==termIndex){termIndex=index;angleIndex=0;crop=undefined;}
       if(act==='workKeyword')project.board=true;
       render();
@@ -628,12 +749,12 @@ window.studioCampaign = (() => {
       panel.el.querySelector('button[data-act="cancel"]')?.focus({preventScroll:true});
       if(reportId!==campaign.id)loadReport();
     }
-    async function save(data,after,created) {
-      if(busy||!current()||!editor)return;
+    async function save(data,after,created,inlinePlan=false) {
+      if(busy||!current()||(!editor&&!inlinePlan))return;
       const rec=created||campaign;
       if(new TextEncoder().encode(JSON.stringify(data)).length>252000)return warn('This campaign is full. Start a new campaign or shorten the draft.');
       busy=true;
-      const form=editor.el.querySelector('form');
+      const form=inlinePlan?surface:editor.el.querySelector('form');
       form.inert=true;
       warn('Saving…');
       try {
@@ -645,13 +766,13 @@ window.studioCampaign = (() => {
         if(i<0)records.push(saved);else records[i]=saved;
         campaign=saved;
         active=true;
-        const restore=editor.type==='keywords'?null:editor.origin;
+        const restore=editor?.type==='keywords'?null:editor?.origin;
         dismiss();
-        crop=undefined;
+        if(!inlinePlan)crop=undefined;
         after?.();
         render();
         restorePanel(restore);
-        message('Campaign saved.');
+        message(inlinePlan?'Top 3 plan saved.':'Campaign saved.');
       } catch(err) {
         if(!current())return;
         const conflict=/changed|conflict/i.test(err.message);
@@ -682,6 +803,7 @@ window.studioCampaign = (() => {
           if(!title||!term)return warn('Enter a name and your first keyword.');
           if(records.some(c=>normal(c.title)===normal(title)))return warn('Choose a different campaign name.');
           save({market:values.market.trim(),keywords:[nextKeyword(term)]},()=>{
+            clearGoals();
             termIndex=angleIndex=0;format='video';project.board=false;
           },{id,title,revision:0});
         });
@@ -756,7 +878,7 @@ window.studioCampaign = (() => {
           if(!term)return warn('Enter a keyword.');
           if(list.some(k=>normal(k.term)===normal(term)))return warn('You’re already tracking this term.');
           if(list.length>=50)return warn('This campaign has reached 50 keywords.');
-          modify(d=>d.keywords.push(nextKeyword(term)),()=>{termIndex=list.length;angleIndex=0;project.board=true;});
+          modify(d=>d.keywords.push(nextKeyword(term)),()=>{termIndex=list.length;chosen=true;goalOpen=false;angleIndex=0;project.board=true;});
         });
       field('keyword').addEventListener('input',suggest);
       suggest();checkTitles();
@@ -846,13 +968,14 @@ window.studioCampaign = (() => {
     function showNotebook(){
       if(locked())return;
       pause();
+      goalOpen=false;queued=null;window.studioInquiry?.quiet();
       active=false;project.board=false;
       voiceContext={};videoCache.clear();
       render();
     }
     function activate(record) {
       dismiss();
-      if(record!==campaign){voiceContext={};videoCache.clear();termIndex=angleIndex=0;format='video';crop=undefined;}
+      if(record!==campaign){clearGoals();voiceContext={};videoCache.clear();termIndex=angleIndex=0;format='video';crop=undefined;}
       if(files?.visible)files.close();
       campaign=record;
       active=true;
@@ -877,8 +1000,17 @@ window.studioCampaign = (() => {
     function run(act,value,spoken=false) {
       if(!current())return;
       if(busy)return hint();
+      queued=null;
       if(act==='cancel'){if(exporter)exporter.abort();else leaveEditor();return;}
       if(exporter)return hint();
+      if((act==='buildRankPlan'||act==='openRankPlan')&&active&&(!editor||editor.type==='inquiry'||editor.type==='research'))
+        return openGoal(value,spoken,act==='openRankPlan');
+      if(!editor&&onPlan()&&(act==='exitRankPlan'||act.startsWith('rank')))return goalAction(act,value,spoken);
+      if(!editor&&onPlan()&&['format','edit','showPlan','editScript','openAudioStudio'].includes(act)){
+        goalOpen=false;window.studioInquiry.quiet();render();
+      }
+      if(!editor&&onPlan()&&['saveDraft','markReady','download','playPreview','pausePreview','changeCrop'].includes(act))
+        return warn('Return to Content studio before working on a media draft.');
       if(editor?.type==='inquiry')return inquiryAction(act,value,spoken);
       if(act==='investigate'&&active&&(!editor||editor.type==='research'))return investigate(value,spoken);
       if(editor?.type==='measurement'){
@@ -950,11 +1082,12 @@ window.studioCampaign = (() => {
       if(act==='selectKeyword'||act==='selectAngle'){
         if(act==='selectKeyword'){
           if(!campaign.data.keywords[value])return warn('Choose a tracked keyword number.');
-          termIndex=value;angleIndex=0;
+          chosen=true;termIndex=value;angleIndex=0;
         }else{
           if(!keyword().angles[value])return warn('Choose an angle number for this keyword.');
           angleIndex=value;
         }
+        goalOpen=false;window.studioInquiry?.quiet();
         dismiss();crop=undefined;
         return render();
       }
@@ -988,6 +1121,7 @@ window.studioCampaign = (() => {
       }
     }
     function dispose(){
+      clearGoals();
       aborter.abort();
       clearTimeout(reportTimer);
       reportRequest?.abort();
@@ -996,7 +1130,7 @@ window.studioCampaign = (() => {
       videoCache.clear();
       surface=null;
     }
-    return {get competitors(){return editor?.inquiry?.result.leaders.map(({name,label})=>({name,label}));},
+    return {get rankPlan(){return onPlan();},get competitors(){return editor?.inquiry?.result.leaders.map(({name,label})=>({name,label}));},
       get voiceContext(){return voiceContext;},get active(){return active;},get title(){return campaign?.title;},get locked(){return locked();},
       get editor(){return editor?.type;},get selection(){return active?{id:campaign.id,keyword:termIndex,angle:angleIndex,format}:false;},
       mount,filesChanged,run,showNotebook,dispose,hint};

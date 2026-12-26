@@ -40,6 +40,22 @@
         return {action:'openProject',value:match[1].trim()};
       return null;
     }
+    if(context.active&&!context.editor){
+      if(/^(?:open|show|resume)(?: me)? (?:my |the )?top[ -]?(?:three|3) plan$/.test(lower))return {action:'openRankPlan'};
+      if(context.rankPlan){
+        if(/^save (?:the |my |this )?(?:top[ -]?(?:3|three) )?plan$/.test(lower))return {action:'rankSave'};
+        if(/^(?:(?:return|go back|switch) to|open|show) (?:the )?(?:content studio|content plan)$/.test(lower))return {action:'exitRankPlan'};
+        if(/^(?:next|previous|prior) step$/.test(lower))return {action:lower.startsWith('next')?'rankNext':'rankPrev'};
+        if(/^(?:read (?:that|this|it|the step)(?: back| aloud)?|read back)$/.test(lower))return {action:'rankSpeak'};
+        if(/^(?:stop|stop speaking|stop reading|quiet)$/.test(lower))return {action:'rankStop'};
+        if(/^(?:show|open) (?:the )?evidence$/.test(lower))return {action:'rankEvidence'};
+        const step=/^(?:(open|show|review|read|edit|complete|reopen|mark) )?(?:this |the )?step(?: (\d+|one|two|three|four|five|six))?(?: (done|complete))?$/.exec(lower);
+        if(step&&step[1]&&(step[1]==='mark')===!!step[3]&&(!step[2]||number(step[2]))){
+          const action=({complete:'rankComplete',mark:'rankComplete',reopen:'rankReopen',edit:'rankEdit',read:'rankSpeak'})[step[1]]||'rankStep';
+          return {action,value:step[2]?number(step[2])-1:undefined};
+        }
+      }
+    }
     if(context.active && (!context.editor||['research','seo','keywords'].includes(context.editor))){
       if(/^(?:show|open|check|view)(?: me)? (?:the |my )?(?:(?:keyword|google|organic|local|desktop) )?(?:rankings|keyword research|research desk)$/.test(lower))
         return {action:'researchKeywords'};
@@ -145,6 +161,11 @@
       return null;
     }
     if(context.editor) {
+      if(context.editor==='rankEdit'){
+        if(/^(?:apply|apply to draft|apply changes)$/.test(lower))return {action:'saveChanges'};
+        const field=/^set (?:the )?(?:step )?(title|details) to (.+)$/i.exec(input);
+        if(field)return {action:field[1].toLowerCase()==='title'?'setHeadline':'setNote',value:field[2]};
+      }
       match=/^set (?:the )?rank (?:to|with) (\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)$/i.exec(phrase);
       if(match){const value=number(match[1]);return value===null?null:{action:'setRank',value};}
       match=/^set (?:the )?status (?:to|as) (ready|planned|draft)$/i.exec(phrase);
