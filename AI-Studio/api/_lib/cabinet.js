@@ -105,14 +105,19 @@ async function update(body,user,res){
   return item?result(res,200,{item}):conflict(res);
 }
 
-async function driveIndex(items,read,res){
+function projectRoot(items){
   const roots=items.filter(i=>i.kind==='link'&&i.title.trim().toLowerCase()==='project folder');
   const root=roots.length===1 && /^https:\/\/drive\.google\.com\/drive\/folders\/([a-zA-Z0-9_-]{10,128})\/?$/.exec(roots[0].url);
+  return root?root[1]:null;
+}
+
+async function driveIndex(items,read,res){
+  const root=projectRoot(items);
   if(!root)return result(res,404,{error:'A single reviewed Drive folder is required.'});
   try{
-    const data=await read(root[1]);
+    const data=await read(root);
     if(data?.error)return result(res,502,{error:'Jupiter could not read this Drive folder. Check its account and access.'});
-    if(data?.folders?.[0]?.[0]!==root[1]||!Array.isArray(data.files)||!Array.isArray(data.types)||
+    if(data?.folders?.[0]?.[0]!==root||!Array.isArray(data.files)||!Array.isArray(data.types)||
        !Number.isSafeInteger(data.checkedAt)||typeof data.partial!=='boolean')throw Error('invalid index');
     const {folders,files,types,checkedAt,partial}=data;
     return result(res,200,{folders,files,types,checkedAt,partial});
@@ -138,4 +143,4 @@ async function handle(action,body,user,res,read){
   }catch{return unavailable(res);}
 }
 
-module.exports={handle};
+module.exports={handle,openFolder,projectRoot};

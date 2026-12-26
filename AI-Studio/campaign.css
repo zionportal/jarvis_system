@@ -370,6 +370,16 @@
 #cabinet-page .cp-board .ruler {justify-content:space-between}
 #cabinet-page .cp-board .trackSub {flex:none;gap:.35em;margin:.7em 0 .1em;color:#accbda;font-size:clamp(11px,1.4cqw,14px)}
 #cabinet-page .cp-board .trackSub .ico {width:1.05em;height:1.05em}
+#cabinet-page .cp-board .trackSub>b {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+#cabinet-page .cp-board .trackSub>span {white-space:nowrap}
+#cabinet-page .cp-board .trackSub .cp-seo-button {
+  display:inline-flex;align-items:center;gap:.38em;flex:none;min-height:28px;padding:.35em .6em;
+  color:#91eeff;background:#14425c7d;border:1px solid #68dcf66b;border-radius:8px;font-size:inherit
+}
+#cabinet-page .cp-board .trackSub .cp-seo-button:hover {background:#195774}
+#cabinet-page .cp-surface .pocketLinks>button:first-child {flex:1.4}
+#cabinet-page .cp-surface .pocketLinks>button:nth-child(2) {flex:1.15}
+#cabinet-page .cp-surface .pocketLinks>button:last-child {flex:.86}
 #cabinet-page .cp-board .trackSub>span {margin-left:auto;color:#9ac2d2;font:500 clamp(9px,1.25cqw,13px)/1 var(--cp-mono)}
 #cabinet-page .cp-board .rankScore {flex:none;height:clamp(35px,6.4cqh,51px);gap:.7em;align-items:baseline}
 #cabinet-page .cp-board .rankScore strong {color:#fff;font:600 clamp(27px,4.8cqw,39px)/1 var(--cp-ui);letter-spacing:-.05em}

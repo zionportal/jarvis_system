@@ -62,6 +62,53 @@ class Dictation(unittest.TestCase):
             google.assert_called_once_with("stacks", "drive", config["stacks"])
             scan.assert_called_once_with(google.return_value, root)
 
+    def test_search_request_is_restricted_to_the_reviewed_project(self):
+        root = "synthetic_root_01"
+        ticket = self.ticket(service="campaign-seo", query=root)
+        args = jupiter.authorize(ticket, self.key)
+        with self.assertRaises(ValueError):
+            jupiter.authorize(ticket, self.key)
+        for query, account in (("https://example.test/", "local"), (root, "workspace")):
+            with self.assertRaises(ValueError):
+                jupiter.authorize(self.ticket(service="campaign-seo", query=query, account=account), self.key)
+        owner = {"cabinetRoots": [root]}
+        cfg = {"stacks": owner, "workspace": {"email": "owner@example.test"}}
+        with patch.object(jupiter.search_console, "read") as read, patch.object(jupiter, "google") as google:
+            for profiles in ({}, {"workspace": owner, "stacks": owner}):
+                self.assertIn("error", jupiter.dispatch(*args, profiles))
+            read.assert_not_called()
+            google.assert_not_called()
+            jupiter.dispatch(*args, cfg)
+            home, folder, connect, _ = read.call_args.args
+            self.assertEqual((home, folder), (jupiter.HOME, root))
+            with self.assertRaises(PermissionError):
+                connect("unknown")
+            connect("workspace")
+            google.assert_called_once_with("workspace", "search-console", cfg["workspace"])
+
+    def test_google_report_body_only_on_search_analytics(self):
+        client = {"client_id": "test", "client_secret": "test"}
+        identity = {"email": "owner@example.test"}
+        def reply(obj):
+            value = io.BytesIO(json.dumps(obj).encode())
+            value.status = 200
+            return value
+        with patch.object(jupiter, "desktop_client", return_value=client), \
+                patch.object(jupiter.google_consent, "exchange", return_value={"access_token": "test"}), \
+                patch.object(jupiter.account_store, "read_token", return_value="test") as grant, \
+                patch.object(jupiter.http, "urlopen") as send:
+            send.side_effect = [reply({**identity, "email_verified": True}), reply({"rows": []})]
+            get = jupiter.google("workspace", "search-console", identity)
+            grant.assert_called_once_with(jupiter.GROUPS["workspace"], "test")
+            with self.assertRaises(ValueError):
+                get("www.googleapis.com/drive/v3/files", report={"type": "web"})
+            path = jupiter.search_console.SITES + "/sc-domain%3Aexample.test/searchAnalytics/query"
+            self.assertEqual(get(path, report={"type": "web"}), {"rows": []})
+            request = send.call_args.args[0]
+            self.assertEqual(request.get_method(), "POST")
+            self.assertEqual(json.loads(request.data), {"type": "web"})
+            self.assertEqual(request.get_header("Content-type"), "application/json")
+
     def test_signed_render(self):
         args = dict(voice="Zira", text="A short test.", speed=1)
         data = json.dumps(args)

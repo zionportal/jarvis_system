@@ -49,8 +49,26 @@ async function folder(folderId,user){
   const r=await read(FOLDERS+'?id=eq.'+folderId+'&owner_id=eq.'+user.id+'&select=id&limit=1',user);
   if(!r.ok)throw Error('database');return (await array(r)).length===1;
 }
-async function handle(action,body,user,res){
+async function handle(action,body,user,res,readBaseline){
   try{
+    if(action==='campaign-baseline'){
+      if(!user?.token||!uuid(user.id))return result(res,401,{error:'Please sign in.'});
+      if(!exact(body,['action','folderId','id'])||body.action!==action||!uuid(body.folderId)||!uuid(body.id))return invalid(res);
+      const query=new URLSearchParams({id:'eq.'+body.id,folder_id:'eq.'+body.folderId,owner_id:'eq.'+user.id,select:FIELDS});
+      const response=await read(TABLE+'?'+query,user);
+      if(!response.ok)throw Error('database');
+      const rows=await array(response);
+      if(rows.length!==1||!validRow(rows[0])||rows[0].id!==body.id)return result(res,404,{error:'Campaign unavailable.'});
+      const {openFolder,projectRoot}=require('./cabinet');
+      const opened=await openFolder(body.folderId,user);
+      const root=opened&&projectRoot(opened.items);
+      if(!root)return result(res,404,{error:'A single reviewed project folder is required.'});
+      try{
+        const data=await readBaseline(root);
+        const report=require('./seo').projectReport(data,rows[0].data.keywords);
+        return result(res,200,report);
+      }catch{return result(res,503,{error:'Search baseline unavailable. Check Jupiter and try again.'});}
+    }
     const list=action==='campaign-list';
     if(!(list?exact(body,['action','folderId']):action==='campaign-save'&&exact(body,['action','folderId','id','title','revision','data']))||
       !uuid(body.folderId))return invalid(res);

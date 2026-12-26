@@ -127,6 +127,7 @@ window.studioCampaign = (() => {
       return '<strong>Project files</strong><span class="fan">'+groups().reverse().map(d=>miniDoc(d.doc)).join('')+
         '</span><small>'+esc(fileSummary())+' '+icon('out')+'</small>';
     }
+    const seoButton=()=>button('showSeoBaseline',icon('graph')+'SEO','cp-seo-button','Show SEO baseline','data-cp="showSeoBaseline"');
     function folderView() {
       const {log,rank,delta,color}=measure(keyword()),count=total();
       return '<section class="cb-left" aria-label="Campaign pocket">'+
@@ -137,7 +138,7 @@ window.studioCampaign = (() => {
           '<span class="searchterm">'+esc(keyword().term)+'</span><span class="rankBlock"><b>'+rank+'</b><em class="'+color+'">'+delta+'</em>'+
           '<small>'+(log.length?shortDay(log.at(-1).day):'Rank pending')+'</small>'+trend(log)+'</span>','trackerCard','Explode campaign tracker')+
         sleeve+'<div class="pocketLinks">'+button('researchKeywords',icon('search')+'Research')+button('explode',icon('clapper')+'Create')+
-        button('showPlan',icon('calendar')+'Plan')+'</div></section>'+
+        button('showPlan',icon('calendar')+'Plan')+seoButton()+'</div></section>'+
         '<section class="cb-right" aria-label="Campaign plan"><div class="cp-pad"><div class="padTop"><span class="mono">'+esc(folder.title)+'</span>'+
         button('showPlan',icon('edit')+' Edit plan')+'</div><div class="padHead"><h2>Campaign plan</h2><small>'+count+' / 6 ready</small></div>'+
         '<div class="promptLabel"><span class="mark">Story angle</span>'+button('showAngles',icon('right'),'','Change story angle')+'</div>'+
@@ -154,7 +155,7 @@ window.studioCampaign = (() => {
       const terms=campaign.data.keywords, first=log[0], last=log.at(-1);
       return '<div class="rail west"><section class="module tracking">'+
         titleBar('graph','Keyword tracker',action('researchKeywords','plus','Research and track keywords'))+
-        '<div class="trackSub">'+icon('location')+esc(market())+'<span>'+terms.length+' tracked</span></div>'+
+        '<div class="trackSub">'+icon('location')+'<b>'+esc(market())+'</b><span>'+terms.length+' tracked</span>'+seoButton()+'</div>'+
         '<div class="rankScore"><strong>'+rank+'</strong><span class="'+color+'">'+delta+'</span>'+
         button('recordRank',icon('edit')+' Record rank','link cp-rank','Record a search position')+'</div>'+
         (last?'<div class="chart">'+trend(log)+'</div><div class="axis"><span>'+shortDay(first.day)+'</span><span>Manual</span><span>'+
@@ -295,6 +296,11 @@ window.studioCampaign = (() => {
       wasBoard=project.board;
     }
     function click(event){
+      const seo=event.target.closest('button[data-cp]');
+      if(seo&&editor?.type==='seo'){
+        const action=seo.dataset.cp;
+        return action==='seoSelect'?run('selectKeyword',Number(seo.dataset.index)):run(action);
+      }
       const act=event.target.closest('button[data-act]')?.dataset.act;
       if(!act)return;
       const [name,n]=act.split('-');
@@ -317,6 +323,7 @@ window.studioCampaign = (() => {
     }
     function dismiss(){
       if(!editor)return;
+      editor.request?.abort();
       editor.el.close();
       editor.el.remove();
       editor.inert.forEach(n=>n.inert=false);
@@ -346,6 +353,34 @@ window.studioCampaign = (() => {
       el.show();
       el.querySelector('input,textarea,.option')?.focus({preventScroll:true});
       el.scrollTop=0;
+    }
+    async function showBaseline(){
+      open('seo','SEO baseline','<div class="cp-seo-body"></div>');
+      const panel=editor,record=campaign;
+      panel.el.classList.add('cp-seo');
+      panel.request=new AbortController();
+      const body=panel.el.querySelector('.cp-seo-body');
+      let data={loading:true},filter='all';
+      panel.draw=(next=filter)=>{
+        if(!current()||panel!==editor||campaign!==record)return;
+        filter=next;
+        const focused=panel.el.contains(document.activeElement)?document.activeElement.dataset.cp:null;
+        body.innerHTML=window.studioSeoView({...data,keywords:record.data.keywords,selected:termIndex,filter});
+        if(['seoAll','seoMissing','seoReported','seoReview'].includes(focused)){
+          body.querySelector('[data-cp="'+focused+'"]')?.focus({preventScroll:true});
+        }
+      };
+      panel.draw();
+      panel.el.querySelector('button[data-act="cancel"]')?.focus({preventScroll:true});
+      try{
+        const {baseline,info}=await session.request('campaign-baseline',
+          {folderId:folder.id,id:record.id},{signal:panel.request.signal});
+        data={baseline,info};
+      }catch(err){
+        if(panel.request.signal.aborted)return;
+        data={error:err.message||'Check the connection to Jupiter.'};
+      }
+      panel.draw();
     }
     async function save(data,after,created) {
       if(busy||!current()||!editor)return;
@@ -595,6 +630,11 @@ window.studioCampaign = (() => {
       if(act==='cancel'){if(exporter)exporter.abort();else dismiss();return;}
       if(exporter)return hint();
       if(editor) {
+        if(editor.type==='seo'){
+          if(act==='seoRefresh')return showBaseline();
+          if(['seoAll','seoReported','seoMissing','seoReview'].includes(act))return editor.draw(act.slice(3).toLowerCase());
+          if(act!=='selectKeyword')return hint();
+        }
         if(act==='saveChanges')return editor.submit?editor.el.querySelector('form').requestSubmit():hint();
         const fields={setHeadline:'title',setName:'title',setMarket:'market',setKeyword:'keyword',setAngle:'angle',
           setNote:'note',setDate:'day',setStatus:'status',setScript:'body',setRank:'rank',filterSources:'filter'};
@@ -621,6 +661,7 @@ window.studioCampaign = (() => {
       if(act==='closeCampaign')return showNotebook();
       if(act==='explode'||act==='gather')return board(act==='explode');
       if(act==='showPlan')return plan();
+      if(act==='showSeoBaseline')return showBaseline();
       if(act==='openNote')return editNote();
       if(act==='showSources'||act==='group')return sources(value);
       if(['linkSource','unlinkSource','openSource'].includes(act))return sourceAction(act,value);

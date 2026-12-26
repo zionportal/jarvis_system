@@ -78,6 +78,23 @@ The browser can download text for articles and narrations, PNG designs and a six
 
 **Storage and recovery.** Apply [the campaign schema](database/ai-studio-campaigns.sql) once after the Cabinet schema, in a transaction with the verified owner set locally through a bound `app.studio_owner` value. It adds an owner-scoped table, access policies and a revision trigger. Do not place the owner, project titles, Drive IDs or seed data in the release bundle. The signed-in API uses `campaign-list` and `campaign-save` with a Cabinet folder ID. Save checks the expected revision before changing data. A conflict keeps the form open so edits can be copied before refreshing. Restoring the previous web deployment leaves campaign records intact and ordinary notebook data available.
 
+### Search baseline
+
+Open a campaign in Cabinet or on the Explode board. Select **SEO** or say or type “Show SEO baseline”. **Review headings** lists the keywords mapped to a page with a missing H1 or a generic “Home” H1. “Show all keywords”, “Show reported keywords”, “Show missing keywords”, “Select keyword two”, “Refresh baseline” and “Close baseline” work in the report. Numbers refer to the original campaign order, even in a filtered list. Selecting a keyword returns to the campaign without recording a rank or changing the draft.
+
+**Reading the report**
+
+- Suggested pages come from a dated review of public site content. The suggested URL is a topic match. A Google query row describes the whole property, so it cannot confirm which page ranked.
+- **Access needed** means the verified account could list sites but could not see an eligible property. Ask the property owner for [Restricted user access](https://support.google.com/webmasters/answer/7687615?hl=en) and refresh. **Check account** indicates a grant or identity problem. An unavailable or inaccessible report leaves measurements blank.
+- [Search Analytics](https://developers.google.com/webmaster-tools/v1/searchanalytics/query) uses 28 inclusive Pacific dates, final Web data, all countries and devices and the query dimension. The approved list is matched literally, ignoring case. Totals cover only exact rows returned by Google. Weighted CTR is total clicks divided by total impressions. An omitted row has unknown values. Average position is distinct from a manual rank or a local map measurement.
+
+**Private setup on Jupiter**
+
+1. Reuse the reviewed Cabinet Drive root, a local account alias and its existing Windows-protected DOT grant. Verify identity and readable Search Console properties before setup. Only a domain property for that host or its canonical HTTPS root URL prefix qualifies. The domain takes priority. No new consent flow is started.
+2. Keep `search-projects.json` in `%LOCALAPPDATA%\AI-Studio` beside `accounts.json`, outside Git and Vercel. Its top-level keys are approved Drive root IDs. Each value contains `account`, `site` (canonical HTTPS origin with trailing slash), `checkedAt`, `start`, `end` (ISO dates), `pages` (objects with `url`, `title`, `h1`, `marketMentioned`) and `matches` (objects with `term`, `url`). Use up to 50 unique reviewed terms and same-site pages. Leave the URL empty for a reviewed term without a page. End at least three days before the check. Keep the dates fixed for the baseline.
+3. Include `bridge/search_console.py` and the updated `bridge/recognize.py` vocabulary with the adapter. The owner-only `campaign-baseline` action accepts only campaign and folder IDs. It verifies membership in Supabase and resolves the single reviewed Drive link before signing the internal `campaign-seo` request. Jupiter chooses the account, site, period and literal terms. Access is checked on each read. The API returns only terms in the selected campaign. No new database tables, polling, model calls or Drive writes are required.
+4. A nonempty report at least seven days past its end is stored as a Windows-protected local snapshot keyed by project, alias, property, period and targets. A recent or empty report is checked again on refresh. The initial window stays fixed even if permission arrives later. Restore the previous web release and adapter together to roll back. Preserve private mappings, snapshots and grants.
+
 ### Inside a folder
 
 - **Left pocket.** Select a shortcut or open the front card. The lighthouse marks a Photos folder when there’s a single matching shortcut. It’s AVA artwork. The browser doesn’t download any client images. Use “Open the pocket” for the full list of links and notes. “Close the pocket” or **Esc** tucks it away again.
@@ -289,6 +306,8 @@ node tests/test_audio_scripts.js
 node tests/test_cabinet.js
 node tests/test_campaign_commands.js
 node tests/test_campaigns.js
+node tests/test_seo.js
+python tests/test_search_console.py
 python tests/test_google_consent.py
 python tests/test_dictation.py
 python tests/test_cabinet_files.py
@@ -304,6 +323,7 @@ python tests/test_desktop_cards.py
 python tests/test_audio_studio.py
 python tests/test_cabinet_ui.py
 python tests/test_campaign_ui.py
+python tests/test_campaign_seo.py
 python tests/test_campaign_export.py
 ```
 

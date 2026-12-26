@@ -118,3 +118,19 @@ for(const split of Object.values(examples)){
   }
 }
 console.log('PASS reviewed campaign command examples');
+const seo={...active,editor:'seo'};
+for(const phrase of ['Show SEO baseline','Check my S.E.O. baseline.', 'Open SEO intelligence','Show me Google Search Console performance']){
+  assert.deepEqual(parse(phrase,active),{action:'showSeoBaseline'});
+  assert.equal(parse(phrase,editor),null);
+  assert.equal(parse(phrase,outside),null);
+}
+for(const [phrase,action] of [['Show reported keywords','seoReported'],['Show pending keywords','seoMissing'],
+  ['Show all keywords','seoAll'],['Review H1','seoReview'],['Show heading issues','seoReview'],
+  ['Refresh SEO baseline','seoRefresh'],['Close baseline','cancel']]){
+  assert.deepEqual(parse(phrase,seo),{action});
+}
+assert.deepEqual(parse('Select keyword twenty',seo),{action:'selectKeyword',value:19});
+for(const phrase of ['Save changes','Select keyword 0','Show missing keywords and publish','Set rank to five']){
+  assert.equal(parse(phrase,seo),null);
+}
+console.log('PASS read-only search report commands');

@@ -29,7 +29,7 @@ Keep the center clear until I ask for something. Let me bring up a short list of
 
 **Next for the campaign board.** These are proposed steps. Opening an editor or marking an item ready never publishes it.
 
-1. Establish a search baseline. Verify the property, account and available measurements. Keep manually entered positions separate from imported results. Show the source, query, page and date range so a reviewer can tell what changed.
+1. Finish the [search baseline](../README.md#search-baseline) once the property owner grants read access. Reopen the report, verify its property and fixed window, and compare matching query rows with the same Web report in Search Console. Never copy an average position into the manual campaign history.
 2. Save approved exports to the correct Drive folder. Show the destination, filename and any existing match before the owner confirms. Verify write access and the resulting file ID, then attach it to the original draft. A retry should never create an extra copy.
 3. Bring work back to the same angle. Return the rendered audio from Audio Studio, assemble a full video from approved assets and attach the finished files. Preserve the current download options.
 4. Make the project easier to review. Show overdue work, missing sources and items awaiting approval across angles. Keep the selected angle's six-item count separate from project totals.
@@ -80,9 +80,13 @@ Show the project's photos, logos, brand samples, social clippings and versions t
 
 Keep personal, client and business views separate. Start with read-only receipts, invoices, expenses and cash received. Tie each figure to a record and date range. “What's still unpaid?” should separate outstanding invoices from money actually received. Connecting an account or moving money needs separate approval.
 
-### SEO — Manual keyword tracking in Cabinet, connected measurements planned
+### SEO — Campaign report built, first live measurements pending permission
 
-Group sites, target queries, pages, rankings and dated performance snapshots by project. Compare equivalent periods from the same source, show what changed and link the affected page. “Which pages lost visibility this week?” should show the evidence and offer a follow-up task. Keep search, social and video measurements distinct.
+**2026-12-26.** The first project has 20 reviewed targets mapped to five public pages. Two headings need review. The verified Google account can list properties but has no matching domain or canonical URL prefix. The private mapping and dated worksheet keep the approved target list off GitHub. The 28-day reporting window is November 26 through December 23, 2026, Pacific time. Google metrics are unknown until the property owner grants access.
+
+Use **SEO** inside the folder or the expanded board. “Show SEO baseline”, “Review headings”, “Refresh baseline” and “Select keyword two” share the same read-only voice and text commands. Tests cover the permission gap, signed folder scoping, exact query matches, missing rows, measured zero clicks and separate manual ranks. The first live query response still needs comparison with the Google UI.
+
+Next, compare equivalent periods from the same source and request page-level evidence before attributing a change to a page. “Which pages lost visibility this week?” should show the evidence and offer a follow-up task. Keep search, social and video measurements distinct.
 
 ### Research — Planned
 

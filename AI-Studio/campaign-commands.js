@@ -38,6 +38,16 @@
         return {action:'openProject',value:match[1].trim()};
       return null;
     }
+    if(context.editor==='seo'){
+      if(/^(?:cancel|close|go back|close (?:the )?(?:seo |search )?baseline)$/.test(lower))return {action:'cancel'};
+      if(/^(?:refresh|retry|reload)(?: (?:the )?(?:seo |search )?baseline)?$/.test(lower))return {action:'seoRefresh'};
+      if(/^(?:review|show|check)(?: me)? (?:the )?(?:h\s*(?:1|one)|headings?|page headings?|heading issues)$/.test(lower))return {action:'seoReview'};
+      const filter=/^(?:show|view)(?: me)? (?:the )?(all|reported|missing|pending) keywords$/.exec(lower);
+      if(filter)return {action:{all:'seoAll',reported:'seoReported',missing:'seoMissing',pending:'seoMissing'}[filter[1]]};
+      const selection=/^(?:select|choose|open) (?:the )?keyword (\d+|[a-z]+)$/.exec(lower);
+      const index=selection&&number(selection[1]);
+      return index?{action:'selectKeyword',value:index-1}:null;
+    }
     const pickers={sources:['filterSources','linkSource','unlinkSource','openSource','format'],campaigns:['chooseCampaign','addCampaign'],angles:['selectAngle','addAngle'],plan:['format'],keywords:['selectKeyword','trackKeyword','researchKeywords']};
     if(context.editor && Object.hasOwn(pickers,context.editor)) {
       if(/^(?:cancel|close|go back)$/.test(lower))return {action:'cancel'};
@@ -71,6 +81,7 @@
       return null;
     }
     const fixed=[
+      [/^(?:show|open|check|view)(?: me)? (?:the |my )?(?:(?:s[. ]*e[. ]*o\.?|search|keyword|(?:google )?search console) (?:baseline|performance)|seo intelligence)$/,'showSeoBaseline'],
       [/^(?:open|show)(?: me)? (?:the |my )?campaign tracker$/,'openTracker'],
       [/^(?:open|show)(?: me)? (?:the |my )?campaigns$/,'showCampaigns'],
       [/^(?:close (?:the |this |my )?campaign|(?:show|open) (?:the |my |project )?notebook)$/,'closeCampaign'],

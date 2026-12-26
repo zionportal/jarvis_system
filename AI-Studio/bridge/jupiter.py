@@ -14,6 +14,7 @@ import tempfile
 import urllib.error
 import google_consent
 import cabinet_files
+import search_console
 import mail_content
 import local_speech
 import urllib.parse as parse
@@ -37,6 +38,7 @@ ALLOWED = {"profiles": ("local",), "speech": ("local",), "dictate": ("local",), 
            "contacts": ("workspace",), "youtube": ("workspace", "creator"), "images": ("vault",), "mail-bubbles": ("workspace",),
            "unread-list": ("workspace",), "unread-header": ("workspace",), "mail-focus": ("workspace",)}
 ALLOWED["cabinet-index"] = ("local",)
+ALLOWED["campaign-seo"] = ("local",)
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
 consent = google_consent.Consent()
 lock = threading.Lock()
@@ -61,7 +63,7 @@ def authorize(body, key):
             raise ValueError()
     elif service == "speech":
         local_speech.params(query)
-    elif service == "cabinet-index":
+    elif service in ("cabinet-index", "campaign-seo"):
         if not cabinet_files.valid_root(query):
             raise ValueError()
     elif service == "contacts":
@@ -131,16 +133,26 @@ def save_grant(account, service, client, refresh):
 
 def google(account, service, identity, refresh=None):
     client = desktop_client()
-    refresh = refresh or credentials(account, service, client)
+    if service == "search-console":
+        # Only the locally reviewed DOT grant. Never substitute a Drive grant.
+        refresh = account_store.read_token(GROUPS[account], client["client_id"])
+    else:
+        refresh = refresh or credentials(account, service, client)
     if not refresh:
         raise PermissionError()
     result = google_consent.exchange(dict(client_id=client["client_id"], client_secret=client["client_secret"],
                                           refresh_token=refresh, grant_type="refresh_token"))
     token = result["access_token"]
 
-    def get(path, **params):
+    def get(path, *, report=None, **params):
         request = http.Request("https://" + path + "?" + parse.urlencode(params, doseq=True),
                                headers={"Authorization": "Bearer " + token})
+        if report is not None:
+            if service != "search-console" or not re.fullmatch(
+                    r"www\.googleapis\.com/webmasters/v3/sites/[^/?]+/searchAnalytics/query", path):
+                raise ValueError()
+            request.add_header("Content-Type", "application/json")
+            request.data = json.dumps(report).encode()
         with http.urlopen(request, timeout=12) as response:
             # Gmail may return HTTP 204 when a projected list has no matches.
             if response.status == 204 and path.endswith("/messages"):
@@ -454,7 +466,7 @@ def contact_page(account, query, config):
     return {"contacts": rows, "next": more, "total": result.get("totalItems")}
 
 
-def cabinet_index(account, query, config):
+def project_account(account, query, config):
     """Map an approved project to exactly one verified, existing Drive account."""
     if account != "local" or not cabinet_files.valid_root(query):
         raise ValueError()
@@ -465,7 +477,11 @@ def cabinet_index(account, query, config):
             matches.append(alias)
     if len(matches) != 1:
         raise PermissionError()
-    alias = matches[0]
+    return matches[0]
+
+
+def cabinet_index(account, query, config):
+    alias = project_account(account, query, config)
     return cabinet_files.scan(google(alias, "drive", config[alias]), query)
 
 
@@ -473,6 +489,15 @@ def dispatch(service, account, query, config):
     try:
         if service == "cabinet-index":
             return cabinet_index(account, query, config)
+        if service == "campaign-seo":
+            project_account(account, query, config)
+
+            def provider(alias):
+                if alias not in GROUPS or alias not in config:
+                    raise PermissionError()
+                return google(alias, "search-console", config[alias])
+
+            return search_console.read(HOME, query, provider, account_store.protect)
         if service == "dictate":
             return dictate(query)
         if service == "speech":
