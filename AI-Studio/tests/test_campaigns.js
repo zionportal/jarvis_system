@@ -131,6 +131,21 @@ const data=()=>({market:'River City',keywords:[{term:'Example',ranks:[{day:'2026
    }
    relay.call=async()=>{throw Error('offline')};assert.notEqual((await post(videosRequest)).statusCode,200);
  }finally{relay.call=previousRelay;delete process.env.AI_STUDIO_BRIDGE_KEY;}
+ const plan={source:'serpclean',observed:'2026-12-26',position:4,
+   steps:Array.from({length:6},(_,i)=>({title:'Step '+i,detail:'Review the landing page',day:'2027-01-02',done:false}))};
+ const planned=structuredClone(tracked);
+ for(const bad of [null,{...plan,position:2},{...plan,source:'guess'},{...plan,observed:'2026-02-29'},
+     {...plan,steps:plan.steps.slice(1)},...['done','detail','day','external'].map(k=>
+       ({...plan,steps:[{...plan.steps[0],[k]:k==='detail'?'x'.repeat(1201):'invalid'},...plan.steps.slice(1)]}))]){
+   planned.keywords[0].rankPlan=bad;
+   assert.equal((await post({...request,revision:3,data:planned})).statusCode,400);
+ }
+ planned.keywords[0].rankPlan=plan;
+ assert.equal((await post({...request,revision:3,data:planned})).statusCode,200);
+ assert.equal((await post({...request,revision:3,data:planned})).statusCode,200);
+ assert.equal((await post({...request,revision:3,data:tracked})).statusCode,409);
+ r=await post({action:'campaign-list',folderId:folder});
+ assert.deepEqual(r.value.campaigns[0].data,planned);
  console.log('PASS campaign videos owner and signed read');
  console.log('PASS campaign validation, owner access, creation retry, folder isolation and revision conflicts');
 })().catch(e=>{console.error(e);process.exitCode=1});

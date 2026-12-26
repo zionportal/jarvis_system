@@ -16,10 +16,17 @@ function day(v,empty=false){
   const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===v;
 }
 function unique(values){return new Set(values.map(v=>v.trim().toLowerCase())).size===values.length;}
+function validRankPlan(p){
+  return exact(p,['source','observed','position','steps'])&&day(p.observed)&&
+    ['serpapi','serpclean'].includes(p.source)&&Number.isInteger(p.position)&&p.position>3&&p.position<=1000&&
+    Array.isArray(p.steps)&&p.steps.length===6&&p.steps.every(s=>
+      exact(s,['title','detail','day','done'])&&str(s.title,100,true)&&str(s.detail,1200,true)&&day(s.day)&&typeof s.done==='boolean');
+}
 function valid(data){
   if(!exact(data,['market','keywords',...(Object.hasOwn(data||{},'tracking')?['tracking']:[])])||!str(data.market,80)||!Array.isArray(data.keywords)||
      data.keywords.length<1||data.keywords.length>50)return false;
-  if(!data.keywords.every(k=>exact(k,['term','ranks','angles'])&&str(k.term,160,true)&&
+  if(!data.keywords.every(k=>exact(k,['term','ranks','angles',...(Object.hasOwn(k||{},'rankPlan')?['rankPlan']:[])])&&
+     (!Object.hasOwn(k,'rankPlan')||validRankPlan(k.rankPlan))&&str(k.term,160,true)&&
      Array.isArray(k.ranks)&&k.ranks.length<=90&&k.ranks.every(r=>exact(r,['day','position'])&&day(r.day)&&
        Number.isInteger(r.position)&&r.position>=1&&r.position<=1000)&&
      new Set(k.ranks.map(r=>r.day)).size===k.ranks.length&&Array.isArray(k.angles)&&
