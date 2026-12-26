@@ -53,6 +53,54 @@
       if(match&&!/^(?:keywords?|angles?|sources?|desk)$/i.test(match[1])&&match[1].length<=160)
         return {action:'researchFilter',value:match[1].trim()};
     }
+    if(context.editor==='inquiry'){
+      const controls=[
+        [/^(?:go back|back|previous view|previous question)$/,'iqBack'],
+        [/^(?:cancel|close|close (?:the )?(?:research|analysis|investigation|brief))$/,'cancel'],
+        [/^(?:show|check|open|view)(?: me)? (?:the |my )?(?:rankings|ranks|positions)$/,'iqTab','ranks'],
+        [/^(?:show|check|open|view)(?: me)? (?:the |my )?(?:sources|links)$/,'iqTab','proof'],
+        [/^(?:show|open|review)(?: me)? (?:the |my )?(?:summary|overview|brief)$/,'iqTab','overview'],
+        [/^(?:show|review)(?: me)? (?:all |the )?(?:channels|platforms)$/,'iqAllChannels'],
+        [/^(?:show|review)(?: me)? (?:all |the )?(?:keywords|searches)$/,'iqReset'],
+        [/^(?:show|review)(?: me)? (?:the )?(?:whole (?:topic|group)|related (?:keywords|searches))$/,'iqGroup'],
+        [/^(?:refresh|update|check|reload) (?:the )?(?:rankings|search data|research)$/,'iqRefresh'],
+        [/^(?:read (?:that|this|it|the answer)(?: back| aloud)?|read back|speak)$/,'iqSpeak'],
+        [/^(?:stop|stop speaking|stop reading|quiet)$/,'iqQuiet'],
+        [/^(?:view|inspect|open) (?:the )?(?:keyword research|research desk|keyword details)$/,'iqDetails'],
+        [/^(?:work on|focus on|use) (?:this |the )?(?:keyword|opportunity)$|^explode(?: (?:it|this|the campaign))?$/,'iqWork'],
+        [/^(?:draft|add|create|prepare|plan) (?:this |a |an |the |new )?(?:angle|test|experiment)$/,'iqAngle'],
+        [/^(?:edit|add|show|open) (?:the |a |my )?(?:campaign )?note$/,'iqNote'],
+        [/^(?:show|open)(?: me)? (?:the |my )?(?:drive|project) (?:files|sources)$/,'iqFiles'],
+        [/^(?:link|add|track) (?:a |the |new )?(?:video|post|link|item|public link)$|^(?:record|add) (?:a |the |new )?(?:reading|snapshot|metrics)$/,'iqAdd'],
+        [/^(?:check|refresh|update|fetch) (?:the |my )?(?:youtube|video) (?:counts|stats|readings|metrics|data)$/,'iqVideos']
+      ];
+      for(const [re,action,value] of controls)if(re.test(lower))return {action,value};
+      match=/^(?:show|compare|inspect|select|focus on|look at|review|open|work on|update|record)(?: me)? (?:the )?(keyword|competitor|site|result|link|item|video|reading|source|comparison) (?:number )?(\d+|[a-z]+)$/.exec(lower);
+      if(match&&number(match[2]))return {action:{keyword:lower.startsWith('work on ')?'iqWork':'iqPick',site:'iqRival',competitor:'iqRival',result:'iqRival',
+        source:'iqSource',comparison:'iqSource'}[match[1]]||'iqEdit',value:number(match[2])-1};
+      return null;
+    }
+    if(context.editor==='measurement'){
+      if(/^(?:check|fetch|read|load) (?:the |my )?(?:youtube|video)(?: counts| stats| readings| metrics| data)?$/.test(lower))return {action:'lookupVideo'};
+      if(/^(?:save link|save reading|save snapshot|save metrics)$/.test(lower))return {action:'saveChanges'};
+      match=/^(?:set|change) (?:the )?(channel|views|clicks|responses|comments|title|link|url|keyword) (?:to|with) (.+)$/i.exec(phrase);
+      if(match){
+        const field=match[1].toLowerCase();
+        let value=match[2].trim();
+        if(field==='channel')value=value.toLowerCase().replace(/\s+/g,'');
+        if(['views','clicks','responses','comments','keyword'].includes(field)){
+          value=value.toLowerCase().replace(/^(?:number|keyword) /,'').replace(/(\d),(?=\d{3}(?:,|$))/g,'$1');
+          if(!/^\d+$/.test(value)){
+            const n=numbers.indexOf(value);
+            if(n<0)return null;
+            value=String(n);
+          }
+        }
+        return {action:'metricField',value:{field:({link:'url',comments:'responses'}[field]||field),value}};
+      }
+      match=/^clear (?:the )?(views|clicks|responses|comments)$/.exec(lower);
+      if(match)return {action:'metricField',value:{field:match[1]==='comments'?'responses':match[1],value:''}};
+    }
     if(context.editor==='research'){
       if(/^(?:go back|back|previous view)$/.test(lower))return {action:'researchBack'};
       if(/^(?:cancel|close|close (?:the )?(?:keyword )?research)$/.test(lower))return {action:'cancel'};

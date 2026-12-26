@@ -178,6 +178,7 @@
       detail.scrollTop=reset?0:old;
       // Only replace the count on a Drive refresh. Preserve focus, filters and scroll.
       q('.kr-bottom').innerHTML=button('workKeyword','Work on keyword '+icon('arrow'),'btn hot')+
+        button('investigate',icon('graph')+'Investigate','btn','Investigate this keyword')+
         button('researchFiles',icon('folder')+'<span class="kr-file-count"></span>','btn','Show project sources')+
         button('researchNote',icon('edit')+'Note','btn','Edit the campaign note')+
         button('researchAngle',icon('light')+'New angle','btn')+

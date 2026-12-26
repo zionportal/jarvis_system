@@ -305,10 +305,13 @@
 /* Shared campaign board panels. The active route is quiet and the selected format carries the emphasis. */
 #cabinet-page .cb-spread.cp-board.cp-surface {
   display:grid;grid-template-columns:minmax(235px,.92fr) minmax(410px,1.55fr) minmax(245px,.93fr);
-  grid-template-rows:minmax(460px,1fr);align-items:stretch;gap:clamp(.7em,1.1vw,1.25em);
-  width:100%;height:100%;max-height:100%;min-height:0;margin:0;padding:.2em .3em 3.5em;
-  overflow:auto;border:0;border-radius:0;background:none;box-shadow:none
+  grid-template-rows:minmax(350px,1fr);align-items:stretch;gap:clamp(.7em,1.1vw,1.25em);
+  width:100%;height:100%;max-height:100%;min-height:0;margin:0;padding:.2em .3em;
+  overflow:auto;scrollbar-width:none;border:0;border-radius:0;background:none;box-shadow:none
 }
+#cabinet-page .cb-spread.cp-board.cp-surface::-webkit-scrollbar {display:none}
+/* Fit the five panels on desktop. Very short screens can still scroll the
+   board. The keyword, angle and deliverable lists always scroll separately. */
 #cabinet-page .cb-spread.cp-board.cp-surface>.rail.west {grid-column:1;grid-row:1}
 #cabinet-page .cb-spread.cp-board.cp-surface>.studio.module {grid-column:2;grid-row:1}
 #cabinet-page .cb-spread.cp-board.cp-surface>.rail.east {grid-column:3;grid-row:1}
@@ -848,10 +851,20 @@
   #cabinet-page .cp-surface .cp-pad .task {font-size:clamp(17px,5.4cqw,23px)}
 }
 
+@media(min-width:1121px) and (max-height:639px) {
+  #cabinet-page .cp-board .module {padding-block:9px}
+  #cabinet-page .cp-board .trackSub {margin-top:.25em}
+  #cabinet-page .cp-board .chart {height:32px}
+  #cabinet-page .cp-board .axis {margin:.15em 0 .35em}
+  #cabinet-page .cp-board .docset {margin-block:.35em}
+  #cabinet-page .cp-board .docBox {gap:.4em}
+  #cabinet-page .cp-board .docBox .doc {width:32px;height:40px}
+  #cabinet-page .cp-board .formatTray {margin:.35em 0 .5em}
+}
 @media(max-width:1120px) and (min-width:761px) {
   #cabinet-page .cb-spread.cp-board.cp-surface {
     grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-    grid-template-rows:minmax(480px,1fr) minmax(640px,1.2fr);gap:.8em
+    grid-template-rows:minmax(480px,1fr) minmax(640px,1.2fr);gap:.8em;padding-bottom:3.5em
   }
   #cabinet-page .cb-spread.cp-board.cp-surface>.studio.module {grid-column:1/-1;grid-row:1}
   #cabinet-page .cb-spread.cp-board.cp-surface>.rail.west {grid-column:1;grid-row:2}

@@ -12,6 +12,7 @@ import threading
 import time
 import tempfile
 import urllib.error
+import unicodedata
 import google_consent
 import cabinet_files
 import search_console
@@ -39,6 +40,7 @@ ALLOWED = {"profiles": ("local",), "speech": ("local",), "dictate": ("local",), 
            "unread-list": ("workspace",), "unread-header": ("workspace",), "mail-focus": ("workspace",)}
 ALLOWED["cabinet-index"] = ("local",)
 ALLOWED["campaign-seo"] = ("local",)
+ALLOWED["campaign-videos"] = ("workspace",)
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
 consent = google_consent.Consent()
 lock = threading.Lock()
@@ -63,6 +65,8 @@ def authorize(body, key):
             raise ValueError()
     elif service == "speech":
         local_speech.params(query)
+    elif service == "campaign-videos":
+        video_ids(query)
     elif service in ("cabinet-index", "campaign-seo"):
         if not cabinet_files.valid_root(query):
             raise ValueError()
@@ -485,8 +489,66 @@ def cabinet_index(account, query, config):
     return cabinet_files.scan(google(alias, "drive", config[alias]), query)
 
 
+def video_ids(query):
+    if not isinstance(query, str):
+        raise ValueError("Invalid videos")
+    ids = query.split(",")
+    if not 1 <= len(ids) <= 24 or len(set(ids)) != len(ids) or not all(
+            re.fullmatch(r"[-_A-Za-z0-9]{11}", item) for item in ids):
+        raise ValueError("Invalid videos")
+    return ids
+
+
+def campaign_videos(account, query, config):
+    if account != "workspace":
+        raise PermissionError()
+    ids = video_ids(query)
+    identity = config["workspace"]
+    get = google("workspace", "youtube", identity)
+    base = "www.googleapis.com/youtube/v3/"
+    channels = get(base + "channels", mine="true", part="id", fields="items(id)")
+    if [item.get("id") for item in channels.get("items", [])] != [identity["channel"]]:
+        raise PermissionError()
+    data = get(base + "videos", part="snippet,statistics,status", id=",".join(ids),
+               fields="items(id,snippet(title),statistics(viewCount,commentCount),status(privacyStatus,uploadStatus))")
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list) or len(data["items"]) > len(ids):
+        raise ValueError("Invalid video response")
+    found, seen = [], set()
+    for item in data["items"]:
+        if not isinstance(item, dict) or item.get("id") not in ids or item["id"] in seen:
+            raise ValueError("Invalid video response")
+        seen.add(item["id"])
+        status = item.get("status")
+        if not isinstance(status, dict):
+            raise ValueError("Invalid video status")
+        # Public videos with counts can report either successful upload state.
+        if status.get("privacyStatus") != "public" or status.get("uploadStatus") not in ("uploaded", "processed"):
+            continue
+        title = item.get("snippet", {}).get("title")
+        stats = item.get("statistics", {})
+        if not isinstance(title, str) or not isinstance(stats, dict):
+            raise ValueError("Invalid video response")
+        title = ''.join(c for c in title if not unicodedata.category(c).startswith('C')).strip()[:200]
+        if not title:
+            raise ValueError("Invalid video title")
+        def count(key):
+            value = stats.get(key)
+            if value is None:
+                return None
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,16}", value):
+                raise ValueError("Invalid count")
+            n = int(value)
+            if n > 9007199254740991:
+                raise ValueError("Invalid count")
+            return n
+        found.append(dict(id=item["id"], title=title, views=count("viewCount"), responses=count("commentCount")))
+    return {"videos": found}
+
+
 def dispatch(service, account, query, config):
     try:
+        if service == "campaign-videos":
+            return campaign_videos(account, query, config)
         if service == "cabinet-index":
             return cabinet_index(account, query, config)
         if service == "campaign-seo":

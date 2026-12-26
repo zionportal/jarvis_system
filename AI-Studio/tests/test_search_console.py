@@ -40,6 +40,14 @@ def organic_project(value=None):
     return data
 
 
+def review_fixture():
+    return {"day": "2023-02-01", "terms": ["ocean guide", "unreviewed idea"],
+            "ownUrl": SITE, "otherUrl": "https://research.example.org/guides/coast/",
+            "shared": "Both pages answer the same planning question.",
+            "difference": "The other page adds a short checklist.",
+            "next": "Add a concise checklist to the reviewed guide."}
+
+
 def protect(value, decrypt=False):
     if decrypt:
         if not value.startswith(b"test:"):
@@ -169,6 +177,57 @@ class SearchConsoleTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.read()
         self.assertFalse(self.calls)
+
+    def test_reviewed_comparisons_filter_terms_and_survive_missing_search_access(self):
+        first = review_fixture()
+        second = {**review_fixture(), "day": "2023-02-02", "terms": [TERMS[1]]}
+        no_match = {**review_fixture(), "day": "2023-02-03", "terms": ["another campaign phrase"]}
+        self.configure({**PROJECT, "reviews": [first, second, no_match]})
+        self.sites = []
+        result = self.read()
+        self.assertEqual(result["info"]["status"], "access-required")
+        self.assertIsNone(result["baseline"])
+        self.assertEqual(result["reviews"], [
+            {**first, "terms": [TERMS[0]]},
+            {**second, "terms": [TERMS[1]]}])
+        self.assertNotIn("unreviewed idea", json.dumps(result["reviews"]))
+        self.configure({**PROJECT, "reviews": [no_match]})
+        self.assertEqual(self.read()["reviews"], [])
+        six = [{**review_fixture(), "day": f"2023-02-0{day}"} for day in range(1, 7)]
+        self.configure({**PROJECT, "reviews": six})
+        self.assertEqual(len(self.read()["reviews"]), 6)
+        def failed(_alias):
+            raise PermissionError()
+        self.configure({**PROJECT, "reviews": [first, second]})
+        disconnected = sc.read(self.home, "approved_root", failed, protect)
+        self.assertEqual(disconnected["info"]["status"], "grant-required")
+        self.assertEqual(len(disconnected["reviews"]), 2)
+
+    def test_invalid_review_is_omitted_without_breaking_search_report(self):
+        invalid = [
+            [],
+            [review_fixture()] * 7,
+            [review_fixture(), {**review_fixture(), "shared": "A different description."}],
+            [{**review_fixture(), "extra": "private"}],
+            [{**review_fixture(), "ownUrl": "https://example.test/unreviewed/"}],
+            [{**review_fixture(), "terms": [TERMS[0]] * 2}],
+            [{**review_fixture(), "terms": [f"unreviewed {i}" for i in range(21)]}],
+            [{**review_fixture(), "shared": "x" * 221}],
+            [{**review_fixture(), "otherUrl": "http://research.example.org/page"}],
+            [{**review_fixture(), "otherUrl": "https://research.example.org:443/page"}],
+            [{**review_fixture(), "otherUrl": "https://research.example.org/page?view=one"}],
+            [{**review_fixture(), "otherUrl": "https://research.example.org/page#section"}],
+            [{**review_fixture(), "otherUrl": "https://research.example.org/a/../page"}],
+            [{**review_fixture(), "otherUrl": "https://research.example.org/a/%2e%2e/page"}],
+            [{**review_fixture(), "otherUrl": "https://user@research.example.org/page"}],
+            [{**review_fixture(), "otherUrl": "https://127.0.0.1/page"}],
+            [{**review_fixture(), "otherUrl": "https://service.internal/page"}],
+        ]
+        for candidate in invalid:
+            self.configure({**PROJECT, "reviews": candidate})
+            result = self.read()
+            self.assertNotIn("reviews", result)
+            self.assertIsNotNone(result["baseline"])
 
     def test_reviewed_organic_is_sanitized_and_independent_of_google_access(self):
         data = organic_project()

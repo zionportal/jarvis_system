@@ -105,6 +105,8 @@ window.studioCampaign = (() => {
     // refreshes the provider or interrupts a draft, audio or video playback.
     const researchUI=window.studioKeywordResearch;
     let report={},reportId,reportRequest,reportTimer;
+    let voiceContext={};
+    const videoCache=new Map();
     function displayRank(k){
       const local=researchUI.present(report.organic,k);
       return local?{...local,source:report.organic.source==='serpclean'?'SerpClean':'SerpApi',
@@ -127,7 +129,7 @@ window.studioCampaign = (() => {
         tracking.querySelector('.keys').scrollTop=y;
         if(restore)tracking.querySelector('[data-act="'+restore+'"]')?.focus({preventScroll:true});
       }
-      if(editor?.type==='research'||editor?.type==='seo')editor.draw();
+      if(editor?.type==='research'||editor?.type==='seo'||editor?.type==='inquiry')editor.draw();
     }
     function checkDue(){
       clearTimeout(reportTimer);
@@ -148,11 +150,11 @@ window.studioCampaign = (() => {
       reportId=id;
       const job=reportRequest=new AbortController();
       report={...report,loading:true,error:''};
-      if(editor?.type==='research'||editor?.type==='seo')editor.draw();
+      if(editor?.type==='research'||editor?.type==='seo'||editor?.type==='inquiry')editor.draw();
       try{
         const data=await session.request('campaign-baseline',{folderId:folder.id,id},{signal:job.signal});
         if(!current()||campaign?.id!==id||reportRequest!==job)return;
-        report={baseline:data.baseline,info:data.info,organic:data.organic};
+        report={baseline:data.baseline,info:data.info,organic:data.organic,marketMismatch:data.marketMismatch,reviews:data.reviews||[]};
       }catch(error){
         if(!current()||campaign?.id!==id||reportRequest!==job)return;
         report={...report,loading:false,error:error.message||'Check the connection to Jupiter.'};
@@ -218,7 +220,7 @@ window.studioCampaign = (() => {
       const caption=source?source+' · '+shortDay(day)+(disputed?' · Verify':''):null;
       const compare=source?button('researchKeywords',icon('search')+esc(disputed?'Sources differ · Inspect':rank==='—'?
         'Outside first '+depth+' · Research':researchUI.summary(report.organic)),'cp-explore','Research keywords'):'';
-      return titleBar('graph','Keyword tracker',action('researchKeywords','search','Research and track keywords'))+
+      return titleBar('graph','Keyword tracker',action('investigate','target','Investigate this campaign')+action('researchKeywords','search','Research and track keywords'))+
         '<div class="trackSub">'+icon('location')+'<b>'+esc(market())+'</b><span>'+terms.length+' tracked</span>'+seoButton()+'</div>'+
         '<div class="rankScore"><strong>'+rank+'</strong><span class="'+color+'">'+delta+'</span>'+
         (source?'<small>'+esc(caption)+'</small>':'')+
@@ -338,9 +340,9 @@ window.studioCampaign = (() => {
     function checkTitles(){
       clearTimeout(driveTimer);
       const panel=editor;
-      if(!files||!current()||!active||document.hidden||!['research','keywords'].includes(panel?.type))return;
+      if(!files||!current()||!active||document.hidden||!['research','keywords','inquiry'].includes(panel?.type))return;
       const reading=()=>current()&&editor===panel&&!document.hidden&&!files.visible&&!busy&&
-        (panel.type==='research'||(!field('keyword').value&&!panel.el.querySelector('.option:focus')));
+        (panel.type!=='keywords'||(!field('keyword').value&&!panel.el.querySelector('.option:focus')));
       const remaining=driveDue-Date.now();
       if(remaining<=0&&!files.loading&&reading()){
         driveDue=Date.now()+titleLifetime;
@@ -358,6 +360,7 @@ window.studioCampaign = (() => {
       if(editor?.type==='sources')drawSources();
       if(editor?.type==='keywords')suggest();
       if(editor?.type==='research')editor.research.updateFiles();
+      if(editor?.type==='inquiry')editor.draw();
     }
     function mount(content) {
       if(reportId!==campaign.id){
@@ -414,8 +417,10 @@ window.studioCampaign = (() => {
     }
     function dismiss(){
       if(!editor)return;
+      voiceContext={};
       clearTimeout(driveTimer);
       editor.request?.abort();
+      editor.inquiry?.dispose();
       editor.el.close();
       editor.el.remove();
       editor.inert.forEach(n=>n.inert=false);
@@ -425,6 +430,7 @@ window.studioCampaign = (() => {
     function open(type,title,html,submit,saveLabel='Save changes') {
       pause();
       dismiss();
+      voiceContext={};
       const el=document.createElement('dialog'),restore=document.activeElement;
       el.className='cp-dialog';
       el.setAttribute('aria-label',title);
@@ -457,10 +463,133 @@ window.studioCampaign = (() => {
       checkTitles();
       if(reportId!==campaign.id||report.error)loadReport();
     }
+    // The project owns the private evidence and the save boundary. An inquiry can
+    // move between views freely but cannot save an angle or reading on its own.
+    function requestVideos(panel,ids){
+      if(!current()||panel!==editor)throw Error();
+      panel.request?.abort();
+      const request=panel.request=new AbortController();
+      return session.request('campaign-videos',{folderId:folder.id,id:campaign.id,revision:campaign.revision,ids,...(panel.type==='measurement'?{preview:true}:{})},{signal:request.signal});
+    }
+    function investigate(value,spoken=false,restore){
+      const prior=editor?.research?.where();
+      const index=prior?editor.research.index:termIndex;
+      const query=value||{focus:'overview',topic:''};
+      const initial={topic:query.topic||'',index:query.topic||(query.focus==='performance'&&!prior)?null:index,
+        focus:query.focus||'overview',channel:query.channel||'',rival:''};
+      if(!restore&&prior&&index===null&&!query.topic)return warn('Select a keyword to investigate.');
+      open('inquiry','Campaign analysis','<div class="iq-body"></div>');
+      const panel=editor;
+      panel.origin=restore?.parent||prior;
+      panel.el.classList.add('cp-inquiry');
+      panel.el.querySelector('.dialogHead p').textContent=folder.title+'  /  '+campaign.title;
+      panel.el.querySelector('.dialogHead button').setAttribute('aria-label','Close investigation');
+      panel.inquiry=window.studioInquiry.mount({el:panel.el,read:()=>report,data:campaign.data,initial,restore,esc,button,icon,
+        today,warn,matches:matchingRows,request:ids=>requestVideos(panel,ids),cache:videoCache});
+      panel.draw=()=>panel.inquiry.draw();
+      if(!spoken)panel.inquiry.draw(true);
+      checkTitles();
+      if(files&&(reportId!==campaign.id||report.error))loadReport();
+      if(spoken)panel.inquiry.act('investigate',query,true);
+    }
+    function restorePanel(state){
+      if(state?.inquiry)investigate(undefined,false,state);
+      else if(state)study(state);
+    }
+    function inquiryAction(act,value,spoken){
+      const iq=editor.inquiry;
+      if(iq.act(act,value,spoken))return;
+      if(act==='iqRefresh')return loadReport();
+      if(act==='iqBack')return leaveEditor();
+      if(!['iqDetails','iqAdd','iqEdit','iqWork','iqAngle','iqFiles','iqNote'].includes(act))return hint();
+      const state={...iq.where(),inquiry:true,parent:editor.origin};
+      const {choice,evidence,items}=iq.result;
+      if(!choice)return warn('Choose a tracked keyword first.');
+      const index=act==='iqWork'&&Number.isInteger(value)?value:choice.index;
+      if(!iq.result.group.some(r=>r.index===index))return warn('Choose a keyword number in this topic.');
+      if(act==='iqAdd'||act==='iqEdit'){
+        const item=act==='iqEdit'?items[value]:null;
+        if(act==='iqEdit'&&(!item||iq.view.focus!=='performance'))return warn('Choose a visible link in Performance.');
+        const term=item?campaign.data.keywords.findIndex(k=>k.term===item.term):index;
+        const live=item&&iq.videoPoint(item);
+        const channel=iq.view.channel;
+        state.view={...state.view,focus:'performance',rival:''};
+        measurement(term,item,live,channel);
+        editor.origin=state;
+        return;
+      }
+      if(act==='iqAngle'&&campaign.data.keywords[index].angles.length>=12)return warn('This keyword already has 12 angles.');
+      dismiss();
+      if(act==='iqDetails'){
+        study({view:{index,filter:'all',query:'',domain:'',offset:0},trail:[]});
+        editor.origin=state;
+        return;
+      }
+      if(termIndex!==index){termIndex=index;angleIndex=0;crop=undefined;}
+      if(act==='iqWork')project.board=true;
+      render();
+      if(act==='iqWork')return;
+      if(act==='iqFiles')sources();
+      else if(act==='iqNote')editNote();
+      else {
+        const idea=evidence?.next||'What should we test for “'+keyword().term+'”?';
+        addAngle(idea.slice(0,200));
+        if(evidence)field('note').value=(evidence.difference+'\n'+evidence.ownUrl+'\n'+evidence.otherUrl+'\nReviewed '+evidence.day).slice(0,500);
+      }
+      if(editor)editor.origin=state;
+    }
+    function measurement(index,item,live,channel){
+      const html=window.studioInquiry.measurement({data:campaign.data,index,item,live,channel,esc,button,today});
+      open('measurement','Record performance',html,values=>{
+        if(editor.looking)return warn('Wait for the YouTube check to finish.');
+        const term=campaign.data.keywords[Number(field('keyword').value)-1]?.term;
+        const input={term,channel:field('channel').value,title:values.title.trim(),url:values.url.trim(),
+          day:values.day,views:values.views,clicks:values.clicks,responses:values.responses};
+        if(item&&(term!==item.term||input.channel!==item.channel||input.url!==item.url))return warn('Reopen the saved link and try again.');
+        if(values.day>today())return warn('Choose today or an earlier date.');
+        if(item?.points.some(p=>p.day===values.day))return warn('This date already has a reading. Choose another date.');
+        const linkOnly=!item&&['youtube','video'].includes(input.channel)&&window.studioMetrics.videoId(input.url)&&
+          ![input.views,input.clicks,input.responses].some(v=>v.trim());
+        let tracking;
+        try{tracking=window.studioMetrics.record(campaign.data,input,!!linkOnly);}
+        catch{return warn('Check the public HTTPS link and date. Remove tracking parameters. Enter a title and a count, or link a public YouTube video without counts.');}
+        editor.origin.view.channel=input.channel;
+        if(editor.origin.view.index!=null||term!==campaign.data.keywords[index]?.term)
+          editor.origin.view.index=campaign.data.keywords.findIndex(k=>k.term===term);
+        if(editor.origin.view.topic&&term!==campaign.data.keywords[index]?.term)editor.origin.view.topic='';
+        modify(data=>{data.tracking=tracking;});
+      },item?'Save reading':'Save link');
+      const panel=editor;
+      panel.el.classList.add('cp-measurement');
+      panel.revision=0;
+      panel.el.querySelector('form').addEventListener('input',e=>{
+        panel.revision++;
+        if(['url','channel'].includes(e.target.name))panel.el.querySelector('.iq-origin').textContent='';
+      });
+      panel.lookup=async()=>{
+        const id=window.studioMetrics.videoId(field('url').value.trim());
+        if(panel.looking)return;
+        if(!id||!['video','youtube'].includes(field('channel').value))return warn('Choose YouTube or Video and enter a public watch, Shorts or youtu.be link without tracking parameters.');
+        // Live public counts are view-only. The campaign holds owner-entered figures.
+        const revision=panel.revision,day=today();
+        panel.looking=true;warn('Checking this public video…');
+        try{
+          const {videos}=await requestVideos(panel,[id]);
+          if(panel!==editor||!current())return;
+          if(revision!==panel.revision||day!==today())return warn('The reading changed. Check again.');
+          const video=videos.find(v=>v.id===id);
+          if(!video||video.views==null&&video.responses==null)return warn('No public video statistics returned for this link.');
+          videoCache.set(id,{day,video});
+          panel.el.querySelector('.iq-origin').textContent=window.studioInquiry.videoText(video);
+          warn('');
+        }catch{if(panel===editor)warn('Check Jupiter and YouTube access in Workspace, then try again.');}
+        finally{panel.looking=false;}
+      };
+    }
     function leaveEditor(){
       const restore=editor?.origin;
       dismiss();
-      if(restore)study(restore);
+      restorePanel(restore);
     }
     function workFromResearch(act){
       const trail=editor.research.where();
@@ -521,7 +650,7 @@ window.studioCampaign = (() => {
         crop=undefined;
         after?.();
         render();
-        if(restore)study(restore);
+        restorePanel(restore);
         message('Campaign saved.');
       } catch(err) {
         if(!current())return;
@@ -718,11 +847,12 @@ window.studioCampaign = (() => {
       if(locked())return;
       pause();
       active=false;project.board=false;
+      voiceContext={};videoCache.clear();
       render();
     }
     function activate(record) {
       dismiss();
-      if(record!==campaign){termIndex=angleIndex=0;format='video';crop=undefined;}
+      if(record!==campaign){voiceContext={};videoCache.clear();termIndex=angleIndex=0;format='video';crop=undefined;}
       if(files?.visible)files.close();
       campaign=record;
       active=true;
@@ -731,11 +861,12 @@ window.studioCampaign = (() => {
     }
     function hint(){
       if(busy||exporter)return message('Finishing your request…');
+      if(editor?.type==='inquiry')return warn('Try “Who is beating us?”, “What changed?” or “What should we do next?”');
       warn(editor?.submit?'Say “Save changes” or “Cancel” after reviewing your edits.':'Select an item or say “Cancel”.');
     }
     function setField(key,value){
       const node=field(key);
-      if(!node)return hint();
+      if(!node||node.disabled||node.readOnly)return hint();
       if(node.maxLength>0 && String(value).length>node.maxLength)return warn('That value is too long for this field.');
       const old=node.value;
       node.value=String(value);
@@ -743,11 +874,18 @@ window.studioCampaign = (() => {
       node.dispatchEvent(new Event('input',{bubbles:true}));
       warn('');
     }
-    function run(act,value) {
+    function run(act,value,spoken=false) {
       if(!current())return;
       if(busy)return hint();
       if(act==='cancel'){if(exporter)exporter.abort();else leaveEditor();return;}
       if(exporter)return hint();
+      if(editor?.type==='inquiry')return inquiryAction(act,value,spoken);
+      if(act==='investigate'&&active&&(!editor||editor.type==='research'))return investigate(value,spoken);
+      if(editor?.type==='measurement'){
+        if(act==='lookupVideo')return editor.lookup();
+        if(act==='metricField')return setField(value.field,value.value);
+        if(!['saveChanges','setDate','setHeadline'].includes(act))return hint();
+      }
       const browse=['researchKeywords','researchGaps','researchReview','researchFilter','inspectKeyword','refreshResearch'];
       if(editor?.type==='keywords'&&field('keyword').value.trim()&&
          (browse.includes(act)||act==='driveIdeas'))return warn('Save or cancel this keyword before opening another view.');
@@ -855,9 +993,11 @@ window.studioCampaign = (() => {
       reportRequest?.abort();
       exporter?.abort();
       pause();dismiss();
+      videoCache.clear();
       surface=null;
     }
-    return {get active(){return active;},get title(){return campaign?.title;},get locked(){return locked();},
+    return {get competitors(){return editor?.inquiry?.result.leaders.map(({name,label})=>({name,label}));},
+      get voiceContext(){return voiceContext;},get active(){return active;},get title(){return campaign?.title;},get locked(){return locked();},
       get editor(){return editor?.type;},get selection(){return active?{id:campaign.id,keyword:termIndex,angle:angleIndex,format}:false;},
       mount,filesChanged,run,showNotebook,dispose,hint};
   };

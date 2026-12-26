@@ -125,6 +125,50 @@ const report={property:'https://example.test/',source:'search-console',start:'20
   assert.deepEqual(signed.value,baselineResult);
   assert.equal(callsToJupiter,1);
   relay.call=original;
+  const review={day:'2026-11-30',terms:['COASTAL GUIDE','unselected phrase'],
+    ownUrl:'https://example.test/coast/',otherUrl:'https://research.example.org/guides/coast/',
+    shared:'Both pages answer a planning question.',difference:'The other page includes a checklist.',
+    next:'Add a short checklist to the reviewed guide.'};
+  const cleanReview={...review,terms:['coastal guide']};
+  baselineResult={info:{...info,status:'access-required'},baseline:null,
+    reviews:[review,{...review,day:'2026-12-01',terms:['unselected phrase']}]};
+  r=await run();assert.equal(r.statusCode,200);assert.deepEqual(r.value.reviews,[cleanReview]);
+  assert.equal(r.value.baseline,null);
+  baselineResult={info,baseline:report,reviews:[review]};
+  r=await run();assert.equal(r.statusCode,200);assert.deepEqual(r.value.reviews,[cleanReview]);
+  baselineResult={info,baseline:report,reviews:[{...review,terms:['unselected phrase']}]};
+  r=await run();assert.equal(r.statusCode,200);assert.deepEqual(r.value.reviews,[]);
+  for(const matches of [[],info.matches.map(row=>({...row,url:''}))]){
+    const scoped=require('../api/_lib/seo').projectReport({info:{...info,matches,status:'access-required'},baseline:null,
+      reviews:[review]},campaign.data.keywords);
+    assert.deepEqual(scoped.reviews,[]);
+  }
+  const sixReviews=Array.from({length:6},(_,i)=>({...review,day:`2026-11-${String(20+i).padStart(2,'0')}`}));
+  baselineResult={info,baseline:report,reviews:sixReviews};
+  r=await run();assert.equal(r.statusCode,200);assert.equal(r.value.reviews.length,6);
+  // Malformed private comparisons are omitted without failing the verified rank report.
+  for(const bad of [
+    [], Array(7).fill(review), [{...review,extra:'private'}],
+    [{...review,ownUrl:'https://example.test/unreviewed/'}],
+    [{...review,terms:Array(21).fill('unselected phrase')}],
+    [{...review,shared:'x'.repeat(221)}],
+    [{...review,otherUrl:'http://research.example.org/guides/coast/'}],
+    [{...review,otherUrl:'https://research.example.org:443/guides/coast/'}],
+    [{...review,otherUrl:'https://research.example.org/guides/coast/?view=one'}],
+    [{...review,otherUrl:'https://research.example.org/guides/coast/#part'}],
+    [{...review,otherUrl:'https://research.example.org/a/../coast/'}],
+    [{...review,otherUrl:'https://research.example.org/a/%2e%2e/coast/'}],
+    [{...review,otherUrl:'https://user@research.example.org/guides/coast/'}],
+    [{...review,otherUrl:'https://127.0.0.1/guides/coast/'}],
+    [{...review,otherUrl:'https://research.example.invalid/guides/coast/'}],
+    [{...review,otherUrl:'https://service.internal/guides/coast/'}],
+    [review,{...review,terms:['coastal guide']}],
+    [{...review,shared:'x'.repeat(50000)}]
+  ]){
+    baselineResult={info,baseline:report,reviews:bad};
+    r=await run();assert.equal(r.statusCode,200);assert.equal(r.value.baseline.rows.length,1);
+    assert.equal(Object.hasOwn(r.value,'reviews'),false);
+  }
   const unrelated={term:'unrelated private term',url:'https://example.test/other/'};
   baselineResult={info:{...info,matches:[...info.matches,unrelated],pages:[...info.pages,{...info.pages[0],url:unrelated.url}]},
     baseline:{...report,rows:[...report.rows,{...report.rows[0],term:unrelated.term}]}};
@@ -152,6 +196,15 @@ const report={property:'https://example.test/',source:'search-console',start:'20
   r=await run();assert.equal(r.statusCode,200);assert.deepEqual(r.value,{...baselineResult,organic:normalizedOrganic});
   baselineResult={info,baseline:report,organic};
   r=await run();assert.equal(r.statusCode,200);assert.deepEqual(r.value,{...baselineResult,organic:normalizedOrganic});
+  const projectReport=require('../api/_lib/seo').projectReport;
+  const geo={...baselineResult,organic:{...organic,market:'River City,Georgia,United States'}};
+  for(const target of ['River City, GA','River City GA','River City, Georgia','River City, Georgia, USA'])
+    assert.equal(projectReport(geo,campaign.data.keywords,target).organic.rows.length,1);
+  for(const target of ['','River City','River City, FL','Other City, GA']){
+    const unavailable=projectReport(geo,campaign.data.keywords,target);
+    assert.equal(unavailable.marketMismatch,true);assert.equal(unavailable.organic,undefined);
+    assert.deepEqual(unavailable.baseline,report);
+  }
   // A well-formed unselected keyword never leaves the project API.
   const otherOrganic={...organic.rows[0],term:'unselected query'};
   baselineResult={info,baseline:report,organic:{...organic,rows:[...organic.rows,otherOrganic]}};

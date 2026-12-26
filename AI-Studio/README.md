@@ -113,6 +113,28 @@ Select **Research** in the folder or open the magnifying glass in the keyword tr
 4. Only a complete valid batch replaces the previous one. The adapter checks the exact phrase, city, device, date and contiguous organic positions. Ads and map listings are excluded. The Windows-protected cache holds up to seven earlier observations per term and reserves the week before the first search. An interrupted search batch preserves the prior report until the next eligible week. A failed account preflight can retry the next day. Trends require two consecutive positions from the same provider. Manual entries and Search Console averages remain separate.
 5. To pause new requests, remove `refreshOrganic` or set it to false. Keep the protected cache intact for recovery. Restore the previous project mapping, web release and adapter together for a full rollback. No campaign rows or Google files need to change.
 
+### Campaign investigations
+
+Open a campaign in its folder or on the Explode board. Ask with the main microphone or the direction field. A question such as “Okay Ava, let's go down that coastal trail rabbit hole. Where do we rank, who's beating us and what are they doing that we're not?” opens the same investigation either way. **Investigate** in the keyword tracker starts with the current keyword.
+
+- A broad topic matches tracked terms by word. If several matches share a reviewed destination other than the homepage, the brief includes related searches for the same page. An exact keyword stays exact. Use “Show keyword four”, “Show the whole topic” or “Go back”. The trail is local to this open investigation.
+- Try “Who's ahead of us?”, “Compare competitor two”, “What are they doing differently?”, “How do you know?”, “What changed?” and “What should we do next?”. **Evidence** shows dates, disagreements and source links. A competitor can appear once per search in the recorded top five. Discussion of a page requires a separate review. Position alone cannot establish which URL ranked or why.
+- “Draft an angle” opens an editable suggestion for the working keyword. Review the wording and sources, then say or type “Save changes” or “Cancel”. “Work on keyword four” returns to the board. No question publishes content, sends a message or modifies a provider.
+- In a campaign, dictation accepts up to 24 seconds with a pause of about two seconds to finish. Audio is split near pauses into existing short local requests. A missing fragment, cancellation or campaign change discards the whole request. Typed questions and complete transcripts go to the same local parser. A small in-browser matcher can select a read-only evidence view for a paraphrased follow-up. It cannot issue writes. Answers are based on current records. There is no open-ended web crawl or paid model step.
+- Spoken questions use an available local English device voice for the answer. “Read that back” and “Stop” work from the direction field too. If the browser has no local voice, use the displayed answer. The inquiry stores no recording or transcript.
+
+**Reviewed comparisons on Jupiter**
+
+The optional `reviews` list in the existing private project mapping holds up to six dated page pairs. Each record has an ISO `day`, `terms` from the reviewed campaign, `ownUrl` matching the reviewed destination, a public HTTPS `otherUrl`, optional `otherName`, and short `shared`, `difference` and `next` fields (220 characters each). See [the synthetic examples](tests/test_search_console.py). Verify the source pages before recording a difference. Revisit the pages before changing a recommendation. Weekly rank updates do not recheck page copy. Jupiter and the server both validate and filter the records. Invalid reviews are omitted independently of the search report.
+
+**Performance**
+
+1. Ask “What do our video metrics look like?” or “How is Pinterest doing?”. Say “Link a video” or “Link an item”. Choose the tracked keyword and channel, supply your own title and a canonical public link without tracking parameters. For YouTube, use a watch, Shorts or youtu.be link. Use “Check YouTube” to preview public counts and “Save link” to store the link.
+2. The owner-only `campaign-videos` request checks the signed-in campaign and revision. The existing Workspace connection on Jupiter reads public video IDs in one batch. It never follows a submitted link. Views and comments are transient. Reopening Performance uses the active session cache for the Central calendar day. A visible view rechecks at the next day boundary within 30 minutes. “Refresh YouTube counts” requests a new reading. No background service is required.
+3. For your own reporting, use “Update item one”, “Set views to 150”, “Set clicks to 7”, “Set responses to two”, “Set date to January 8, 2025” and “Save reading”. Video, YouTube, Pinterest, Bluesky, Reddit, Twitch, Etsy and website totals can be recorded manually. Only public YouTube links can be saved without totals. Use your own measurements. YouTube API responses are never copied to the campaign. Other platforms have no automatic import.
+4. “What's working?” compares the two latest totals per link and highlights differences only within a common channel and date range. Unknown values stay blank. Views are separate from conversions. Up to 24 links with 60 dated measurements each fit within the existing 256 KiB campaign limit. One reading per link, tracked term and Central calendar date is allowed.
+5. The existing Supabase campaign JSON accepts an optional `tracking` field under the same owner checks, row policies and revision guard. No SQL change is needed. Deploy the updated Jupiter adapter and the web files together. Keep the matching validation code and `campaign-metrics.js` when rolling back the UI after the first saved link. Older validators reject campaign rows containing the new field. Never drop recorded measurements to downgrade.
+
 ### Inside a folder
 
 - **Left pocket.** Select a shortcut or open the front card. The lighthouse marks a Photos folder when there’s a single matching shortcut. It’s AVA artwork. The browser doesn’t download any client images. Use “Open the pocket” for the full list of links and notes. “Close the pocket” or **Esc** tucks it away again.
@@ -323,6 +345,11 @@ node tests/test_audio_owner.js
 node tests/test_audio_scripts.js
 node tests/test_cabinet.js
 node tests/test_campaign_commands.js
+node tests/test_campaign_analysis.js
+node tests/test_campaign_intent.js
+node tests/test_campaign_followups.js
+node tests/test_campaign_metrics.js
+node tests/test_campaign_voice.js
 node tests/test_campaigns.js
 node tests/test_seo.js
 python tests/test_search_console.py
@@ -346,6 +373,9 @@ python tests/test_campaign_ui.py
 python tests/test_campaign_seo.py
 python tests/test_campaign_layout.py
 python tests/test_campaign_research.py
+python tests/test_campaign_inquiry.py
+python tests/test_campaign_videos.py
+python tests/test_campaign_voice_ui.py
 python tests/test_campaign_export.py
 ```
 

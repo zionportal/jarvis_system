@@ -1,0 +1,102 @@
+// Read-only routing. The optional paraphrase matcher can only select an evidence view.
+(function(scope,factory){
+  const parse=factory(scope?scope.studioFollowupFocus:require('./campaign-followups'));
+  if(typeof module==='object'&&module.exports)module.exports=parse;
+  if(scope)scope.studioInquiryIntent=parse;
+})(typeof window==='undefined'?null:window,function(classify){
+  'use strict';
+  const channels={video:'video',videos:'video',youtube:'youtube',pinterest:'pinterest',bluesky:'bluesky',
+    reddit:'reddit',twitch:'twitch',etsy:'etsy',website:'website'};
+  function parse(phrase,context){
+    if(!context || context.active!==true || !['','research','inquiry','performance',undefined,null].includes(context.editor) ||
+      typeof phrase!=='string' || !phrase.trim() || phrase.length>1200 || /[\r\n\0]/.test(phrase))return null;
+    let text=phrase.trim().replace(/\b(blue sky|you tube)\b/gi,s=>s.replace(' ','')).replace(/\s+/g,' ').replace(/[’]/g,"'");
+    const assistant=typeof context.assistantName==='string'?context.assistantName.trim():'';
+    // Addressing a supplied assistant is optional and never interpreted as a topic.
+    if(assistant && assistant.length<=60){
+      const safe=assistant.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      text=text.replace(new RegExp('^(?:(?:hey|hi|okay|ok|well)[,.! ]+)?'+safe+'[,.! ]+','i'),'');
+    }
+    text=text.replace(/^(?:(?:okay|ok|well|um|uh)[,.! ]+)+/i,'')
+      .replace(/^(?:(?:can|could|would|will) you |please )/i,'').trim();
+    const lower=text.toLowerCase().replace(/\s+/g,' ').trim();
+    // Compound external actions must never be partially handled.
+    if(/\b(?:publish|post|upload|send|email|save|delete|remove|edit|change my|change the|archive|erase|subscribe|buy|spend|share|dispatch|launch|deploy|purchase)\b/i.test(lower))return null;
+    if(/^(?:show|open|view|check) (?:the |my )?(?:rankings|opportunities|sources|links)[.!?]*$/i.test(lower))return null;
+    // Any explicit named subject must match this project's title or first name.
+    const folder=typeof context.folderName==='string'?context.folderName.trim().toLowerCase():'';
+    const allowed=folder?new Set([folder,folder.split(/\s+/)[0]]):new Set();
+    if(folder)allowed.add(folder.split(/\s+/).slice(0,2).join(' '));
+    const subject=/(?:\bwhere\s+(?:(?:is|does|are|do)\s+)?|\bhow\s+(?:is|are)\s+|\bdoes\s+)([a-z][a-z'-]*(?:\s+[a-z][a-z'-]*){0,3}?)\s+(?:is\s+)?(?:actually\s+)?(?:ranking|rank|doing)\b/i.exec(text)
+      || /\b(?:how (?:is|are)|what (?:does|do)|show(?: me)?)\s+([a-z][a-z'-]*(?:\s+[a-z][a-z'-]*){0,2}?)'s\s+(?:videos?|youtube|pinterest|bluesky|reddit|twitch|etsy|website)\b/i.exec(text)
+      || /\bwho(?:'s| is| are) (?:beating|outranking|ahead of) ([a-z][a-z'-]*(?: [a-z][a-z'-]*){0,2}?)(?=[?!.,]|$| and | on | for )/i.exec(text);
+    const normalize=s=>s.toLowerCase().replace(/\band\b/g,' ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    const names=r=>[r.name,r.label].filter(Boolean).map(normalize).filter(Boolean);
+    if(subject){
+      const who=subject[1].toLowerCase().trim().replace(/'s (?:videos?|youtube|pinterest|bluesky|reddit|twitch|etsy|website)$/,'');
+      const rival=context.editor==='inquiry'&&context.competitors?.some(r=>names(r).includes(normalize(who)))&&/^how /i.test(text);
+      if(!rival&&!['we','our','i','him','them','us','me','he','she','they','it','his','her','their','the site','the website','the campaign','videos','my videos','our videos'].includes(who)&&!Object.hasOwn(channels,who)&&!/^(?:his|her|their|our|the) (?:videos?|youtube|pinterest|bluesky|reddit|twitch|etsy|website)$/.test(who)&&!allowed.has(who))return null;
+    }
+    const intent=(focus,topic='',channel)=>({action:'investigate',value:{topic,focus,...(channel?{channel}:{})}});
+    let m=/\b(?:go|going|goes|go down|dive|dig|head|look)\s+(?:down\s+)?(?:the |this |that )?(.{1,160}?)\s+rabbit\s*hole\b/i.exec(text);
+    if(m){
+      const topic=m[1].replace(/^(?:about|on|into)\s+/i,'').trim().replace(/[,.;:!?]+$/,'');
+      if(/^(?:the|this|that)$/i.test(topic))return (context.inquiry || ['inquiry','performance'].includes(context.editor))?intent('overview'):null;
+      if(!topic || /\b(?:email|inbox|password|account|calendar)\b/i.test(topic))return null;
+      return intent('overview',topic);
+    }
+    const continuation=!!context.inquiry || ['inquiry','performance'].includes(context.editor);
+    if(continuation && /^(?:let's |let us )?(?:go|dive) down (?:the |this |that )?rabbit hole[.!?]*$/i.test(text))return intent('overview');
+    const clean=lower.replace(/[?!.,;:]+$/,'').replace(/^(?:so|and|then)[ ,]+/,'').trim();
+    if(continuation&&context.competitors?.length&&
+        /^(?:what|how|why|compare|show|open|tell me|take a look|look at|break down|review)\b/.test(clean)){
+      const question=' '+normalize(clean)+' ';
+      const selected=context.competitors.filter(r=>names(r).some(n=>question.includes(' '+n+' ')));
+      if(selected.length===1){
+        const focus=/\b(?:different|better|differently|missing|page|doing|content)\b/.test(clean)?'gaps':'competitors';
+        return {action:'investigate',value:{focus,topic:'',rival:selected[0].name}};
+      }
+    }
+    if(subject&&/\bwho(?:'s| is| are) (?:beating|outranking|ahead of)\b/.test(clean)){
+      if(/\bwhere\b.*\brank(?:ing)?\b|\bwhat\b.*\bdoing\b/.test(clean))return intent('overview');
+      if(allowed.has(subject[1].toLowerCase()))return intent('competitors');
+    }
+    const rankFor=/^(?:find out |show me )?where (?:is |does |are |do )?.{1,45}? (?:is )?(?:actually )?rank(?:ing)? for (.{1,160})$/.exec(clean);
+    if(rankFor&&subject&&(context.editor==='inquiry'||context.board&&allowed.has(subject[1].toLowerCase())))return intent('ranks',rankFor[1]);
+    if(/^(?:open|show|start|resume)(?: me)? (?:the |a |my )?(?:investigation|campaign analysis|research brief)$/.test(clean))return intent('overview');
+    if(/^(?:show|open|review|check)(?: me)? (?:our |the )?(?:performance|campaign metrics|video and social metrics|channel metrics)$/.test(clean))return intent('performance');
+    const drill=/^(?:(?:let's|let us) )?(?:dig (?:deeper )?into|investigate|go deeper (?:on|into)|(?:now )?what about) (.{1,160})$/.exec(clean);
+    if(drill&&!/\b(?:account|email|password|inbox|calendar|channel|videos?|metrics|pinterest|reddit|bluesky|youtube|twitch|etsy|website)\b/.test(drill[1]))
+      return intent('overview',drill[1].replace(/^(?:the |that )/,''));
+    if(continuation&&/^(?:why (?:is|are) (?:he|she|it|they|we|the results|the rankings) (?:behind|ahead|winning|losing|different|disputed)|why do (?:they|the sources|the results) disagree|(?:show|explain) (?:me )?(?:the )?(?:conflict|discrepancy)|how do you know|where did (?:that|this) come from)$/.test(clean))return intent('proof');
+    const channelMatch=/\b(youtube|pinterest|bluesky|reddit|twitch|etsy|website|videos?)\b/i.exec(clean);
+    if(channelMatch&&/^(?:how about|what about|and) (?:our |his |her |the )?(?:videos?|youtube|pinterest|bluesky|reddit|twitch|etsy|website)$/.test(clean))
+      return intent('performance','',channels[channelMatch[1]]);
+    if(channelMatch&&context.editor==='inquiry'&&/^(?:refresh|check|update) (?:the |my )?(?:youtube|video) (?:counts|stats|readings|metrics|data)$/.test(clean))return null;
+    if(channelMatch && /^(?:how (?:is|are)|what(?:'s| is| are| does| do)|show(?: me)?|check|review|how(?:'s| do))\b/.test(clean) &&
+       /\b(?:doing|performing|performance|metrics|views|results|working|look|numbers|changed|clicks|responses|comments|doing well|stats)\b/.test(clean))
+      return intent('performance','',channels[channelMatch[1].toLowerCase()]);
+    if(/^(?:how (?:is|are) (?:the |our |this )?campaign (?:doing|performing)|how (?:is|are) (?:we|it) doing|what(?:'s| is) working|what is performing well|what(?:'s| is) working (?:and |versus )?what(?:'s| is) not|how (?:are|do) (?:our|the) (?:channels|platforms|posts|links) (?:compare|performing|doing))$/.test(clean))
+      return continuation?intent('performance'):null;
+    if(/^(?:show|explain|provide|what are)(?: me)? (?:your |the )?(?:sources|evidence|proof|citations)$/.test(clean))
+      return continuation?intent('proof'):null;
+    if(/^(?:who(?:'s| is| are) (?:beating|outranking|ahead of) (?:us|him|her|them|me)|who are (?:our|the) competitors|which competitors are ahead|who(?: is|'s) winning|who ranks (?:above|ahead of) (?:us|him|her|them)|show(?: me)? (?:the |our )?competitors)$/.test(clean))
+      return continuation?intent('competitors'):null;
+    if(/^(?:what (?:are|is) (?:we|i|the campaign) missing|what(?:'s| is) missing|what (?:are|is) (?:they|competitors) doing that (?:we(?:'re| are) not|we do not|we aren't|we don't)(?: doing)?|how are they beating (?:us|him|her)|what (?:are they|is the competition) doing (?:differently|better)|(?:compare|show)(?: me)? (?:their |the |our )?(?:content |page )?(?:gaps|differences|pages))$/.test(clean))
+      return continuation?intent('gaps'):null;
+    if(/^(?:what should (?:we|i) do next|what (?:are|is) (?:our|the) next steps|what can (?:we|i) do next|what do you recommend|what do you think (?:we|i) should (?:probably )?(?:do(?: next)?|be doing)|what(?:'s| is) next|what should (?:we|i) (?:try|change|focus on)(?: next)?|show(?: me)? (?:a |the )?(?:next steps|recommendations))$/.test(clean))
+      return continuation?intent('actions'):null;
+    if(/^(?:what (?:are|is) (?:we|i|the campaign) already doing|what have (?:we|i) already done|what(?:'s| is) already being done)$/.test(clean))
+      return continuation?intent('proof'):null;
+    if(/^(?:what(?:'s| has| is) changed|what changed|what is different|show(?: me)? (?:the |our )?(?:trends|changes|progress)|what changed since (?:last time|then))$/.test(clean))
+      return continuation?intent('changes'):null;
+    if(/^(?:where (?:are|do) (?:we|i) (?:actually )?rank(?:ing)?|where (?:is|does) (?:he|she|it|the site|the website) (?:actually )?rank(?:ing)?|where (?:is|does) [a-z][a-z'-]*(?:\s+[a-z][a-z'-]*){0,3} (?:actually )?rank(?:ing)?)$/.test(clean))
+      return intent('ranks');
+    if(context.editor==='inquiry'&&classify&&!channelMatch&&!/\b(?:project|client|calendar|other account|another campaign|outside|inbox|password|files?)\b/i.test(text)){
+      const focus=classify(text);
+      if(['competitors','gaps','changes','proof','actions','ranks'].includes(focus))return intent(focus);
+    }
+    return null;
+  }
+  return parse;
+});

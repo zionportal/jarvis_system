@@ -1,11 +1,15 @@
 """Campaign dialogs: offline fixture, long rows, focus and constrained views."""
 import os
 from pathlib import Path
-os.environ['STUDIO_TEST_SITE'] = 'https://studio.test/'
+os.environ.setdefault('STUDIO_TEST_SITE', 'https://studio.test/')
 fixture=Path(__file__).with_name('test_campaign_ui.py')
 ns={'__file__':str(fixture)}
 exec(compile(fixture.read_text(encoding='utf-8').split('\nwith sync_playwright() as pw:',1)[0],str(fixture),'exec'),ns)
 f=ns['f']
+# A long keyword list must scroll inside its panel, not resize the entire board.
+for i in range(2, 21):
+    ns['campaign']['data']['keywords'].append(dict(term=f'Synthetic keyword {i:02}', ranks=[],
+        angles=[dict(question=f'Question {i:02}?', note='', assets={})]))
 # Distinct synthetic file titles force wrapped suggestions and source paths.
 for i in range(8):
     f['index_fixture']['files'].append([f'long_file_{i}',f'Coastal research example {i} with a deliberately long descriptive synthetic document title.pdf',0,1761234000-i,1])
@@ -24,6 +28,44 @@ with ns['sync_playwright']() as pw:
     ns['expect'](q('.cp-surface.cb-book')).to_be_visible()
     f['navigate']('Explode')
     ns['expect'](q('.cp-board')).to_be_visible()
+    # Reproduce the short desktop viewport and the effective CSS viewport at
+    # 125% display scaling. Assert actual containment as well as scrollbar
+    # absence: merely hiding overflow must not crop the board's panels.
+    board=q('.cp-board')
+    for width,height in ((1536,694),(1366,650),(1229,555),(1280,503)):
+        page.set_viewport_size({'width':width,'height':height})
+        ns['expect'](board).to_be_visible()
+        assert board.evaluate('''el=>{
+          const style=getComputedStyle(el), before=el.scrollTop;
+          return el.scrollHeight<=el.clientHeight+2 && el.scrollWidth<=el.clientWidth+2 &&
+            el.offsetWidth-el.clientWidth<3 && (style.overflowY!=='scroll') && style.scrollbarWidth==='none' && before===0;
+        }'''), (width,height,board.evaluate('el=>({scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,offsetWidth:el.offsetWidth,clientWidth:el.clientWidth,overflow:getComputedStyle(el).overflowY})'))
+        for panel in ('.tracking','.research','.studio','.plan','.files'):
+            assert board.locator(panel).evaluate('''el=>{
+              const p=el.getBoundingClientRect(), b=el.closest('.cp-board').getBoundingClientRect();
+              return p.width>0 && p.height>0 && p.left>=b.left-1 && p.right<=b.right+1 &&
+                p.top>=b.top-1 && p.bottom<=b.bottom+1;
+            }'''), (width,height,panel)
+        keys=board.locator('.tracking .keys')
+        ns['expect'](keys.locator('.key')).to_have_count(20)
+        assert keys.evaluate('el=>el.scrollHeight>el.clientHeight'), (width,height)
+        keys.locator('.key').last.focus()
+        keys.locator('.key').last.scroll_into_view_if_needed()
+        assert keys.locator('.key').last.evaluate('''el=>{
+          const r=el.getBoundingClientRect(), p=el.parentElement.getBoundingClientRect();
+          return document.activeElement===el && r.top>=p.top-1 && r.bottom<=p.bottom+1;
+        }'''), (width,height)
+        assert board.evaluate('el=>el.scrollTop===0'),(width,height)
+    # The narrow stacked board intentionally keeps vertical scrolling available.
+    page.set_viewport_size({'width':390,'height':844})
+    assert board.evaluate('''el=>{
+      if(getComputedStyle(el).scrollbarWidth!=='none'||el.scrollHeight<=el.clientHeight || !['auto','scroll'].includes(getComputedStyle(el).overflowY))return false;
+      el.scrollTop=el.scrollHeight;return el.scrollTop>0;
+    }''')
+    last_panel=board.locator('.files')
+    last_panel.scroll_into_view_if_needed()
+    ns['expect'](last_panel).to_be_visible()
+    page.set_viewport_size({'width':1280,'height':720})
     f['navigate']('Show Drive ideas')
     dialog=q('.cp-dialog[open]')
     ns['expect'](dialog).to_be_visible()

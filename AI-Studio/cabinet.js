@@ -741,13 +741,21 @@ window.studioCabinet = (() => {
     return true;
   }
 
-  function campaignCommand(text) {
+  function activeCampaign(){
+    return session.signedIn && active() && !detail && !saving && view?.campaign?.active ?
+      view.campaign.voiceContext : false;
+  }
+  function campaignCommand(text,spoken=false) {
     if (!session.signedIn || saving || detail || !window.studioCampaignCommand) return false;
     const controller=active()&&view?.campaign;
-    const intent=window.studioCampaignCommand(text,{
+    const context={
       home:window.workspacePage()==='overview' || active(),
-      project:!!controller, active:!!controller?.active, board:!!view?.board, editor:controller?.editor||''
-    });
+      project:!!controller, active:!!controller?.active, board:!!view?.board, editor:controller?.editor||'',
+      folderName:view?.folder?.title,assistantName:document.getElementById('desktop-voice-label')?.textContent||'Ava',
+      competitors:controller?.competitors,
+      inquiry:controller?.editor==='inquiry'||controller?.editor==='research'||!!(controller?.active&&view?.board)
+    };
+    const intent=window.studioInquiryIntent?.(text,context)||window.studioCampaignCommand(text,context);
     if (intent?.action==='openProject') {
       window.workspaceNavigate('cabinet',{name:intent.value,campaign:true});
       return true;
@@ -756,7 +764,10 @@ window.studioCabinet = (() => {
       window.workspaceNavigate('cabinet',{id:view?.folder?.id,campaign:true});
       return true;
     }
-    if (controller && intent) {controller.run(intent.action,intent.value);return true;}
+    if (controller && intent) {
+      controller.run(intent.action,intent.value,spoken===true);
+      return true;
+    }
     if (controller?.locked) {
       controller.hint();
       return true;
@@ -873,5 +884,5 @@ window.studioCabinet = (() => {
     else if (view?.folder || view?.drawers || view?.opening) backToDesk();
     else window.workspaceNavigate('overview');
   });
-  return {open,command,projectRead,campaignCommand};
+  return {open,command,projectRead,campaignCommand,activeCampaign};
 })();

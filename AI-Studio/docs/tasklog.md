@@ -27,6 +27,8 @@ Keep the center clear until I ask for something. Let me bring up a short list of
 
 **Working today.** Supabase keeps owner-only drafts, target dates, manual rank observations, notes and reviewed Drive references. Each angle has six deliverables. The browser exports text, image designs and a silent video title card. A saved narration can go to Audio Studio. The original Drive files stay unchanged.
 
+**Explode layout.** Keep the outer gray scrollbar off the dashboard. Test desktop at 1536 × 694 and at 125% zoom with 20 keywords. All panels should fit when there is room. Preserve wheel, touch and keyboard access to longer lists and the last panel on small screens.
+
 **Next for the campaign board.** These are proposed steps. Opening an editor or marking an item ready never publishes it.
 
 1. Finish the [search baseline](../README.md#search-baseline) once the property owner grants read access. Reopen the report, verify its property and fixed window, and compare matching query rows with the same Web report in Search Console. Never copy an average position into the manual campaign history.
@@ -93,6 +95,10 @@ Next, compare equivalent periods from the same source and request page-level evi
 Select **Research** or say or type “Show rankings”. Follow a term to a competing domain, compare its shared top-five appearances, inspect a related term and return with “Go back”. Check the proposed landing page and Drive sources before saving a note or an angle. “Work on this keyword” hands the selection to the expanded campaign. A blank filter result clears the previous selection. The separate keyword picker keeps Drive titles and file counts on distinct lines.
 
 For an opted-in project, the existing Jupiter connection refreshes a reviewed set weekly on the next active view. Keep private observations, source, depth and dates on Jupiter. Show disagreements explicitly and compare consecutive positions only within a source. Preserve the last complete batch on errors. The [research guide](../README.md#keyword-research) covers free allowance safeguards, checks and recovery.
+
+**Shared investigation.** The [campaign investigation](../README.md#campaign-investigations) connects a spoken or typed topic to its keywords, rivals, dated page comparisons and suggested tests. Follow the same selection through supporting sources and back to the working draft. Show the current provider and flag conflicts. A ranking is evidence of visibility. Any proposed explanation needs a source and a way to test it.
+
+**Distribution and results.** Keep public links and dated owner measurements with the topic in Supabase. Use the Workspace connection for view-only public YouTube checks. Compare the same channel and period. Treat unlinked media, missing counts and unknown outcomes separately. Future automatic imports for other channels need an authorized account, explicit project mapping, compatible retention and a verified free allowance. Reuse the same investigation when opening a different business, store or channel.
 
 **Next for cross-project research**
 

@@ -85,5 +85,52 @@ const data=()=>({market:'River City',keywords:[{term:'Example',ranks:[{day:'2026
  assert.equal(r.statusCode,503);assert.equal(r.value.campaigns,undefined);
  rows[0].data=snapshot;
  assert.equal((await post({action:'campaign-list',folderId:folder})).statusCode,200);
+ const metrics=require('../campaign-metrics');
+ const tracked={...data(),tracking:metrics.record(data(),{term:'Example',channel:'youtube',title:'Synthetic',
+   url:'https://youtu.be/abcdefghijk',day:'2026-12-25',views:'0',clicks:'',responses:'3'})};
+ tracked.tracking=metrics.record(tracked,{term:'Example',channel:'video',title:'Episode two',
+   url:'https://www.youtube.com/shorts/ZYXWVUTSRQP',day:'2026-12-25',views:'',clicks:'',responses:''},true);
+ r=await post({...request,revision:2,data:tracked});assert.equal(r.statusCode,200);
+ assert.deepEqual(r.value.campaign.data.tracking,tracked.tracking);
+ r=await post({action:'campaign-list',folderId:folder});assert.deepEqual(r.value.campaigns[0].data.tracking,tracked.tracking);
+ const invalid=structuredClone(tracked);invalid.tracking[0].term='Untracked';
+ assert.equal((await post({...request,revision:3,data:invalid})).statusCode,400);
+ assert.equal((await post({...request,revision:2,data:tracked})).statusCode,200); // retry only
+ assert.equal((await post({...request,revision:2,data:data()})).statusCode,409);
+ const relay=require('../api/_lib/relay'), previousRelay=relay.call;
+ process.env.AI_STUDIO_BRIDGE_KEY=Buffer.alloc(32,7).toString('base64');
+ const videosRequest={action:'campaign-videos',folderId:folder,id,revision:3,ids:['abcdefghijk','ZYXWVUTSRQP']};
+ let seenTicket;
+ relay.call=async ticket=>{seenTicket=ticket;return {videos:[{id:'abcdefghijk',title:'Public video',views:0,responses:null}]};};
+ try{
+   assert.equal((await post(videosRequest,'')).statusCode,401);
+   for(const invalid of [{...videosRequest,ids:[]},{...videosRequest,ids:['short']},
+     {...videosRequest,ids:['abcdefghijk','abcdefghijk']},{...videosRequest,ids:Array(25).fill('abcdefghijk')},
+     {...videosRequest,ids:['abcdefghijk'],url:'https://example.com/'},
+     {...videosRequest,folderId:'invalid'}])assert.equal((await post(invalid)).statusCode,400);
+   assert.equal((await post({...videosRequest,revision:2})).statusCode,409);
+   assert.equal((await post({...videosRequest,folderId:wrong})).statusCode,404);
+   assert.equal((await post({...videosRequest,ids:['unlinkedABC']})).statusCode,400);
+   assert.equal((await post({...videosRequest,ids:['abcdefghijk','unlinkedABC']})).statusCode,400);
+   assert.equal((await post({...videosRequest,preview:true})).statusCode,400);
+   assert.equal((await post({...videosRequest,preview:'true'})).statusCode,400);
+   assert.equal(seenTicket,undefined);
+   assert.equal((await post({...videosRequest,ids:['abcdefghijk'],preview:true})).statusCode,200);
+   r=await post(videosRequest);assert.equal(r.statusCode,200);
+   assert.deepEqual(r.value,{videos:[{id:'abcdefghijk',title:'Public video',views:0,responses:null}]});
+   const payload=JSON.parse(seenTicket.payload);
+   assert.equal(payload.service,'campaign-videos');assert.equal(payload.account,'workspace');
+   assert.equal(payload.query,'abcdefghijk,ZYXWVUTSRQP');
+   assert.equal(seenTicket.signature,require('node:crypto').createHmac('sha256',Buffer.alloc(32,7)).update(seenTicket.payload).digest('hex'));
+   for(const bad of [{videos:[{id:'otherABC123',title:'Other',views:1,responses:0}]},
+     {videos:[{id:'abcdefghijk',title:'Public',views:-1,responses:null}]},
+     {videos:[{id:'abcdefghijk',title:'Public',views:'3',responses:null}]},
+     {videos:[{id:'abcdefghijk',title:'Public',views:1,responses:null,private:true}]},
+     {videos:[{id:'abcdefghijk',title:'Public',views:1,responses:0},{id:'abcdefghijk',title:'Public',views:1,responses:0}]}]){
+     relay.call=async()=>bad;assert.notEqual((await post(videosRequest)).statusCode,200);
+   }
+   relay.call=async()=>{throw Error('offline')};assert.notEqual((await post(videosRequest)).statusCode,200);
+ }finally{relay.call=previousRelay;delete process.env.AI_STUDIO_BRIDGE_KEY;}
+ console.log('PASS campaign videos owner and signed read');
  console.log('PASS campaign validation, owner access, creation retry, folder isolation and revision conflicts');
 })().catch(e=>{console.error(e);process.exitCode=1});

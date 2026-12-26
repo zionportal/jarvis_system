@@ -266,16 +266,27 @@ window.jupiter = (() => {
     event.target.value='';
     if(file)askQuestion(file);
   };
-  async function recognize(file,signal,progress,onLevel){
+  async function recognize(file,signal,progress,onLevel,campaignToken=null){
     progress(file?'file':'permission',file?'Checking recording…':'Waiting for microphone access…');
-    const clip=file?await window.quickVoice.fromFile(file):await window.quickVoice.record(signal,()=>{
-      progress('listening','Listening… Try “What’s on my calendar today?”');
-    },onLevel);
+    const extended=!!campaignToken;
+    const clips=extended ? (file?await window.quickVoice.fromFile(file,{long:true}):
+      await window.quickVoice.recordLong(signal,()=>progress('listening','Listening to your campaign question…'),onLevel)) :
+      [file?await window.quickVoice.fromFile(file):await window.quickVoice.record(signal,()=>{
+        progress('listening','Listening… Try “What’s on my calendar today?”');
+      },onLevel)];
     signal.throwIfAborted();
     progress('recognizing','Recognizing on Jupiter…');
-    const {text}=await request({service:'dictate',account:'local',query:clip},signal);
-    signal.throwIfAborted();
-    return {text,reads:window.quickVoice.parse(text||'')};
+    const parts=[];
+    for(const clip of clips){
+      if(extended && window.studioCabinet?.activeCampaign?.()!==campaignToken)throw Error('Campaign changed. Please ask again.');
+      const {text}=await request({service:'dictate',account:'local',query:clip},signal);
+      signal.throwIfAborted();
+      if(extended && (typeof text!=='string'||!text.trim()))throw Error('The full question could not be recognized. Please try again.');
+      parts.push(text||'');
+    }
+    if(extended && window.studioCabinet?.activeCampaign?.()!==campaignToken)throw Error('Campaign changed. Please ask again.');
+    const text=parts.map(s=>s.trim()).filter(Boolean).join(' ');
+    return {text,reads:window.quickVoice.parse(text||''),campaignMulti:extended&&clips.length>1};
   }
   async function desktopQuestion(input,signal,progress,onLevel){
     // Context takes priority for overlapping commands such as “Open audio”.
@@ -286,9 +297,12 @@ window.jupiter = (() => {
     signal.throwIfAborted();
     await api('session',{},{signal});
     signal.throwIfAborted();
-    const {text,reads}=typeof input==='string'?{text:input,reads:window.quickVoice.parse(input)}:
-      await recognize(input,signal,progress,onLevel);
-    if(window.studioCabinet?.campaignCommand?.(text))return true;
+    const campaignToken=typeof input==='string'?null:window.studioCabinet?.activeCampaign?.();
+    if(campaignToken)window.studioInquiry?.quiet();
+    const {text,reads,campaignMulti}=typeof input==='string'?{text:input,reads:window.quickVoice.parse(input)}:
+      await recognize(input,signal,progress,onLevel,campaignToken);
+    if(window.studioCabinet?.campaignCommand?.(text,typeof input!=='string'))return true;
+    if(campaignMulti)throw Error('The campaign question was not recognized. Please try again or type it.');
     if((typeof input!=='string'||window.workspacePage()==='cabinet') && window.audioStudio.command(text))return true;
     const action=window.quickVoice.field(text||'',window.mailCenter.active);
     if(!action&&!reads&&window.studioCabinet?.command(text))return true;

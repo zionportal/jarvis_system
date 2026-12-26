@@ -159,6 +159,72 @@ def iso_day(value):
     return parsed
 
 
+def public_review_url(value):
+    check(isinstance(value, str) and 1 <= len(value) <= 512 and value.isascii()
+          and value.isprintable() and not re.search(r"[%\\\s]", value))
+    try:
+        parsed = urlsplit(value)
+        host = parsed.hostname
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("Invalid reviewed comparison URL") from exc
+    check(parsed.scheme == "https" and host and parsed.netloc == host and port is None
+          and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment
+          and public_hostname(host))
+    path = parsed.path or "/"
+    segments = path.split("/")
+    check(path.startswith("/") and not path.startswith("//")
+          and not any(part in (".", "..") for part in segments)
+          and not any(not part for part in segments[1:-1]))
+    canonical = "https://" + host + path
+    check(value == canonical)
+    return canonical
+
+
+def reviewed_comparisons(data, info, terms):
+    """Return only private comparison notes tied to this project's reviewed pages and terms."""
+    check(isinstance(data, list) and 1 <= len(data) <= 6)
+    page_urls = {page["url"] for page in info["pages"]}
+    seen = set()
+    result = []
+    required = {"day", "terms", "ownUrl", "otherUrl", "shared", "difference", "next"}
+    for item in data:
+        check(isinstance(item, dict) and set(item) in (required, required | {"otherName"}))
+        day = iso_day(item.get("day")).isoformat()
+        own_url = item.get("ownUrl")
+        check(isinstance(own_url, str) and own_url in page_urls)
+        other_url = public_review_url(item.get("otherUrl"))
+        texts = {}
+        if "otherName" in item:
+            name = item["otherName"]
+            check(isinstance(name, str) and name.isprintable() and 1 <= len(name) <= 80 and name.strip())
+            texts["otherName"] = name.strip()
+        for field in ("shared", "difference", "next"):
+            value = item.get(field)
+            check(isinstance(value, str) and 1 <= len(value) <= 220
+                  and value.strip() and value.isprintable())
+            texts[field] = value
+        raw_terms = item.get("terms")
+        check(isinstance(raw_terms, list) and 1 <= len(raw_terms) <= 20)
+        raw_seen = set()
+        matched = []
+        for term in raw_terms:
+            check(isinstance(term, str) and term.strip() == term and term.isprintable()
+                  and 0 < len(term) <= 160)
+            key = term.lower()
+            check(key not in raw_seen)
+            raw_seen.add(key)
+            if key in terms:
+                matched.append(terms[key])
+        identity = (day, own_url, other_url, tuple(matched))
+        check(identity not in seen)
+        seen.add(identity)
+        if matched:
+            result.append({"day": day, "terms": matched, "ownUrl": own_url, "otherUrl": other_url,
+                           **texts})
+    return result
+
+
 def organic(data, info, terms):
     """Validate and sanitize a locally reviewed organic rank snapshot."""
     check(isinstance(data, dict) and isinstance(info, dict) and isinstance(terms, dict))
@@ -288,6 +354,11 @@ def read(home, root, provider, protect):
     if "organic" in data:
         try:
             output["organic"] = organic(data["organic"], info, terms)
+        except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
+            pass
+    if "reviews" in data:
+        try:
+            output["reviews"] = reviewed_comparisons(data["reviews"], info, terms)
         except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
             pass
     if output.get("organic") is not None and data.get("refreshOrganic") is True:

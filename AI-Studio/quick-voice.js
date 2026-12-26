@@ -212,8 +212,89 @@ window.quickVoice = (() => {
         'Microphone unavailable. Check your input device or type the question in Vibe.'));
     });
   }
-  async function fromFile(file){
-    const error=Error('Choose a WAV voice question between 0.3 and 6 seconds long, up to 2 MB.');
+  // Split on the quietest short window in the last two seconds of each
+  // ticket. Each clip remains within the existing six-second ASR limit.
+  function segment(samples){
+    const max=96000,min=4800,windowSize=1600,clips=[];
+    // Uploaded recordings can include a long silent tail. Do not create a
+    // separate silent ticket whose empty transcript would invalidate a full
+    // otherwise recognized question. Keep a short margin around speech.
+    let first=-1,last=0;
+    for(let at=0;at<samples.length;at+=320){
+      const end=Math.min(at+320,samples.length);let power=0;
+      for(let i=at;i<end;i++)power+=samples[i]*samples[i];
+      if(power>(end-at)*0.000064){if(first<0)first=at;last=end;}
+    }
+    if(first<0)throw Error('No speech detected. Try again closer to the microphone.');
+    samples=samples.subarray(Math.max(0,first-1600),Math.min(samples.length,last+1600));
+    let start=0;
+    while(start<samples.length){
+      let end=Math.min(start+max,samples.length);
+      if(end<samples.length){
+        let best=Infinity,cut=end;
+        for(let at=start+64000;at+windowSize<=end;at+=windowSize){
+          let power=0;for(let i=at;i<at+windowSize;i++)power+=samples[i]*samples[i];
+          if(power<best){best=power;cut=at+windowSize/2;}
+        }
+        // Only prefer an actual pause; otherwise use the full available clip.
+        if(best/windowSize<0.000064)end=cut;
+      }
+      const part=samples.subarray(start,end);
+      if(part.length<min){const padded=new Float32Array(min);padded.set(part);clips.push(encode(padded));padded.fill(0);}
+      else clips.push(encode(part));
+      start=end;
+    }
+    return clips;
+  }
+  function recordLong(signal,onListening,onLevel){
+    return new Promise((resolve,reject)=>{
+      const samples=new Float32Array(384000);
+      let context,stream,source,processor,timer,closed=false,size=0,firstVoice=-1,lastVoice=0,voiced=0;
+      const cancel=()=>finish('Recording cancelled.');
+      function finish(error){
+        if(closed)return;closed=true;clearTimeout(timer);signal.removeEventListener('abort',cancel);
+        stream?.getTracks().forEach(track=>track.stop());
+        if(processor){processor.onaudioprocess=null;processor.disconnect();}
+        source?.disconnect();context?.close().catch(()=>{});
+        if(error)reject(Error(error));
+        else if(voiced<3200||firstVoice<0)reject(Error('No speech detected. Try again closer to the microphone.'));
+        else {
+          try {resolve(segment(samples.subarray(Math.max(0,firstVoice-1600),Math.min(size,lastVoice+1600))));}
+          catch(e){reject(e);}
+        }
+        samples.fill(0);
+      }
+      async function start(){
+        if(signal.aborted)return cancel();
+        signal.addEventListener('abort',cancel,{once:true});
+        timer=setTimeout(()=>finish('Allow microphone access and try again.'),30000);
+        context=new AudioContext({sampleRate:16000});await context.resume();
+        if(closed)return;
+        if(context.sampleRate!==16000)return finish('Use a browser that supports 16 kHz audio.');
+        const input=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+        if(closed){input.getTracks().forEach(track=>track.stop());return;}
+        stream=input;source=context.createMediaStreamSource(stream);processor=context.createScriptProcessor(1024,1,1);
+        processor.onaudioprocess=event=>{
+          if(closed)return;
+          const data=event.inputBuffer.getChannelData(0).subarray(0,samples.length-size),start=size;
+          samples.set(data,size);size+=data.length;
+          let power=0;for(const v of data)power+=v*v;
+          onLevel?.(data.length?Math.min(1,Math.sqrt(power/data.length)*9):0);
+          if(power>data.length*0.000064){if(firstVoice<0)firstVoice=start;lastVoice=size;voiced+=data.length;}
+          if(size===samples.length)return finish('The question was too long. Please try again in under 24 seconds.');
+          if(voiced>=3200&&size-lastVoice>=35200)finish();
+        };
+        source.connect(processor);processor.connect(context.destination);
+        clearTimeout(timer);timer=setTimeout(()=>finish('The question was too long. Please try again in under 24 seconds.'),25000);
+        onListening();
+      }
+      start().catch(e=>finish(e.name==='NotAllowedError'?'Allow microphone access to ask a question.':
+        'Microphone unavailable. Check your input device or type the question in Vibe.'));
+    });
+  }
+  async function fromFile(file,options={}){
+    const long=options.long===true;
+    const error=Error('Choose a WAV voice question between 0.3 and '+(long?'24':'6')+' seconds long, up to 2 MB.');
     if(!file || file.size>2000000 || file.size<44)throw error;
     const bytes=await file.arrayBuffer();
     const header=new DataView(bytes);
@@ -221,8 +302,8 @@ window.quickVoice = (() => {
     // Decode in the browser and send only the samples, never the original file or its metadata.
     const decoder=new OfflineAudioContext(1,1,16000);
     const audio=await decoder.decodeAudioData(bytes).catch(()=>{throw error;});
-    if(audio.length<4800 || audio.length>96000)throw error;
-    return encode(audio.getChannelData(0));
+    if(audio.length<4800 || audio.length>(long?384000:96000))throw error;
+    return long?segment(audio.getChannelData(0)):encode(audio.getChannelData(0));
   }
-  return {parse,field,record,fromFile};
+  return {parse,field,record,recordLong,fromFile};
 })();

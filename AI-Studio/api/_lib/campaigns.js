@@ -1,5 +1,6 @@
 // Fixed-shape, owner-scoped campaign records; all database calls use the owner's token.
 const {supa}=require('./session');
+const metrics=require('../../campaign-metrics');
 const {isDeepStrictEqual}=require('node:util');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DRIVE=/^[a-zA-Z0-9_-]{10,128}$/;
@@ -16,7 +17,7 @@ function day(v,empty=false){
 }
 function unique(values){return new Set(values.map(v=>v.trim().toLowerCase())).size===values.length;}
 function valid(data){
-  if(!exact(data,['market','keywords'])||!str(data.market,80)||!Array.isArray(data.keywords)||
+  if(!exact(data,['market','keywords',...(Object.hasOwn(data||{},'tracking')?['tracking']:[])])||!str(data.market,80)||!Array.isArray(data.keywords)||
      data.keywords.length<1||data.keywords.length>50)return false;
   if(!data.keywords.every(k=>exact(k,['term','ranks','angles'])&&str(k.term,160,true)&&
      Array.isArray(k.ranks)&&k.ranks.length<=90&&k.ranks.every(r=>exact(r,['day','position'])&&day(r.day)&&
@@ -34,7 +35,7 @@ function valid(data){
          new Set(a.assets[key].refs).size===a.assets[key].refs.length&&
          Number.isInteger(a.assets[key].style)&&a.assets[key].style>=0&&a.assets[key].style<=2))&&
      unique(k.angles.map(a=>a.question))))return false;
-  return unique(data.keywords.map(k=>k.term))&&Buffer.byteLength(JSON.stringify(data),'utf8')<=LIMIT;
+  return unique(data.keywords.map(k=>k.term))&&(!Object.hasOwn(data,'tracking')||metrics.valid(data.tracking,data.keywords))&&Buffer.byteLength(JSON.stringify(data),'utf8')<=LIMIT;
 }
 function validRow(row){return exact(row,['id','title','revision','data'])&&uuid(row.id)&&str(row.title,160,true)&&
   Number.isSafeInteger(row.revision)&&row.revision>=1&&row.revision<=2147483647&&valid(row.data);}
@@ -51,6 +52,39 @@ async function folder(folderId,user){
 }
 async function handle(action,body,user,res,readBaseline){
   try{
+    if(action==='campaign-videos'){
+      if(!user?.token||!uuid(user.id))return result(res,401,{error:'Please sign in.'});
+      const preview=body?.preview===true;
+      if(!exact(body,['action','folderId','id','revision','ids',...(preview?['preview']:[])])||!uuid(body.folderId)||!uuid(body.id)||
+        !Number.isSafeInteger(body.revision)||body.revision<1||!Array.isArray(body.ids)||body.ids.length<1||body.ids.length>(preview?1:24)||
+        !body.ids.every(id=>typeof id==='string'&&/^[-_A-Za-z0-9]{11}$/.test(id))||new Set(body.ids).size!==body.ids.length)return invalid(res);
+      const query=new URLSearchParams({id:'eq.'+body.id,folder_id:'eq.'+body.folderId,owner_id:'eq.'+user.id,select:FIELDS});
+      const response=await read(TABLE+'?'+query,user);
+      if(!response.ok)throw Error('database');
+      const rows=await array(response);
+      if(rows.length!==1||!validRow(rows[0])||rows[0].id!==body.id)return result(res,404,{error:'Campaign unavailable.'});
+      if(rows[0].revision!==body.revision)return conflict(res);
+      if(!await folder(body.folderId,user))return result(res,404,{error:'Cabinet folder is unavailable.'});
+      // A preview checks a single link entered by the owner. A background
+      // refresh can only request links saved in this exact campaign revision.
+      if(!preview){
+        const linked=new Set((rows[0].data.tracking||[]).filter(v=>['youtube','video'].includes(v.channel))
+          .map(v=>metrics.videoId(v.url)).filter(Boolean));
+        if(body.ids.some(id=>!linked.has(id)))return invalid(res);
+      }
+      try{
+        const data=await readBaseline(body.ids.join(','));
+        if(!exact(data,['videos'])||!Array.isArray(data.videos)||data.videos.length>body.ids.length)throw Error();
+        const seen=new Set();
+        for(const video of data.videos){
+          if(!exact(video,['id','title','views','responses'])||!body.ids.includes(video.id)||seen.has(video.id)||
+             !str(video.title,200,true)||/\p{C}/u.test(video.title)||
+             ![video.views,video.responses].every(n=>n===null||Number.isSafeInteger(n)&&n>=0))throw Error();
+          seen.add(video.id);
+        }
+        return result(res,200,{videos:data.videos});
+      }catch{return result(res,503,{error:'Video statistics unavailable. Check Jupiter and try again.'});}
+    }
     if(action==='campaign-baseline'){
       if(!user?.token||!uuid(user.id))return result(res,401,{error:'Please sign in.'});
       if(!exact(body,['action','folderId','id'])||body.action!==action||!uuid(body.folderId)||!uuid(body.id))return invalid(res);
@@ -65,7 +99,7 @@ async function handle(action,body,user,res,readBaseline){
       if(!root)return result(res,404,{error:'A single reviewed project folder is required.'});
       try{
         const data=await readBaseline(root);
-        const report=require('./seo').projectReport(data,rows[0].data.keywords);
+        const report=require('./seo').projectReport(data,rows[0].data.keywords,rows[0].data.market);
         return result(res,200,report);
       }catch{return result(res,503,{error:'Search baseline unavailable. Check Jupiter and try again.'});}
     }

@@ -126,6 +126,8 @@ module.exports = async function(req,res) {
     const user = await identity(req);
     if (!user) return fail(res,401,'Please sign in to use your account.');
     // The browser cannot choose a Drive root, Search Console property or arbitrary queries.
+    if (action==='campaign-videos') return await campaigns.handle(action,req.body,user,res,
+      ids=>relay.call(signTicket('campaign-videos','workspace',ids)));
     if (action==='campaign-baseline') return await campaigns.handle(action,req.body,user,res,
       root=>relay.call(signTicket('campaign-seo','local',root)));
     if (['campaign-list','campaign-save'].includes(action)) return await campaigns.handle(action,req.body,user,res);

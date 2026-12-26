@@ -24,6 +24,7 @@ async function call(body,authorization='Bearer test'){
   const req={action:'jupiter-read',service:'inbox',account:'workspace'};
   for(const action of ['jupiter-read','jupiter-remote']){
     assert.equal((await call({action,service:'campaign-seo',account:'local',query:'fixture_root_123'})).code,400);
+    assert.equal((await call({action,service:'campaign-videos',account:'workspace',query:'abcdefghijk'})).code,400);
   }
   assert.equal((await call(req,'')).code,401);
   assert.equal((await call({...req,service:'send'})).code,400);

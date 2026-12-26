@@ -43,7 +43,8 @@ items = [
 sample = io.BytesIO()
 with wave.open(sample, "wb") as wav:
     wav.setparams((1, 2, 16000, 0, "NONE", ""))
-    wav.writeframes(bytes(32000))
+    # A voiced fixture passes the silence gate. Recognition is stubbed below.
+    wav.writeframes((b"\x00\x12" * 40 + b"\x00\xee" * 40) * 200)
 
 
 def handle(route):
