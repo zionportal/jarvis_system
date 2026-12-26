@@ -8,7 +8,7 @@ Audio opens to Library, with **Narration | Podcast | Story** in the same window.
 
 - `index.html`, `style.css`, `os.css` and `hud.css` provide the desktop interface.
 - `app.js` and `audio-studio.css` provide the shared Audio window. Include `audio-library.js`, `audio-scripts.js` and `audio-engine.js` before `app.js` on every deployment. `audio-scripts.js` defines the three editors, scene data, examples, text import and validation.
-- [The dock and desk task log](docs/tasklog.md) keeps the design decisions and open questions together. `cabinet.js`, `cabinet.css` and `api/_lib/cabinet.js` implement the first private folder.
+- [The dock and desk task log](docs/tasklog.md) keeps the design decisions and open questions together. `cabinet.js`, `cabinet.css`, `notebook.css` and `api/_lib/cabinet.js` implement the private folders.
 - The [interface field guide](docs/interface-references.md) maps the 37 design references to AVA and separates proposed work from existing features.
 - `api/`: Vercel serverless endpoints for Gemini and the owner workspace.
 - `orb-states.png`: the original DOT orb artwork.
@@ -50,6 +50,13 @@ Select the small Cabinet or use “Restore the Cabinet” to browse the drawers.
 
 Use “Open the [project name] folder” to go straight to a project. A shorter two-word name works when it uniquely identifies a folder. Ambiguous names leave the choice to you. “Explode” and “Gather” switch between the two inside covers and a board over the same items. Closing Audio returns to the folder if you started there. Audio's browser-local library is still separate.
 
+### Inside a folder
+
+- **Left pocket.** Select a shortcut or open the front card. The lighthouse marks a Photos folder when there’s a single matching shortcut. It’s AVA artwork. The browser doesn’t download any client images. Use “Open the pocket” for the full list of links and notes. “Close the pocket” or **Esc** tucks it away again.
+- **Right notepad.** Select the handwriting or say or type “Open the notepad” to edit the current note. “New note” starts a blank page. Use the page arrows, “Next note” or “Previous note” to browse. The contact card stays separate from notebook pages. Switching between the board and the folder keeps your page.
+- **Writing and tasks.** “Save note” saves the title and full body. Cancel discards the draft. Select a checkbox to review a task before confirming a change. The notebook uses the existing owner records and adds no background jobs or new storage.
+- On narrow screens the pad sits below the pocket. Editing a note gives the pad the available space. Reduced motion skips the cover turn.
+
 - Sources open in a separate tab. They are reviewed HTTPS links. Studio does not load their contents or execute instructions from them.
 - The project tray groups one reviewed Google Drive link titled **Project folder**, its referenced folders and a Sheets link. Say or type “Show project files” to focus the tray, “Open the Articles folder” to follow a named link, or “Open the project sheet”. The new tab uses the browser’s signed-in Google account. If the browser blocks the tab, select the highlighted link. “Open the contact note” displays the saved project contact.
 - The project contact note is a saved copy with the exact Cabinet name as its title and only the contact email in its body. It stays with the project and is separate from Contacts. The Drive references and note are owner-only Supabase rows. This setup adds no Google grants or background sync.
@@ -62,7 +69,7 @@ The one-time [Cabinet migration](database/ai-studio-cabinet.sql) targets the sam
 
 Provision reviewed folders and source links privately under the verified owner's ID. Keep project data out of this repository and deployment assets. The app only uses the verified user's token for Cabinet operations. It cannot create folders, change reference destinations, transfer ownership or delete items. Each saved note or task has a unique ID and a revision to guard against duplicates and stale changes.
 
-For a release, check the owner view, denied access for another identity, and a synthetic edit in a rolled-back transaction. Run the UI tests with fixtures. Include the three Cabinet files in the existing deployment's file list. If needed, restore the prior Vercel deployment and leave the new tables intact so saved work is preserved.
+For a release, check the owner view, denied access for another identity, and a synthetic edit in a rolled-back transaction. Run the UI tests with fixtures. Include the Cabinet scripts and styles, `notebook-illustration.png`, `caveat.woff2` and [the Caveat license](caveat-license.txt) in the existing deployment. The handwriting uses [Caveat](https://github.com/googlefonts/caveat) served from the app. If needed, restore the prior Vercel deployment and leave the tables intact so saved work is preserved.
 
 ## Audio
 

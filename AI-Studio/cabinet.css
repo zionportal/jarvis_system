@@ -214,7 +214,7 @@ body.cabinet-mode #desktop-voice-menu {z-index:3}
 #cabinet-page .cb-report:empty {display:none}
 @media(prefers-reduced-motion:no-preference) {
   #cabinet-page .cb-drawers {animation:cb-restore .38s cubic-bezier(.2,.72,.22,1);transform-origin:bottom right}
-  #cabinet-page .cb-spread:not(.cb-board) {animation:cb-arrive .3s ease-out}
+  #cabinet-page .cb-spread:not(.cb-board,.cb-from-cover) {animation:cb-arrive .3s ease-out}
   #cabinet-page .cb-board :is(.cb-sources,.cb-pocket,.cb-pad) {animation:cb-out .32s ease-out}
 }
 @keyframes cb-restore {from{opacity:.2;transform:scale(.15)}}

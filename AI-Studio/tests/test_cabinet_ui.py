@@ -184,6 +184,26 @@ with sync_playwright() as pw:
     q(".cb-desk .cb-file").focus()
     q(".cb-desk .cb-file").press("Enter")
     expect(q(".cb-spread")).to_be_visible()
+    expect(q(".cb-spread.cb-book .cb-left .cb-lip")).to_be_visible()
+    expect(q(".cb-spread.cb-book .cb-right .cb-pad .cb-jot")).to_be_visible()
+    expect(q(".cb-jot")).to_contain_text("Brief <strong>one</strong>")
+    expect(q(".cb-jot")).to_contain_text("Draft")
+    expect(q(".cb-jot")).to_have_attribute("aria-describedby", "cb-page-text")
+    q(".cb-jot").click()
+    expect(q(".cb-right .cb-pad .cb-write")).to_be_visible()
+    expect(q(".cb-left")).to_have_attribute("inert", "")
+    expect(q(".cb-editor input")).to_have_value("Brief <strong>one</strong>")
+    q(".cb-editor textarea").fill("Unsaved draft")
+    q('.cb-editor-actions button').first.click()
+    expect(q(".cb-jot")).to_contain_text("Draft")
+    assert writes == []
+    navigate("Open the notepad")
+    expect(q(".cb-editor input")).to_have_value("Brief <strong>one</strong>")
+    navigate("Cancel")
+    speak("New note")
+    expect(q(".cb-editor")).to_be_visible()
+    navigate("Cancel")
+    assert writes == []
     expect(q(".cb-source")).to_have_count(1)
     expect(q(".cb-source")).to_have_attribute("rel", "noopener noreferrer")
     expect(q(".cb-note")).to_contain_text("Brief <strong>one</strong>")
@@ -191,8 +211,10 @@ with sync_playwright() as pw:
     fits(".cb-note", ".cb-task", ".cb-switch", "#direction", "#desktop-voice", "#desktop-options")
     navigate("Explode")
     expect(q(".cb-board")).to_be_visible()
+    expect(q(".cb-jot")).to_have_count(0)
     speak("Gather")
     expect(q(".cb-board")).to_have_count(0)
+    expect(q(".cb-jot")).to_contain_text("Brief <strong>one</strong>")
     navigate("Show the evidence board")
     expect(q(".cb-board")).to_be_visible()
     speak("Together.")
@@ -216,6 +238,26 @@ with sync_playwright() as pw:
     expect(q(".cb-editor textarea")).to_have_value("Verify the dates")
     navigate("Save note")
     expect(q(".cb-note")).to_have_count(2)
+    expect(q(".cb-jot")).to_contain_text("Keep this in the folder")
+    expect(q(".cb-jot")).to_contain_text("Verify the dates")
+    q(".cb-note-prev").click()
+    expect(q(".cb-jot")).to_contain_text("Brief <strong>one</strong>")
+    navigate("Next note")
+    expect(q(".cb-jot")).to_contain_text("Keep this in the folder")
+    speak("Previous note")
+    expect(q(".cb-jot")).to_contain_text("Brief <strong>one</strong>")
+    q(".cb-note-next").click()
+    expect(q(".cb-jot")).to_contain_text("Keep this in the folder")
+    navigate("Explode")
+    expect(q(".cb-board")).to_be_visible()
+    expect(q(".cb-jot")).to_have_count(0)
+    speak("Gather")
+    expect(q(".cb-jot")).to_contain_text("Keep this in the folder")
+    speak("Open the notepad")
+    expect(q(".cb-editor input")).to_have_value("Keep this in the folder")
+    expect(q(".cb-editor textarea")).to_have_value("Verify the dates")
+    navigate("Cancel")
+    assert writes == ["cabinet-update", "cabinet-update", "cabinet-add"]
     q(".cb-pad .cb-add").click()
     q(".cb-editor input").fill("Verify the date")
     q(".cb-save").click()
@@ -274,13 +316,13 @@ with sync_playwright() as pw:
             q(".cb-source").first.scroll_into_view_if_needed()
     # A reviewed Drive root changes the source presentation without navigating
     # to any external service. All addresses and names here are synthetic.
+    items.insert(0, dict(id="contact", kind="note", title="River Studio", body="river@example.test", revision=1))
     items.extend([
         dict(id="drive", kind="link", title="Project folder", body="", url="https://drive.google.com/drive/folders/root123"),
         *[dict(id=name.lower(), kind="link", title=name, body="", url="https://drive.google.com/drive/folders/" + name.lower() + "123")
           for name in ("Articles", "Slides", "Photos", "PDFs")],
         dict(id="sheet", kind="link", title="Project sheet", body="", url="https://docs.google.com/spreadsheets/d/sheet123/edit"),
         dict(id="lookalike", kind="link", title="Lookalike", body="", url="https://drive.google.com.example.org/drive/folders/fake123"),
-        dict(id="contact", kind="note", title="River Studio", body="river@example.test", revision=1),
         dict(id="other-contact", kind="note", title="Other Person", body="other@example.test", revision=1),
     ])
     page.set_viewport_size({"width": 1280, "height": 720})
@@ -299,7 +341,34 @@ with sync_playwright() as pw:
         expect(link).to_have_attribute('referrerpolicy', 'no-referrer')
     expect(q('.cb-contact')).to_have_count(1)
     expect(q('.cb-contact')).to_contain_text('river@example.test')
+    expect(q('.cb-jot')).not_to_contain_text('river@example.test')
     before = list(writes)
+    # A contact stored before the first note must not shift the page numbers.
+    navigate("Open note one")
+    expect(q(".cb-write input")).to_have_value("Brief <strong>one</strong>")
+    navigate("Cancel")
+    speak("Open note two")
+    expect(q(".cb-write input")).to_have_value("Keep this in the folder")
+    navigate("Cancel")
+    fits('.cb-photo', '.cb-drive-open', '.cb-slip .cb-tab', '.cb-contact', '.cb-open-pocket')
+    expect(q('.cb-photo')).to_have_attribute('href', 'https://drive.google.com/drive/folders/photos123')
+    expect(q('.cb-pocket .cb-note:visible')).to_have_count(1)
+    q('.cb-open-pocket').click()
+    expect(q('.cb-open-pocket')).to_have_attribute('aria-expanded', 'true')
+    expect(q('.cb-pocket .cb-note:visible')).to_have_count(4)
+    page.keyboard.press('Escape')
+    expect(q('.cb-packed .cb-open-pocket')).to_have_attribute('aria-expanded', 'false')
+    speak('Open the pocket')
+    expect(q('.cb-open-pocket')).to_have_attribute('aria-expanded', 'true')
+    navigate('Close the pocket')
+    expect(q('.cb-open-pocket')).to_have_attribute('aria-expanded', 'false')
+    for width, height in ((320, 640), (390, 844), (1280, 720)):
+        page.set_viewport_size({'width': width, 'height': height})
+        q('.cb-jot').click()
+        fits('.cb-write textarea', '.cb-save')
+        q('.cb-editor-actions button').first.click()
+        expect(q('.cb-left')).to_be_visible()
+    assert before == writes
     navigate('Open the contact note')
     expect(q('.cb-editor input')).to_have_value('River Studio')
     expect(q('.cb-editor textarea')).to_have_value('river@example.test')
@@ -365,6 +434,17 @@ with sync_playwright() as pw:
         q('.cb-switch').click()
     assert not page.evaluate("""()=>[localStorage, sessionStorage].some(s=>
       Object.values(s).some(value=>/river@example[.]test|other@example[.]test|root123/.test(value)))""")
+    # Empty notebook state does not invent a note or write anything.
+    saved_items = items[:]
+    items[:] = [item for item in items if item["kind"] != "note"]
+    q('[aria-label="Refresh Cabinet"]').click()
+    expect(q('.cb-note')).to_have_count(0)
+    expect(q('.cb-jot')).to_have_count(0)
+    expect(q('.cb-task').first).to_be_visible()
+    assert writes == before
+    items[:] = saved_items
+    q('[aria-label="Refresh Cabinet"]').click()
+    expect(q('.cb-note').first).to_be_visible()
     signed = False
     page.evaluate("window.studioSession.logout()")
     expect(q(".cb-blank")).to_contain_text("Sign in")

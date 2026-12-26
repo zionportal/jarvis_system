@@ -20,7 +20,10 @@ window.studioCabinet = (() => {
     clip:'M8 11v6a4 4 0 0 0 8 0V6a3 3 0 0 0-6 0v10a1 1 0 0 0 2 0V8',
     audio:'M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4',
     paperclip:'M18 12V62a8 8 0 0 1-16 0V8a6.5 6.5 0 1 1 13 0v48a4.5 4.5 0 1 1-9 0V19',
-    wire:'M49 2C37 3 27 10 15 9L9 8C0 7 0 25 9 24L15 23C27 22 37 29 49 30'
+    wire:'M49 2C37 3 27 10 15 9L9 8C0 7 0 25 9 24L15 23C27 22 37 29 49 30',
+    prev:'M15 6l-6 6 6 6', photo:'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M16 8h.1',
+    pocket:'M3 5h6l2 2h10v13H3zM3 10l5 3h13',
+    rim:'M0 0C54 8 54 49 132 59C205 84 278 82 350 83C407 83 461 87 500 88'
   };
   function el(tag, cls, text) {
     const node = document.createElement(tag);
@@ -117,6 +120,7 @@ window.studioCabinet = (() => {
     const pick = /^open (?:the )?(.+) in (?:google )?drive$/.exec(words);
     const short = /^open (?:the )?(.+ folder|project sheet)$/.exec(words);
     if (!show && !pick && !short) return false;
+    if (show && !view.board) setPocket(true);
     const main = root.querySelector('.cb-drive-open');
     if (!main) {
       if (short) return false;
@@ -340,14 +344,46 @@ window.studioCabinet = (() => {
     try {
       const {items} = await session.request('cabinet-open',{folderId:folder.id},{signal});
       if (signal.aborted) return;
+      const cover = root.querySelectorAll('.cb-desk .cb-folio')[folders.indexOf(folder)];
+      const origin = cover?.getBoundingClientRect();
       view = {folder,items,board,folders};
       render();
+      if (!board && origin?.width) unfold(cover,origin);
     } catch {
       if (!signal.aborted) {
         view = null;
         blank('This folder is unavailable.',()=>open(),'Back to Cabinet');
       }
     }
+  }
+  // The physical cover stays on the desk until the open project is ready.
+  // Turn it around the new spine once, without replaying it on page changes.
+  function unfold(cover,origin) {
+    const book = root.querySelector('.cb-book');
+    if (!book?.animate || matchMedia('(max-width:760px), (max-height:600px), (prefers-reduced-motion: reduce)').matches) return;
+    const rect = book.getBoundingClientRect();
+    if (!rect.width) return;
+    const flap = el('div','cb-turn');
+    book.classList.add('cb-from-cover');
+    flap.setAttribute('aria-hidden','true');
+    flap.append(cover);
+    book.append(flap);
+    const x = origin.left - rect.left - rect.width/2;
+    const y = origin.top - rect.top;
+    const start = 'translate('+x+'px,'+y+'px) scale('+(2*origin.width/rect.width)+','+(origin.height/rect.height)+')';
+    const duration = 580;
+    book.animate([{transform:start},{transform:'none'}],{duration:duration*.55,easing:'ease-out'});
+    const turn = {duration,easing:'cubic-bezier(.43,.14,.3,1)'};
+    // Exchange the two faces edge-on. Never mirror text through a frosted cover.
+    book.querySelector('.cb-left').animate([
+      {transform:'rotateY(90deg)',opacity:0},{transform:'rotateY(90deg)',opacity:1,offset:.5},
+      {transform:'rotateY(0)',opacity:1}
+    ],turn);
+    const animation = flap.animate([
+      {transform:'rotateY(0)',opacity:1},{transform:'rotateY(-90deg)',opacity:1,offset:.5},
+      {transform:'rotateY(-90deg)',opacity:0}
+    ],turn);
+    animation.onfinish = animation.oncancel = ()=>flap.remove();
   }
   function reload() {
     if (saving || detail) return message('Finish or cancel the open item before refreshing.');
@@ -379,30 +415,139 @@ window.studioCabinet = (() => {
     b.onclick = () => edit(item);
     return b;
   }
+  // Reuse the same reviewed links in the compact sleeve and the full index.
+  // The decorative photo is a shortcut cover. Never fetch a Drive thumbnail.
+  function packSources(sources) {
+    if (!sources.classList.contains('cb-drive')) return;
+    const tray = sources.querySelector('.cb-tray');
+    const slip = el('div','cb-slip');
+    slip.append(sources.querySelector('.cb-section-title'));
+    if (!tray) { sources.prepend(slip); return; }
+    const tabs = [...tray.querySelectorAll('.cb-tab')];
+    const photos = tabs.filter(a=>/^(?:photos|images|photographs)$/.test(clean(a.textContent)));
+    for (const link of tabs) {
+      if (photos.length===1 && photos[0]===link) {
+        link.classList.add('cb-photo');
+        link.querySelector('i').replaceWith(glyph('photo'));
+      } else slip.append(link);
+    }
+    tray.append(slip);
+  }
+  function sleeveEdge() {
+    const lip = el('span','cb-lip');
+    lip.setAttribute('aria-hidden','true');
+    const rim = glyph('rim','0 0 500 200');
+    rim.setAttribute('preserveAspectRatio','none');
+    lip.append(rim);
+    return lip;
+  }
+  function setPocket(expanded) {
+    if (view.board || expanded===!!view.pocket) return;
+    view.pocket = expanded;
+    renderPocket();
+    const control = root.querySelector('.cb-open-pocket');
+    if (document.activeElement !== document.getElementById('direction')) control.focus({preventScroll:true});
+    root.querySelector('.cb-left').scrollIntoView({block:'nearest'});
+  }
+  function renderPocket() {
+    const {items,board,pocket:expanded} = view;
+    const compact = !board && !expanded;
+    const left = root.querySelector('.cb-left');
+    left.classList.toggle('cb-packed',compact);
+    const links = items.filter(i=>i.kind==='link'), notes = items.filter(i=>i.kind==='note');
+    const sources = sourceGroup(links), pocket = el('div','cb-pocket');
+    if (compact) {
+      packSources(sources);
+      notes.sort((a,b)=>Number(contactNote(b))-Number(contactNote(a)));
+    } else {
+      const heading = block('Project notes',notes.length);
+      heading.append(button('Note','plus',()=>edit({kind:'note'}),'cb-add'));
+      pocket.append(heading);
+    }
+    pocket.append(...notes.map(itemButton));
+    if (!notes.length) pocket.append(el('p','cb-empty','No notes yet.'));
+    left.replaceChildren(sources,pocket);
+    if (!board) {
+      const control = button(expanded?'Close pocket':'Open pocket',expanded?'back':'pocket',
+        ()=>setPocket(!expanded),'cb-open-pocket');
+      control.setAttribute('aria-expanded',String(!!expanded));
+      if (compact) left.append(sleeveEdge(),control);
+      else left.prepend(control);
+    }
+    left.scrollTop = 0;
+  }
+  function pages() {
+    return view.items.filter(item=>item.kind==='note' && !contactNote(item));
+  }
+  function currentPage(notes) {
+    return notes.find(n=>n.id===view.pageId) || notes[0];
+  }
+  function turnPage(step) {
+    const notes = pages();
+    if (!notes.length) return message('Add a note to this folder first.');
+    const index = notes.indexOf(currentPage(notes));
+    view.pageId = notes[(index+step+notes.length)%notes.length].id;
+    if (view.board) toggleBoard(false);
+    else renderPage();
+    const pad = root.querySelector('.cb-pad');
+    pad.querySelector('.cb-pad-scroll').scrollTop = 0;
+    pad.scrollIntoView({block:'nearest'});
+  }
+  function renderPage() {
+    const notes = pages(), current = currentPage(notes);
+    const holder = root.querySelector('.cb-journal');
+    const toolbar = el('div','cb-page-tools');
+    const add = button('Note','plus',()=>edit({kind:'note'}),'cb-new-note');
+    const activeControl = document.activeElement;
+    const refocus = holder.contains(activeControl) && activeControl.className;
+    toolbar.append(add);
+    if (notes.length>1) {
+      const counter = el('span','cb-counter',(notes.indexOf(current)+1)+' / '+notes.length);
+      counter.setAttribute('role','status');
+      toolbar.append(button('Previous note','prev',()=>turnPage(-1),'cb-note-prev',true),
+        counter,button('Next note','next',()=>turnPage(1),'cb-note-next',true));
+    }
+    holder.replaceChildren(toolbar);
+    if (current) {
+      const jot = button('Edit note '+current.title,null,()=>edit(current),'cb-jot',true);
+      jot.append(el('strong','',current.title));
+      if (current.body) {
+        const body = el('span','',current.body);
+        body.id = 'cb-page-text';
+        jot.setAttribute('aria-describedby',body.id);
+        jot.append(body);
+      }
+      holder.append(jot);
+    } else {
+      holder.append(button('Jot something down…',null,()=>edit({kind:'note'}),'cb-start-note'));
+    }
+    if (refocus) holder.querySelector('.'+refocus)?.focus({preventScroll:true});
+  }
   function render() {
     const {folder,items,board} = view;
     const content = shell(folder.title);
-    const links = items.filter(i=>i.kind==='link'), notes = items.filter(i=>i.kind==='note');
     const tasks = items.filter(i=>i.kind==='task'), left = el('section','cb-left');
-    const spread = el('div',board?'cb-spread cb-board':'cb-spread');
-    const sources = sourceGroup(links);
-    const pocket = el('div','cb-pocket');
-    const noteBar = block('Project notes',notes.length);
-    noteBar.append(button('Note','plus',()=>edit({kind:'note'}),'cb-add'));
-    pocket.append(noteBar,...notes.map(itemButton));
-    if (!notes.length) pocket.append(el('p','cb-empty','Keep a note with this folder.'));
-    left.append(sources,pocket);
+    const spread = el('div',board?'cb-spread cb-board':'cb-spread cb-book');
+    left.setAttribute('aria-label','Project pocket');
     const right = el('section','cb-right');
+    right.setAttribute('aria-label',board?'Tasks':'Notepad');
     const pad = el('div','cb-pad'), cap = el('div','cb-padhead');
     cap.append(el('h2','','Tasks'),button('Task','plus',()=>edit({kind:'task'}),'cb-add'));
     const list = el('div','cb-checklist');
     const pending = tasks.filter(t=>!t.done);
     list.append(...pending.map(itemButton),...tasks.filter(t=>t.done).map(itemButton));
     if (!tasks.length) list.append(el('p','cb-empty','No tasks yet.'));
-    pad.append(cap,list,el('div','cb-summary',pending.length+' open  /  '+(tasks.length-pending.length)+' completed'));
+    const paper = board ? pad : el('div','cb-pad-scroll');
+    if (!board) {
+      paper.append(el('div','cb-journal'));
+      pad.append(paper);
+    }
+    paper.append(cap,list,el('div','cb-summary',pending.length+' open  /  '+(tasks.length-pending.length)+' completed'));
     right.append(pad);
     spread.append(left,right);
     content.append(spread);
+    renderPocket();
+    if (!board) renderPage();
   }
   function toggleBoard(value) {
     if (detail || saving) return message('Finish or cancel this item first.');
@@ -415,7 +560,7 @@ window.studioCabinet = (() => {
     if (!detail || saving) return;
     detail.dialog.close();
     detail.dialog.remove();
-    root.querySelector('.cb-content').inert = false;
+    detail.background.inert = false;
     detail = null;
     previousFocus?.focus({preventScroll:true});
     previousFocus = null;
@@ -456,7 +601,12 @@ window.studioCabinet = (() => {
     form.append(report,buttons);
     dialog.append(form);
     previousFocus = document.activeElement;
-    detail = {dialog,form};
+    // Keep ordinary notes on the paper. Contact addresses and task reviews
+    // use the existing high-contrast detail dialog.
+    const writing = !view.board && !isTask && (!existing || !contactNote(item));
+    const background = root.querySelector(writing?'.cb-left':'.cb-content');
+    if (writing) dialog.classList.add('cb-write');
+    detail = {dialog,form,background};
     const id = item.id||crypto.randomUUID();
     dialog.oncancel = event => {event.preventDefault(); closeDetail();};
     form.onsubmit = async event => {
@@ -481,6 +631,7 @@ window.studioCabinet = (() => {
         if (!result.item || result.item.id!==id) throw Error();
         if (existing) view.items[view.items.indexOf(item)] = result.item;
         else view.items.push(result.item);
+        if (!isTask && !contactNote(result.item)) view.pageId = result.item.id;
         lock(false);
         closeDetail();
         render();
@@ -493,9 +644,11 @@ window.studioCabinet = (() => {
           'Save unconfirmed. Check the folder before trying again.';
       }
     };
-    root.append(dialog);
+    const host = writing ? root.querySelector('.cb-pad') : root;
+    host.append(dialog);
     dialog.show();
-    root.querySelector('.cb-content').inert = true;
+    background.inert = true;
+    if (writing) host.scrollIntoView({block:'nearest'});
     (title||cancel).focus();
   }
 
@@ -509,6 +662,17 @@ window.studioCabinet = (() => {
   function projectRead(text) {
     if (!active() || !session.signedIn || !view?.folder || detail || saving) return false;
     const words = clean(direction(text));
+    if (/^(?:open|show(?: me)?|close|hide) (?:the |my |project )?pocket$/.test(words)) {
+      if (view.board) toggleBoard(false);
+      setPocket(!/^(?:close|hide)/.test(words));
+      return true;
+    }
+    if (/^(?:(?:show|go to) (?:the )?)?(next|previous|prior) note$/.test(words)) {
+      turnPage(words.includes('next')?1:-1); return true;
+    }
+    if (/^(?:open|edit|show(?: me)?) (?:the |my )?(?:notepad|note pad|current note)$/.test(words)) {
+      edit(currentPage(pages()) || {kind:'note'}); return true;
+    }
     const contact = /^(?:open|show(?: me)?|what(?: is)?|whats) (?:the )?(?:(.+?) )?(contact note|email address|email)$/.exec(words);
     if (!contact) return driveCommand(words);
     const name = clean(view.folder.cabinet);
@@ -577,7 +741,9 @@ window.studioCabinet = (() => {
           if (pick[1]==='task') rows.sort((a,b)=>Number(a.done)-Number(b.done));
           const index = ['zero','one','two','three','four','five','six','seven','eight','nine','ten'].indexOf(pick[2]);
           const at = index>=0 ? index : Number(pick[2]);
-          const choices = Number.isInteger(at) ? [rows[at-1]].filter(Boolean) : rows.filter(i=>clean(i.title)===pick[2]);
+          // The contact card is in the pocket, outside the numbered notepad.
+          const numbered = pick[1]==='note' && !view.board ? pages() : rows;
+          const choices = Number.isInteger(at) ? [numbered[at-1]].filter(Boolean) : rows.filter(i=>clean(i.title)===pick[2]);
           if (choices.length===1) edit(choices[0]);
           else message('Choose an item by its number or full title.');
           return true;
@@ -619,6 +785,7 @@ window.studioCabinet = (() => {
         document.querySelector('dialog[open]:not(.cb-editor),#vibe-page:not([hidden])')) return;
     if (detail) closeDetail();
     else if (view?.board) toggleBoard(false);
+    else if (view?.pocket) setPocket(false);
     else if (view?.folder || view?.drawers || view?.opening) backToDesk();
     else window.workspaceNavigate('overview');
   });

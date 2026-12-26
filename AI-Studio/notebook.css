@@ -1,0 +1,389 @@
+/* Open covers only. The closed folio, drawers and evidence board use cabinet.css. */
+@font-face {
+  font-family:Caveat;
+  src:url("/caveat.woff2") format("woff2");
+  font-style:normal;font-weight:400 700;font-display:swap;
+}
+#cabinet-page .cb-book {
+  --pen:Caveat,"Segoe Print","Bradley Hand",cursive;
+  --blue:#102c54;
+  position:relative;align-self:center;grid-template-columns:repeat(2,minmax(0,1fr));
+  width:min(100%,119dvh,1280px);height:min(calc(100% - 2em),max(450px,46vw),720px);
+  margin:1.6em 0 .4em;gap:1.65em;padding:3px;border-radius:1.9em;
+  background:linear-gradient(90deg,#1d697b,#113544 12%,#0e3343 47%,#061d28 49%,#386b7c 50%,#061c28 51%,#0b3643 55%,#11657a);
+  border:1px solid #7adae7;box-shadow:inset 0 0 0 2px #87f3ff5e,inset 0 -3px 7px #4df2ff9c,
+    0 0 3px #84e6ed6b,0 25px 46px #0009,0 0 62px #2fa4bf12
+}
+#cabinet-page .cb-book:not(.cb-board):before {
+  border-radius:.9em 1.7em 0 0;width:12%;right:2%;height:1.22em;top:-1.19em;transform:skewX(-24deg);
+  background:linear-gradient(#337984,#0c4f60 18%,#105569);box-shadow:inset 0 2px 3px #8aeaf593
+}
+#cabinet-page .cb-book:after {
+  content:"";position:absolute;inset:0 auto 0 50%;width:1.65em;transform:translateX(-50%);
+  background:repeating-linear-gradient(90deg,#78d6e34a 0 1px,transparent 1px 3px),
+    linear-gradient(90deg,#051a22,#2c8392 22%,#0a4055 44%,#155f70 67%,#021b29);
+  box-shadow:inset 0 0 10px #0007,0 0 9px #01090b85;pointer-events:none
+}
+#cabinet-page .cb-book :is(.cb-left,.cb-right) {
+  position:relative;isolation:isolate;min-width:0;border:1px solid #84e4eb33;
+  background:repeating-linear-gradient(132deg,#010a0f0a 0 1px,transparent 1px 3px),
+    radial-gradient(ellipse at 14% 5%,#0c5160a3,transparent 70%),linear-gradient(142deg,#103e4a,#062332 72%,#103d4a);
+  box-shadow:inset 0 0 0 2px #04192680,inset 0 0 26px #19839351,inset 0 -1px #6ce9fb73
+}
+#cabinet-page .cb-book .cb-left {border-radius:1.65em .26em .26em 1.65em}
+#cabinet-page .cb-book .cb-right {container-type:size;border-radius:.26em 1.65em 1.65em .26em;padding:0;overflow:visible}
+#cabinet-page .cb-book:has(.cb-turn) {
+  perspective:2400px;transform-origin:50% 0;border-color:transparent;background:none;box-shadow:none
+}
+#cabinet-page .cb-book:has(.cb-turn) .cb-left {
+  transform-origin:calc(100% + .825em) center;backface-visibility:hidden
+}
+#cabinet-page .cb-turn {
+  position:absolute;inset:0 0 0 50%;pointer-events:none;z-index:6;transform-origin:left center;
+  border-radius:0 3% 3% 0;background:#052837;backface-visibility:hidden
+}
+#cabinet-page .cb-turn .cb-folio {inset:0 -2% 0 -4%}
+#cabinet-page .cb-book .cb-packed {container-type:size;overflow:hidden}
+#cabinet-page .cb-packed :is(.cb-drive,.cb-tray) {display:contents}
+#cabinet-page .cb-book .cb-open-pocket {
+  align-self:center;min-height:2.45em;gap:.55em;padding:.4em 1em;flex:none;
+  color:#e2fdff;font-weight:600;border-radius:2em;letter-spacing:.01em
+}
+#cabinet-page .cb-book .cb-left:not(.cb-packed) .cb-open-pocket {
+  position:sticky;top:.75em;z-index:2;background:#0b2637;border-color:#86d0d78c;margin:.8em 0 .2em
+}
+#cabinet-page .cb-book .cb-packed .cb-open-pocket {
+  position:absolute;bottom:1%;left:50%;transform:translateX(-50%);z-index:5;
+  font-size:clamp(12px,3cqw,16px);white-space:nowrap;text-shadow:0 1px 3px #012531
+}
+#cabinet-page .cb-book .cb-open-pocket:hover {background:#052432b5;color:#baffff}
+
+/* The illustration is an AVA shortcut for Photos. No external images or project previews. */
+#cabinet-page .cb-packed .cb-drive .cb-photo {
+  position:absolute;z-index:0;top:7%;right:4.6%;width:76%;height:21%;isolation:isolate;
+  transform:rotate(5deg);border:0;background:none;padding:4.5cqw;flex-direction:row;
+  justify-content:flex-end;align-items:flex-start;gap:0
+}
+#cabinet-page .cb-packed .cb-photo:before {
+  content:"";position:absolute;inset:0 0 auto;z-index:-1;height:54cqh;
+  border:clamp(5px,1.9cqw,12px) solid #f2f0e7;border-radius:1cqw;
+  box-shadow:inset 0 0 6px #00111c8a,0 .6cqw 1cqw #010b0fbd,0 1.5cqw 2.8cqw #010811a8;
+  background:#15384b url("/notebook-illustration.png") 56.15% 35% / 348% 330% no-repeat
+}
+#cabinet-page .cb-packed .cb-photo :is(svg,strong) {
+  display:inline-flex;align-items:center;height:2em;font:600 clamp(12px,3cqw,17px)/1.3 "Segoe UI",sans-serif;
+  padding:0 .8em 0 .3em;border-radius:0 2em 2em 0;color:#e8fbff;background:#041925c7
+}
+#cabinet-page .cb-packed .cb-photo svg {width:1.9em;padding:0 0 0 .7em;border-radius:2em 0 0 2em}
+#cabinet-page .cb-packed .cb-photo:hover:before {filter:brightness(1.17)}
+
+/* A paper index carries the real folder links. Leave room to tuck it behind the card. */
+#cabinet-page .cb-packed :is(.cb-slip,.cb-sources:not(.cb-drive)) {
+  display:flex;flex-direction:column;align-items:stretch;gap:0;position:absolute;z-index:1;
+  top:10%;left:9%;width:78%;max-height:44%;min-height:35%;padding:3.6cqw 4cqw;
+  color:var(--blue);border-radius:3px;transform:rotate(-5deg);overflow:auto;
+  background:linear-gradient(120deg,#fffbef61,transparent 50%),
+    repeating-linear-gradient(97deg,#9b752611 0 1px,transparent 1px 3px),linear-gradient(113deg,#f8e7b8,#f9ecc6 72%,#e4c894);
+  border:1px solid #f9efce;box-shadow:1px 2px 4px #00121fc9,0 2cqw 2.8cqw #0018206b,inset 0 1px #fff8;
+  scrollbar-width:thin;scrollbar-color:#a89569 transparent
+}
+#cabinet-page .cb-packed:has(.cb-photo) .cb-slip {
+  top:28%;left:6.5%;width:59%;min-height:36%;max-height:37%;transform:rotate(-7deg);
+  padding:2.1cqh 3.8cqw 3.4cqh
+}
+#cabinet-page .cb-packed .cb-section-title {color:#324457}
+#cabinet-page .cb-packed .cb-slip .cb-section-title {font-size:0;min-height:0;padding:0;flex:none}
+#cabinet-page .cb-packed .cb-slip .cb-drive-open {
+  margin:0 0 .75cqh;padding:0 0 .26cqh;gap:.35em;min-height:0;justify-content:flex-start;
+  font:600 clamp(18px,min(6.5cqw,5.9cqh),36px)/1.05 var(--pen);letter-spacing:0;
+  background:none;border:0;border-bottom:2px solid #24405a;border-radius:0;color:var(--blue)
+}
+#cabinet-page .cb-packed .cb-slip .cb-drive-open svg {width:.59em;height:.59em}
+#cabinet-page .cb-packed .cb-slip .cb-tab,#cabinet-page .cb-packed .cb-sources:not(.cb-drive) .cb-source {
+  position:relative;display:flex;flex:none;flex-direction:row;gap:.62em;justify-content:flex-start;
+  align-items:center;padding:0 .2em;min-height:clamp(26px,6.35cqh,40px);font-size:clamp(13px,3.55cqw,19px);
+  background:none;color:#162f49;border:0;border-radius:.15em;box-shadow:none
+}
+#cabinet-page .cb-packed .cb-slip .cb-tab strong {font:500 clamp(17px,min(5.45cqw,5.3cqh),30px)/1 var(--pen)}
+#cabinet-page .cb-packed .cb-slip .cb-tab .cb-mini-folder {
+  width:1em;flex:none;font-size:1.08em;box-shadow:none;filter:drop-shadow(0 1px 1px #7a602a78)
+}
+#cabinet-page .cb-packed .cb-sources:not(.cb-drive) .cb-source :is(svg,small) {color:#344758}
+#cabinet-page .cb-packed .cb-sources:not(.cb-drive) .cb-source {margin-top:.6em}
+#cabinet-page .cb-packed :is(.cb-slip,.cb-sources:not(.cb-drive)) a:hover {color:#005576;background:#fff5}
+#cabinet-page .cb-packed :is(.cb-slip,.cb-sources:not(.cb-drive)) a:focus-visible {outline:2px solid #146282}
+#cabinet-page .cb-packed .cb-sources:not(.cb-drive) .cb-empty {color:#4c565f}
+#cabinet-page .cb-packed .cb-refs {
+  position:absolute;z-index:5;bottom:9%;left:4%;width:92%;height:10%;align-items:center;justify-content:center;
+  gap:.1em .7em;overflow:auto;border:0;padding:0;scrollbar-width:thin
+}
+#cabinet-page .cb-packed .cb-refs .cb-source {
+  flex:1 0 auto;justify-content:center;color:#e3f9ff;font-size:clamp(11px,2.9cqw,16px);gap:.35em;
+  padding:.35em .1em;min-height:2.3em;border-radius:.45em;max-width:100%
+}
+#cabinet-page .cb-packed .cb-refs .cb-source strong {font-weight:550}
+#cabinet-page .cb-packed .cb-refs .cb-source svg:last-child {display:none}
+#cabinet-page .cb-packed .cb-refs .cb-source:hover {background:#01141e54;text-decoration:none}
+#cabinet-page .cb-book .cb-packed .cb-pocket {
+  position:absolute;inset:57.5% 8% auto 18%;height:28%;z-index:3;display:block;padding:0;
+  transform:rotate(-3deg);border:0;background:none;box-shadow:none
+}
+#cabinet-page .cb-book .cb-packed .cb-pocket .cb-note:not(:first-child) {display:none}
+#cabinet-page .cb-book .cb-packed .cb-pocket .cb-note:first-child {
+  display:flex;align-items:flex-start;gap:2.5cqw;clip-path:none;overflow:hidden;
+  background:linear-gradient(158deg,#195767,#041e2e 52%,#0e3c52);
+  box-shadow:inset 0 1px 1px #c2ffff7a,inset 0 0 2cqw #93faff25,0 -.4cqw 3cqw #00182483;
+  border:1px solid #77d9dfb3;border-radius:3.8cqw;color:#f2fbff;
+  height:100%;padding:2.8cqh 3.65cqw 0;text-align:left
+}
+#cabinet-page .cb-book .cb-packed .cb-note:first-child:hover {filter:brightness(1.15)}
+#cabinet-page .cb-book .cb-packed .cb-note:first-child>svg:first-child {
+  height:9cqw;width:9cqw;padding:1.65cqw;border:1px solid #70d1ed;border-radius:50%;
+  color:#92ecf4;transform:none;background:#94f8fc0c
+}
+#cabinet-page .cb-book .cb-packed .cb-pocket .cb-note:first-child strong {
+  display:block;font:600 clamp(14px,4.25cqw,23px)/1.25 "Segoe UI",sans-serif;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis
+}
+#cabinet-page .cb-book .cb-packed .cb-pocket .cb-note:first-child small {
+  font-size:clamp(12px,3.4cqw,18px);color:#c2f0fd;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;display:block;border:none;padding:0;margin-top:.27em
+}
+#cabinet-page .cb-book .cb-packed .cb-note:focus-visible {outline:2px solid #b9ffff;outline-offset:-4px}
+#cabinet-page .cb-book .cb-packed .cb-pocket .cb-empty {text-align:center;padding-top:2cqh}
+
+/* Rolled binding and stacked leaves. The writing scrolls with the rules. */
+#cabinet-page .cb-book .cb-pad {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  isolation: isolate;
+  margin: clamp(16px, 5cqw, 27px) clamp(10px, 3cqw, 16px) clamp(10px, 3cqw, 17px);
+  padding: clamp(12px, 3cqw, 18px) clamp(10px, 3cqw, 17px) clamp(8px, 2cqw, 12px);
+  color: #172e46;
+  border: 1px solid #c8b99b;
+  border-radius: 2px 2px 6px 6px;
+  background:
+    radial-gradient(ellipse at 15% 20%, #fff9ecb8, transparent 47%),
+    repeating-linear-gradient(103deg, #8c72440a 0 1px, transparent 1px 5px),
+    linear-gradient(100deg, #e8ddc7, #faf2e2 7%, #f4ead7 88%, #dfd1b8);
+  box-shadow:
+    inset 1px 0 #fffaf0b8, inset -2px 0 5px #8c755d24,
+    inset 0 -2px 5px #8770501c,
+    0 2px 2px #1a120d60, 0 7px 13px #0007;
+}
+/* Offset leaves under the top sheet, kept inside the pad's stacking context. */
+#cabinet-page .cb-book .cb-pad::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 3px -4px -5px;
+  border: 1px solid #ad9f83;
+  border-radius: 2px 2px 7px 7px;
+  background: transparent;
+  box-shadow: 0 2px 0 #f5e9d2, 0 3px 0 #a6967c,
+    0 5px 0 #ded0b6, 0 6px 1px #71634f,
+    0 9px 9px #0007;
+  pointer-events: none;
+}
+/* The rolled-over top binding sits above the sheet, without covering controls. */
+#cabinet-page .cb-book .cb-pad::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: clamp(-13px, -2.8cqw, -8px);
+  left: -2px;
+  right: -2px;
+  height: clamp(16px, 4.2cqw, 24px);
+  border: 1px solid #a99a7e;
+  border-radius: 3px 3px 4px 4px;
+  background:
+    repeating-linear-gradient(103deg, #8a73500d 0 1px, transparent 1px 4px),
+    linear-gradient(to bottom, #fcf5e7 0%, #eee2cd 20%, #e3d6bd 58%, #b7a88d 88%, #8e7d64 100%);
+  box-shadow: inset 0 1px 1px #fffdf3, inset 0 -1px 1px #776a57a3,
+    0 3px 4px #2d211c73;
+  pointer-events: none;
+}
+
+#cabinet-page .cb-book .cb-pad-scroll {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  background-image: repeating-linear-gradient(to bottom,
+    transparent 0, transparent calc(var(--rule) - 1px), #8ba8a66e calc(var(--rule) - 1px), #8ba8a66e var(--rule));
+  background-attachment: local;
+  background-origin: padding-box;
+  background-clip: padding-box;
+}
+
+/* Open notebook: a frosted teal glass pocket across the lower left cover. */
+#cabinet-page .cb-packed .cb-lip {
+  position:absolute;z-index:4;inset:65.5% 0 0;display:block;overflow:visible;
+  pointer-events:none;isolation:isolate;
+  clip-path:polygon(
+    0 0,3% .5%,6% 1.5%,9% 3.5%,12% 7%,15% 11.5%,18% 16.5%,21% 21.5%,24% 26%,
+    27% 30%,30% 33.5%,33% 36%,36% 37.8%,39% 39%,42% 39.8%,45% 40.2%,48% 40.5%,
+    51% 40.7%,54% 40.8%,57% 41%,60% 41.1%,63% 41.3%,66% 41.5%,69% 41.7%,
+    72% 42%,75% 42.2%,78% 42.5%,81% 42.7%,84% 43%,87% 43.2%,90% 43.5%,
+    93% 43.7%,96% 44%,100% 44.3%,100% 100%,0 100%);
+  background:
+    radial-gradient(ellipse at 25% 13%,rgba(206,255,255,.22),transparent 48%),
+    linear-gradient(165deg,rgba(102,180,192,.87),rgba(38,110,126,.94) 35%,rgba(8,48,65,.92) 100%);
+  box-shadow:inset 0 1px 0 #e4ffff55,inset 0 0 0 1px #a4f7fb36,
+    inset 0 1.1em 2.2em -1.8em #e3ffff83,inset 0 -1.4em 2.3em #00192360;
+}
+#cabinet-page .cb-packed .cb-lip::before {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(112deg,rgba(229,255,255,.15),transparent 23% 70%,rgba(145,244,249,.08));
+  box-shadow:inset 0 0 1.5em #c9ffff16
+}
+#cabinet-page .cb-packed .cb-lip>svg {
+  position:absolute;z-index:1;inset:0;display:block;width:100%;height:100%;
+  overflow:visible;pointer-events:none
+}
+#cabinet-page .cb-packed .cb-lip path {
+  stroke:#beffff;stroke-width:2.65;vector-effect:non-scaling-stroke;
+  filter:drop-shadow(0 1px 2px #a1fcffbd)
+}
+
+/* Blue ink stays aligned with the rules, including wrapped and completed tasks. */
+#cabinet-page .cb-book .cb-pad {
+  --ink:#132f56;--writing:clamp(20px,min(5.2cqw,5.4cqh),28px);
+  --rule:clamp(28px,min(6.35cqw,6.7cqh),35px)
+}
+#cabinet-page .cb-book .cb-pad-scroll {
+  padding:0 4cqw;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#856d475c transparent
+}
+#cabinet-page .cb-book .cb-page-tools {
+  display:flex;align-items:center;gap:1cqw;height:var(--rule);color:#394e64;
+  font:600 clamp(12px,3cqw,16px)/1.1 "Segoe UI",sans-serif
+}
+#cabinet-page .cb-book .cb-page-tools button,#cabinet-page .cb-book .cb-pad .cb-add {
+  font:600 clamp(12px,3cqw,16px)/1.1 "Segoe UI",sans-serif;
+  display:inline-flex;align-items:center;gap:.26em;padding:0 .33em;
+  min-height:var(--rule);min-width:var(--rule);border:0;border-radius:.25em;color:#233f5a;background:none
+}
+#cabinet-page .cb-book .cb-page-tools .cb-new-note {margin-right:auto}
+#cabinet-page .cb-book .cb-counter {font:normal .9em/1 var(--mono);color:#39526b}
+#cabinet-page .cb-book .cb-jot,#cabinet-page .cb-book .cb-start-note {
+  display:block;width:100%;border:none;min-height:calc(var(--rule)*2);color:var(--blue);
+  font:500 var(--writing)/var(--rule) var(--pen);text-align:left;border-radius:4px;padding:0 .1em
+}
+#cabinet-page .cb-book .cb-start-note {text-align:left;font-size:1.45em;color:#3d5470}
+#cabinet-page .cb-book .cb-jot strong {
+  display:block;max-width:100%;width:fit-content;position:relative;white-space:nowrap;
+  font-weight:650;font-size:1.23em;line-height:var(--rule);overflow:hidden;text-overflow:ellipsis;
+  text-decoration:underline 1.5px;text-underline-offset:2px
+}
+#cabinet-page .cb-book .cb-jot span {
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden
+}
+#cabinet-page .cb-book .cb-padhead {
+  height:calc(var(--rule)*2);padding:0;position:relative;isolation:isolate;align-items:center
+}
+#cabinet-page .cb-book .cb-padhead h2 {
+  font:650 calc(var(--writing)*1.1)/var(--rule) var(--pen);letter-spacing:0;color:var(--blue);
+  padding:0 .6em .05em;position:relative;transform:rotate(-2deg)
+}
+#cabinet-page .cb-book .cb-padhead h2:before {
+  content:"";position:absolute;z-index:-1;inset:21% 1% 8% 0;
+  background:linear-gradient(178deg,#edbd437d,#ffdd779c 35%,#edb53f7d);
+  clip-path:polygon(0 9%,4% 4%,38% 6%,95% 1%,100% 6%,98% 97%,65% 94%,1% 99%,3% 43%)
+}
+#cabinet-page .cb-book .cb-checklist {
+  display:block;overflow:visible;flex:none;background:none
+}
+#cabinet-page .cb-book .cb-task {
+  padding:0 .1em;align-items:flex-start;gap:.57em;background:none;
+  border:0;color:var(--ink);font:500 var(--writing)/var(--rule) var(--pen);min-height:var(--rule)
+}
+#cabinet-page .cb-book .cb-task .cb-item-label {flex:1}
+#cabinet-page .cb-book .cb-task strong {font-weight:500}
+#cabinet-page .cb-book .cb-task>svg:last-child {display:none}
+#cabinet-page .cb-book .cb-box {
+  color:var(--ink);border:1.7px solid currentColor;border-radius:3px 2px 4px 2px;
+  width:.77em;height:.76em;margin-top:calc((var(--rule) - .76em)/2);transform:rotate(-3deg)
+}
+#cabinet-page .cb-book .cb-task:nth-child(even) .cb-box {transform:rotate(2deg)}
+#cabinet-page .cb-book .cb-box svg {width:1em;height:1em;color:var(--blue);transform:translate(.02em,-.33em)}
+#cabinet-page .cb-book .cb-pad button:hover {background-color:#b39d6024;color:#075477}
+#cabinet-page .cb-book .cb-pad button:focus-visible {outline:2px solid #246487;outline-offset:-1px}
+#cabinet-page .cb-book .cb-summary {
+  margin:var(--rule) 0 0;font:500 clamp(11px,2.7cqw,15px)/var(--rule) var(--mono);color:#41536b;letter-spacing:0
+}
+#cabinet-page .cb-book .cb-pad .cb-empty {padding:0;line-height:var(--rule);color:#395269}
+
+/* Write in place on the same sheet. Only Save note submits the form. */
+#cabinet-page:has(.cb-write[open]) .cb-content {filter:none}
+#cabinet-page .cb-book .cb-left[inert] {opacity:.74}
+#cabinet-page .cb-pad:has(.cb-write[open]) .cb-pad-scroll {display:none}
+#cabinet-page .cb-pad .cb-write {
+  position:relative;inset:auto;margin:0;flex:1;min-height:0;max-height:none;width:100%;
+  padding:0 3cqw;background:none;color:var(--blue);border:0;box-shadow:none;border-radius:0
+}
+#cabinet-page .cb-write form {height:100%;gap:0}
+#cabinet-page .cb-write .cb-section-title {
+  color:#425970;min-height:var(--rule);font:600 clamp(11px,2.7cqw,15px)/1.1 var(--mono);letter-spacing:.09em
+}
+#cabinet-page .cb-write .cb-plain {color:var(--blue)}
+#cabinet-page .cb-write :is(input,textarea) {
+  font:500 var(--writing)/var(--rule) var(--pen);color:var(--blue);border:0;outline:none;
+  padding:0 .1em;border-radius:0;box-shadow:none;
+  background:repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px),#779aa976 calc(var(--rule) - 1px) var(--rule)) local
+}
+#cabinet-page .cb-write input {font-size:calc(1.19 * var(--writing));font-weight:650;height:var(--rule)}
+#cabinet-page .cb-write textarea {resize:none;flex:1;height:auto;min-height:calc(3 * var(--rule))}
+#cabinet-page .cb-write :is(input,textarea):focus {box-shadow:inset 0 -2px #18839691}
+#cabinet-page .cb-write :is(input,textarea)::placeholder {color:#516479}
+#cabinet-page .cb-write .cb-report {color:#90310c;font-weight:600;line-height:1.2}
+#cabinet-page .cb-write .cb-editor-actions {padding:.65em 0 .2em}
+#cabinet-page .cb-write .cb-btn {color:#12344a;background:none;border-color:#6a846d99}
+#cabinet-page .cb-write .cb-save,#cabinet-page .cb-pad .cb-write .cb-save:hover {color:#fff;background:#0c5262}
+@container (height < 470px) {
+  #cabinet-page .cb-book .cb-jot span {-webkit-line-clamp:3}
+}
+@container (width < 360px) {
+  #cabinet-page .cb-packed .cb-refs {gap:.1em}
+  #cabinet-page .cb-packed .cb-refs .cb-source {gap:.23em;padding:0}
+}
+@container (width < 310px) {
+  #cabinet-page .cb-packed .cb-refs .cb-source svg {display:none}
+}
+@media(max-width:390px) {
+  #cabinet-page .cb-book .cb-left.cb-packed {height:385px}
+  #cabinet-page:has(.cb-book) .cb-path>svg {display:none}
+  #cabinet-page:has(.cb-book) .cb-path h1 {font-size:1.08em}
+}
+@media(max-width:760px) {
+  #cabinet-page .cb-book {
+    display:flex;flex-direction:column;gap:.45em;margin:.25em 0;
+    width:min(100%,510px);height:calc(100% - .5em);border-radius:1.3em;
+    overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#5692a4 transparent;
+    background:linear-gradient(130deg,#164b56,#0b3041 43%,#226278)
+  }
+  #cabinet-page .cb-book:after {display:none}
+  #cabinet-page .cb-book :is(.cb-left,.cb-right) {
+    flex:none;height:clamp(385px,107vw,565px);border-radius:1.1em
+  }
+  #cabinet-page .cb-book .cb-right {height:clamp(455px,119vw,570px)}
+  #cabinet-page .cb-book .cb-left:not(.cb-packed) {height:auto;min-height:350px}
+  #cabinet-page .cb-book .cb-packed .cb-refs .cb-source {min-height:2.4em}
+  #cabinet-page .cb-book:has(.cb-write) .cb-left {display:none}
+  #cabinet-page .cb-book:has(.cb-write) .cb-right {height:100%}
+  #cabinet-page .cb-write form {min-height:208px}
+  #cabinet-page .cb-write .cb-btn {min-height:40px}
+}
+@media(max-height:600px) and (min-width:761px) {
+  #cabinet-page .cb-book {width:100%;height:100%;overflow:auto;margin:0;scrollbar-width:thin}
+  #cabinet-page .cb-book :is(.cb-left,.cb-right) {min-height:390px}
+  #cabinet-page .cb-book:after {height:max(100%,390px)}
+}
+@media(max-width:760px) and (max-height:700px) {
+  #cabinet-page .cb-book .cb-left.cb-packed {height:clamp(332px,100dvh - 292px,385px)}
+  #cabinet-page .cb-packed:has(.cb-photo) .cb-slip {top:25%}
+  #cabinet-page .cb-packed .cb-slip .cb-tab {min-height:24px}
+}

@@ -21,7 +21,7 @@ This is the working record of the idea. Update each entry here as decisions chan
 
 Keep the center clear until I ask for something. Let me bring up a short list of what changed, what needs a decision and where I left off across tools. Open any entry in its original folder. Let me narrow the list to the current project.
 
-### Cabinet and Workbench — desk and Drive tray in place, Audio save planned
+### Cabinet and Workbench — desk, pocket and notepad in place, Audio save planned
 
 **Opening Cabinet.** The desk shows the signed-in owner's closed frosted folders. Cabinet shrinks to the bottom right. Select it or say or type “Restore the Cabinet” to see the drawers. “Back to the desk” returns to the covers. Select a cover to load its contents. “Open the folder” works with one choice. A unique project name still opens that project directly. The cover uses the saved title and Cabinet name. Keep contact notes and other details inside.
 
@@ -29,7 +29,9 @@ Keep the center clear until I ask for something. Let me bring up a short list of
 
 **Next projects.** Match the existing Jupiter directory and the real Drive folder by their saved references. Keep one index in Supabase. A future Audio save should show the account, project and filename for approval, save the recording in the project’s Audio folder on Drive and add its file ID to the index. Preserve originals. The audio library is still local to the browser and there is no file sync.
 
-**Planned clips.** Small clips fan out **inside the covers**. A paper note, a checklist, a PDF page, a slide, a spreadsheet, an envelope, a logo, a social post, a photo, a video frame or an audio waveform should look like the thing it represents. A folder can contain smaller folders for images, video or documents.
+**Inside the covers.** The cover turns around the spine. The left pocket holds the project shortcuts and a contact card. The lighthouse is decorative artwork for the Photos shortcut. “Open the pocket” reveals the full index. The right page is a lined writing pad with a note and the project checklist. Select the writing to edit in place. “Next note” and “Previous note” turn pages. Keep the current page through Explode and Gather. Saving a note and completing a task each require an explicit action.
+
+**Planned clips.** Add real, permission-checked previews **inside the covers** for PDF pages, slides, spreadsheets, envelopes, logos, social posts, photos, video frames or audio waveforms. Keep previews separate from shortcut artwork. A folder can contain smaller folders for images, video or documents.
 
 Select a clip to work on it. Say or type **“Explode”** to spread the open folder's contents into an evidence board. Keep each clip linked to its source, page, cell or playback position. Distinguish a saved snapshot from live data. Gather the board back into the folder without losing edits, selection or arrangement.
 
