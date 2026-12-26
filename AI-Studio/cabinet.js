@@ -18,7 +18,9 @@ window.studioCabinet = (() => {
     globe:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20',
     sheet:'M3 3h18v18H3zM3 9h18M3 15h18M10 9v12',
     clip:'M8 11v6a4 4 0 0 0 8 0V6a3 3 0 0 0-6 0v10a1 1 0 0 0 2 0V8',
-    audio:'M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4'
+    audio:'M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4',
+    paperclip:'M18 12V62a8 8 0 0 1-16 0V8a6.5 6.5 0 1 1 13 0v48a4.5 4.5 0 1 1-9 0V19',
+    wire:'M49 2C37 3 27 10 15 9L9 8C0 7 0 25 9 24L15 23C27 22 37 29 49 30'
   };
   function el(tag, cls, text) {
     const node = document.createElement(tag);
@@ -26,10 +28,10 @@ window.studioCabinet = (() => {
     if (text !== undefined) node.textContent = text;
     return node;
   }
-  function glyph(key) {
+  function glyph(key,box='0 0 24 24') {
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
     const path = document.createElementNS(svg.namespaceURI,'path');
-    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('viewBox',box);
     svg.setAttribute('aria-hidden','true');
     path.setAttribute('d',shapes[key]);
     svg.append(path);
@@ -138,12 +140,22 @@ window.studioCabinet = (() => {
     if (!show) link.click();
     return true;
   }
+  function cabinetCase() {
+    const cabinet = el('span','cb-case');
+    cabinet.setAttribute('aria-hidden','true');
+    cabinet.append(el('i'),el('i'));
+    return cabinet;
+  }
   function shell(title) {
     const bar = el('div','cb-bar'), path = el('div','cb-path'), ops = el('div','cb-actions');
     if (view?.folder) {
-      path.append(button('Cabinet','cabinet',()=>open(),'cb-crumb'),glyph('next'),
+      const desk = button('Desk','back',backToDesk,'cb-crumb');
+      desk.setAttribute('aria-label','Back to desk');
+      path.append(desk,glyph('next'),
         el('span','cb-cabinet-name',view.folder.cabinet),glyph('next'));
       ops.append(button(view.board?'Gather':'Explode',view.board?'gather':'explode',()=>toggleBoard(!view.board),'cb-btn cb-switch'));
+    } else if (view?.drawers) {
+      ops.append(button('Back to desk','back',backToDesk,'cb-btn cb-to-desk'));
     }
     const h = el('h1','',title);
     h.tabIndex = -1;
@@ -155,6 +167,11 @@ window.studioCabinet = (() => {
     const status = el('div','cb-status');
     status.setAttribute('role','status');
     root.replaceChildren(bar,content,status);
+    if (view?.desk || view?.folder) {
+      const mini = button('Restore Cabinet',null,restoreCabinet,'cb-mini-cabinet',true);
+      mini.append(cabinetCase(),el('small','','Cabinet'));
+      root.append(mini);
+    }
     return content;
   }
   function blank(title, action, label) {
@@ -163,10 +180,67 @@ window.studioCabinet = (() => {
     if (action) block.append(button(label,'arrow',action));
     shell('Cabinet').append(block);
   }
-  function list(folders, notice) {
-    view = {folders};
-    const content = shell('Cabinet'), cabinets = new Map();
+  function closedFolder(folder, index) {
+    const b = button('Open '+folder.title+' — '+folder.cabinet,null,()=>loadFolder(folder),'cb-file',true);
+    const folio = el('span','cb-folio'), cover = el('span','cb-cover'), info = el('span','cb-cover-info');
+    info.append(el('span','cb-index','File '+String(index+1).padStart(2,'0')),
+      el('strong','cb-filetab',folder.title),el('small','cb-owner',folder.cabinet));
+    cover.append(info);
+    const clip = el('i','cb-paperclip'), binder = el('i','cb-binder');
+    clip.append(glyph('paperclip','0 0 20 72'));
+    binder.append(glyph('wire','0 0 51 32'));
+    folio.append(el('i','cb-sheet-back'),el('i','cb-sheet-front'),cover,clip,binder);
+    b.append(folio,el('span','cb-open-cue','Open folder'));
+    return b;
+  }
+  function dealFolders(desk) {
+    if (!desk.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cabinet = root.querySelector('.cb-case');
+    const space = desk.getBoundingClientRect(), corner = cabinet.getBoundingClientRect();
+    // Move from one shared origin even when the phone dock changes the available space.
+    const fromCenter = (rect,scale) => {
+      const x = space.left+space.width/2-rect.left-rect.width/2;
+      const y = space.top+space.height/2-rect.top-rect.height/2;
+      return 'translate('+x+'px,'+y+'px) scale('+scale+')';
+    };
+    if (!corner.width) return;
+    const start = fromCenter(corner,Math.min(265,space.width*.52,space.height*.56)/corner.width);
+    const easing = 'cubic-bezier(.2,.72,.22,1)';
+    cabinet.animate([{transform:start},{transform:start,offset:.14,easing},{transform:'none'}],660);
+    cabinet.nextElementSibling.animate([{opacity:0},{opacity:1}],{duration:170,delay:465,fill:'backwards'});
+    [...desk.children].slice(0,8).forEach((file,i)=>{
+      file.animate([
+        {transform:fromCenter(file.getBoundingClientRect(),.28)+' rotate(-9deg)',opacity:0},
+        {opacity:1,offset:.42},
+        {transform:'none',opacity:1}
+      ],{duration:570,delay:115+i*50,fill:'backwards',easing});
+    });
+  }
+  function showDesk(folders,notice='',animate=true) {
     if (!folders.length) { blank('No project folders yet.'); return; }
+    view = {folders,desk:true};
+    const content = shell('Desk'), desk = el('div','cb-desk');
+    desk.append(...folders.map(closedFolder));
+    content.append(desk);
+    message(notice);
+    if (document.activeElement !== document.getElementById('direction')) {
+      root.querySelector('h1').focus({preventScroll:true});
+    }
+    if (animate) dealFolders(desk);
+  }
+  function backToDesk() {
+    if (!view?.folders || view.desk || saving || detail) return;
+    if (view.opening) request.abort();
+    showDesk(view.folders,'',!!view.drawers);
+  }
+  function restoreCabinet() {
+    if (!view?.folders || view.drawers || saving || detail) return;
+    if (view.opening) request.abort();
+    showDrawers(view.folders);
+  }
+  function showDrawers(folders) {
+    view = {folders,drawers:true};
+    const content = shell('Cabinet'), cabinets = new Map();
     for (const f of folders) {
       if (!cabinets.has(f.cabinet)) cabinets.set(f.cabinet,[]);
       cabinets.get(f.cabinet).push(f);
@@ -191,7 +265,9 @@ window.studioCabinet = (() => {
       drawers.append(drawer);
     }
     content.append(drawers);
-    message(notice || '');
+    if (document.activeElement !== document.getElementById('direction')) {
+      root.querySelector('.cb-to-desk').focus({preventScroll:true});
+    }
   }
   const clean = text => text.toLowerCase().normalize('NFKC')
     .replace(/['’]s\b/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -229,7 +305,10 @@ window.studioCabinet = (() => {
     if (target?.resume && view && root.childNodes.length && session.signedIn) return;
     reset();
     const signal = beginRequest();
-    blank('Opening Cabinet…');
+    const loading = el('div','cb-loading');
+    loading.append(cabinetCase());
+    shell('Opening Cabinet…').append(loading);
+    message('Opening Cabinet…');
     try {
       const authorized = await session.ready();
       if (signal.aborted) return;
@@ -239,31 +318,40 @@ window.studioCabinet = (() => {
       }
       const {folders} = await session.request('cabinet-list',{}, {signal});
       if (signal.aborted) return;
+      if (target?.drawers && folders.length) return showDrawers(folders);
       if (target?.name || target?.id) {
         const choices = target.id ? folders.filter(f=>f.id === target.id) : match(folders,target.name);
-        if (choices.length === 1) return loadFolder(choices[0],target.board);
-        list(folders,choices.length?'Choose which folder to open.':'No matching folder. Choose a folder below.');
-      } else list(folders);
+        if (choices.length === 1) return loadFolder(choices[0],target.board,folders);
+        showDesk(folders,choices.length?'Choose which folder to open.':'No matching folder. Choose a folder.',false);
+      } else showDesk(folders,'',!target?.refresh);
     } catch {
       if (!signal.aborted) blank('Cabinet could not load your folders.',()=>open(target),'Try again');
     }
   }
-  async function loadFolder(folder, board=false) {
+  async function loadFolder(folder, board=false, folders=view.folders) {
     const signal = beginRequest();
-    detail = previousFocus = view = null;
-    blank('Opening folder…');
+    // Leave the chosen cover on the desk while the private contents arrive.
+    // Going back or restoring the drawers cancels this read.
+    view = {folders,opening:true};
+    const content = root.querySelector('.cb-content');
+    content.inert = true;
+    content.setAttribute('aria-busy','true');
+    message('Opening folder…');
     try {
       const {items} = await session.request('cabinet-open',{folderId:folder.id},{signal});
       if (signal.aborted) return;
-      view = {folder,items,board};
+      view = {folder,items,board,folders};
       render();
     } catch {
-      if (!signal.aborted) blank('This folder is unavailable.',()=>open(),'Back to Cabinet');
+      if (!signal.aborted) {
+        view = null;
+        blank('This folder is unavailable.',()=>open(),'Back to Cabinet');
+      }
     }
   }
   function reload() {
     if (saving || detail) return message('Finish or cancel the open item before refreshing.');
-    return open(view?.folder ? {id:view.folder.id,board:view.board} : {});
+    return open(view?.folder ? {id:view.folder.id,board:view.board} : {drawers:view?.drawers,refresh:true});
   }
   function block(label,count) {
     const h = el('div','cb-section-title',label);
@@ -454,6 +542,18 @@ window.studioCabinet = (() => {
         return false;
       }
       if (/^(close (?:the )?cabinet|go home)$/.test(words)) { window.workspaceNavigate('overview'); return true; }
+      if (view?.folders) {
+        if (/^(?:restore|back to) (?:the )?cabinet$/.test(words)) { restoreCabinet(); return true; }
+        if (/^(?:(?:back to|show) (?:the )?desk|minimize (?:the )?cabinet|close (?:this |the )?folder)$/.test(words)) {
+          backToDesk(); return true;
+        }
+        if (!view.folder && /^open (?:this |the )?(?:file|folder)$/.test(words)) {
+          if (view.opening) return true;
+          if (view.folders.length===1) loadFolder(view.folders[0]);
+          else showDesk(view.folders,'Choose which folder to open.',false);
+          return true;
+        }
+      }
       if (view?.folder) {
         if (/^(?:(?:explode|expand)(?: it| this| the folder| this folder)?|show (?:the )?(?:evidence )?board)$/.test(words)) {
           toggleBoard(true); return true;
@@ -464,7 +564,6 @@ window.studioCabinet = (() => {
             /^(?:(?:gather|collapse)(?: it| the board| the folder| this folder)?(?: together)?|bring it together|close the board)$/.test(words)) {
           toggleBoard(false); return true;
         }
-        if (/^(?:close (?:this |the )?folder|back to (?:the )?cabinet)$/.test(words)) { open(); return true; }
         if (projectRead(text)) return true;
         const add = spoken.match(/^(?:add|make|new|create|write)(?: a| an| new)? (note|task)(?:\s*[:,]?\s+(.+))?$/i);
         if (add) {
@@ -520,7 +619,7 @@ window.studioCabinet = (() => {
         document.querySelector('dialog[open]:not(.cb-editor),#vibe-page:not([hidden])')) return;
     if (detail) closeDetail();
     else if (view?.board) toggleBoard(false);
-    else if (view?.folder) open();
+    else if (view?.folder || view?.drawers || view?.opening) backToDesk();
     else window.workspaceNavigate('overview');
   });
   return {open,command,projectRead};

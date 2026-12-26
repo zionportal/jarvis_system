@@ -44,7 +44,11 @@ The old app kept only a short-lived access grant. A valid old tab can migrate un
 
 ## Cabinet
 
-Open the brass drawer below Overview, or say or type “Open the Cabinet”. Use “Open the [project name] folder” to go straight to a project. A shorter two-word name works when it uniquely identifies a folder. Ambiguous names leave the choice to you. “Explode” and “Gather” switch between the two inside covers and a board over the same items. Closing Audio returns to the folder if you started there. Audio's browser-local library is still separate.
+Select the brass drawer below Overview, or say or type “Open the Cabinet”. The closed folders slide onto the desk as Cabinet shrinks to the lower right. With reduced motion enabled the covers appear immediately. Select a cover or, when there’s only one, say or type “Open the folder”. Only then does Studio fetch its contents.
+
+Select the small Cabinet or use “Restore the Cabinet” to browse the drawers. **Back to desk** returns to the covers. **Esc** steps back from an editor, the board, an open folder or the drawers, then leaves the desk. **Refresh Cabinet** reloads the list so you can see new projects.
+
+Use “Open the [project name] folder” to go straight to a project. A shorter two-word name works when it uniquely identifies a folder. Ambiguous names leave the choice to you. “Explode” and “Gather” switch between the two inside covers and a board over the same items. Closing Audio returns to the folder if you started there. Audio's browser-local library is still separate.
 
 - Sources open in a separate tab. They are reviewed HTTPS links. Studio does not load their contents or execute instructions from them.
 - The project tray groups one reviewed Google Drive link titled **Project folder**, its referenced folders and a Sheets link. Say or type “Show project files” to focus the tray, “Open the Articles folder” to follow a named link, or “Open the project sheet”. The new tab uses the browser’s signed-in Google account. If the browser blocks the tab, select the highlighted link. “Open the contact note” displays the saved project contact.

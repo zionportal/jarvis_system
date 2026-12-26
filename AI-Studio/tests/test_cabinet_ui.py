@@ -14,6 +14,8 @@ ambiguous = False
 offline = False
 speech = ""
 writes, other, errors = [], [], []
+reads, delayed = [], []
+hold_open = False
 items = [
     dict(id="ref", kind="link", title="Public site", body="", url="https://example.org/"),
     dict(id="bad", kind="link", title="Unsafe", body="", url="javascript:alert(1)"),
@@ -47,6 +49,7 @@ def handle(route):
         if action == "jupiter-dictate":
             return route.fulfill(json={"text": speech})
         if action == "cabinet-list":
+            reads.append(action)
             if offline:
                 return route.fulfill(status=503, json={"error": "Offline"})
             choices = [folder]
@@ -54,7 +57,11 @@ def handle(route):
                 choices.append({**folder, "id": "alt", "cabinet": "Other"})
             return route.fulfill(json={"folders": choices})
         if action == "cabinet-open":
+            reads.append(action)
             assert body == {"folderId": "demo"}
+            if hold_open:
+                delayed.append(route)
+                return
             return route.fulfill(json={"items": items})
         if action in ("cabinet-add", "cabinet-update"):
             assert body.pop("folderId") == "demo"
@@ -129,8 +136,54 @@ with sync_playwright() as pw:
     expect(q(".sidebar .nav").nth(1)).to_have_attribute("data-page", "cabinet")
     q('[data-page="cabinet"]').click()
     page.mouse.move(800, 80)
-    expect(q(".cb-file")).to_contain_text("Blue Coast Report")
-    q(".cb-file").click()
+    # Cabinet starts with the closed project on the desk; its compact control
+    # restores the original picker without changing the global navigation.
+    expect(q(".cb-desk .cb-file")).to_contain_text("Blue Coast Report")
+    expect(q(".cb-desk .cb-file .cb-folio")).to_be_visible()
+    expect(q(".cb-desk .cb-file .cb-filetab")).to_contain_text("Blue Coast Report")
+    expect(q(".cb-mini-cabinet")).to_have_attribute("aria-label", "Restore Cabinet")
+    assert not q("#cabinet-page").evaluate("el => el.getAnimations({subtree:true}).length")
+    for width, height in ((1440, 900), (390, 844), (320, 640)):
+        page.set_viewport_size({"width": width, "height": height})
+        fits(".cb-desk .cb-file", ".cb-mini-cabinet", "#desktop-voice", "#direction")
+        corner = q(".cb-mini-cabinet").bounding_box()
+        assert corner["x"] > width * .7 and corner["y"] > height * .7
+        for element in (".cb-desk .cb-file", ".cb-mini-cabinet"):
+            for control in ("#desktop-voice", "#direction"):
+                assert q(element).first.evaluate("""(el, selector) => {
+                    const a = el.getBoundingClientRect(), b = document.querySelector(selector).getBoundingClientRect();
+                    return a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
+                }""", control)
+            if width <= 760:
+                assert q(element).first.evaluate("""el => el.getBoundingClientRect().bottom <=
+                    document.querySelector('.sidebar').getBoundingClientRect().top + 1""")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    q(".cb-mini-cabinet").focus()
+    q(".cb-mini-cabinet").press("Enter")
+    expect(q(".cb-drawers .cb-file")).to_contain_text("Blue Coast Report")
+    expect(q(".cb-mini-cabinet")).to_be_hidden()
+    q(".cb-to-desk").click()
+    expect(q(".cb-desk .cb-file")).to_be_visible()
+    assert reads == ["cabinet-list"]  # No prefetch of private contents or duplicate list reads.
+    hold_open = True
+    q(".cb-open-cue").click()
+    expect(q(".cb-content")).to_have_attribute("aria-busy", "true")
+    expect(q(".cb-desk .cb-folio")).to_be_visible()
+    q(".cb-mini-cabinet").click()
+    expect(q(".cb-drawers")).to_be_visible()
+    hold_open = False
+    delayed.pop().fulfill(json={"items": items})
+    expect(q(".cb-spread")).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(q(".cb-desk .cb-file")).to_be_visible()
+    navigate("Open the folder")
+    expect(q(".cb-spread")).to_be_visible()
+    expect(q(".cb-mini-cabinet")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(q(".cb-desk .cb-file")).to_be_visible()
+    q(".cb-desk .cb-file").focus()
+    q(".cb-desk .cb-file").press("Enter")
+    expect(q(".cb-spread")).to_be_visible()
     expect(q(".cb-source")).to_have_count(1)
     expect(q(".cb-source")).to_have_attribute("rel", "noopener noreferrer")
     expect(q(".cb-note")).to_contain_text("Brief <strong>one</strong>")
@@ -146,6 +199,7 @@ with sync_playwright() as pw:
     expect(q(".cb-board")).to_have_count(0)
     q(".cb-task").click()
     expect(q(".cb-save")).to_have_text("Complete task")
+    expect(q(".cb-mini-cabinet")).to_be_hidden()
     q('.cb-editor-actions button').first.click()
     assert writes == []
     navigate("Open task one")
@@ -187,7 +241,16 @@ with sync_playwright() as pw:
     expect(q("#cabinet-page")).to_be_hidden()
     navigate("Show my cabinet")
     expect(q(".cb-file")).to_be_visible()
+    navigate("Restore cabinet")
+    expect(q(".cb-drawers .cb-file")).to_be_visible()
+    speak("Back to desk")
+    expect(q(".cb-desk .cb-file")).to_be_visible()
     ambiguous = True
+    q('[aria-label="Refresh Cabinet"]').click()
+    expect(q(".cb-desk .cb-file")).to_have_count(2)
+    navigate("Open the folder")
+    expect(q(".cb-desk .cb-file")).to_have_count(2)
+    expect(q(".cb-spread")).to_have_count(0)
     navigate("Open Coast Report")
     expect(q(".cb-file")).to_have_count(2)
     expect(q(".cb-status")).to_contain_text("Choose")
@@ -313,4 +376,4 @@ with sync_playwright() as pw:
     assert not errors, errors
     assert not other, other
     browser.close()
-    print("PASS Cabinet layout, access, links, voice and text, record changes, conflict, reload, Audio return and logout")
+    print("PASS Cabinet desk and drawers, deferred reads, layout, access, links, voice and text, changes, conflict, reload, Audio return and logout")
