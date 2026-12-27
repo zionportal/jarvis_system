@@ -32,6 +32,7 @@ The application reads the following server-side environment variables. `.env.exa
 - `SUPABASE_PUBLISHABLE_KEY` (or `SUPABASE_ANON_KEY`)
 - `AI_STUDIO_OWNER_EMAIL`
 - `AI_STUDIO_BRIDGE_KEY` for production Jupiter access with the existing Supabase publishable key
+- `AI_STUDIO_HOME_TAG` for optional pre-pair display hints on the [home network](#screens)
 - `SUPABASE_SECRET_KEY` from the existing server integration for the signed inbox sync only. Keep it off Jupiter and out of client scripts.
 
 Keep actual values in an approved secret store, never in Git, client code or chat. The production project already has its own configuration. Studio expects an authenticated, confirmed Supabase user whose email matches the configured owner and whose trusted app metadata contains the `super_admin` role. The example SQL contains an owner placeholder: review the current database and its policies before using it, and never blindly apply it to an existing database.
@@ -48,6 +49,17 @@ The old app kept only a short-lived access grant. A valid old tab can migrate un
 
 ## Screens
 
+On a signed-in AI BOX desktop, the strip at the top checks Jupiter automatically. Select **TV** or **Tablet** to manage that display, or say or type **“What's connected?”** or **“Which displays are online?”**. Checking does not change the current view, approve a request or extend another window's connection. The browser and the tablet's External mode do not run the ambient check.
+
+| Light | Meaning |
+| --- | --- |
+| Cyan | Jupiter answered, or this window has an approved display with a fresh signal. |
+| Amber diamond | Check the device. It may be waiting to pair, verifying, losing signal or in use by a different controller. |
+| Hollow circle | No signal has reached Jupiter for that display. Powering on a device alone is insufficient. |
+| Dash | The connection cannot be verified yet. Check Jupiter and the network. |
+
+Tablet **Home** and Roku **1.0.5** can indicate a waiting display before pairing. A waiting device cannot see a view. Older Roku versions still appear after pairing. Jupiter checks app activity, not Windows monitor settings. Windows Extend remains a local alternative. For a new session, compare the private verification digits on each device.
+
 Keep Studio open on the laptop. Use **Settings → Screens** or say or type “Open screens.” The laptop keeps the dock, microphone, keyboard and original editors. In [AI BOX for Windows](electron/README.md), press **Ctrl+Shift+D** and click the device to open its controls. The browser and desktop use separate sign-ins and pairings.
 
 For the [Samsung app](android/README.md), choose **Home** to receive views or **External** to open the full Studio web app. The [native Roku channel](roku/README.md) works independently of Windows Extend. A local build can be newer than the download in Studio.
@@ -62,7 +74,11 @@ For both standalone displays, compare the four digits on each device with the la
 
 Each display shows one bounded reading view. Supported views include the day overview, Cabinet and campaigns, Research, Bible Study, income, Radar, Calendar, mail headers, the focused message, contacts and Audio Library. Long lists and excerpts can be shortened. Market Radar can advance while that same board is open. Other views are snapshots. Repeat the command to update one. No external Windows apps, file contents, attachments, live media streams, editing forms or owner sessions are mirrored.
 
-The authenticated controller uses the existing Jupiter connection. A separate viewer endpoint accepts only join, listen and leave. The viewer grant stays in memory, independent of the browser's Studio sign-in. Jupiter holds one short-lived session per zone in memory with a 45-second active heartbeat limit and an eight-hour maximum. Viewer waits use separate relay capacity. No new database tables, public Jupiter listener, model API or scheduled task are required. Disconnect displays before leaving the workspace.
+The authenticated controller uses the existing Jupiter connection. The viewer may announce availability, join, listen or leave. Its grant stays in memory, independent of the browser's Studio sign-in. Jupiter holds one session per zone in memory with a 45-second active heartbeat limit and an eight-hour maximum. An approved receiver with no fresh check-in for 28 seconds loses its ready light on the next poll. Restarting a receiver stream from zero clears an acknowledged frame and requires a fresh sharing review. Viewer waits use separate relay capacity. No new database tables, public Jupiter listener, model API or scheduled task are required. Disconnect displays before leaving the workspace.
+
+**Home signal configuration.** The optional production-only `AI_STUDIO_HOME_TAG` is the lowercase hex result of the existing `relay.derive` with the bridge key and the label `screens/home/v1/` followed by the home internet address as seen by [Vercel](https://vercel.com/docs/headers/request-headers#x-vercel-forwarded-for). Calculate it privately on Jupiter and save only the digest as a sensitive server setting. Never log it, the address or the key. Recalculate and redeploy when the public address or bridge key changes. A VPN, a different address family, a missing setting or a changed network can suppress the hint. Normal pairing still works. A shared address can give a false hint and never establishes identity or gives access.
+
+The code-entry screen announces only the zone at most once per 20 seconds. A matching hint expires after 33 seconds and cannot reserve a display. Authenticated desktop checks run about every 12 seconds while visible and back off on failure. No receiver IDs, frames, codes or grants are returned in the status response. The local Windows TV window uses its existing private message port.
 
 Run `python roku/build.py` before deploying. Include the generated `ava-roku.zip` in the web release. The build packages the manifest, two tile sizes and the SceneGraph application only. Keep `roku/` source off the web server. Update `bridge/screen_pair.py`, `bridge/relay.py` and `bridge/jupiter.py` together in the installed connector with the pinned QR dependency. Restart the existing connector. For rollback restore the preceding connector and web deployment. Restarting clears all display sessions.
 
@@ -468,6 +484,7 @@ python tests/test_screen_content.py
 python tests/test_screen_view.py
 python tests/test_screen_receiver.py
 python tests/test_screens.py
+python tests/test_screen_presence.py
 python tests/test_display_release.py
 python tests/test_screen_contacts.py
 python -B -X utf8 tests/test_tablet_roundtrip.py

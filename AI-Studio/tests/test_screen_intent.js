@@ -4,6 +4,16 @@ global.window={};
 const {parse}=require('../screen-intent');
 assert.equal(window.StudioScreenIntent.parse,parse);
 
+for(const text of [
+  "What's connected?",'What’s connected?','Whats connected','What is connected right now?',
+  'Which displays are online?','Which screens are connected?', 'What displays are currently connected?',
+  'Which of my screens are online?','Show me my connected displays','Tell me what’s connected',
+  'What screens are available?', 'Switch displays are online.', 'Show my available screens'
+]){
+  for(const prefix of ['', 'Ava, ', 'Okay Ava, '])
+    assert.deepEqual(parse(prefix+text),{action:'status'},prefix+text);
+}
+
 for(const [text,expected] of [
   ['Show screen settings',{action:'settings'}],
   ['Open my screens',{action:'settings'}],
@@ -64,6 +74,10 @@ for(const input of [
   'Ava,\nmove this to the TV','Move this to the \u202eTV','"Move this to the TV"',
   'Yes','Okay','Approve','Confirm','Confirm sharing?','Cancel','Please confirm sharing',
   'Do not confirm sharing','She said confirm sharing','Confirm sharing and clear the TV',
+  'Open Connections','Show my connections','What services are connected?','Which accounts are online?',
+  'Ava, what’s connected to Google?','Which devices are connected?','Is Gmail connected?',
+  'What’s online?','Show my connected apps','What’s connected and open my inbox',
+  'Which displays are online? Confirm sharing','Set title to what’s connected',
   'Show me my day','Show my inbox','Show market radar','Open settings','Open the Cabinet',
   'Show the next email on the right','Scroll up','Scroll this email down','Page down',
   'Move up','Move to the right','Move that','Move the meeting up','Move my file to the TV',

@@ -5,9 +5,12 @@ import secrets
 import threading
 import time
 
+ZONES = ('tv', 'tablet')
+FRESH_SECONDS = 28
 KINDS = {'radar', 'day', 'mail', 'email', 'contacts', 'calendar', 'cabinet',
          'campaign', 'research', 'study', 'income', 'audio'}
 FIELDS = {
+    'available': set(),
     'start': {'host', 'code'}, 'check': {'host'}, 'approve': {'host', 'verify'},
     'clear': {'host'}, 'stop': {'host'}, 'show': {'host', 'frame'}, 'page': {'host', 'delta'},
     'join': {'viewer', 'code'}, 'listen': {'viewer', 'after'}, 'leave': {'viewer'}
@@ -36,13 +39,35 @@ def valid_frame(frame):
     return len(data) <= 20000 and len(data.encode()) <= 40000
 
 
+def _unique_object(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError()
+    return result
+
+
 def parse(query):
     if not isinstance(query, str) or len(query) > 41000:
         raise ValueError()
-    msg = json.loads(query)
-    if (not isinstance(msg, dict) or msg.get('zone') not in ('tv', 'tablet')
-            or not isinstance(msg.get('op'), str) or msg['op'] not in FIELDS
-            or set(msg) != FIELDS[msg['op']] | {'op', 'zone'}):
+    try:
+        msg = json.loads(query, object_pairs_hook=_unique_object)
+    except RecursionError as exc:
+        raise ValueError() from exc
+    if not isinstance(msg, dict) or not isinstance(msg.get('op'), str):
+        raise ValueError()
+    if msg['op'] == 'presence':
+        hosts = msg.get('hosts')
+        if (set(msg) != {'op', 'hosts'} or not isinstance(hosts, dict)
+                or any(zone not in ZONES or not isinstance(host, str)
+                       or not re.fullmatch(PATTERNS['host'], host) for zone, host in hosts.items())):
+            raise ValueError()
+        return msg
+    if msg.get('zone') not in ZONES or msg['op'] not in FIELDS:
+        raise ValueError()
+    fields = FIELDS[msg['op']] | {'op', 'zone'}
+    if msg['op'] == 'show' and type(msg.get('reviewed')) is bool:
+        fields.add('reviewed')
+    if set(msg) != fields:
         raise ValueError()
     for name, pattern in PATTERNS.items():
         if name in msg and (not isinstance(msg[name], str) or not re.fullmatch(pattern, msg[name])):
@@ -75,6 +100,7 @@ class Invitations:
     def __init__(self, clock=time.monotonic, wait=16, ack=3):
         self.clock, self.wait, self.ack = clock, wait, ack
         self.rows = {}
+        self.hints = {}
         self.changed = threading.Condition()
 
     def _live(self, zone, row):
@@ -85,14 +111,37 @@ class Invitations:
 
     def expire(self):
         with self.changed:
+            for zone, end in list(self.hints.items()):
+                if self.clock() >= end:
+                    del self.hints[zone]
             for zone, row in list(self.rows.items()):
                 if not self._live(zone, row):
                     del self.rows[zone]
                     self.changed.notify_all()
 
+    def _presence(self, zone, host, now):
+        # Observing a connection cannot keep either side alive or take it over.
+        row = self.rows.get(zone)
+        if not row or 'viewer' not in row:
+            return 'available' if zone in self.hints else 'offline'
+        fresh = now - row['seen'] < FRESH_SECONDS
+        if not fresh and not row.get('active'):
+            return 'offline'
+        if not host or not secrets.compare_digest(row['host'], host):
+            return 'elsewhere'
+        if not row.get('active'):
+            return 'waiting'
+        return 'ready' if fresh and row['receipt'] >= 2 else 'quiet'
+
     def _listen(self, zone, row, after):
         if after > row['revision']:
             return {'state': 'closed'}
+        # A receiver restarting from zero has blanked its display. Never replay
+        # an acknowledged frame, even if a later page change is still in flight.
+        if (after == 0 and row.get('active') and 'frame' in row
+                and row['receipt'] >= row['frameRevision']):
+            del row['frame'], row['frameRevision']
+            row.update(page=0, reset=True, revision=row['revision'] + 1)
         row['seen'] = self.clock()
         row['receipt'] = max(row['receipt'], after)
         self.changed.notify_all()
@@ -112,10 +161,21 @@ class Invitations:
 
     def handle(self, query, origin):
         msg = parse(query)
-        op, zone = msg['op'], msg['zone']
+        op = msg['op']
         with self.changed:
             self.expire()
-            now, row = self.clock(), self.rows.get(zone)
+            now = self.clock()
+            if op == 'presence':
+                return {'state': 'ok', **{zone: self._presence(zone, msg['hosts'].get(zone), now)
+                                         for zone in ZONES}}
+            zone = msg['zone']
+            row = self.rows.get(zone)
+            if op == 'available':
+                # The web boundary filters network hints. They are never
+                # membership, cannot reserve a slot and keep no session alive.
+                if not row or 'viewer' not in row:
+                    self.hints[zone] = now + 33
+                return {'state': 'ok'}
             if op == 'start':
                 if row:
                     return {'state': 'busy'}
@@ -127,6 +187,7 @@ class Invitations:
                 if not row or not secrets.compare_digest(row.get('code', ''), msg['code']):
                     return {'state': 'expired'}
                 del row['code']
+                self.hints.pop(zone, None)
                 row.update(viewer=msg['viewer'], verify=f'{secrets.randbelow(10000):04d}', seen=now)
                 return {'state': 'ok', 'verify': row['verify']}
             if 'viewer' in msg:
@@ -146,7 +207,7 @@ class Invitations:
                 return {'state': 'ok'}
             if op == 'check':
                 if row.get('active'):
-                    return {'state': 'ok', 'connected': True}
+                    return {'state': 'ok', 'connected': True, 'reset': row.get('reset', False)}
                 return {'state': 'ok', 'verify': row.get('verify')}
             if op == 'approve':
                 if not secrets.compare_digest(row.get('verify', ''), msg['verify']):
@@ -155,15 +216,20 @@ class Invitations:
                 row.update(active=True, end=now + 8 * 3600)
             elif not row.get('active'):
                 return {'state': 'unconfirmed'}
+            elif op == 'show' and row.get('reset') and not msg.get('reviewed'):
+                # A periodic refresh or earlier permission must not put the
+                # old view back while the host learns about a reconnection.
+                return {'state': 'reset'}
             elif op == 'clear':
                 row.pop('frame', None)
+                row.pop('frameRevision', None)
                 row['page'] = 0
             elif op == 'page':
                 if not row.get('frame'):
                     return {'state': 'unavailable'}
                 row['page'] = max(0, min(100, row['page'] + msg['delta']))
             else:
-                row.update(frame=msg['frame'], page=0)
+                row.update(frame=msg['frame'], frameRevision=row['revision'] + 1, page=0, reset=False)
             row['revision'] += 1
             revision = row['revision']
             self.changed.notify_all()

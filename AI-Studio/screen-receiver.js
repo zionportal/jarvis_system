@@ -59,6 +59,25 @@
       method:'POST',credentials:'omit',cache:'no-store',redirect:'error',
       headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
     });
+    // The visible code-entry page can announce availability, never an identity
+    // or pairing code. This request is independent of the session and its polls.
+    let hints=!tv && !initial, nextHint=0, hintTimer, hintRequest;
+    function pauseHints() {
+      clearTimeout(hintTimer);
+      hintRequest?.abort();
+      hintRequest=null;
+    }
+    function available() {
+      pauseHints();
+      if (!hints || current || form.hidden || document.hidden || !navigator.onLine) return;
+      const now=performance.now();
+      if (now>=nextHint) {
+        nextHint=now+20000;
+        hintRequest=new AbortController();
+        fetch('/api/display',{...options({op:'available',zone:'tablet'}),signal:hintRequest.signal}).catch(()=>{});
+      }
+      hintTimer=setTimeout(available,Math.ceil(nextHint-now));
+    }
     function end(reason='Disconnected.',notify=true) {
       const session=current;
       if (!session) return;
@@ -77,16 +96,33 @@
         fetch('/api/display',{...request,keepalive:true}).catch(()=>{});
       }
       session.access='';
-      if (!tv) pairing(reason);
+      if (!tv) {
+        pairing(reason);
+        available();
+      }
     }
-    disconnect.onclick=()=>end();
-    window.addEventListener('pagehide',()=>end());
-    document.addEventListener('visibilitychange',()=>{if (document.hidden) end();});
-    if (!tv) window.addEventListener('offline',()=>end('Offline. Reconnect and pair again.'));
+    function leave() {
+      hints=false;
+      pauseHints();
+      end();
+    }
+    disconnect.onclick=leave;
+    window.addEventListener('pagehide',leave);
+    document.addEventListener('visibilitychange',()=>{
+      if (document.hidden) { pauseHints(); end(); }
+      else if (!tv) available();
+    });
+    if (!tv) {
+      window.addEventListener('offline',()=>{pauseHints(); end('Offline. Reconnect and pair again.');});
+      window.addEventListener('online',available);
+    }
 
     function receive(session, message) {
       const {state,revision,frame,page=0}=message||{};
-      if (state==='closed') return end('Screen disconnected.',false);
+      if (state==='closed') {
+        hints=false;
+        return end('Screen disconnected.',false);
+      }
       if (state==='idle') return;
       if (!Number.isSafeInteger(revision) || revision<0 || revision<session.after) throw Error();
       if (state==='waiting') {
@@ -159,6 +195,7 @@
         code.focus();
         return;
       }
+      pauseHints();
       const session=current={after:0,page:0};
       prompt('Connecting','Keep Screens open on your laptop.');
       disconnect.hidden=false;
@@ -219,9 +256,14 @@
       window.addEventListener('hashchange',()=>{
         const value=location.hash.slice(1);
         history.replaceState(null,'',location.pathname);
-        if (/^\d{8}$/.test(value)) join(value);
+        if (/^\d{8}$/.test(value)) {
+          hints=false;
+          pauseHints();
+          join(value);
+        }
       });
       if (/^\d{8}$/.test(initial)) join(initial);
+      else available();
     }
     initial='';
   },{once:true});

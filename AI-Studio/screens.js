@@ -6,13 +6,52 @@ window.studioScreens=(()=>{
   const prompt=el('screens-prompt'),badge=el('screens-status'),notice=el('screens-note');
   const reader=el('screens-return'),sheet=reader.firstElementChild;
   const park=el('screens-park');
+  const lights=el('screen-lights'),tower=el('screens-tower');
   const zones=['tv','tablet'],name={tv:'TV',tablet:'Tablet',laptop:'Laptop'};
   const labels={radar:'Market Radar',day:'Today',mail:'Inbox headers',email:'Focused email',contacts:'Contacts',
     calendar:'Calendar',cabinet:'Cabinet',campaign:'Campaign',income:'Income',study:'Bible Study',
     research:'Research',audio:'Audio library'};
-  const paired=()=>zones.map(links.get).filter(l=>l?.ready);
+  const paired=()=>zones.map(links.get).filter(links.usable);
   const connected=()=>paired().length>0;
   let zone='tv',pending,parked,returned,expiry,toastTimer,refresh,busy=false;
+  const terms={ready:'Ready',available:'Pair now',elsewhere:'In use elsewhere',quiet:'Signal lost',
+    offline:'No signal',unknown:'Unverified',checking:'Checking',starting:'Opening',code:'Pairing',
+    verify:'Verify',approving:'Confirming',waiting:'Waiting'};
+  const shade=state=>state==='ready'?'ready':state==='offline'?'offline':
+    ['unknown','checking'].includes(state)?'unknown':'attention';
+  function updateLights(){
+    const enabled=links.desktop&&window.studioSession.signedIn;
+    lights.hidden=!enabled;
+    const up=links.status('jupiter');
+    if(enabled)for(const b of lights.children){
+      const z=b.dataset.light,state=links.status(z);
+      b.dataset.state=shade(state);
+      const title=z==='jupiter'?'Jupiter':z==='tv'?'TV above':'Tablet to the right';
+      b.title=b.ariaLabel=title+' · '+(z==='jupiter'&&state==='ready'?'Online':terms[state]);
+    }
+    if(!panel.open)return;
+    tower.hidden=!enabled;
+    tower.dataset.state=shade(up);
+    tower.textContent=up==='ready'?'Jupiter online':up==='checking'?'Checking Jupiter…':'Jupiter unavailable. Display status is unverified.';
+    for(const b of panel.querySelectorAll('[data-zone]')){
+      const z=b.dataset.zone,state=links.status(z);
+      const label=!enabled&&!links.get(z)?'Not linked':terms[state];
+      b.classList.toggle('online',state==='ready');
+      b.dataset.state=shade(state);
+      b.querySelector('.sc-state').textContent=label;
+      b.title=label;
+    }
+  }
+  function summary(){
+    const lines=[links.status('jupiter')==='ready'?'Jupiter online.':'Jupiter unavailable.'];
+    for(const z of zones){
+      const state=links.status(z);
+      const note={available:'detected, ready to pair',elsewhere:'in use by another window',offline:'not detected',
+        ready:'connected',verify:'waiting for verification'}[state]||terms[state].toLowerCase();
+      lines.push(name[z]+' '+note+'.');
+    }
+    return lines.join(' ');
+  }
 
   function say(message){
     clearTimeout(toastTimer);
@@ -42,7 +81,7 @@ window.studioScreens=(()=>{
   }
   function draw(){
     const ready=paired(),any=zones.some(links.get);
-    badge.hidden=!any;
+    badge.hidden=!any||links.desktop&&!parked;
     badge.lastElementChild.textContent=parked?'Return from '+name[parked.zone]:
       ready.map(l=>name[l.zone]).join(' · ')||'Pairing';
     badge.ariaLabel=parked?'Bring back from '+name[parked.zone]:'Manage screens';
@@ -62,11 +101,10 @@ window.studioScreens=(()=>{
     }
     clearInterval(refresh);
     if(ready.some(l=>l.frame?.kind==='radar'))refresh=setInterval(rotate,4500);
+    updateLights();
     if(!panel.open)return;
     for(const b of panel.querySelectorAll('[data-zone]')){
-      const link=links.get(b.dataset.zone);
       b.setAttribute('aria-pressed',String(b.dataset.zone===zone));
-      b.classList.toggle('online',!!link?.ready);
     }
     panel.querySelector('[data-sc=end]').hidden=!any;
     const l=links.get(zone),tv=zone==='tv';
@@ -74,15 +112,21 @@ window.studioScreens=(()=>{
     append('small',tv?'Above   /   North':'Right   /   East');
     append('h3',tv?'Roku TV':'Samsung tablet');
     if(!l){
+      if(links.desktop&&links.status(zone)==='elsewhere'){
+        append('p','This display is paired in another window. Disconnect it there before pairing here.');
+        return;
+      }
       if(tv){
-        append('p','Open Ava Display on your Roku and enter a code from this laptop.');
+        append('p',links.status(zone)==='available'?'A TV display is waiting on your network. Pair it to verify the screen.':
+          'Open Ava Display on your Roku and enter a code from this laptop.');
         button('Pair Roku TV','pair',true);
         const download=append('a','Download Roku app');
         download.href='/ava-roku.zip';download.download='ava-roku.zip';
         button('Open Windows TV window','local');
         append('p','For Windows, use Extend. Duplicate shows the entire laptop.');
       }else{
-        append('p','Scan a code with your tablet camera or open the display page in Chrome. Add it to your home screen for next time.');
+        append('p',links.status(zone)==='available'?'A tablet display is waiting on your network. Pair it to verify the screen.':
+          'Choose Home in Ava Display on the tablet, or scan a code with the tablet camera.');
         button('Pair tablet','pair',true);
         const url=append('a',location.host+'/screen.html');
         url.href='/screen.html';url.target='_blank';url.rel='noopener';
@@ -105,6 +149,8 @@ window.studioScreens=(()=>{
         append('p','Continue only if these four digits match the ones on your '+(tv?'TV.':'tablet.'));
       }
       button(l.local?'Use this TV window':'Numbers match','approve',true);
+    }else if(!links.usable(l)){
+      append('p','Waiting for a fresh signal. Your work stays on this laptop.');
     }else{
       append('p',l.frame?'Showing '+labels[l.frame.kind]+'.':'Connected. Say or type “Move this '+(tv?'up':'right')+'”.');
       if(content.capture()||returned)button('Move current view here','move',true);
@@ -128,6 +174,7 @@ window.studioScreens=(()=>{
     cancel();hint.textContent='';notice.hidden=true;
     if(!panel.open)panel.showModal();
     draw();
+    if(links.desktop)links.survey();
     panel.querySelector('[data-zone="'+zone+'"]').focus({preventScroll:true});
     return 'Screen settings opened.';
   }
@@ -182,7 +229,7 @@ window.studioScreens=(()=>{
   async function prepare(intent,signal){
     const {kind,from,target,action}=intent;
     const dest=links.get(target);
-    if(!dest?.ready){await open(target);return say('Connect the '+name[target]+' first.');}
+    if(!links.usable(dest)){await open(target);return say('Connect the '+name[target]+' first.');}
     if(panel.open)panel.close();
     let source,frame;
     if(!from||from==='laptop')frame=activeFrame(kind);
@@ -206,16 +253,17 @@ window.studioScreens=(()=>{
     expiry=setTimeout(()=>{cancel();say('Sharing request expired.');},45000);
     return 'Confirm sharing on the laptop.';
   }
-  async function transfer(item){
+  async function transfer(item,reviewed=false){
     const {frame,source,dest,action,context}=item;
-    if(links.get(dest.zone)!==dest||!dest.ready)return say('The screen changed. Ask again.');
+    if(links.get(dest.zone)!==dest||!links.usable(dest))return say('The screen changed. Ask again.');
     let latest;
     if(source)latest=links.get(source.zone)===source?source.frame:null;
     else latest=item.returned?returned:activeFrame(frame.kind);
     const rotating=!source&&frame.kind==='radar'&&context&&content.context('radar')===context;
     if(!latest||(!rotating&&JSON.stringify(latest)!==JSON.stringify(frame)))
       return say('The view changed. Select it again before sharing.');
-    await links.send(dest,'show',frame);
+    await links.send(dest,'show',frame,reviewed);
+    if(links.get(dest.zone)!==dest||!links.usable(dest))return say('Display status changed. The original view stayed in place.');
     dest.context=context;
     if(action==='move'){
       if(source){
@@ -255,25 +303,30 @@ window.studioScreens=(()=>{
     busy=true;
     const {action,target}=intent,selected=target==='all'?zones:[target];
     const approved=pending;
-    cancel();
+    if(action!=='status')cancel();
     try{
       if(action==='settings')return await open(target);
       if(!await window.studioSession.ready())return say('Sign in on the laptop first.');
       signal.throwIfAborted();
-      if(action==='approve')return approved?await transfer(approved):say('No view is waiting for approval.');
+      if(action==='status'){
+        await links.survey();
+        if(window.studioSession.signedIn&&!signal.aborted)return say(summary());
+        return;
+      }
+      if(action==='approve')return approved?await transfer(approved,true):say('No view is waiting for approval.');
       if(action==='cancel')return say('Sharing canceled.');
       if(action==='disconnect'){
         for(const z of selected)if(links.get(z))links.drop(links.get(z));
         return say('Disconnected.');
       }
       if(action==='clear'){
-        for(const z of selected){
-          const l=links.get(z);
-          if(!l?.ready)continue;
-          if(parked===l)unpark();
-          await links.send(l,'clear');
-        }
-        return say('Display cleared.');
+        const targets=selected.map(links.get).filter(l=>l?.ready);
+        if(!targets.length)return say('No connected display to clear.');
+        if(targets.includes(parked))unpark();
+        const results=await Promise.allSettled(targets.map(l=>links.send(l,'clear')));
+        const missing=targets.filter((_,i)=>results[i].status==='rejected').map(l=>name[l.zone]);
+        return say(missing.length?'Clear not confirmed on '+missing.join(' and ')+'.':
+          targets.length===1?'Display cleared.':'Both displays cleared.');
       }
       if(action==='page'){
         const l=links.get(target);
@@ -344,8 +397,25 @@ window.studioScreens=(()=>{
   window.addEventListener('studio-screens',toolControls);
   panel.addEventListener('close',()=>{info.replaceChildren();hint.textContent='';});
   el('screens-open').onclick=()=>open();
+  lights.onclick=event=>{
+    const b=event.target.closest('[data-light]');
+    if(b)open(b.dataset.light);
+  };
   badge.onclick=()=>parked?run({action:'back',kind:'current',from:parked.zone}):open();
   window.addEventListener('studio-screens',draw);
+  window.addEventListener('studio-presence',()=>{
+    for(const z of zones){
+      const link=links.get(z);
+      if(link?.ready&&!links.usable(link)){
+        link.allow=false;link.context=null;
+        if(link===parked)unpark();
+      }
+    }
+    if(pending&&(!links.usable(pending.dest)||pending.source&&!links.usable(pending.source)))cancel();
+    const before=panel.querySelector('[data-zone="'+zone+'"] .sc-state').textContent;
+    updateLights();
+    if(panel.open&&before!==terms[links.status(zone)])draw();
+  });
   window.addEventListener('studio-screen-ended',({detail})=>{
     if(parked?.zone===detail.zone)unpark();
     if([pending?.dest?.zone,pending?.source?.zone].includes(detail.zone))cancel();
@@ -354,7 +424,9 @@ window.studioScreens=(()=>{
   window.addEventListener('workspace-page',resume);
   window.addEventListener('studio-session',({detail})=>{
     if(!detail.signedIn){resume();panel.close();notice.hidden=true;}
+    updateLights();
   });
+  updateLights();
   window.addEventListener('pagehide',()=>{resume();panel.close();});
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape'||panel.open||!el('desktop-voice-menu').hidden||window.desktopVoice.isAsking())return;

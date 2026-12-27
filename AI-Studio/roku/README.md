@@ -1,5 +1,7 @@
 # Ava Display on Roku
 
+Version 1.0.5 adds a waiting signal for AI BOX. A separate task reports only the TV zone while the keypad is visible, at most every 20 seconds. Pairing and exit stop it. The laptop may show amber on the configured home network. Cyan still requires verification and a receipt. Older channels can continue to pair normally. An app update requires a separate approved installation.
+
 Use the native channel for TV above when the laptop should stay independent of Windows casting. Keep the laptop controller and its Jupiter connection online. No Google or Studio password belongs on this TV.
 
 ## Install the channel

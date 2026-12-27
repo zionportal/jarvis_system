@@ -20,6 +20,11 @@ sub init()
     m.settled.observeField("fire", "onSettled")
     m.exitLimit = m.top.findNode("exitLimit")
     m.exitLimit.observeField("fire", "finishExit")
+    m.hintTask = createObject("roSGNode", "DisplayLink")
+    m.hintTask.functionName = "sendAvailability"
+    m.hintInterval = m.top.findNode("hintInterval")
+    m.hintInterval.observeField("fire", "onHintInterval")
+    m.cooling = false
     m.worker = invalid
     drawTrim()
     openKeypad("")
@@ -41,6 +46,21 @@ sub openKeypad(reason as string)
         m.entryNote.text = "Too many attempts. Wait before pairing again."
     end if
     updateKeypad()
+    hintAvailable()
+end sub
+
+' The one-shot interval survives a quick return from an unsuccessful join.
+sub hintAvailable()
+    if m.cooling or m.mode <> "entry" or m.worker <> invalid or not m.canvas.visible then return
+    m.cooling = true
+    m.hintTask.closing = false
+    m.hintTask.control = "RUN"
+    m.hintInterval.control = "start"
+end sub
+
+sub onHintInterval()
+    m.cooling = false
+    hintAvailable()
 end sub
 
 sub pairNow()
@@ -48,6 +68,7 @@ sub pairNow()
         m.entryNote.text = "Enter all eight digits first."
         return
     end if
+    m.hintTask.closing = true
     m.worker = createObject("roSGNode", "DisplayLink")
     m.worker.observeField("delivery", "onDelivery")
     m.worker.pin = m.pinText
@@ -126,6 +147,8 @@ sub releaseLink()
 end sub
 
 sub closeDisplay()
+    m.hintTask.closing = true
+    m.hintInterval.control = "stop"
     m.watchdog.control = "stop"
     resetView("leaving", "")
     if m.worker = invalid

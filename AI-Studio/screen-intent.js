@@ -64,6 +64,15 @@
       .replace(/^(?:(?:can|could|would|will) you )?(?:please )?/,'')
       .replace(/\bt(?:\.? |\.)v\b/g,'tv').replace(/\be[- ]mail(s?)\b/g,'email$1');
 
+    // Only the short "what's connected" can omit the screen noun. Leave
+    // account, service and Connections questions to their own handlers.
+    const question=ask.replace(/^(?:show|tell) me /,'').replace(/ (?:right )?now$/,'');
+    if(/^what(?:['’]?s| is) (?:currently )?connected$/.test(question)||
+       /^(?:which|what) (?:of my |of the )?(?:screens|displays) are (?:currently )?(?:online|connected|available)$/.test(question)||
+       // The local recognizer sometimes hears "which" as "switch".
+       /^switch (?:screens|displays) are (?:online|connected|available)$/.test(question)||
+       /^show (?:me )?(?:my |the )?(?:connected|online|available) (?:screens|displays)$/.test(ask))
+      return {action:'status'};
     if(/^(?:(?:open|show(?: me)?|manage|connect|set up|pair) (?:my |the |a (?:new )?)?(?:screens?|displays?)(?: settings)?|(?:screen|display) settings)$/.test(ask))
       return {action:'settings'};
     const connect=/^(?:connect|pair|set up) (.+)$/.exec(ask);

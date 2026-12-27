@@ -1,5 +1,9 @@
 # AVA | AI Studio dock and desk
 
+**Home display status · December 27, 2026.** Jupiter coordinates availability. The laptop keeps the dock, mic, typing and approval. The Roku is above and tablet Home is on the right. The independent web app and tablet External mode stay quiet. Open a display light for details or say or type “What's connected?” A detected device still requires verification before use. Discovery never moves a view. Only a confirmed receiver can accept a new selection.
+
+**Checked locally.** Desktop polling, missing signals, another controller, independent verification, signed-out behavior, return after loss and no automatic replay of a previously acknowledged view. The microphone workflow recognized both status questions with local synthetic speech. The status panel uses the hosted Studio renderer in AI BOX. Keep the native panel's Windows monitor list separate. See the [Jupiter handoff](jupiter-handoff.md) for release evidence and hardware checks.
+
 **AI BOX checkpoint · 2026-12-27 UTC.** Development is back on [Jupiter](jupiter-handoff.md). The [laptop](laptop-handoff.md) controls the dock, microphone and approvals. The owner already verified both independent displays together. The next physical check is a short spoken direction from the laptop.
 
 **Resume here.** The dock is where I pick a tool. The Cabinet is where I find everything that belongs together. If I open Audio from a project, work on a recording and close it, I should land back in that same open folder with the recording updated and everything else where I left it.

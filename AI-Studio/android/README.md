@@ -9,6 +9,8 @@ Use Android **Back** in Home to end the display session and return to these choi
 
 ## Pair in Home
 
+The hosted code-entry page can signal that a tablet is waiting to pair. On the configured home network, look for amber on the desktop. This works without a new APK. The signal is independent of the viewer grant and stops on pairing, hiding or leaving. A browser on the display page can give the same hint. After disconnecting, re-enter Home to announce again. External mode leaves the tablet independent.
+
 1. Open **Ava Display** on the tablet and tap **Home**. Leave the app visible. Only Home keeps the screen awake.
 2. On the laptop open **Settings → Screens → Tablet to the right → Pair tablet**.
 3. Enter the eight digits in the app within three minutes and tap the arrow. Using the camera to scan the laptop QR opens the browser viewer instead.

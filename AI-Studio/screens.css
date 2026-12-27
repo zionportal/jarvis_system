@@ -33,11 +33,57 @@
 #studio-screens [data-zone=tablet]{grid-column:2;grid-row:2;min-height:104px}
 #studio-screens .sc-map button:is([aria-pressed=true],:hover){border-color:#73effc;box-shadow:0 0 20px #1fa3e233,inset 0 0 24px #36cfff19;background:#0f394e}
 #studio-screens .sc-map button::after{content:"";position:absolute;right:9px;top:9px;width:6px;height:6px;border-radius:50%;background:#496675}
-#studio-screens .sc-map button.online::after{background:#69ffcf;box-shadow:0 0 9px #46fdc5}
 .sc-laptop{grid-column:1;grid-row:2;border-bottom:3px solid #649bb0}
 .sc-device{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;color:#eafaff;font-weight:580}
 .sc-device svg,#screens-status svg{width:22px;height:22px;fill:none;stroke:#80efff;stroke-width:1.45;stroke-linecap:round}
 .sc-detail{font:11px/1.3 var(--hud-font);color:#8fb4c9}
+/* Home receivers are independent of the Windows monitor list. A hollow
+   lamp is idle, amber needs attention, and only a fresh link glows cyan. */
+#screen-lights:not([hidden]){
+  position:fixed;z-index:69;top:35px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;padding:2px 4px;gap:3px;
+  border:1px solid #4faacf46;border-radius:24px;
+  background:linear-gradient(160deg,#0e2539ee,#071422de);box-shadow:inset 0 1px 0 #acf5ff0d
+}
+#screen-lights button{
+  position:relative;display:flex;align-items:center;justify-content:center;gap:9px;
+  min-height:32px;margin:0;padding:4px 13px;border:none;border-radius:20px;
+  font:550 12px/1.2 "Segoe UI",sans-serif;color:#91adbf;letter-spacing:.01em;
+  background:transparent;box-shadow:none;cursor:pointer
+}
+#screen-lights button+button::before{content:"";position:absolute;left:-2px;height:14px;width:1px;background:#7ecbe73b}
+@media(min-width:761px) and (min-height:541px){
+  #screen-lights:not([hidden])~#screens-note{top:80px}
+}
+#screen-lights button:hover{background:#25567561;color:#edffff}
+#screen-lights svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round}
+#screen-lights i{box-sizing:border-box;width:7px;height:7px;border:1px solid currentColor;border-radius:50%;opacity:.65}
+#screen-lights [data-state=ready]{color:#baf7ff}
+#screen-lights [data-state=ready] svg{stroke:#77efff;filter:drop-shadow(0 0 5px #1fcaff7a)}
+#screen-lights [data-state=ready] i,#studio-screens .sc-map button.online::after{
+  background:#75f6ff;color:#75f6ff;opacity:1;box-shadow:0 0 10px #1adfff
+}
+#screen-lights [data-state=attention] i,#studio-screens .sc-map button[data-state=attention]::after{
+  border-radius:2px;background:#ffd092;color:#ffd092;box-shadow:0 0 9px #ffc0648a;opacity:1;transform:rotate(45deg)
+}
+#screen-lights [data-state=unknown] i{border:0;border-radius:1px;height:2px;background:currentColor}
+#studio-screens .sc-map button{gap:4px;padding:8px 4px}
+.sc-state{font:600 12px/1.35 "Segoe UI",sans-serif;color:#9eb9ca}
+.sc-map [data-state=ready] .sc-state{color:#8df7ff}
+.sc-map [data-state=attention] .sc-state{color:#ffd092}
+#screens-tower{margin-top:16px;font:13px/1.4 "Segoe UI",sans-serif;color:#a1bfd1}
+#screens-tower[data-state=ready]{color:#92ecf7}
+#screens-tower[data-state=unknown]{color:#ffd092}
+#screens-tower:not([hidden])~footer{margin-top:12px}
+@media(max-width:960px){
+  #screen-lights button span{display:none}
+  #screen-lights button{padding-inline:10px}
+}
+@media(max-width:760px),(max-height:540px){
+  #screen-lights:not([hidden]){top:auto;bottom:16px;left:88px;transform:none}
+  #screen-lights button{padding-inline:7px;gap:5px}
+}
+@media(max-width:680px),(max-height:450px){#screen-lights:not([hidden]){display:none}}
 #screens-details{display:flex;flex-direction:column;justify-content:center;align-items:stretch;min-width:0;gap:10px}
 #screens-details h3{font-size:21px}
 #screens-details a{font-size:13px;color:#94f0ff;overflow-wrap:anywhere;line-height:1.35}
@@ -51,6 +97,7 @@
 #screens-prompt>div+div{margin-top:18px;justify-content:end}
 #screens-status{position:fixed;z-index:74;left:20px;bottom:24px;border-radius:22px;padding:8px 13px;color:#a3fcf2;font:12px var(--hud-font)}
 #screens-note{position:fixed;z-index:222;top:18px;left:50%;transform:translateX(-50%);border-radius:16px;max-width:min(86vw,520px);padding:10px 17px;font-size:14px;text-align:center;pointer-events:none}
+#screens-prompt:not([hidden])~#screens-note{top:72dvh;width:max-content}
 #screens-return{position:fixed;z-index:47;inset:7vh 4vw 92px max(92px,7vw);border-radius:16px;border:1px solid #72cedd6b;overflow:hidden}
 #screens-return>div{width:100%;height:100%}
 #screens-return button{position:absolute;bottom:12px;right:18px}

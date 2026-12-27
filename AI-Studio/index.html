@@ -318,6 +318,20 @@
     <svg viewBox="0 0 32 24" aria-hidden="true"><rect x="2" y="2" width="21" height="14" rx="2"/><path d="M12 16v4M6 20h11"/><rect x="20" y="10" width="10" height="12" rx="2"/></svg>
     <span></span>
   </button>
+  <div id="screen-lights" role="group" aria-label="Home displays" hidden>
+    <button type="button" data-light="jupiter" aria-haspopup="dialog" aria-controls="studio-screens">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.75"/><ellipse cx="12" cy="12" rx="11.6" ry="3.5" transform="rotate(-34 12 12)"/></svg>
+      <span>Jupiter</span><i></i>
+    </button>
+    <button type="button" data-light="tv" aria-haspopup="dialog" aria-controls="studio-screens">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="21" height="13.5" rx="2"/><path d="M7 21h10m-5-3.5V21"/></svg>
+      <span>TV</span><i></i>
+    </button>
+    <button type="button" data-light="tablet" aria-haspopup="dialog" aria-controls="studio-screens">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="1.5" width="15" height="21" rx="2.4"/><path d="M11 19.5h2"/></svg>
+      <span>Tablet</span><i></i>
+    </button>
+  </div>
   <dialog id="studio-screens" aria-labelledby="screens-title">
     <header><div><small>AVA &nbsp; / &nbsp; Workspace</small><h2 id="screens-title">Screens</h2></div>
       <button type="button" data-sc="close" aria-label="Close Screens">×</button>
@@ -326,7 +340,7 @@
       <div class="sc-map" aria-label="Display arrangement">
         <button type="button" data-zone="tv" aria-label="TV above" aria-pressed="true">
           <span class="sc-device"><svg viewBox="0 0 28 24" aria-hidden="true"><rect x="2" y="2" width="24" height="16" rx="2"/><path d="M8 22h12M14 18v4"/></svg>TV</span>
-          <span class="sc-detail">Above</span>
+          <span class="sc-detail">↑ Above</span><span class="sc-state"></span>
         </button>
         <span class="sc-laptop">
           <span class="sc-device"><svg viewBox="0 0 28 24" aria-hidden="true"><rect x="4" y="3" width="20" height="14" rx="2"/><path d="M2 19h24l-2 2H4z"/></svg>Laptop</span>
@@ -334,11 +348,12 @@
         </span>
         <button type="button" data-zone="tablet" aria-label="Tablet to the right" aria-pressed="false">
           <span class="sc-device"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 19h2"/></svg>Tablet</span>
-          <span class="sc-detail">Right</span>
+          <span class="sc-detail">Right →</span><span class="sc-state"></span>
         </button>
       </div>
       <div id="screens-details"></div>
     </div>
+    <div id="screens-tower" hidden></div>
     <div id="screens-feedback" role="status" aria-live="polite"></div>
     <footer><span>Only the views you choose appear on a paired screen.</span><button type="button" data-sc="end" hidden>Disconnect all</button></footer>
   </dialog>

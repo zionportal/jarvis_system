@@ -6,6 +6,85 @@ window.StudioScreenLinks=(()=>{
   const links=new Map();
   const current=l=>links.get(l.zone)===l;
   const publish=()=>window.dispatchEvent(new Event('studio-screens'));
+  // The desktop user agent selects the ambient UI only. Authorization and
+  // ownership of each link are always checked on the server and by Jupiter.
+  const desktop=/\bElectron\/\d/i.test(navigator.userAgent);
+  const zones=Object.keys(names);
+  const states=['offline','available','waiting','ready','quiet','elsewhere'];
+  let snapshot={}, observed=0, probe, timer, failures=0, paused=false;
+  const fresh=()=>observed>0&&Date.now()-observed<30000&&navigator.onLine;
+  const usable=l=>!!l?.ready&&(l.local?!l.win.closed:!l.quiet&&!l.missed&&navigator.onLine&&(!desktop||fresh()));
+  function status(zone){
+    if(zone==='jupiter')return fresh()?'ready':failures||!navigator.onLine?'unknown':'checking';
+    const l=links.get(zone);
+    if(l){
+      if(!l.ready)return l.phase;
+      if(usable(l))return 'ready';
+      return l.quiet?'quiet':'unknown';
+    }
+    return fresh()?snapshot[zone]||'offline':'unknown';
+  }
+  function changed(){window.dispatchEvent(new Event('studio-presence'));}
+  function pause(){
+    clearTimeout(timer);
+    probe?.controller.abort();probe=null;
+    snapshot={};observed=failures=0;
+    changed();
+  }
+  function survey(){
+    if(paused||!window.studioSession?.signedIn)return Promise.resolve();
+    if(probe)return probe.promise;
+    clearTimeout(timer);
+    if(!navigator.onLine){pause();return Promise.resolve();}
+    const controller=new AbortController(), started=Date.now();
+    const attempt=probe={controller};
+    const held=zones.map(z=>links.get(z));
+    const hosts={};
+    for(const l of held)if(l?.host)hosts[l.zone]=l.host;
+    const timeout=setTimeout(()=>controller.abort(),8500);
+    attempt.promise=(async()=>{
+      try{
+        const data=await window.studioSession.request('screen-pair',{op:'presence',hosts},{signal:controller.signal});
+        if(probe!==attempt)return;
+        if(controller.signal.aborted||Date.now()-started>9000||!zones.every(z=>states.includes(data?.[z])))throw Error();
+        snapshot={};observed=started;failures=0;
+        for(const [i,z] of zones.entries()){
+          const l=links.get(z);
+          // Never transfer readiness across a disconnect, another window or
+          // an approval racing a snapshot that was taken before it.
+          if(l!==held[i]||l?.local)continue;
+          if(!l){
+            if(['offline','available','elsewhere'].includes(data[z]))snapshot[z]=data[z];
+          }else if(l.ready&&hosts[z]===l.host&&l.approvedAt<started){
+            if(data[z]==='ready'||data[z]==='quiet')l.quiet=data[z]==='quiet';
+            else drop(l,names[z]+' disconnected.');
+          }
+        }
+      }catch{
+        if(probe!==attempt)return;
+        observed=0;snapshot={};failures++;
+      }finally{
+        clearTimeout(timeout);
+        if(probe===attempt){
+          probe=null;changed();
+          if(desktop&&!document.hidden&&!paused&&window.studioSession.signedIn)
+            timer=setTimeout(survey,failures?Math.min(60000,5000*2**Math.min(4,failures-1)):12000);
+        }
+      }
+    })();
+    return attempt.promise;
+  }
+  function watch(){
+    if(desktop&&!document.hidden&&window.studioSession?.signedIn)survey();
+  }
+  window.addEventListener('online',watch);
+  window.addEventListener('offline',pause);
+  window.addEventListener('focus',()=>{if(!fresh()||Date.now()-observed>5000)watch();});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)clearTimeout(timer);
+    else{changed();watch();}
+  });
+  window.addEventListener('pageshow',()=>{paused=false;if(!fresh())watch();});
   const rpc=(l,op,extra={})=>window.studioSession.request('screen-pair',
     {op,zone:l.zone,...(l.host?{host:l.host}:{}),...extra});
   const stop=(l,leaving)=>{
@@ -18,6 +97,7 @@ window.StudioScreenLinks=(()=>{
   function drop(l,message='',leaving=false){
     if(!current(l))return;
     links.delete(l.zone);
+    delete snapshot[l.zone];
     clearTimeout(l.timer);
     clearTimeout(l.expiry);
     clearInterval(l.beat);
@@ -39,17 +119,33 @@ window.StudioScreenLinks=(()=>{
     publish();
     return l;
   }
+  function resetView(l){
+    l.frame=l.context=null;l.page=0;l.allow=false;
+    const message=names[l.zone]+' reconnected. Choose a view to share again.';
+    window.dispatchEvent(new CustomEvent('studio-screen-ended',{detail:{zone:l.zone,message}}));
+    publish();
+    return message;
+  }
   async function check(l){
     if(!current(l))return;
+    const ready=l.ready,version=l.version;
     try{
       const info=await rpc(l,'check');
       if(!current(l))return;
       if(info.verify&&!l.ready&&l.phase==='code'){
         l.phase='verify';l.verify=info.verify;l.code=l.qr=null;publish();
       }
-      if(l.ready&&!info.connected)return drop(l,names[l.zone]+' lost its connection.');
+      if(ready&&!info.connected)return drop(l,names[l.zone]+' lost its connection.');
+      if(l.missed){l.missed=false;changed();}
+      if(ready&&info.reset&&l.frame&&!l.sending&&version===l.version)resetView(l);
     }catch{
-      if(l.phase!=='approving')return drop(l,names[l.zone]+' disconnected. Pair again to continue.');
+      if(!current(l))return;
+      if(ready&&!l.missed){
+        l.missed=true;changed();
+        l.timer=setTimeout(()=>check(l),3500);
+        return;
+      }
+      if(l.phase!=='approving'&&ready===l.ready)return drop(l,names[l.zone]+' disconnected. Pair again to continue.');
     }
     if(current(l))l.timer=setTimeout(()=>check(l),l.ready?16000:2500);
   }
@@ -127,34 +223,43 @@ window.StudioScreenLinks=(()=>{
       if(l.local)await localSend(l,'ready');
       else await rpc(l,'approve',{verify:l.verify});
       if(!current(l))return;
-      l.phase='connected';l.ready=true;l.verify=null;
+      l.phase='connected';l.ready=true;l.verify=null;l.approvedAt=Date.now();
       clearTimeout(l.expiry);
       if(!l.local)l.expiry=setTimeout(()=>drop(l,'Display session ended.'),8*3600000);
       publish();
+      if(!l.local)watch();
     }catch{drop(l,'Could not verify the display. Pair it again.');}
   }
-  async function send(l,op,value){
-    if(!l||!current(l)||!l.ready)throw Error('The screen is disconnected.');
+  async function send(l,op,value,reviewed=false){
+    if(!l||!current(l)||!l.ready||(op!=='clear'&&!usable(l)))throw Error('The screen is disconnected.');
     if(l.sending)throw Error('A display update is in progress. Please try again.');
     l.sending=true;
     const frame=op==='show'?value:op==='page'?l.frame:null;
     const page=op==='page'?Math.max(0,Math.min(100,l.page+value)):0;
+    let reset=false;
     try{
       if(l.local)await localSend(l,frame?'show':'clear',frame,page);
-      else await rpc(l,op,op==='show'?{frame}:op==='page'?{delta:value}:{});
+      else{
+        l.version++;
+        const extra=op==='show'?{frame,reviewed}:op==='page'?{delta:value}:{};
+        const result=await rpc(l,op,extra);
+        if(result?.reset){reset=true;throw Error();}
+      }
       if(!current(l))throw Error();
       l.frame=frame;l.page=page;
       if(op!=='page')l.context=null;
       publish();
     }catch{
+      if(reset&&current(l))throw Error(resetView(l));
       drop(l);
       throw Error(names[l.zone]+' did not confirm receipt. Check the display and pair again.');
     }finally{l.sending=false;}
   }
   function endAll(){
+    pause();
     for(const l of links.values())drop(l,'',true);
   }
-  window.addEventListener('pagehide',endAll);
-  window.addEventListener('studio-session',({detail})=>{if(!detail.signedIn)endAll();});
-  return {get:zone=>links.get(zone),pair,local,approve,position,send,drop,endAll};
+  window.addEventListener('pagehide',()=>{paused=true;endAll();});
+  window.addEventListener('studio-session',({detail})=>{if(!detail.signedIn)endAll();else watch();});
+  return {get:zone=>links.get(zone),pair,local,approve,position,send,drop,endAll,desktop,status,survey,usable};
 })();

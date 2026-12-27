@@ -7,5 +7,5 @@ module.exports=async (req,res)=>{
      (req.headers.origin&&req.headers.origin!=='https://'+req.headers.host)||
      Number(req.headers['content-length'])>1200||!req.body||JSON.stringify(req.body).length>1200)
     return res.status(403).json({error:'Invalid display request.'});
-  return viewer(req.body,res);
+  return viewer(req.body,res,req.headers);
 };

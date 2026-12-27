@@ -3,6 +3,17 @@ sub init()
     m.top.functionName = "runLink"
 end sub
 
+' A separate instance receives neither the PIN nor the viewer grant.
+' A 204 response and an older server declining the hint are both silent.
+sub sendAvailability()
+    m.port = createObject("roMessagePort")
+    m.top.observeField("closing", m.port)
+    if not m.top.closing
+        sendDisplay({op: "available", zone: "tv"}, 3500)
+    end if
+    m.top.unobserveField("closing")
+end sub
+
 sub runLink()
     m.port = createObject("roMessagePort")
     m.top.observeField("closing", m.port)
@@ -141,7 +152,7 @@ function sendDisplay(payload as object, timeout as integer) as object
                 status = event.getResponseCode()
                 if status < 0 then status = 0
                 result = {status: status, data: invalid}
-                if status = 200 and payload.op <> "leave"
+                if status = 200 and (payload.op = "join" or payload.op = "listen")
                     body = event.getString()
                     if len(body) <= 32768 then result.data = parseJson(body)
                 end if

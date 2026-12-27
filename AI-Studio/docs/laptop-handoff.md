@@ -1,5 +1,7 @@
 # AI BOX • Laptop handoff
 
+**Home screen lights.** The hosted desktop displays Jupiter, TV and Tablet at the top once signed in. Say or type “What's connected?” or click a light. Amber means the device needs attention. Cyan means Jupiter responded or this controller has an approved connection. Home on the Samsung uses the hosted display page. External stays standalone. Roku 1.0.3 needs pairing before it can be detected. The 1.0.5 package adds an optional waiting signal from the keypad. Publishing a ZIP does not update the TV. Keep other developer channels intact.
+
 **Working on the tower?** Use the [Jupiter handoff](jupiter-handoff.md). The desktop shortcut opens the installed controller independently of this checkout.
 
 Keep the existing Jupiter connector online. On the laptop use [AI BOX for Windows](../electron/README.md) or the [Studio web app](https://jupiter-voice-studio.vercel.app/). Pair on the controller you plan to leave open. Sessions belong to that window. Switching controllers needs a fresh pairing. The laptop keeps the dock, mic, text input and approvals.

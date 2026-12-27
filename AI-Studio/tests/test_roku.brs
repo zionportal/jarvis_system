@@ -49,10 +49,29 @@ sub main()
     m.top = {}
     m.watchdog = {duration: 29}
     m.settled = {}
+    m.exitLimit = {}
+    m.hintTask = {}
+    m.hintInterval = {}
+    m.cooling = false
     m.status = {}
     m.hint = {}
     m.counter = {}
     openKeypad("")
+    requireCheck(m.hintTask.control = "RUN" and m.hintInterval.control = "start", "keypad starts a separate availability task")
+    m.hintTask.control = "STOP"
+    openKeypad("code")
+    requireCheck(m.hintTask.control = "STOP", "quick keypad return respects the interval")
+    onHintInterval()
+    requireCheck(m.hintTask.control = "RUN" and m.cooling, "waiting keypad renews availability")
+    m.hintTask.control = "STOP"
+    m.canvas.visible = false
+    onHintInterval()
+    requireCheck(m.hintTask.control = "STOP" and not m.cooling, "no hint while hidden")
+    m.canvas.visible = true
+    m.worker = {}
+    hintAvailable()
+    requireCheck(m.hintTask.control = "STOP", "no hint with an existing link")
+    m.worker = invalid
     requireCheck(m.keys.count() = 12 and m.keyIndex = 4, "numeric keypad starts centered")
     onKeyEvent("right", true)
     onKeyEvent("right", true)
@@ -65,6 +84,9 @@ sub main()
         onKeyEvent("OK", true)
     end for
     requireCheck(len(m.pinText) = 8 and m.keyIndex = 11, "eight entries select Pair")
+    hintAvailable()
+    requireCheck(m.hintTask.control = "RUN" and m.hintTask.pin = invalid, "availability never receives the entered digits")
+    m.hintTask.control = "STOP"
     onKeyEvent("back", true)
     requireCheck(len(m.pinText) = 7 and m.keyIndex = 10, "Back returns to the last digit including zero")
     onKeyEvent("right", true)
@@ -89,6 +111,8 @@ sub main()
 
     m.worker = {accepted: -1}
     onDelivery(packet({state: "waiting", verify: "0000"}))
+    onHintInterval()
+    requireCheck(m.hintTask.control = "STOP" and not m.cooling, "no renewal while verifying")
     requireCheck(m.mode = "waiting" and m.pinText = "" and m.keys.count() = 0, "pairing entry cleared on verification")
     onDelivery(packet({state: "ready", revision: 2}))
     requireCheck(m.mode = "ready" and m.canvas.visible, "approved TV shows connected status")
@@ -117,5 +141,12 @@ sub main()
     requireCheck(m.mode = "offline" and m.watchdog.duration >= 33, "backoff plus request plus two seconds of margin")
     onDelivery(packet({state: "ready", revision: 4}))
     requireCheck(m.mode = "ready" and m.watchdog.duration = 29, "recovery restores normal watchdog")
+    m.worker = invalid
+    hintAvailable()
+    requireCheck(m.hintTask.control = "STOP", "no availability outside entry")
+    openKeypad("expired")
+    requireCheck(m.hintTask.control = "RUN", "return to keypad resumes availability after the interval")
+    onKeyEvent("back", true)
+    requireCheck(m.hintTask.closing and m.hintInterval.control = "stop" and m.top.exitRequested, "exit cancels hint and timer")
     if not m.failed then print "PASS complete"
 end sub

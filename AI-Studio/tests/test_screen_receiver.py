@@ -14,6 +14,7 @@ frame = dict(kind="email", title="Fixture inbox", subtitle="Only this message",
              sections=[dict(title="One message", subtitle="Example sender",
                             lines=["Visible only while connected", "<img src=x>"] + ["x" * 520] * 9)])
 pending, calls, errors = [], [], []
+hint_status = 404  # An older endpoint must not prevent normal pairing.
 
 
 def serve(route):
@@ -45,6 +46,9 @@ def serve(route):
     assert not {"cookie", "authorization", "referer"}.intersection(req.all_headers())
     body = req.post_data_json
     calls.append(body["op"])
+    if body["op"] == "available":
+        assert body == {"op": "available", "zone": "tablet"}
+        return route.fulfill(status=hint_status)
     if body["op"] == "join":
         assert body == {"op": "join", "zone": "tablet", "code": "01234567"}
         return route.fulfill(json={"access": "fake-grant", "verify": "0012"})
@@ -124,7 +128,7 @@ with sync_playwright() as pw:
     field.fill("bad-code")
     field.press("Enter")
     expect(tablet.locator("#error")).to_contain_text("eight digits")
-    assert calls == []
+    assert calls == ["available"]
     field.fill("01 23-4567")
     field.press("Enter")
     expect(tablet.locator("#verify")).to_have_text("0012")
@@ -168,6 +172,7 @@ with sync_playwright() as pw:
     until(lambda: calls.count("leave") == 2)
     pending.clear()  # the browser aborted the request on disconnect
     tablet.goto("about:blank")
+    hints = calls.count("available")
     tablet.goto(url + "#01234567")
     expect(tablet.locator("#verify")).to_have_text("0012")
     assert tablet.url == url
@@ -186,11 +191,90 @@ with sync_playwright() as pw:
     }""")
     blank(tablet)
     until(lambda: calls.count("leave") == 3)
+    assert calls.count("available") == hints  # QR auto-join skips availability.
+    tablet.close()
+    pending.clear()  # The hidden viewer aborted its last listen.
+
+    # Exercise the real availability timer, with no wall-clock 20s waits.
+    hint_status = 204
+    ctx.clock.install()
+    tablet = ctx.new_page()
+    tablet.add_init_script("""
+      window.hints = [];
+      window.sentAt = [];
+      const send = window.fetch;
+      window.fetch = (url, options) => {
+        if (JSON.parse(options.body).op === 'available') {
+          sentAt.push(performance.now());
+          hints.push([options.credentials, options.cache, options.redirect]);
+          if (window.stallHint) return new Promise((_, reject) => {
+            options.signal.addEventListener('abort', () => {
+              window.hintAborted = true;
+              reject(new DOMException('Hint cancelled', 'AbortError'));
+            });
+          });
+        }
+        return send(url, options);
+      };
+    """)
+    tablet.goto(url)
+    until(lambda: calls.count("available") == hints + 1)
+    assert tablet.evaluate("hints") == [["omit", "no-store", "error"]]
+
+    def hidden(value):
+        tablet.evaluate("""value => {
+          Object.defineProperty(document,'hidden',{value,configurable:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""", value)
+
+    def online(value):
+        tablet.evaluate("""value => {
+          Object.defineProperty(navigator,'onLine',{value,configurable:true});
+          dispatchEvent(new Event(value ? 'online' : 'offline'));
+        }""", value)
+
+    def advance(ms, expected):
+        ctx.clock.fast_forward(ms)
+        assert tablet.evaluate("hints.length") == expected
+
+    hidden(True)
+    hidden(False)
+    online(False)
+    online(True)
+    advance(15000, 1)
+    advance(5500, 2)
+    hidden(True)
+    advance(60000, 2)
+    hidden(False)
+    advance(100, 3)
+    online(False)
+    advance(60000, 3)
+    tablet.evaluate("window.stallHint = true")
+    online(True)
+    advance(100, 4)
+    assert tablet.evaluate("sentAt.every((t, i) => !i || t - sentAt[i-1] >= 20000)")
+    tablet.locator("#code").fill("01234567")
+    tablet.locator("#code").press("Enter")
+    expect(tablet.locator("#verify")).to_have_text("0012")
+    assert tablet.evaluate("window.hintAborted")
+    reply(0, "ready", 2)
+    until(lambda: len(pending) == 1)
+    advance(20100, 4)
+    tablet.touchscreen.tap(110, 120)
+    tablet.locator("#disconnect").tap()
+    until(lambda: calls.count("leave") == 4)
+    pending.clear()
+    hidden(True)
+    hidden(False)
+    advance(60000, 4)
+    tablet.reload()
+    assert tablet.evaluate("hints.length") == 1
+    tablet.evaluate("dispatchEvent(new Event('pagehide'))")
+    advance(60000, 1)
     tablet.close()
 
     # The local popup uses the exact opener and a transferred port, never HTTP pairing.
     prior = list(calls)
-    ctx.clock.install()
     laptop = ctx.new_page()
     laptop.set_default_timeout(4500)
     laptop.goto(site + "laptop")
@@ -241,4 +325,4 @@ with sync_playwright() as pw:
     blank(tv)
     assert prior == calls and not errors, (calls, errors)
     browser.close()
-    print("Tablet pairing, paging, privacy, recovery and local TV acknowledgements passed")
+    print("Tablet availability, pairing, paging, privacy, recovery and local TV acknowledgements passed")

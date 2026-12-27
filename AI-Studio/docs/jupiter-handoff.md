@@ -1,5 +1,13 @@
 # AI BOX · Resume on Jupiter
 
+## Home display status
+
+The desktop reads both zones from the existing in-memory Jupiter connector. The original pairing and sharing checks remain mandatory for new sessions. The encrypted relay carries the zone and state. A controller cannot adopt a session from another window. A status read does not extend either heartbeat. The optional [home network tag](../README.md#screens) filters pre-pair hints only. Refresh it privately after a public address change. No polling by a web-only session, service installation, LAN scan or new inbound port is needed.
+
+For local verification run `python -B -X utf8 tests/test_screen_presence.py --local-voice` from AI-Studio with the existing offline speech runtime. Leave `STUDIO_TEST_SITE` unset. The test uses a local broker and simulated receivers. Optional `SCREENS_TEST_SHOTS` outputs code-free previews outside Git.
+
+Before updating the connector, check the active listener, Startup shortcut, installed modules and rollback copy. A restart ends in-memory sessions. Check the signed relay after restarting and compare the existing Vercel release with the exact deployment inputs. Confirm the physical laptop and each receiver separately.
+
 **December 27, 2026 · Working configuration.** The Windows laptop runs the frameless AI BOX controller. The tower runs the existing Jupiter connector. The owner confirmed two different public Market Radar items at the same time on the Samsung tablet and the Hisense Roku TV. The laptop showed an independent return button for each. Keep the working laptop app installed and its session open while developing on the tower.
 
 ## Where each part runs
@@ -76,7 +84,7 @@ From `AI-Studio`, run `python -B -X utf8 tests/test_screens.py --tv-only` to tes
 
 These are browser previews. They cannot verify the physical laptop or native TV channel. Do not infer Roku layout from the Windows extended view. Keep the tablet and installed receivers untouched during this work.
 
-## Version check before any release
+## Previous web and device baseline
 
 On December 27 the existing Vercel production alias was ready at `6fbb022`, with no Git link. All 16 public web files matched the checkout. The hosted `ava-roku.zip` still matched [the older checkpoint](https://github.com/zionportal/jarvis_system/commit/de576bf4c5690fa38d6741540a46e63113d6de98) at **1.0.1**. The last verified TV install and source are **1.0.3**. The strict `python -B AI-Studio/tests/check_laptop.py --live` comparison correctly fails on `manifest`, `components/AvaDisplay.brs` and `components/DisplayLayout.brs`. This check compares downloads and source only. Avoid using the older download to replace a working channel.
 
@@ -84,7 +92,9 @@ Jupiter's ignored local ZIP was refreshed to **1.0.3** after verifying the previ
 
 Git carries source, build recipes and tests. Installers, APKs, ZIPs, credentials, account state and display grants stay outside the repository. For a separately approved web release, build the channel with `python -B roku/build.py` from `AI-Studio` and verify its contents before including it. The tested 1.0.3 package had ten files and 199,921 bytes. Its SHA-256 was `426c509789f15df842c552cade3fc2250fb4dae699e37e46a3b27cfea67f3f7b`. Publishing Git changes does not require changing the hosted app or restarting the connector.
 
-## Next useful check
+## Current package and hardware checks
+
+The **1.0.5** channel build contains ten files and 200,256 bytes. Its SHA-256 is `ef8120c0f223462d7da5f68e00ac55217e452abb446c0c042875d358cecf74ef`. The earlier 1.0.4 TV layout experiment remains separate. A downloaded package does not establish the installed version. Check the physical TV independently. The previously verified **1.0.3** channel can still be paired manually.
 
 Keep the laptop as the controller. A restart clears Jupiter's in-memory display sessions. The connector allows up to eight hours per session, with earlier expiry on a lost heartbeat. If a receiver drops, use **Ctrl+Shift+D** on the laptop, select only that device and follow the [pairing instructions](laptop-handoff.md#use-the-current-setup). Never paste verification digits into a log.
 

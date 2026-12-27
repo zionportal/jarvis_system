@@ -59,6 +59,9 @@ async def exercise(browser):
                 msg.update(host=host, code=f"{secrets.randbelow(10**8):08d}")
         else:
             assert not {"cookie", "authorization", "referer"}.intersection(await req.all_headers())
+            if op == "available":
+                assert msg == {"op": "available", "zone": "tablet"}
+                return await route.fulfill(status=204)
             assert op in {"join", "listen", "leave"}
             if op != "join":
                 assert msg.pop("access") == grant
