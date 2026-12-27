@@ -9,6 +9,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     const view=window.StudioScreenView, el=id=>document.getElementById(id);
     const screen=el('screen'), form=el('pair'), code=el('code'), verify=el('verify');
+    const codeToggle=el('code-toggle');
     const full=el('fullscreen'), disconnect=el('disconnect'), standby=el('standby');
     const zone=tv?'tv':'tablet';
     const host=tv?window.opener:null;
@@ -18,7 +19,7 @@
     function blank(status='') {
       view.clear(screen);
       verify.textContent=code.value='';
-      verify.hidden=form.hidden=standby.hidden=true;
+      verify.hidden=form.hidden=codeToggle.hidden=standby.hidden=true;
       document.body.classList.remove('pairing-open','revealed');
       el('status').textContent=status;
     }
@@ -31,10 +32,22 @@
       document.body.classList.add('pairing-open');
     }
     const defaultTitle=el('heading').textContent, defaultDetail=el('instruction').textContent;
-    function pairing(error='') {
-      prompt(defaultTitle,defaultDetail,error);
-      form.hidden=false;
+    function pairing(error='',manual=false) {
+      if (manual) prompt('Connect with a code','On your laptop, open Screens and get a code for this tablet.',error);
+      else if (!hints) prompt('Tablet disconnected',error || 'Reopen Home to reconnect automatically.');
+      else if (!navigator.onLine) prompt('You’re offline','Connect to your home Wi-Fi to look for your laptop.');
+      else prompt(defaultTitle,defaultDetail,error);
+      form.hidden=!manual;
+      codeToggle.hidden=false;
+      codeToggle.textContent=manual?'Back to Home':'Use a code instead';
+      codeToggle.setAttribute('aria-expanded',String(manual));
     }
+    codeToggle.onclick=()=>{
+      if (tv || current || standby.hidden) return;
+      pairing('',form.hidden);
+      if (!form.hidden) code.focus();
+      else codeToggle.focus();
+    };
     function reveal() {
       if (standby.hidden && current) {
         document.body.classList.add('revealed');
@@ -101,8 +114,8 @@
     const validTicket=value=>typeof value==='string' && value.length<=320 && /^[A-Za-z0-9+/_-]+={0,2}$/.test(value);
     let ticket='', temporary=false, storageReady;
     let hints=!tv && !initial, nextHint=0, hintTimer, hintRequest;
-    const waiting=()=>hints && !current && !form.hidden && !document.hidden && navigator.onLine && !location.hash;
-    const homeIdle=()=>waiting() && !code.value && !form.contains(document.activeElement) && !el('error').textContent;
+    const waiting=()=>hints && !current && !standby.hidden && !document.hidden && navigator.onLine && !location.hash;
+    const homeIdle=()=>waiting() && form.hidden && !el('error').textContent;
     function homeReply(reply) {
       const {state,ticket:issued,phrase,access}=reply||{};
       if (!validTicket(issued) || !['manual','match','remembered','connect'].includes(state) ||
@@ -128,7 +141,7 @@
       if (el('heading').textContent!==title) {
         el('heading').textContent=title;
         el('instruction').textContent=state==='match' ? 'Compare these three words in Screens on your laptop.' :
-          state==='remembered' ? 'This tablet is remembered. You can also enter a code.' : defaultDetail;
+          state==='remembered' ? 'This tablet is remembered. Keep Ava open on your laptop.' : defaultDetail;
       }
     }
     // Only a fresh availability reply can trigger a refresh. Keep the baseline
@@ -142,10 +155,9 @@
     function observeRelease(response,started) {
       const tag=response.headers.get('X-AVA-Release') || '';
       if (!/^[a-f0-9]{24}$/.test(tag)) return deferRefresh();
-      if (attempted || tv || !hints || current || standby.hidden || form.hidden ||
-          document.hidden || !navigator.onLine || location.hash) return;
+      if (attempted || tv || !waiting()) return;
       if (!baseline) baseline=tag;
-      if (started!==activity || code.value || form.contains(document.activeElement) ||
+      if (started!==activity || !form.hidden || code.value || form.contains(document.activeElement) ||
           el('error').textContent || el('status').textContent) return deferRefresh();
       if (tag===baseline) { candidate=''; return; }
       if (tag!==candidate) { candidate=tag; return; }
@@ -199,11 +211,11 @@
     function release(access) {
       fetch('/api/display',{...options({op:'leave',access}),keepalive:true}).catch(()=>{});
     }
-    function end(reason='Disconnected.',notify=true) {
+    function end(reason='',notify=true) {
       const session=current;
       if (!session) return;
       current=null;
-      blank(reason);
+      blank(reason || 'Disconnected.');
       disconnect.hidden=true;
       session.request?.abort();
       clearTimeout(session.expiry);
@@ -215,7 +227,7 @@
       if (notify && session.access) release(session.access);
       session.access='';
       if (!tv) {
-        pairing(session.automatic && hints ? '' : reason);
+        pairing(session.automatic ? '' : reason,!session.automatic && hints);
         available();
       }
     }
@@ -235,19 +247,30 @@
       for (const event of ['pointerdown','pointermove','pointerup','keydown','input','focusin','focusout']) {
         document.addEventListener(event,deferRefresh,{passive:true});
       }
-      window.addEventListener('offline',()=>{deferRefresh(); pauseHints(); end('Offline. Reconnect and pair again.');});
-      window.addEventListener('online',()=>{deferRefresh(); available();});
+      window.addEventListener('offline',()=>{
+        deferRefresh();
+        pauseHints();
+        if (current) end('Offline. Reconnect and pair again.');
+        else if (hints && form.hidden) pairing();
+      });
+      window.addEventListener('online',()=>{
+        deferRefresh();
+        if (hints && !current && form.hidden) pairing();
+        available();
+      });
     }
 
     function receive(session, message) {
       const {state,revision,frame,page=0}=message||{};
       if (state==='closed') {
         if (!session.automatic) hints=false;
-        return end('Screen disconnected.',false);
+        return end(tv?'Screen disconnected.':'',false);
       }
       // A Home grant must begin with a fresh, blank connection. No frame
       // may be rendered until we have acknowledged its ready revision.
       if (session.automatic && !session.approved && (state!=='ready' || revision!==2)) throw Error();
+      if (session.resumeAt && (revision<session.resumeAt ||
+          !(state==='ready' && revision===2 || state==='clear' && revision>2))) throw Error();
       if (state==='idle') return;
       if (!Number.isSafeInteger(revision) || revision<0 || revision<session.after) throw Error();
       if (session.automatic && revision===session.after) throw Error();
@@ -275,7 +298,9 @@
       const timer=setTimeout(()=>request.abort(),22000);
       try {
         const response=await fetch('/api/display',{...options(body),signal:request.signal});
-        if (!response.ok) throw Object.assign(Error(),{expired:response.status<500});
+        if (!response.ok) throw Object.assign(Error(),{
+          expired:response.status<500, transient:response.status===503 || response.status===504
+        });
         return await response.json();
       } finally {
         clearTimeout(timer);
@@ -292,10 +317,15 @@
           data=await post(session,{op:'listen',access:session.access,after:session.after});
         } catch (error) {
           if (session!==current) return;
-          if (session.automatic || error.expired || !navigator.onLine || !session.approved || ++retries>2) {
+          // One retry for an already blank Home display. Never restore a
+          // visible view or accept a frame as the resynchronization reply.
+          if (session.automatic && (retries || screen.hasChildNodes() ||
+              !(error.transient || error.name==='AbortError'))) return end();
+          if (error.expired || !navigator.onLine || !session.approved || ++retries>2) {
             return end('Connection ended. Pair again with a new code.');
           }
           blank('Reconnecting.');
+          if (session.automatic) session.resumeAt=session.after;
           session.after=session.page=0;
           await delay(650*retries);
           continue;
@@ -304,7 +334,8 @@
         const unchanged=data?.revision===session.after;
         try { receive(session,data); } catch { return end('Cannot display this view. Pair again.'); }
         if (session!==current) return;
-        retries=0;
+        if (session.resumeAt) session.resumeAt=0;
+        else retries=0;
         // Acknowledge a changed revision immediately. Prevent a fast empty
         // provider response from creating an unbounded request loop.
         if (unchanged || data.state==='idle') {

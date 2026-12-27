@@ -57,6 +57,12 @@ def blank():
     assert all(value not in page.content() for value in (ticket, grant, "Approved view"))
 
 
+def home(title="Looking for your laptop"):
+    expect(page.locator("#heading")).to_have_text(title)
+    expect(page.locator("#code")).to_be_hidden()
+    expect(page.get_by_role("button", name="Use a code instead")).to_be_visible()
+
+
 def fresh(script=""):
     ctx = browser.new_context(service_workers="block", reduced_motion="reduce")
     ctx.add_cookies([dict(name="fixtureOwner", value="private", url=origin)])
@@ -92,14 +98,14 @@ def fresh(script=""):
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     page = fresh()
+    home()
     hint().fulfill(json=dict(state="match", ticket=ticket, phrase=phrase))
-    expect(page.locator("#heading")).to_have_text(phrase)
+    home(phrase)
     expect(page.locator("#instruction")).to_contain_text("Compare")
-    expect(page.locator("#pair")).to_be_visible()
     blank()
     for width, height in ((320, 568), (720, 360), (800, 1280), (1280, 800)):
         page.set_viewport_size(dict(width=width, height=height))
-        assert page.locator(".entry").evaluate("""e=>{
+        assert page.locator("#code-toggle").evaluate("""e=>{
           const rect=e.getBoundingClientRect();
           return rect.right<=innerWidth && rect.bottom<=innerHeight && rect.left>=0;
         }""")
@@ -107,16 +113,23 @@ with sync_playwright() as pw:
     assert page.evaluate("saved") == [ticket]
     advance()
     hint(ticket=ticket).fulfill(json=dict(state="remembered", ticket=ticket))
-    expect(page.locator("#heading")).to_have_text("Waiting for your laptop")
+    home("Waiting for your laptop")
     assert page.evaluate("saved") == [ticket]
     page.reload()
     hint(ticket=ticket).fulfill(json=dict(state="connect", ticket=ticket, access=grant))
     blank()
     listen(0).fulfill(json=dict(state="ready", revision=2))
+    # A brief relay interruption while connected and blank can recover
+    # without opening another connection or receiving an old view.
+    listen(2).fulfill(status=503, json={})
+    expect(page.locator("#status")).to_have_text("Reconnecting.")
+    blank()
+    page.clock.fast_forward(1500)
+    listen(0).fulfill(json=dict(state="ready", revision=2))
     listen(2).fulfill(json=dict(state="show", revision=3, frame=frame))
     expect(page.locator("#screen")).to_contain_text("Approved view")
     listen(3).fulfill(json=dict(state="closed", revision=0))
-    expect(page.locator("#pair")).to_be_visible()
+    home()
     blank()
     advance()
     hint(ticket=ticket).fulfill(json=dict(state="connect", ticket=ticket, access=grant))
@@ -126,8 +139,31 @@ with sync_playwright() as pw:
     blank()
     assert page.evaluate("!saved.length && !localStorage.length && !sessionStorage.length")
     advance()
+    hint(ticket=ticket).fulfill(json=dict(state="connect", ticket=ticket, access=grant))
+    listen(0).fulfill(json=dict(state="ready", revision=2))
+    listen(2).fulfill(status=504, json={})
+    expect(page.locator("#status")).to_have_text("Reconnecting.")
+    page.clock.fast_forward(1500)
+    listen(0).fulfill(json=dict(state="show", revision=3, frame=frame))
+    take("leave", access=grant).fulfill(status=204)
+    home()
+    blank()
+    advance()
+    # Manual mode wins even before any digits are entered. Returning to
+    # Home restores recognition, without a reload or an extra poll.
+    waiting = hint(ticket=ticket)
+    page.get_by_role("button", name="Use a code instead").click()
+    page.locator("#code").blur()
+    waiting.fulfill(json=dict(state="connect", ticket=ticket, access=grant))
+    take("leave", access=grant).fulfill(status=204)
+    expect(page.locator("#code")).to_be_visible()
+    page.get_by_role("button", name="Back to Home").click()
+    home()
+    advance()
     waiting = hint(ticket=ticket)
     code = page.locator("#code")
+    page.get_by_role("button", name="Use a code instead").click()
+    expect(code).to_be_focused()
     code.fill("012")
     waiting.fulfill(json=dict(state="connect", ticket=ticket, access=grant))
     take("leave", access=grant).fulfill(status=204)
@@ -152,7 +188,7 @@ with sync_playwright() as pw:
     expect(page.locator("#verify")).to_have_text("0123")
     assert page.url == url
     take("listen", access="manual", after=0).fulfill(json=dict(state="closed", revision=0))
-    expect(page.locator("#pair")).to_be_visible()
+    home("Tablet disconnected")
     advance()
     assert not pending
     page.context.close()
@@ -164,7 +200,7 @@ with sync_playwright() as pw:
     hint().fulfill(json=dict(state="match", ticket="A" * 321, phrase=phrase))
     page.wait_for_function("parsed===2")
     assert page.evaluate("!saved.length")
-    expect(page.locator("#heading")).to_have_text("Connect this tablet")
+    home()
     page.context.close()
 
     # The same idle release checks apply to a 200 Home reply as to a 204.
@@ -173,7 +209,7 @@ with sync_playwright() as pw:
         hint(**({"ticket": ticket} if index else {})).fulfill(
             json=dict(state="remembered", ticket=ticket) if index != 1 else dict(state="manual", ticket=ticket),
             headers={"X-AVA-Release": tag * 24})
-        expect(page.locator("#heading")).to_have_text("Connect this tablet" if index == 1 else "Waiting for your laptop")
+        home("Looking for your laptop" if index == 1 else "Waiting for your laptop")
         if not index:
             page.wait_for_function("saved.length===1")
         advance()
@@ -192,7 +228,7 @@ with sync_playwright() as pw:
         expect(page.locator("#heading")).to_have_text(phrase)
         advance()
         hint(temporary=True, ticket=ticket).fulfill(json=dict(state="manual", ticket=ticket))
-        expect(page.locator("#heading")).to_have_text("Connect this tablet")
+        home()
         assert page.evaluate("!saved.length && !localStorage.length && !sessionStorage.length")
         page.reload()
         if blocked:

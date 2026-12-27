@@ -62,8 +62,8 @@ sub resetView(mode as string, status as string)
     m.digits = []
     m.keys = []
     m.entryNote = invalid
-    m.entryHelp = invalid
-    m.homePhrase = invalid
+    m.homeTitle = invalid
+    m.homeHelp = invalid
     m.book = invalid
     m.stops = [0]
     m.page = 0
@@ -79,17 +79,43 @@ sub resetView(mode as string, status as string)
     end if
 end sub
 
-sub manualPrompt()
-    m.entryHelp.text = "On the laptop, open Settings > Screens. Choose TV above, then Pair Roku TV."
-    m.homePhrase.text = ""
+sub drawHome(reason as string)
+    m.hint.text = "OK     Pair manually          Back     Exit"
+    m.homeTitle = caption(m.body, "", 166, 319, 990, 104, m.display, m.paper)
+    panel(m.body, 166, 444, 116, 4, m.ice)
+    m.homeHelp = caption(m.body, "", 166, 494, 880, 0, m.normal, m.muted)
+    drawDial(m.body, 1410, 549, 286, "A V A")
+    homePrompt(reason, "")
+end sub
+
+' Reuse the two labels on each check. Only manual pairing ever draws digits.
+sub homePrompt(state as string, phrase as string)
+    m.homeTitle.color = m.paper
+    m.homeTitle.text = "Waiting for laptop"
+    m.status.text = "STANDBY"
+    if state = "match"
+        m.status.text = "MATCH ON LAPTOP"
+        m.homeTitle.color = m.ice
+        m.homeTitle.text = phrase
+        m.homeHelp.text = "On the laptop, open Settings > Screens in AI BOX. Approve this TV only if the words match."
+    else if state = "remembered"
+        m.status.text = "TV REMEMBERED"
+        m.homeHelp.text = "Open AI BOX on the laptop to reconnect automatically. If paused, choose Reconnect in Settings > Screens."
+    else if state = "offline"
+        m.status.text = "RETRYING"
+        m.homeTitle.text = "Check your connection"
+        m.homeHelp.text = "Check the TV's Wi-Fi. AVA will try again automatically."
+    else if state = "manual"
+        m.homeHelp.text = "Open AI BOX on the laptop. If this TV doesn't connect, press OK to pair manually."
+    else
+        m.homeHelp.text = "Open AI BOX on the laptop. Leave this screen open while AVA checks for a connection."
+    end if
 end sub
 
 sub drawKeypad()
-    m.hint.text = "Arrows     Choose a key          OK     Select          Back     Delete or exit"
-    caption(m.body, "Connect this TV", 164, 240, 875, 104, m.display, m.paper)
-    m.entryHelp = caption(m.body, "", 166, 354, 870, 0, m.normal, m.muted)
-    m.homePhrase = caption(m.body, "", 166, 445, 875, 74, m.title, m.ice)
-    manualPrompt()
+    m.hint.text = "Arrows     Choose a key          OK     Select          Back     Delete or return"
+    caption(m.body, "Enter a code", 164, 240, 875, 104, m.display, m.paper)
+    paragraph(m.body, "On the laptop, open Settings > Screens > TV above. Choose Use a code instead or Pair Roku TV.", 166, 354, 870, m.normal, m.muted)
     caption(m.body, "8 DIGITS   /   VALID FOR 3 MINUTES", 166, 525, 790, 60, m.meta, m.ice)
     for i = 0 to 7
         x = 166 + 88 * i + 30 * int(i / 4)

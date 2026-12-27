@@ -33,8 +33,8 @@
         </svg>
       </div>
       <div aria-live="polite" aria-atomic="true">
-        <h1 id="heading">Connect this tablet</h1>
-        <p id="instruction">On your laptop, open Screens and choose Tablet.</p>
+        <h1 id="heading">Looking for your laptop</h1>
+        <p id="instruction">Keep Ava open on your laptop and both devices on your home Wi-Fi.</p>
       </div>
       <form id="pair" autocomplete="off" novalidate hidden>
         <label for="code">Eight-digit pairing code</label>
@@ -47,6 +47,7 @@
       </form>
       <output id="verify" aria-label="Matching number" hidden></output>
       <p id="error" role="alert"></p>
+      <button type="button" id="code-toggle" aria-controls="pair" aria-expanded="false" hidden>Use a code instead</button>
     </div>
   </section>
   <div id="tools" role="group" aria-label="Screen controls">

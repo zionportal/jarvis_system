@@ -10,7 +10,8 @@ sub sendAvailability()
     section = createObject("roRegistrySection", "AvaDisplay")
     request = homeRequest(section)
     if not m.top.closing
-        reply = sendDisplay(request, 3500)
+        ' Allow the relay's 6.5 seconds plus transit. Only the scene timer retries.
+        reply = sendDisplay(request, 7500)
         offer = homeOffer(reply.data)
         if offer <> invalid
             if not m.top.closing
@@ -29,8 +30,12 @@ sub sendAvailability()
                 m.top.offer = offer
             end if
         else if not m.top.closing
-            ' Withdraw any old comparison phrase on a 204 or an interrupted request.
-            m.top.offer = {state: "manual"}
+            ' Withdraw old words. A legacy server or off-home response still supports codes.
+            if reply.status = 0 or reply.status >= 500
+                m.top.offer = {state: "offline"}
+            else
+                m.top.offer = {state: "manual"}
+            end if
         end if
     end if
     m.top.unobserveField("closing")
@@ -67,7 +72,7 @@ end sub
 function runSession(grant as string, verify as string) as string
     reason = "left"
     if verify = "" and not m.top.closing
-        ' The user may have begun typing since the request. Wait for the scene
+        ' The user may have chosen manual pairing. Wait for the scene
         ' to promote this Task before listening or accepting any content.
         m.top.offer = {state: "connect"}
         if awaitSignal(2200, 0) then reason = followScreen(grant, "")
@@ -185,7 +190,7 @@ function sendDisplay(payload as object, timeout as integer) as object
         event = wait(remaining, m.port)
         if event = invalid then exit while
         if type(event) = "roSGNodeEvent"
-            ' Drain one in-flight hint after typing starts so a late connect
+            ' Drain one in-flight hint after manual pairing starts so a late connect
             ' can leave immediately instead of occupying the manual pairing slot.
             if event.getField() = "closing" and payload.op <> "available" then exit while
         else if type(event) = "roUrlEvent"

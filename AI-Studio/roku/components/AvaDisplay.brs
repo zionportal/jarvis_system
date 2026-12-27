@@ -26,13 +26,20 @@ sub init()
     m.cooling = false
     m.worker = invalid
     drawTrim()
-    openKeypad("")
+    openHome("")
     m.top.setFocus(true)
 end sub
 
+sub openHome(reason as string)
+    resetView("home", "STANDBY")
+    drawHome(reason)
+    hintAvailable()
+end sub
+
 sub openKeypad(reason as string)
-    resetView("entry", "PAIR THIS TV")
-    m.pinText = ""
+    ' Manual pairing owns the screen until Back, even before the first digit.
+    if m.hintTask <> invalid then m.hintTask.closing = true
+    resetView("entry", "MANUAL PAIRING")
     m.keyIndex = 4
     drawKeypad()
     if reason = "code"
@@ -40,17 +47,16 @@ sub openKeypad(reason as string)
     else if reason = "offline"
         m.entryNote.text = "Connection lost. Check Wi-Fi and pair again."
     else if reason = "expired"
-        m.entryNote.text = "Session ended. Reconnect from the laptop."
+        m.entryNote.text = "Pairing ended. Request a new code on the laptop."
     else if reason = "busy"
         m.entryNote.text = "Too many attempts. Wait before pairing again."
     end if
     updateKeypad()
-    hintAvailable()
 end sub
 
-' The one-shot interval survives a quick return from an unsuccessful join.
+' Returning from manual pairing must not shorten the 20-second interval.
 sub hintAvailable()
-    if m.cooling or m.mode <> "entry" or m.worker <> invalid or not m.canvas.visible or m.pinText <> "" then return
+    if m.cooling or m.mode <> "home" or m.worker <> invalid or not m.canvas.visible then return
     if m.hintTask = invalid
         m.hintTask = createObject("roSGNode", "DisplayLink")
         m.hintTask.functionName = "sendAvailability"
@@ -63,8 +69,8 @@ sub hintAvailable()
 end sub
 
 sub onOffer(event as object)
-    if m.hintTask = invalid or m.mode <> "entry" or m.worker <> invalid then return
-    if m.hintTask.closing or m.pinText <> "" or not m.canvas.visible then return
+    if m.hintTask = invalid or m.mode <> "home" or m.worker <> invalid then return
+    if m.hintTask.closing or not m.canvas.visible then return
     offer = event.getData()
     if offer.state = "connect"
         m.worker = m.hintTask
@@ -77,15 +83,9 @@ sub onOffer(event as object)
         m.watchdog.control = "start"
         m.worker.accepted = 0
     else if offer.state = "match"
-        m.entryNote.text = ""
-        m.entryHelp.text = "Match these words on the laptop or enter a code."
-        m.homePhrase.text = offer.phrase
-    else if offer.state = "remembered"
-        m.entryNote.text = ""
-        m.entryHelp.text = "Open AI BOX on the laptop or enter a code."
-        m.homePhrase.text = "Waiting for laptop"
+        homePrompt("match", offer.phrase)
     else
-        manualPrompt()
+        homePrompt(offer.state, "")
     end if
 end sub
 
@@ -99,12 +99,11 @@ sub pairNow()
         m.entryNote.text = "Enter all eight digits first."
         return
     end if
-    if m.hintTask <> invalid then m.hintTask.closing = true
     m.worker = createObject("roSGNode", "DisplayLink")
     m.worker.observeField("delivery", "onDelivery")
     m.worker.pin = m.pinText
     m.pinText = ""
-    resetView("joining", "PAIRING")
+    resetView("pairing", "PAIRING")
     drawStandby("Checking the code", "Keep the laptop open while AVA connects.", "")
     m.watchdog.duration = 29
     m.watchdog.control = "start"
@@ -120,8 +119,7 @@ sub onDelivery(event as object)
     if m.worker = invalid then return
     m.watchdog.control = "stop"
     if data.state = "closed"
-        releaseLink()
-        openKeypad(data.reason)
+        linkEnded(data.reason)
         return
     end if
     ' On an interrupted link the Task waits up to 4s before its next 27s request.
@@ -168,8 +166,16 @@ end sub
 sub onDeadline()
     if m.worker = invalid then return
     m.worker.closing = true
+    linkEnded("offline")
+end sub
+
+sub linkEnded(reason as string)
     releaseLink()
-    openKeypad("offline")
+    if m.mode = "pairing" or m.mode = "waiting"
+        openKeypad(reason)
+    else
+        openHome(reason)
+    end if
 end sub
 
 sub releaseLink()
@@ -208,21 +214,20 @@ sub editPin(erase as boolean)
             m.pinText = left(m.pinText, len(m.pinText) - 1)
         end if
     else if len(m.pinText) < 8
-        if m.pinText = ""
-            if m.hintTask <> invalid then m.hintTask.closing = true
-            manualPrompt()
-        end if
         m.pinText = m.pinText + m.keys[m.keyIndex].text
         if len(m.pinText) = 8 then m.keyIndex = 11
     end if
     m.entryNote.text = ""
     updateKeypad()
-    if m.pinText = "" then hintAvailable()
 end sub
 
 function onKeyEvent(key as string, pressed as boolean) as boolean
     if not pressed then return false
     if m.mode = "leaving" then return true
+    if key = "OK" and m.mode = "home"
+        openKeypad("")
+        return true
+    end if
     if key = "OK" and (m.mode = "ready" or m.mode = "clear")
         toggleIdleStatus()
         return true
@@ -230,6 +235,8 @@ function onKeyEvent(key as string, pressed as boolean) as boolean
     if key = "back"
         if m.mode = "entry" and len(m.pinText) > 0
             editPin(true)
+        else if m.mode = "entry"
+            openHome("")
         else
             closeDisplay()
         end if

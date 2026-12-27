@@ -107,8 +107,9 @@ async def exercise(browser):
     await state(1)
     screen = tablet.locator("#screen")
     await laptop.evaluate("links.pair('tablet')")
-    await tablet.evaluate("value => { document.querySelector('#code').value = value; }",
-                          await laptop.evaluate("link().code"))
+    await expect(tablet.locator("#code")).to_be_hidden()
+    await tablet.get_by_role("button", name="Use a code instead").tap()
+    await tablet.locator("#code").fill(await laptop.evaluate("link().code"))
     await tablet.locator("#pair button").tap()
     await tablet.locator("#verify").wait_for()
     await laptop.wait_for_function("link()?.phase === 'verify'")
@@ -152,7 +153,8 @@ async def exercise(browser):
     await tablet.locator("#disconnect").tap()
     await asyncio.wait_for(left.wait(), 3)
     await expect(screen).to_be_empty()
-    await expect(tablet.locator("#code")).to_be_visible()
+    await expect(tablet.locator("#code")).to_be_hidden()
+    await expect(tablet.get_by_role("button", name="Use a code instead")).to_be_visible()
     assert not broker.rows and not errors
 
 

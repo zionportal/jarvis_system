@@ -1,6 +1,8 @@
 # Ava Display on Roku
 
-Version 1.0.6 adds optional home recognition. On a supported home connection the empty keypad checks in every 20 seconds. Only an opaque, expiring ticket is saved in the TV registry. The code, session grant and shared content stay out of the registry. An approved TV can reconnect to an empty session. Sharing a view still requires confirmation on the laptop. Version 1.0.5 continues to support manual pairing and its anonymous waiting signal.
+Version 1.0.7 opens on **Waiting for laptop** or the words to match on your laptop. Press **OK** only if you want manual pairing. A remembered TV can reconnect to an empty session automatically. Sharing a view still requires confirmation on the laptop.
+
+The waiting screen checks in at most once every 20 seconds. Each check has a 7.5-second timeout. The keypad pauses these checks and takes priority over any late reply. The TV keeps the same opaque, expiring registry ticket as 1.0.6. It never saves the pairing code, session grant or shared content.
 
 Use the native channel for TV above when the laptop should stay independent of Windows casting. Keep the laptop controller and its Jupiter connection online. No Google or Studio password belongs on this TV.
 
@@ -28,11 +30,13 @@ The ZIP contains the manifest at the root, native BrightScript, SceneGraph XML a
 ## Use the remote
 
 - Open **Ava Display** on the TV. On the laptop choose **Settings → Screens → TV above**. Disconnect any existing Windows TV session first.
-- To remember this TV, compare the three words on both screens. Approve only an exact match on the laptop. A remembered TV can wait for the laptop and reconnect without a code. If the ticket expires or the app loses its registry, compare a fresh phrase. A Roku update does not guarantee that the registry survives.
-- For manual pairing, choose **Pair Roku TV** on the laptop. This works if the comparison prompt is unavailable. Entering the first digit pauses recognition until the keypad is empty.
-- Select the eight digits with the arrow keys and **OK**. The last digit highlights **Pair**. Back or Replay deletes that digit and selects its key for a correction. Back exits when the field is empty. Press **OK** on **Pair**. Confirm the four matching digits privately on the laptop. The initial code expires in three minutes.
+- Leave the remote alone for automatic connection. If three words appear, compare them on both screens and approve an exact match on the laptop. A remembered TV can reconnect without a code. If paused, choose **Reconnect** on the laptop. **Back** exits the waiting screen.
+- For manual pairing, press **OK** on the waiting screen. On the laptop choose **Use a code instead** or **Pair Roku TV**. The keypad is also available off the home network, on older servers and while the TV retries its connection. Completing pairing requires an internet connection.
+- Select the eight digits with the arrow keys and **OK**. The last digit highlights **Pair**. Back or Replay deletes that digit and selects its key for a correction. **Back** with an empty keypad returns to automatic connection and keeps the saved ticket. Press **OK** on **Pair** to submit the code. Confirm the four matching digits privately on the laptop. The initial code expires in three minutes.
 - Move a public reading view up and confirm on the laptop. The remote arrows page through longer views. Use one device for paging at a time because the laptop and remote keep separate page positions.
 - After clearing a view, the TV goes dark. Press **OK** to check the idle connection or return to black. This never recalls old content. **Back** disconnects. For another manual session, use a fresh pairing code.
+
+If the ticket expires or a Roku update clears the registry, compare a fresh phrase. If the laptop still remembers a previous TV identity, first verify the intended TV and use **Forget** on the laptop to remove the old connection.
 
 ## Checks
 
@@ -44,4 +48,4 @@ Run the following from AI-Studio with the test-only `brs` interpreter 0.45.0. Re
 brs roku/components/DisplayProtocol.brs roku/components/DisplayLayout.brs roku/components/AvaDisplay.brs tests/test_roku.brs
 ```
 
-The fixture exercises ticket rotation, comparison prompts, manual override, keypad entry, packet checks and scene callbacks using a simulated registry, nodes, delivery events and font measurements. It does not connect to a device, render real fonts, use developer credentials or test the network Task. Its timer check verifies that the offline screen allows the four-second retry delay, a 27-second request and two seconds of margin. The normal watchdog remains 29 seconds.
+The fixture exercises ticket rotation, the waiting screen, delayed offers, manual override, keypad entry, packet checks and scene callbacks using a simulated registry, nodes, delivery events and font measurements. It does not connect to a device, render real fonts, use developer credentials or test the network Task. Its timer check verifies that the offline screen allows the four-second retry delay, a 27-second request and two seconds of margin. The normal watchdog remains 29 seconds.

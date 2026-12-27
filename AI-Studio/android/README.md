@@ -15,7 +15,7 @@ The local two-button menu and WebView permissions live in the signed APK. Contin
 
 ## Reconnect in Home
 
-Open Home and leave the number field empty. When three words appear, compare them with the tablet light on the signed-in AI BOX laptop. Use **Words match** only if they agree. A remembered tablet reconnects to an empty session. The page keeps an expiring, revocable display ticket in IndexedDB when supported. If storage is blocked, choose **Connect once** or use a code. The signed APK and its storage, cookie and navigation restrictions are unchanged. Verify storage across actual WebView launches on the Samsung separately.
+Open Home and wait for the laptop. When three words appear, compare them with the tablet light on the signed-in AI BOX laptop. Use **Words match** only if they agree. A remembered tablet reconnects to an empty session. The page keeps an expiring, revocable display ticket in IndexedDB when supported. If storage is blocked, choose **Connect once** or use a code. The signed APK and its storage, cookie and navigation restrictions are unchanged.
 
 ## Manual pairing in Home
 
@@ -23,7 +23,7 @@ The hosted code-entry page can signal that a tablet is waiting to pair. On the c
 
 1. Open **Ava Display** on the tablet and tap **Home**. Leave the app visible. Only Home keeps the screen awake.
 2. On the laptop open **Settings → Screens → Tablet to the right**. Choose **Pair tablet** or **Use a code instead**.
-3. Enter the eight digits in the app within three minutes and tap the arrow. Using the camera to scan the laptop QR opens the browser viewer instead.
+3. On the tablet tap **Use a code instead**, enter the eight digits within three minutes and tap the arrow. **Back to Home** leaves manual entry. Using the camera to scan the laptop QR opens the browser viewer instead.
 4. Compare the four digits privately. Select **Numbers match** on the laptop only when they agree. Keep sharing review enabled.
 5. Try a public Market Radar view. Pause rotation, type **Move this right** on the laptop, review the destination and confirm. Check the tablet and use **Bring back to laptop** to clear the tablet and restore the view.
 

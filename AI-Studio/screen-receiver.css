@@ -53,6 +53,7 @@ body[data-zone=tablet] .tv,body[data-zone=tv] .tablet {display:none}
 .entry:focus-within {border-color:var(--ice);box-shadow:0 0 0 3px #04ddff18}
 #code {font:520 1.55em/1.5 Consolas,monospace;letter-spacing:.12em;flex:1;min-width:0;background:none;border:0;outline:0;color:#f4feff;caret-color:var(--ice)}
 #code::placeholder {color:#88adc0}
+#code-toggle {width:auto;aspect-ratio:auto;margin:1.5em auto 0;padding:.68em 1.25em;font-size:.92em;font-weight:550}
 button {
   cursor:pointer;display:grid;place-items:center;font:inherit;width:2.85em;min-width:44px;min-height:44px;aspect-ratio:1;
   border:1px solid var(--line);border-radius:.67em;background:#092237ed;color:#c2f8ff;touch-action:manipulation;
@@ -64,6 +65,7 @@ button:hover {border-color:var(--ice);filter:brightness(1.15)}
 button:active {transform:scale(.96)}
 #verify {display:block;margin-top:.5em;letter-spacing:.18em;padding-left:.18em;font:580 2.95em/1.3 Consolas,monospace;color:var(--ice)}
 #error {color:#ffc99f;font-size:.9em;margin-top:1em;min-height:1.5em}
+#error:empty {display:none}
 #tools {
   position:fixed;right:max(var(--edge),env(safe-area-inset-right));top:max(var(--edge),env(safe-area-inset-top));
   display:flex;gap:.45em;font-size:clamp(16px,2.2vmin,24px);
@@ -84,6 +86,7 @@ body:not(.pairing-open,.revealed) #tools:not(:has(:focus-visible)) {opacity:0;po
   .beacon {display:none}
   .pairing {padding-block:1.5em 0}
   #pair {margin-top:1em}
+  #code-toggle {margin-top:1em}
 }
 @media (max-width:420px) {
   .brand span {display:none}

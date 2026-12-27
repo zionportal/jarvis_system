@@ -47,10 +47,12 @@ window.studioScreens=(()=>{
   function summary(){
     const lines=[links.status('jupiter')==='ready'?'Jupiter online.':'Jupiter unavailable.'];
     for(const z of zones){
-      const state=links.status(z);
-      const note={available:links.home(z)?.saved?'remembered, waiting to reconnect':'detected, ready to pair',elsewhere:'in use by another window',offline:'not detected',
+      const state=links.status(z),home=links.home(z);
+      const available=home?.phrase?'waiting for a word match. Say “Remember the '+name[z]+'”.':
+        home?.saved?(links.isPaused(z)?'paused on this laptop':'remembered, waiting to reconnect'):'detected, ready to pair';
+      const note={available,elsewhere:'in use by another window',offline:'not detected',
         ready:'connected',verify:'waiting for verification'}[state]||terms[state].toLowerCase();
-      lines.push(name[z]+' '+note+'.');
+      lines.push(name[z]+' '+note+(note.endsWith('.')?'':'.'));
     }
     return lines.join(' ');
   }
@@ -121,7 +123,7 @@ window.studioScreens=(()=>{
         return;
       }
       if(home?.phrase&&home.tag){
-        append('p','Check that these words match the ones on your '+name[zone]+'.');
+        append('p','Compare these three words with your '+name[zone]+'. No code needed.');
         append('strong',home.phrase,'sc-phrase');
         append('p',home.temporary?'This screen can connect for this visit only.':
           'This screen will reconnect at home. You choose what to share each time.');
@@ -158,7 +160,7 @@ window.studioScreens=(()=>{
       return;
     }
     if(l.phase==='connecting'){
-      append('p','Waiting for '+name[zone]+' to confirm the connection. Your work stays on the laptop.');
+      append('p','Leave AVA open on your '+name[zone]+'. It will connect on its own and start blank.');
     }else if(l.phase==='starting'||l.phase==='approving'){
       append('p',l.phase==='starting'?'Preparing a private connection…':'Waiting for the display…');
     }else if(l.phase==='code'){

@@ -102,6 +102,9 @@ with f['sync_playwright']() as p:
 
     first = arrive('tv')
     refresh()
+    ask("What's connected?")
+    expect(q('#screens-note')).to_contain_text('Remember the TV')
+    assert first['phrase'] not in q('#screens-note').inner_text()
     assert not broker.rows
     ask('Remember my TV')
     expect(q('#screens-prompt h2')).to_have_text(first['phrase'])
@@ -142,6 +145,7 @@ with f['sync_playwright']() as p:
     refresh()
     q('[data-light=tablet]').click()
     expect(q('.sc-phrase')).to_have_text(other['phrase'])
+    expect(q('#screens-details')).to_contain_text('No code needed')
     f['fits']('[data-sc=match]', '[data-sc=pair]')
     q('[data-sc=match]').click()
     expect(q('[data-zone=tablet] .sc-state')).to_have_text('Connecting')
