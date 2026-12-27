@@ -3,6 +3,13 @@ const assert=require('node:assert/strict');
 const {build,load,spoken,period}=require('../day-overview');
 const now=new Date('2026-12-27T14:15:00Z'),night='2026-12-27T04:35:00Z';
 const {inWindow}=period(now);
+const recorded=[{folder:{id:'demo',title:'Demo',cabinet:'Ideas'},items:[],campaigns:[],reports:new Map(),
+  income:{count:1,totalConfirmed:29000,overnight:{day:'2026-12-27',gross:2500}}}];
+const money=build(recorded,now);
+assert.equal(money.gross,29000);
+assert.equal(money.overnightGross,2500);
+assert.equal(build(recorded,new Date('2026-12-28T13:50Z')).overnightGross,null);
+assert.match(spoken({...money,mode:'income'}),/25.00 dollars in gross receipts recorded overnight/);
 for(const [date,truth] of [
   ['2026-12-25T22:00:00Z',false],['2026-12-26T23:59:59Z',false],
   ['2026-12-27T00:00:00Z',true],['2026-12-26T18:00:00-06:00',true],

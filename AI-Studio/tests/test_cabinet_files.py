@@ -1,5 +1,8 @@
 """Synthetic unit tests; no provider, credentials, or network access."""
 import json
+import os
+from unittest.mock import patch
+from types import SimpleNamespace
 from pathlib import Path
 import sys
 import unittest
@@ -23,6 +26,32 @@ def root_row():
 
 
 class CabinetFilesTests(unittest.TestCase):
+    def test_only_owned_direct_branches_while_reading(self):
+        stubs = {name: SimpleNamespace() for name in ("account_store", "cloud_storage", "google_consent", "local_speech")}
+        stubs["google_consent"].Consent = SimpleNamespace
+        with patch.dict(os.environ, LOCALAPPDATA="."), patch.dict(sys.modules, stubs):
+            import jupiter
+        config = {"stacks": {"cabinetRoots": [ROOT]}}
+        request = lambda: jupiter.cabinet_index("local", ROOT + "/" + SUB, config)
+        valid = row(SUB, "Branch", cf.FOLDER)
+        with patch.object(jupiter, "google") as google, patch.object(cf, "scan", return_value="ok") as scan:
+            get = google.return_value
+            for invalid in (dict(valid, parents=[FILE]), dict(valid, trashed=True), dict(valid, ownedByMe=False)):
+                get.side_effect = [root_row(), invalid]
+                with self.assertRaises(PermissionError):
+                    request()
+            scan.assert_not_called()
+            get.side_effect = [root_row(), valid, root_row(), dict(valid, parents=[FILE])]
+            with self.assertRaises(PermissionError):
+                request()
+            get.side_effect = [root_row(), valid, root_row(), valid]
+            self.assertEqual(request(), "ok")
+            scan.assert_called_with(get, SUB)
+            with self.assertRaises(PermissionError):
+                jupiter.cabinet_index("local", SUB, config)
+            with self.assertRaises(ValueError):
+                jupiter.cabinet_index("local", ROOT + "/" + SUB + "/" + FILE, config)
+
     def test_validation_and_root_permissions(self):
         for value in (None, "short", "x" * 129, "../root_12345678", "root_12345678'", "root_12345678\n"):
             self.assertFalse(cf.valid_root(value))

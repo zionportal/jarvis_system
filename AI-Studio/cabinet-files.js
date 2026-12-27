@@ -74,6 +74,8 @@ window.studioProjectFiles = (() => {
     const root = roots.length===1 && /^https:\/\/drive\.google\.com\/drive\/folders\/([\w-]{10,128})\/?$/.exec(roots[0].url)?.[1];
     if (!root) return null;
     let index, request, error='', visible=false, disposed=false;
+    let branch,projectIndex;
+    const branches=links.filter(i=>i!==roots[0]&&/^https:\/\/drive\.google\.com\/drive\/folders\/[\w-]{10,128}\/?$/.test(i.url));
     let type='', folder=0, query='', selected='', page=0, slot, slotLabel, panelNode, fan, choices=[], pendingFolder='';
     const pageSize=8;
     const labelCount=(n,word)=>n+' '+word+(n===1?'':'s');
@@ -138,11 +140,11 @@ window.studioProjectFiles = (() => {
         if (visible) draw();
       }
       const accepted=()=>!disposed && session.signedIn && (!stillReading || stillReading());
-      let changed=false;
+      let changed=false,queued;
       try {
-        const result=await session.request('cabinet-files',{folderId},{signal:controller.signal});
+        const result=await session.request('cabinet-files',{folderId,...(branch?{branch:branch.id}:{})},{signal:controller.signal});
         if (!accepted()) return;
-        index=unpack(result,root);
+        index=unpack(result,branch?branch.url.split('/').filter(Boolean).pop():root);
         changed=true; error='';
         // Keep the meaningful end of long folder names. The full path stays
         // available on the link, including for two branches with the same name.
@@ -156,6 +158,8 @@ window.studioProjectFiles = (() => {
           path.label=duplicate && path.parent>=0 ? path.short+' · '+index.paths[path.parent].short : path.short;
         }
         if (pendingFolder) {
+          const matches=branches.filter(i=>clean(i.title)===pendingFolder);
+          if(!branch&&index.partial&&matches.length===1)queued=matches[0];
           folder=resolveFolder(pendingFolder);
           pendingFolder='';
         }
@@ -167,9 +171,10 @@ window.studioProjectFiles = (() => {
       } finally {
         request=null;
         if (!disposed) {
+          if(visible&&queued){browse(queued);return;}
           if (visible) draw();
           else if (changed) updateEntry();
-          if (changed) indexChanged?.();
+          if (changed&&!branch) indexChanged?.();
         }
       }
     }
@@ -178,7 +183,18 @@ window.studioProjectFiles = (() => {
       control.focus({preventScroll:true});
       control.scrollIntoView({block:'nearest'});
     }
+    function browse(next){
+      if(request){message('Wait until the current file check finishes.');return;}
+      if(!branch)projectIndex=index;
+      branch=next;folder=page=0;selected=query=pendingFolder=error='';
+      if(!branch){index=projectIndex;projectIndex=null;draw();}
+      else load();
+    }
     function show(kind='',term='',scope='') {
+      const matches=scope?branches.filter(i=>clean(i.title)===scope):[];
+      if((branch||index?.partial)&&matches.length===1){
+        type=kind;visible=true;redraw();browse(matches[0]);return;
+      }
       type=kind; query=term; selected=''; page=0;
       pendingFolder=index?'':scope;
       folder=index && scope ? resolveFolder(scope) : 0;
@@ -187,6 +203,10 @@ window.studioProjectFiles = (() => {
       focus(panelNode.querySelector('.cb-index-back'));
     }
     function close() {
+      if(branch){
+        if(request){message('Wait until the current file check finishes.');return;}
+        index=projectIndex;branch=projectIndex=null;error='';folder=0;
+      }
       visible=false;
       selected=''; page=0;
       redraw();
@@ -210,7 +230,7 @@ window.studioProjectFiles = (() => {
       field.setAttribute('aria-label',label);
       for (const [value,name] of options) field.add(new Option(name,value));
       field.value=current;
-      field.onchange=()=>{page=0;change(field.value);list();};
+      field.onchange=()=>{page=0;change(field.value);if(index&&field.isConnected)list();};
       return field;
     }
     function addFilters() {
@@ -225,9 +245,17 @@ window.studioProjectFiles = (() => {
         const count=index.rows.filter(r=>r.kind===code).length;
         if (count || type===code) types.push([code,name+' · '+count]);
       }
-      const paths=index.paths.map((p,i)=>[i,i===0?'All folders':p.label]);
+      const split=!!branch||index.partial&&branches.length>0;
+      const paths=index.paths.map((p,i)=>[i,i===0?(branch?branch.title:'All folders'):p.label])
+        .filter(([i])=>!i||!split||branch||!branches.some(b=>b.url.endsWith('/'+index.paths[i].id)));
+      if(branch)paths.push(['root','All project folders']);
+      if(split)branches.forEach((b,i)=>{if(b!==branch)paths.push(['office-'+i,b.title+' · Browse']);});
       if (folder===-1) paths.unshift([-1,'Choose a folder']);
-      fields.append(search,select('File type',types,type,v=>type=v),select('Drive folder',paths,folder,v=>folder=Number(v)));
+      fields.append(search,select('File type',types,type,v=>type=v),select('Drive folder',paths,folder,v=>{
+        if(v==='root')browse(null);
+        else if(v.startsWith('office-'))browse(branches[Number(v.slice(7))]);
+        else folder=Number(v);
+      }));
       panelNode.append(fields);
     }
     function draw() {
@@ -245,7 +273,7 @@ window.studioProjectFiles = (() => {
         status.setAttribute('role','status');
         if (error) {
           const link=el('a','cb-btn','Open in Drive');
-          link.href=roots[0].url; link.target='_blank';link.rel='noopener noreferrer';
+          link.href=(branch||roots[0]).url; link.target='_blank';link.rel='noopener noreferrer';
           link.referrerPolicy='no-referrer';
           status.append(button('Retry','reload',()=>{folder=0;load();}),link);
         }
@@ -256,7 +284,8 @@ window.studioProjectFiles = (() => {
       const summary=selected ? labelCount(index.rows.filter(r=>r.topic===selected).length,'file')+' with this title' : [labelCount(index.rows.length,'file'),
         labelCount(count,'title'),labelCount(index.paths.length,'folder')].join(' · ');
       subtitle.append(el('small','',summary));
-      if (index.partial) panelNode.append(el('p','cb-partial','Partial list · Check Drive for the remaining files.'));
+      if (index.partial) panelNode.append(el('p','cb-partial',!branch&&branches.length?
+        'Partial list · Choose a folder to scan it separately.':'Partial list · Check Drive for the remaining files.'));
       if (!selected) addFilters();
       const results=el('div','cb-index-list');
       results.setAttribute('aria-label','File results');
@@ -347,6 +376,7 @@ window.studioProjectFiles = (() => {
       return -1;
     }
     function command(words) {
+      if(branch && /^(?:show |back to )?(?:all (?:project )?folders|project root)$/.test(words)){browse(null);return true;}
       if (words==='open audio') return false;
       const action=/^(?:show(?: me)?|open|view|browse|find|list|check) (?:all |my |the )*(.+)$/.exec(words)?.[1];
       if (action) {
@@ -389,8 +419,8 @@ window.studioProjectFiles = (() => {
       return true;
     }
     return {load,mount,panel,back,close,command,get visible(){return visible;},
-      get snapshot(){return index;},get failure(){return error;},get loading(){return !!request;},
-      dispose(){disposed=true;request?.abort();index=slot=fan=panelNode=null;choices=[];}};
+      get snapshot(){return projectIndex||index;},get failure(){return error;},get loading(){return !!request;},
+      dispose(){disposed=true;request?.abort();index=projectIndex=slot=fan=panelNode=null;choices=[];}};
   }
   return create;
 })();

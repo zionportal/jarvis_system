@@ -68,7 +68,11 @@ def authorize(body, key):
         local_speech.params(query)
     elif service == "campaign-videos":
         video_ids(query)
-    elif service in ("cabinet-index", "campaign-seo", "campaign-briefing"):
+    elif service == "cabinet-index":
+        parts = query.split("/")
+        if len(parts) > 2 or not all(cabinet_files.valid_root(key) for key in parts):
+            raise ValueError()
+    elif service in ("campaign-seo", "campaign-briefing"):
         if not cabinet_files.valid_root(query):
             raise ValueError()
     elif service == "contacts":
@@ -486,8 +490,29 @@ def project_account(account, query, config):
 
 
 def cabinet_index(account, query, config):
-    alias = project_account(account, query, config)
-    return cabinet_files.scan(google(alias, "drive", config[alias]), query)
+    root, slash, branch = query.partition("/")
+    alias = project_account(account, root, config)
+    if not slash:
+        return cabinet_files.scan(google(alias, "drive", config[alias]), root)
+    if not cabinet_files.valid_root(branch) or branch == root:
+        raise ValueError()
+    get = google(alias, "drive", config[alias])
+
+    def verify_branch():
+        base = get(cabinet_files.BASE + "/" + root, fields="mimeType,trashed,ownedByMe")
+        if (base.get("mimeType") != cabinet_files.FOLDER or base.get("trashed") is not False or
+                base.get("ownedByMe") is not True):
+            raise PermissionError()
+        row = get(cabinet_files.BASE + "/" + branch, fields="parents,trashed,ownedByMe")
+        if (row.get("parents") != [root] or row.get("trashed") is not False or
+                row.get("ownedByMe") is not True):
+            raise PermissionError()
+
+    # A large project's office link must still point directly into its approved root.
+    verify_branch()
+    result = cabinet_files.scan(get, branch)
+    verify_branch()
+    return result
 
 
 def video_ids(query):

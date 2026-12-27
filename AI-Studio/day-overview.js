@@ -31,7 +31,7 @@
     const windowLabel=dayName(yesterday)+', 6 PM – '+(current<end?'now':dayName(today)+', 8 AM')+' CT';
     return {today,yesterday,inWindow,windowLabel};
   }
-  function summarize({folder,items,campaigns,reports},window){
+  function summarize({folder,items,campaigns,reports,income},window){
     const {today,yesterday,inWindow}=window,events=[],choices=[],issues=new Set();
     const offer=(level,status,priority,reason,evidence,action,extra={})=>
       choices.push({level,status,priority,reason,evidence,action,...extra});
@@ -52,6 +52,15 @@
     open.forEach((task,i)=>offer(5,'Open task',task.title,i?'Open in the notebook.':'First open task in the notebook.',
       counted(open.length,'open task'),'Review the task details in the project notebook.',{task:true}));
     let due=0,ready=0,drafts=0,checked=0,gains=0,drops=0;
+    const lead=income?.top;
+    if(lead){
+      const late=lead.due&&lead.review<today;
+      due+=income.due;
+      offer(lead.due?(late?0:1):lead.sales>=1?4:6,lead.stage,lead.title,
+        lead.due?'Review scheduled for '+dayName(lead.review)+'.':
+        lead.sales>=1?'Check repeat demand and actual costs.':'Test the offer before expanding it.',
+        counted(income.active,'active experiment'),lead.next,{ideaId:lead.id,day:lead.review});
+    }
     const comparisons=[];
     for(const c of campaigns||[]){
       const {id,title:campaign,data,revision}=c,context={id,campaign,revision};
@@ -128,12 +137,12 @@
       issues.size?'Refresh the overview to try again.':'Open the project to review its notebook.');
     choices.sort(order);
     const first=choices[0],count=campaigns?.length;
-    const progress=join([due&&counted(due,'due item'),open.length&&counted(open.length,'open task'),
+    const progress=join([income?.count&&counted(income.count,'idea'),due&&counted(due,'due item'),open.length&&counted(open.length,'open task'),
       ready&&ready+' ready',drafts&&counted(drafts,'draft'),count>1&&counted(count,'campaign'),
       checked&&(gains||drops?gains+' up, '+drops+' down':checked+' checked')]);
     const comparison=comparisons.sort((a,b)=>cmp(b.day,a.day))[0];
     const detail=join([progress,comparison?.evidence]);
-    return {...first,folder,project:folder.title,cabinet:folder.cabinet,detail:detail||first.priority,
+    return {...first,folder,income,project:folder.title,cabinet:folder.cabinet,detail:detail||first.priority,
       urgent:first.level<=1,events,queue:choices.filter(c=>c.level<10).slice(0,6),warning:[...issues].join(' · '),due};
   }
   function order(a,b){
@@ -155,10 +164,29 @@
     const summary=join([counted(projects.length,'project'),counted(changes.length,'overnight update'),
       due?due+' due or overdue':partial?'':'No deadlines due']);
     const notice=partial?'Review missing or stale data in '+counted(partial,'project')+'.':'';
-    return {mode:'all',projects,changes,upNext:queue.slice(1,6),notice,summary,windowLabel:window.windowLabel,dateLabel:dayName(window.today,true)};
+    const opportunities=projects.filter(p=>p.income?.count);
+    const receipts=opportunities.map(p=>p.income.totalConfirmed).filter(Number.isSafeInteger);
+    const gross=receipts.length?receipts.reduce((a,b)=>a+b,0):null;
+    const nights=opportunities.map(p=>p.income.overnight).filter(n=>n?.day===window.today&&Number.isSafeInteger(n.gross));
+    const overnightGross=nights.length?nights.reduce((sum,n)=>sum+n.gross,0):null;
+    return {mode:'all',projects,changes,opportunities,gross,overnightGross,upNext:queue.slice(1,6),notice,summary,
+      windowLabel:window.windowLabel,dateLabel:dayName(window.today,true)};
   }
   function spoken(state){
     const {mode,changes,projects,notice}=state,first=projects[0];
+    if(mode==='income'){
+      const amounts=state.gross==null?'No receipts recorded.':
+        (state.gross/100).toFixed(2)+' dollars in recorded gross receipts across all dates.';
+      const overnight=state.overnightGross==null?'No overnight breakdown recorded.':
+        (state.overnightGross/100).toFixed(2)+' dollars in gross receipts recorded overnight.';
+      return [overnight,amounts,...state.opportunities.filter(p=>p.income.top).slice(0,3)
+        .map(p=>p.project+'. '+p.income.top.title+'. '+p.income.top.next)].join(' ');
+    }
+    if(mode==='outlook'){
+      const info=state.outlook;
+      if(!info)return 'Checking the forecast and headlines.';
+      return [info.weather?.detail||'Forecast unavailable.',info.local[0]?.title,info.world[0]?.title].filter(Boolean).join(' ');
+    }
     const lead=counted(projects.length,'project')+'.';
     const updates=changes.length?counted(changes.length,'overnight update')+'. '+
       changes.slice(0,mode==='changes'?3:1).map(e=>e.project+'. '+e.title+'. '+e.detail+'.').join(' '):
@@ -171,7 +199,19 @@
   }
   // Fetch at most two folders at once. One offline connector cannot conceal
   // another folder's notebook, or cause a retry to use a paid provider.
-  async function load(folders,session,signal){
+  async function load(folders,session,signal,portfolio=false){
+    signal.throwIfAborted();
+    if(portfolio){
+      try{
+        const snapshot=await session.request('cabinet-day',{},{signal:AbortSignal.any([signal,AbortSignal.timeout(16000)])});
+        signal.throwIfAborted();
+        const grouped=new Map(snapshot.records.map(r=>[r.folderId,r]));
+        return build(folders.map(folder=>{
+          const data=grouped.get(folder.id)||{items:[],campaigns:[]};
+          return {...data,folder,reports:new Map(data.reports)};
+        }));
+      }catch{signal.throwIfAborted();}
+    }
     const records=new Array(folders.length);
     let cursor=0;
     async function read(action,args){
@@ -196,7 +236,9 @@
     }
     await Promise.all([worker(),worker()]);
     signal.throwIfAborted();
-    return build(records);
+    const result=build(records);
+    if(portfolio)result.notice='Partial overview. Refresh for income and full project details. '+result.notice;
+    return result;
   }
   return {load,build,spoken,period};
 });

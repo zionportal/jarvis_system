@@ -127,6 +127,20 @@ From the main microphone or text box, ask **“Ava, give me an overview of the d
 
 **Installation.** After the Cabinet and campaign schemas, run [the save-time migration](database/ai-studio-day.sql) once in a transaction on the verified project. Check the owner and role policies, test synthetic inserts and edits in a rolled-back transaction, and verify direct timestamp writes are denied. Existing saves are left undated. Install the matching rank refresh and Search Console adapter modules on Jupiter. For rollback restore the previous app and adapter together. The additive nullable timestamps can stay in place with the old clients.
 
+### Drawers, income and research
+
+Say or type **“Show [name]’s projects”** to deal that drawer onto the desk. Use a unique folder name or “Open folder two”. Every owner folder participates in Today. The Cabinet opens the matching notebook, including its campaign selector when several markets share one project.
+
+**Income.** “Show income ideas” lists avenues across the Opportunities drawer. Choose a number, then choose an idea in that folder. “Explode” puts the selected experiment at the center of the research board. “Gather” returns to the same experiment. “Edit idea”, “Set next step to …”, “Set review date to tomorrow” and “Save idea” use the same private notebook as the form. Cancel discards the draft. An offer starts as a hypothesis. Record demand evidence separately from paid sales. The next check moves from testing the offer to finding a second buyer and evaluating whether the economics justify a larger test.
+
+Enter cumulative confirmed gross and costs in USD. A blank is unknown. For “What did we earn last night?” optionally break out receipts already included in gross. Use one line per **morning**, for example `2026-01-20 12.80` covers Jan 19 at 6 PM through Jan 20 at 8 AM Central. “Set overnight receipts to 12.80” sets today's morning line while editing. Include “for YYYY-MM-DD” before “to” to select another morning. The sum cannot exceed gross. No sales provider is connected by these entries. A saved note, a price estimate and an invoice are insufficient evidence of a receipt.
+
+**Study.** Use the book on the dock or “Open Bible Study”. “Open Research Desk” opens a separate general board. “Open research board” inside a project uses that project's sources. Create nested subjects, add sources, label what supports or disputes a claim and keep interpretations and personal notes distinct. Try “Add subject Geography”, “Set question to Where was this found?”, “Save subject”, “Add source”, “Set title to …”, “Set citation to …”, “Link to …” and “Save source”. Only mark a citation checked after reading it. Links remain in the folder. Checking a source records your review, without adjudicating the claim. Unsaved edits block navigation.
+
+**Data and recovery.** These views use existing owner-scoped Cabinet tables. The reserved drawer names are `Opportunities` and `Research`. An income idea and a study card are versioned notes with optimistic revision checks. Research refers to the saved idea ID, so renaming it preserves the link. The book targets the uniquely named `Bible Study` folder. Keep enrolled folders, approved Drive IDs, contact notes and actual business records out of source control. Use a rolled-back rehearsal and read back owner and outsider results before provisioning. Give imported items negative positions and leave campaign save times null to avoid backdating new activity. Adding a campaign does not authorize any provider spend or rank checks.
+
+The authenticated `cabinet-day` endpoint batches projected owner reads and shares one saved report per Drive root. A failure falls back to individual project reads, with a partial overview warning. The separate `day-context` read fetches public NWS weather, Google News local headlines and BBC World RSS when Today opens. It uses a reviewed `Local forecast` link with a city/state label and a coarse National Weather Service city point, or optional server settings `STUDIO_DAY_CITY` and `STUDIO_DAY_POINT`. No project text goes to those feeds. Successful reads are cached for up to ten minutes. Missing or stale feeds leave the other sections usable. Roll back the site and local connector together. Leave owner records intact.
+
 ### Project morning briefing
 
 From the desktop, say or type **“Ava, how’s [project name] doing?”**. A unique word from a folder title also works. “Give me a morning briefing for [project name]” works for projects named after a channel or platform. In an open project, select the sunrise button or say **“Show my morning briefing”**. The full question, voice recording and keyboard use the same signed-in route. Voice requests read the summary using a local English browser voice when one is available. Typed requests stay quiet until “Read that back”.
@@ -217,7 +231,7 @@ Open a project with one approved Drive root. While you read the notebook, Jupite
 - **Use voice or text.** Try “Show the project brief”, “Show PDFs”, “Show documents”, “Show spreadsheets”, “Show files in Articles”, “Show files about the launch”, “Next files”, “Open file two”, “Back to files”, “Back to the pocket” or “Refresh project files”. Numbers restart on each page. Opening a group shows its files. Opening a file takes you to Drive. If a browser blocks a new tab, select the focused link.
 - **Keep your place.** Explode and Gather keep the filter and note page. The file list stays in memory only for this project. Sign-out, leaving the project or refreshing Cabinet clears it. There is no polling or copy of the files. The notepad and saved links still work when Jupiter is offline.
 
-The owner-only `cabinet-files` action accepts just a Cabinet folder ID. Vercel resolves a single reviewed **Project folder** URL from the owner's Supabase rows. Only canonical `https://drive.google.com/drive/folders/<id>` links qualify. General Jupiter actions cannot issue a `cabinet-index` ticket. The existing encrypted relay carries the read. Previews use fixtures because the production connector key is absent.
+The owner-only `cabinet-files` action accepts a Cabinet folder ID and an optional saved link ID for an office. Vercel resolves a single reviewed **Project folder** URL from the owner's Supabase rows. Only canonical `https://drive.google.com/drive/folders/<id>` links qualify. A partial scan lets you browse offices independently. Jupiter checks ownership and direct parentage before and after each office scan. General Jupiter actions cannot issue a `cabinet-index` ticket. The existing encrypted relay carries the read. Previews use fixtures because the production connector key is absent.
 
 To enable a project, verify its Drive identity and folder. Add the approved root ID to `cabinetRoots` for exactly one profile in Jupiter’s private `accounts.json` and restart the connector. Never commit this file. Ambiguous or missing mappings fail closed. The adapter verifies identity, root ownership, child relationships and folder membership. It includes only owned, non-trashed items and skips shortcuts. A scan allows 48 folders including the root, 512 files, six levels, 20 listing pages and 46,000 response bytes. Partial results are labeled. Use Drive for the full view if a limit is reached. Concurrent edits can change the list between reads.
 
@@ -444,6 +458,11 @@ node tests/test_briefing_intent.js
 node tests/test_campaign_briefing.js
 python tests/test_project_briefing.py
 node tests/test_day_overview.js
+node tests/test_day_portfolio.js
+node tests/test_day_context.js
+node tests/test_opportunity_desk.js
+node tests/test_study_board.js
+python tests/test_cabinet_rooms.py
 python tests/test_day_overview.py
 python tests/test_campaign_plan.py
 python tests/test_campaign_videos.py

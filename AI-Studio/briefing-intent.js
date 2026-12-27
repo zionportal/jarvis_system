@@ -101,7 +101,9 @@
       const index=Number(row[2])||cardinals.indexOf(row[2])+1;
       return index?{action:'entry',index,queue:row[1]!=='update'}:null;
     }
-    if(/^(?:what should (?:we|i) (?:tackle|do|work on|focus on) (?:next|first)|where should (?:we|i) start|what is (?:first|next))$/.test(ask))return {action:'next'};
+    if(/^(?:what should (?:we|i) (?:tackle|do|work on|focus on) (?:next|first|today)|where should (?:we|i) start|what is (?:first|next)|is there anything we should (?:be focusing|focus) on(?: today)?)$/.test(ask))return {action:'next'};
+    if(/^(?:what is (?:making|earning) (?:us )?money|what did we earn|how (?:can|could) we make money(?: today)?|what opportunities do we have(?: today)?)$/.test(ask))return {action:'income'};
+    if(/^(?:what is the weather(?: like)?(?: today)?|what is in the news(?: today)?|what are the headlines)$/.test(ask))return {action:'outlook'};
     if(/^(?:show (?:me )?)?(?:what (?:has )?changed|(?:the |any )?changes)(?: overnight| since yesterday| today)?$/.test(ask))return {action:'changes'};
     if(/^(?:refresh(?: (?:my day|(?:the |this )?(?:day )?overview))?|check again)$/.test(ask))return {action:'refresh'};
     if(/^(?:read (?:that|it|this|my day|the overview)(?: back| aloud| again| to me)?|repeat that)$/.test(ask))return {action:'read'};

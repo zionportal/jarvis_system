@@ -4,7 +4,7 @@
 
 This is the working record of the idea. Update each entry here as decisions change. Keep the examples even when the implementation changes. The [README](../README.md) covers the current app and the [interface field guide](interface-references.md) holds the design references.
 
-**As of December 25, 2026** the [dock in the source](../index.html) has Overview, Cabinet, Email, Calendar, Audio and Settings. **Existing** means present in the code. **Planned** means we want it. **Idea** means it's still up for discussion. The examples describe how the tools should work. Details for new tools are proposals until we settle them. Live access needs its own check.
+**As of December 26, 2026** the [dock in the source](../index.html) has Overview, Cabinet, Bible Study, Email, Calendar, Audio and Settings. **Existing** means present in the code. **Planned** means we want it. **Idea** means it's still up for discussion. The examples describe how the tools should work. Details for new tools are proposals until we settle them. Live access needs its own check.
 
 **Dock mock-up.** Keep Cabinet one click below Home, with a brass handle. The expanded layout groups Email, Calendar, Tasks and Contacts under **Daily**, Audio, Video, Images and Writing under **Create**, and Research, SEO, Finance and Workflows under **Manage**. Activity and Settings sit at the foot. The grouped launcher is a proposal. Keep the working dock limited to available tools.
 
@@ -89,6 +89,16 @@ Keep personal, client and business views separate. Start with read-only receipts
 Use **SEO** inside the folder or the expanded board. “Show SEO baseline”, “Review headings”, “Refresh baseline” and “Select keyword two” share the same read-only voice and text commands. Tests cover the permission gap, signed folder scoping, exact query matches, missing rows, measured zero clicks and separate manual ranks. The first live query response still needs comparison with the Google UI.
 
 Next, compare equivalent periods from the same source and request page-level evidence before attributing a change to a page. “Which pages lost visibility this week?” should show the evidence and offer a follow-up task. Keep search, social and video measurements distinct.
+
+### Bible Study and Research Desk — Existing
+
+Use the book for Bible Study. A separate general Research Desk takes investigations from an initial claim to nested topics, citations, counterevidence and personal notes. Open a project's own board to stay in that folder. An unchecked source is a lead. Preserve conflicting accounts and distinguish a personal interpretation from an observation. The owner decides whether to mark a source checked. Follow up with user-approved research providers and source comparison before suggesting conclusions.
+
+### Income experiments — Existing
+
+The Opportunities drawer brings together shops, freelance services, channels, affiliate offers, small sites, utilities and streaming. Keep the personal gaming experience distinct from testing streaming revenue. Start with one buyer and a dated demand signal. Record paid sales, gross and costs, then test for repeat demand and review capacity before scaling. Today combines these with project tasks, saved rank movement, Central-time overnight activity, optional recorded overnight receipts and public weather and headlines. See [how to use the boards](../README.md#drawers-income-and-research).
+
+Automatic marketplace and payment imports, unattended prospecting and publishing, games selected from a self-reported mood, and cross-device layouts remain future work. Reconcile read-only receipts against stable provider transaction IDs before mixing them with manual totals. Confirm applicable accounts and scope before any new connection. Keep messages, external posts and spend behind explicit approval.
 
 ### Research — Campaign drill-down available
 

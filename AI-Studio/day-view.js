@@ -2,7 +2,7 @@
 'use strict';
 window.studioDayView=function(state,{esc,icon}){
   const {projects,changes,dateLabel,windowLabel,summary,notice}=state;
-  const mode=['changes','next'].includes(state.mode)?state.mode:'all';
+  const mode=['changes','next','income','outlook'].includes(state.mode)?state.mode:'all';
   const text=value=>esc(String(value??''));
   const glyph=key=>{const mark=icon(key);return mark?.outerHTML||mark||'';};
   const field=(tag,cls,value)=>value?'<'+tag+' class="'+cls+'">'+text(value)+'</'+tag+'>':'';
@@ -46,7 +46,48 @@ window.studioDayView=function(state,{esc,icon}){
       '<span class="day-project-head"><strong>'+text(p.project)+'</strong>'+field('span','day-status',p.status||p.cabinet)+'</span>'+
       field('span','day-detail',p.index===1?p.detail:p.priority)+field('span','day-warning',p.warning)+'</span>'+glyph('next'))+
       '</li>').join('')+'</ol></section>';
-  const compact=projects.length===1&&entries.length<=1;
-  return '<div class="day-overview" data-mode="'+mode+'">'+intro+
-    '<div class="day-panels'+(compact?' is-compact':'')+'">'+(mode==='changes'?overnight+hero:hero+overnight)+list+'</div></div>';
+  const opportunities=state.opportunities||[],info=state.outlook;
+  const money=value=>value===null?'No receipts recorded':(value/100).toLocaleString('en-US',
+    {style:'currency',currency:'USD'})+' gross · all dates';
+  const tile=(action,key,label,detail)=>'<button class="day-tile" type="button" data-day-action="'+action+
+    '" aria-pressed="'+(mode===action)+'">'+glyph(key)+'<span><strong>'+text(label)+'</strong><small>'+text(detail)+'</small></span></button>';
+  const ideas=opportunities.reduce((sum,p)=>sum+p.income.count,0);
+  const overnightMoney=state.overnightGross==null?'':money(state.overnightGross).replace('all dates','overnight');
+  const strip=!state.portfolio?'':'<div class="day-strip">'+
+    tile('income','growth','Income · '+ideas+' ideas',overnightMoney||money(state.gross))+
+    tile('outlook','sunrise',info?.weather?.title||'Weather',info?.weather?.detail||(info?'Forecast unavailable':'Checking forecast…'))+
+    tile('outlook','location','Local news',info?.local[0]?.title||(info?'No current stories':'Checking headlines…'))+
+    tile('outlook','globe','World news',info?.world[0]?.title||(info?'No current stories':'Checking headlines…'))+'</div>';
+  function feed(key,title,entries,source){
+    const stamp=row=>new Date(row.at).toLocaleString('en-US',{timeZone:'America/Chicago',
+      month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' CT';
+    const stories=(entries||[]).filter(row=>/^https:\/\/[^\s]+$/.test(row?.url));
+    return '<section>'+head(key,title)+'<div class="day-scroll" tabindex="0">'+
+      (stories.map((row,i)=>'<a class="day-story" data-source="'+key+'" data-story="'+(i+1)+'" target="_blank" '+
+        'rel="noopener noreferrer" referrerpolicy="no-referrer" href="'+text(row.url)+'">'+
+        field('small','day-status',stamp(row))+field('strong','',row.title)+field('p','day-detail',row.detail)+
+        '<span>'+text(source)+glyph('link')+'</span></a>').join('')||
+        field('p','day-quiet',info?'No current report. Try refreshing later.':'Checking sources…'))+'</div></section>';
+  }
+  function income(){
+    const totals=key=>opportunities.reduce((sum,p)=>sum+p.income[key],0);
+    return '<section class="day-income">'+head('growth','Income experiments',ideas)+
+      '<div class="day-scroll" tabindex="0">'+field('h3','',money(state.gross))+
+      field('p','day-detail',overnightMoney||'No overnight breakdown recorded.')+
+      field('p','day-detail','Manual receipts only. Estimates and projected sales are excluded.')+
+      field('p','day-stages',totals('firstSale')+' with a sale · '+totals('repeat')+' with repeat sales')+
+      field('p','day-detail','Choose an idea to review the evidence, set a test or record a result.')+'</div></section>'+
+      '<section class="day-avenues">'+head('folder','Avenues',opportunities.length)+'<ol class="day-scroll">'+
+      opportunities.map((p,i)=>'<li>'+select(p.index,'day-change','Explore '+p.project,
+        '<span class="day-stamp">'+(i+1)+' · '+text(p.project)+field('span','day-time',p.income.top?.stage||'Paused')+'</span>'+
+        field('strong','',p.income.top?.title||'Review saved work')+field('span','day-detail',p.income.top?.next))+'</li>').join('')+
+      (!ideas?'<li class="day-quiet">No experiments recorded.</li>':'')+'</ol></section>';
+  }
+  const compact=projects.length===1&&entries.length<=1&&mode!=='outlook'&&mode!=='income';
+  const panels=mode==='income'?income():mode==='outlook'?
+    feed('sunrise','Forecast',info?.weather?[info.weather]:[],'National Weather Service')+
+    feed('location','Local news',info?.local,'Google News')+feed('globe','World news',info?.world,'BBC News'):
+    (mode==='changes'?overnight+hero:hero+overnight)+list;
+  return '<div class="day-overview" data-mode="'+mode+'">'+intro+strip+
+    '<div class="day-panels'+(compact?' is-compact':'')+'">'+panels+'</div></div>';
 };

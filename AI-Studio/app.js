@@ -51,6 +51,7 @@ window.audioStudio = (() => {
       next = 'studio';
     }
     if (!['overview','studio','account','cabinet'].includes(next)) return;
+    if (page==='cabinet'&&window.studioCabinet?.preventLeave?.()) return;
     const audio = next === 'studio';
     if (audio && page !== 'studio') returnToCabinet = page === 'cabinet';
     window.dotBeforeNavigate?.(next, page);
@@ -85,6 +86,7 @@ window.audioStudio = (() => {
   }
   window.workspaceNavigate = navigate;
   window.workspacePage = () => page;
+  document.querySelector('[data-study]').onclick=()=>navigate('cabinet',{name:'Bible Study'});
   document.querySelectorAll('[data-page],[data-go]').forEach(b => {
     b.onclick = () => navigate(b.dataset.page || b.dataset.go);
   });

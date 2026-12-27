@@ -3,9 +3,13 @@ window.studioCabinet = (() => {
   'use strict';
   const root = document.getElementById('cabinet-page');
   const session = window.studioSession;
+  const rooms=window.studioRooms;
   const active = () => window.workspacePage() === 'cabinet';
   let request, saving = false, view, detail, previousFocus;
   const shapes = {
+    growth:'M2 20h20M3 15l6-6 4 4 8-9m-7 0h7v7',
+    location:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0M9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+    book:'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
     cabinet:'M4 3h16v18H4zM4 12h16M10 7.5h4m-4 9h4',
     folder:'M2 7V4h7l3 3h10v13H2zM2 10h20',
     back:'M20 12H4m7-7-7 7 7 7', close:'M5 5l14 14M5 19 19 5',
@@ -155,6 +159,12 @@ window.studioCabinet = (() => {
   }
   function shell(title) {
     window.desktopVoice?.refreshHints?.();
+    const study=view?.folder?.title==='Bible Study'&&rooms.kind(view.folder)==='study';
+    for(const nav of document.querySelectorAll('.nav[data-study],.nav[data-page="cabinet"]')){
+      const current=nav.hasAttribute('data-study')===study;
+      nav.classList.toggle('active',current);
+      nav.setAttribute('aria-current',current?'page':'false');
+    }
     const bar = el('div','cb-bar'), path = el('div','cb-path'), ops = el('div','cb-actions');
     if (view?.day) {
       ops.append(button('Read that back','audio',()=>dayAction({action:'read'}),'cb-plain',true));
@@ -164,7 +174,15 @@ window.studioCabinet = (() => {
       path.append(desk,glyph('next'),
         el('span','cb-cabinet-name',view.folder.cabinet),glyph('next'));
       const campaigns=view.campaign;
-      if (campaigns) {
+      if(view.surface){
+        if(view.fromDay)ops.append(button('Back to day overview','sunrise',()=>campaignCommand('Show me my day'),'cb-plain',true));
+        ops.append(button(campaigns?.active?'Back to campaign':'Notebook','folder',()=>surface(''),'cb-btn cp-bookmark'));
+        if(view.surface==='income')ops.append(button('Research board','book',()=>surface('study'),'cb-plain',true));
+        if(view.surface==='study'&&rooms.kind(view.folder)==='income')
+          ops.append(button('Income ideas','growth',()=>surface('income'),'cb-plain',true));
+      }else if (campaigns) {
+        ops.append(button('Research board','book',()=>surface('study'),'cb-plain',true));
+        if(rooms.kind(view.folder)==='income')ops.append(button('Income ideas','growth',()=>surface('income'),'cb-plain',true));
         if (view.fromDay && campaigns.briefing)
           ops.append(button('Back to day overview','sunrise',()=>campaignCommand('Show me my day'),'cb-plain',true));
         if (!campaigns.briefing) ops.append(button('Morning briefing','sunrise',()=>campaigns.run('briefOpen'),'cb-plain',true));
@@ -175,7 +193,7 @@ window.studioCabinet = (() => {
           ops.append(selector);
         } else ops.append(button('Campaigns','folder',()=>campaigns.run('openTracker'),'cb-btn cp-bookmark'));
       }
-      ops.append(button(view.board?'Gather':'Explode',view.board?'gather':'explode',()=>toggleBoard(!view.board),'cb-btn cb-switch'));
+      if(!view.surface)ops.append(button(view.board?'Gather':'Explode',view.board?'gather':'explode',()=>toggleBoard(!view.board),'cb-btn cb-switch'));
     } else if (view?.drawers) {
       ops.append(button('Back to desk','back',backToDesk,'cb-btn cb-to-desk'));
     }
@@ -240,13 +258,25 @@ window.studioCabinet = (() => {
       ],{duration:570,delay:115+i*50,fill:'backwards',easing});
     });
   }
-  function showDesk(folders,notice='',animate=true) {
+  function showDesk(folders,notice='',animate=true,drawer='') {
     view?.campaign?.dispose();
     view?.files?.dispose();
     if (!folders.length) { blank('No project folders yet.'); return; }
-    view = {folders,desk:true};
+    const drawers=[...new Set(folders.map(f=>f.cabinet))];
+    if(!notice&&!drawer&&drawers.length>1&&folders.length>4)drawer=drawers[0];
+    const covers=drawer?folders.filter(f=>f.cabinet===drawer):folders;
+    view = {folders,desk:true,drawer,covers};
     const content = shell('Desk'), desk = el('div','cb-desk');
-    desk.append(...folders.map(closedFolder));
+    if(drawers.length>1&&folders.length>4){
+      const tabs=el('div','cb-drawer-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Choose a drawer');
+      for(const name of drawers){
+        const tab=button(name,null,()=>showDesk(folders,'',false,name),'cb-drawer-tab');
+        tab.append(el('small','',folders.filter(f=>f.cabinet===name).length));
+        tab.setAttribute('aria-pressed',String(name===drawer));tabs.append(tab);
+      }
+      content.append(tabs);
+    }
+    desk.append(...covers.map((folder,i)=>closedFolder(folder,notice?folders.indexOf(folder):i)));
     content.append(desk);
     message(notice);
     if (document.activeElement !== document.getElementById('direction')) {
@@ -255,13 +285,13 @@ window.studioCabinet = (() => {
     if (animate) dealFolders(desk);
   }
   function backToDesk() {
-    if (view?.campaign?.locked) return;
+    if (view?.campaign?.locked||preventLeave()) return;
     if (!view?.folders || view.desk || saving || detail) return;
     if (view.opening || view.day) {request?.abort();window.studioInquiry.quiet();}
-    showDesk(view.folders,'',!!view.drawers);
+    showDesk(view.folders,'',!!view.drawers,view.folder?.cabinet);
   }
   function restoreCabinet() {
-    if (view?.campaign?.locked) return;
+    if (view?.campaign?.locked||preventLeave()) return;
     if (!view?.folders || view.drawers || saving || detail) return;
     if (view.opening || view.day) {request?.abort();window.studioInquiry.quiet();}
     showDrawers(view.folders);
@@ -291,6 +321,8 @@ window.studioCabinet = (() => {
       }
       const front = el('div','cb-front');
       front.append(el('h2','',name),el('i','cb-handle'));
+      const pull=button('Open '+name+' drawer','arrow',()=>showDesk(folders,'',true,name),'cb-plain',true);
+      front.append(pull);
       drawer.append(tray,front);
       drawers.append(drawer);
     }
@@ -306,6 +338,7 @@ window.studioCabinet = (() => {
     const key = clean(query);
     const exact = folders.filter(f => clean(f.title) === key);
     if (exact.length) return exact;
+    if(key.length>=3&&!key.includes(' '))return window.studioBriefingIntent.resolve(folders,key);
     const contains = (str, word) => (' '+str+' ').includes(' '+word+' ');
     return folders.filter(f => {
       const title = clean(f.title), cabinet = clean(f.cabinet), first = cabinet.split(' ')[0];
@@ -343,12 +376,12 @@ window.studioCabinet = (() => {
       window.studioInquiry.speak([notice,examples].filter(Boolean).join(' '),message);
     }
   }
+  const escapeDay=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+    .replaceAll('"','&quot;').replaceAll("'","&#39;");
   function drawDay(focus=false) {
     const {state}=view.day;
     const content=shell('Today');
-    const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-      .replaceAll('"','&quot;').replaceAll("'","&#39;");
-    content.innerHTML=window.studioDayView(state,{esc,icon:glyph});
+    content.innerHTML=window.studioDayView(state,{esc:escapeDay,icon:glyph});
     content.onclick=event=>{
       const button=event.target.closest('[data-day-action]');
       if(!button || !view?.day)return;
@@ -366,7 +399,8 @@ window.studioCabinet = (() => {
     if (action==='stop') {day.spoken=false;return;}
     if (action==='refresh')return open({day:{spoken}});
     if (action==='read')spoken=true;
-    if (['all','changes','next'].includes(action)) day.mode=action;
+    day.spoken=spoken;
+    if (['all','changes','next','income','outlook'].includes(action)) day.mode=action;
     if (!day.state) {
       day.spoken=spoken;
       return message('Checking saved project work…');
@@ -393,7 +427,7 @@ window.studioCabinet = (() => {
       }
       const selection=pick.id?{id:pick.id,keyword:pick.keyword,format:pick.format}:false;
       const focus=!event&&!pick.search&&pick.level<10?pick:null;
-      return loadFolder(project.folder,false,view.folders,selection,{spoken,fromDay:true,focus});
+      return loadFolder(project.folder,false,view.folders,selection,{spoken,fromDay:true,focus,ideaId:pick.ideaId});
     }
     if (day.state.mode!==day.mode) {
       day.state.mode=day.mode;
@@ -401,7 +435,7 @@ window.studioCabinet = (() => {
     }
     if (spoken)window.studioInquiry.speak(window.studioDay.spoken(day.state),message);
   }
-  async function showDay(folders,signal) {
+  async function showDay(folders,signal,portfolio) {
     const day=view.day;
     view.folders=folders;
     if (!folders.length) {
@@ -410,8 +444,27 @@ window.studioCabinet = (() => {
       if (day.spoken)window.studioInquiry.speak(note,message);
       return;
     }
-    const state=await window.studioDay.load(folders,session,signal);
+    if(portfolio){
+      session.request('day-context',{},{signal}).catch(()=>({weather:null,local:[],world:[]})).then(info=>{
+        if(signal.aborted||!session.signedIn||!active()||view?.day!==day)return;
+        day.outlook=info;
+        if(!day.state)return;
+        day.state.outlook=info;
+        if(day.mode==='outlook'){
+          drawDay();
+          if(day.spoken)dayAction({action:'read'});
+        }else{
+          const host=el('div'),strip=root.querySelector('.day-strip');
+          if(!strip)return;
+          host.innerHTML=window.studioDayView(day.state,{esc:escapeDay,icon:glyph});
+          strip.replaceWith(host.querySelector('.day-strip'));
+        }
+      });
+    }
+    const state=await window.studioDay.load(folders,session,signal,portfolio);
     if (signal.aborted||!session.signedIn||!active()||day!==view?.day)return;
+    state.portfolio=portfolio;
+    state.outlook=day.outlook;
     day.state=state;
     state.mode=day.mode;
     drawDay();
@@ -445,9 +498,14 @@ window.studioCabinet = (() => {
         blank('Sign in to open your Cabinet.',()=>window.dotShowConversation(),'Sign in');
         return;
       }
-      const {folders} = await session.request('cabinet-list',{}, {signal});
+      const {folders,portfolio} = await session.request('cabinet-list',target?.day?{portfolio:true}:{}, {signal});
       if (signal.aborted) return;
-      if (target?.day) return await showDay(folders,signal);
+      if (target?.day) return await showDay(folders,signal,portfolio);
+      if(target?.drawer){
+        const names=[...new Set(folders.map(f=>f.cabinet))].filter(n=>[clean(n),clean(n).split(' ')[0]].includes(clean(target.drawer)));
+        if(names.length===1)return showDesk(folders,'',true,names[0]);
+        return showDrawers(folders);
+      }
       if (target?.brief) return chooseBriefing(folders,target.brief,target.id);
       if (target?.drawers && folders.length) return showDrawers(folders);
       if (target?.campaign===true && !target.id && !target.name && folders.length===1)
@@ -462,6 +520,7 @@ window.studioCabinet = (() => {
     }
   }
   async function loadFolder(folder, board=false, folders=view.folders, campaign, brief) {
+    const covers=view?.covers||folders;
     if(view?.day)window.studioInquiry.quiet();
     view?.campaign?.dispose();
     view?.files?.dispose();
@@ -480,7 +539,7 @@ window.studioCabinet = (() => {
         session.request('campaign-list',args,{signal}).catch(()=>null)
       ]);
       if (signal.aborted) return;
-      const cover = root.querySelectorAll('.cb-desk .cb-folio')[folders.indexOf(folder)];
+      const cover = root.querySelectorAll('.cb-desk .cb-folio')[covers.indexOf(folder)];
       const origin = cover?.getBoundingClientRect();
       if (brief?.fromDay && campaign?.id && !records?.campaigns.some(c=>c.id===campaign.id)) {
         view=null;
@@ -492,10 +551,13 @@ window.studioCabinet = (() => {
       const project=view;
       view.files = window.studioProjectFiles({folderId:folder.id,items,session,el,glyph,button,
         clean,message,redraw:()=>project.campaign?.active?project.campaign.showNotebook():renderPocket(),
-        indexChanged:()=>project.campaign?.filesChanged()});
+        indexChanged:()=>{if(!project.surface)project.campaign?.filesChanged();}});
       view.campaign = window.studioCampaign({root,session,project,records:records?.campaigns,
         render,message,board:toggleBoard,preferred:campaign,
         reload:target=>open(target||{id:folder.id,campaign:true}),isCurrent:()=>view===project&&session.signedIn});
+      if(rooms.kind(folder)&&!view.campaign.active&&campaign!==true){
+        view.surface=rooms.kind(folder);view.surfaceId=brief?.ideaId;render();return;
+      }
       // Enter a selected campaign in saved-only mode before its first mount.
       if (!brief||!view.campaign.active)render();
       if (brief) {
@@ -545,6 +607,7 @@ window.studioCabinet = (() => {
     animation.onfinish = animation.oncancel = ()=>flap.remove();
   }
   function reload() {
+    if(preventLeave())return;
     if (view?.campaign?.locked) return;
     if (saving || detail) return message('Finish or cancel the open item before refreshing.');
     if (view?.day) return dayAction({action:'refresh'});
@@ -572,7 +635,7 @@ window.studioCabinet = (() => {
     }
     const label = el('span','cb-item-label');
     label.append(el('strong','',item.title));
-    if (item.body && (note || view.board)) label.append(el('small','',item.body));
+    if (item.body && (note || view.board)) label.append(el('small','',rooms.description(item)));
     b.append(label,glyph('next'));
     b.onclick = () => edit(item);
     return b;
@@ -684,7 +747,7 @@ window.studioCabinet = (() => {
       const jot = button('Edit note '+current.title,null,()=>edit(current),'cb-jot',true);
       jot.append(el('strong','',current.title));
       if (current.body) {
-        const body = el('span','',current.body);
+        const body = el('span','',rooms.description(current));
         body.id = 'cb-page-text';
         jot.setAttribute('aria-describedby',body.id);
         jot.append(body);
@@ -695,9 +758,45 @@ window.studioCabinet = (() => {
     }
     if (refocus) holder.querySelector('.'+refocus)?.focus({preventScroll:true});
   }
+  function preventLeave(){
+    if(view?.room?.dirty||saving&&view?.surface){
+      message('Save or cancel the open edit first.');
+      return true;
+    }
+    return false;
+  }
+  function surface(mode,id){
+    if(!view?.folder||detail||saving||preventLeave())return;
+    if(view.campaign?.locked||view.campaign?.hasDrafts)return message('Finish the open campaign edit first.');
+    if(view.room?.mode==='income')view.ideaId=view.room.selectedId;
+    view.room=null;view.surface=mode;view.surfaceId=id||(mode==='income'?view.ideaId:undefined);
+    render();
+  }
+  async function saveCard({id,title,body,revision}){
+    if(!active()||saving||!view?.surface||!session.signedIn)throw Error('Editor unavailable');
+    const project=view,index=project.items.findIndex(item=>item.id===id);
+    if(revision&&(index<0||project.items[index].revision!==revision))throw Error('Entry changed');
+    const signal=beginRequest();
+    saving=true;
+    try{
+      const {item}=await session.request(revision?'cabinet-update':'cabinet-add',
+        {folderId:project.folder.id,id,title,body,...(revision?{revision}:{kind:'note'})},{signal});
+      if(signal.aborted||project!==view||item?.id!==id)throw Error('Save unconfirmed');
+      if(index<0)project.items.push(item);
+      else project.items[index]=item;
+      project.pageId=id;
+    }finally{
+      if(view===project)saving=false;
+    }
+  }
   function render() {
     const {folder,items,board} = view;
     const content = shell(folder.title);
+    if(view.surface){
+      view.room=rooms.mount({mode:view.surface,project:view,stage:content,root,save:saveCard,
+        close:()=>surface(''),explore:id=>surface('study',id),message,el,button,initial:view.surfaceId});
+      return;
+    }
     if (view.deferFiles && !view.campaign?.briefing && !view.campaign?.movement) {
       view.deferFiles=false;
       view.files.load();
@@ -733,6 +832,13 @@ window.studioCabinet = (() => {
     if (view?.campaign?.locked) return;
     if (detail || saving) return message('Finish or cancel this item first.');
     if (!view?.folder) return message('Open a folder first.');
+    if(view.room){
+      if(!value)surface(view.room.mode==='study'&&view.ideaId?'income':'');
+      else if(view.room.mode==='income')surface('study',view.room.selectedId);
+      else message('Board open. Choose a subject or an idea.');
+      return;
+    }
+    if(value&&!view.campaign?.active&&rooms.kind(view.folder))return surface(rooms.kind(view.folder));
     if (!value && view.campaign?.briefing) return view.campaign.showNotebook();
     view.board = value;
     render();
@@ -749,6 +855,8 @@ window.studioCabinet = (() => {
   }
   function edit(item, draft='') {
     if (detail || saving || !view?.folder) return;
+    if(window.studioStudyBoard.decode(item))return surface('study',item.id);
+    if(window.studioIncome.isIncome(item))return surface('income',item.id);
     const isTask = item.kind==='task', existing = !!item.id;
     const dialog = el('dialog','cb-editor');
     dialog.setAttribute('aria-label',existing?item.title:'New '+item.kind);
@@ -842,7 +950,7 @@ window.studioCabinet = (() => {
   // Lookups remain in the signed-in, open project, including when typed
   // into the conversation overlay. Never pass the note body to chat.
   function projectRead(text) {
-    if (!active() || !session.signedIn || !view?.folder || detail || saving) return false;
+    if (!active() || !session.signedIn || !view?.folder || detail || saving||view.room) return false;
     if (view.campaign?.locked) return false;
     const words = clean(direction(text));
     if (view.campaign?.active && /\b(pocket|notepad|note pad|contact note|current note|email address|next note|previous note|prior note)\b/.test(words))
@@ -871,14 +979,66 @@ window.studioCabinet = (() => {
   }
 
   function activeCampaign(){
-    return session.signedIn && active() && !detail && !saving && view?.campaign?.active ?
+    return session.signedIn && active() && !detail && !saving && !view?.room && view?.campaign?.active ?
       view.campaign.voiceContext : false;
   }
   function campaignCommand(text,spoken=false) {
-    if (!session.signedIn || saving || detail || !window.studioCampaignCommand) return false;
-    const controller=active()&&view?.campaign;
+    if (!session.signedIn || !window.studioCampaignCommand) return false;
+    const room=active()?view?.room:null;
+    if(room?.dirty)return room.command(direction(text));
+    if(saving||detail)return false;
+    const controller=active()&&!room&&view?.campaign;
     const briefing=window.studioBriefingIntent;
     const inDay=!!(active()&&view?.day);
+    const raw=direction(text),words=clean(raw);
+    if(inDay&&view.day.state?.mode==='income'){
+      const pick=/^(?:let(?: ?s| us)? )?(?:do|try|choose|show|open|explore|select|expand|go with) (?:(?:avenue|number|option) )?(\w+)$/.exec(words);
+      if(pick&&rooms.number(pick[1])>0){
+        const project=view.day.state.opportunities[rooms.number(pick[1])-1];
+        if(project)dayAction({action:'select',index:project.index},spoken);
+        else message('Choose a visible avenue number.');
+        return true;
+      }
+    }
+    if(inDay&&view.day.state?.mode==='outlook'){
+      const pick=/^open (local|world|weather|forecast)(?: news)?(?: story| headline)?(?: (?:number )?(\w+))?$/.exec(words);
+      if(pick){
+        const source=({local:'location',world:'globe'})[pick[1]]||'sunrise';
+        const link=root.querySelector('[data-source="'+source+'"][data-story="'+rooms.number(pick[2]||'one')+'"]');
+        if(link)link.click();else message('Choose an available story number.');
+        return true;
+      }
+    }
+    if(room?.mode==='study'&&rooms.kind(view.folder)==='income'&&/^(?:gather|back to (?:the )?(?:ideas|income ideas)|close (?:the )?board)$/.test(words)){
+      surface('income');return true;
+    }
+    if(room&&/^(?:gather|back to (?:the )?(?:campaign|notebook)|open (?:the )?notebook|close (?:the )?board)$/.test(words)){
+      surface('');return true;
+    }
+    if(active()&&view?.folder&&(rooms.kind(view.folder)==='income'||words.includes('research'))&&
+      /^(?:open|show|switch to) (?:the )?(research board|income ideas|income experiments)$/.test(words)){
+      surface(words.includes('research')?'study':'income');return true;
+    }
+    if(room?.command(raw))return true;
+    const campaignScope=controller?.active&&/^(?:show|open|explore) (?:the )?(?:opportunities|research)$/.test(words);
+    const destination=!campaignScope&&rooms.target(raw);
+    if(destination){
+      if(controller?.locked||controller?.hasDrafts){message('Finish the open campaign edit first.');return true;}
+      if(destination.day){
+        if(inDay)dayAction({action:destination.day.mode},spoken);
+        else window.workspaceNavigate('cabinet',{day:{...destination.day,spoken}});
+      }else window.workspaceNavigate('cabinet',destination);
+      return true;
+    }
+    if(active()&&view?.desk&&!view.briefChoices){
+      const pick=/^(?:open|select|choose) (?:file|folder)(?: number)? (\w+)$/.exec(words);
+      if(pick){
+        const row=view.covers[rooms.number(pick[1])-1];
+        if(row)openCover(row,spoken);
+        else message('Choose a folder number on the desk.');
+        return true;
+      }
+    }
     const daily=briefing?.day(text,{active:inDay,fromDesk:window.workspacePage()==='overview'&&!window.mailCenter?.active});
     if (daily) {
       if (controller?.locked) {controller.hint();return true;}
@@ -915,6 +1075,7 @@ window.studioCabinet = (() => {
       else window.workspaceNavigate('cabinet',{brief});
       return true;
     }
+    if(room)return false;
     const context={
       home:window.workspacePage()==='overview' || active(),
       project:!!controller, active:!!controller?.active, board:!!view?.board, editor:controller?.editor||'',
@@ -981,6 +1142,8 @@ window.studioCabinet = (() => {
         }
       }
       if (view?.folder) {
+        if(view.room&&/^(?:explode|expand|explode it|expand it)$/.test(words)){toggleBoard(true);return true;}
+        if(view.room&&/^(?:new|make|add|write|open|show|edit) .*(?:task|note|pocket|notepad)\b/.test(words))surface('');
         if (/^(?:(?:explode|expand)(?: it| this| the folder| this folder)?|show (?:the )?(?:evidence )?board)$/.test(words)) {
           toggleBoard(true); return true;
         }
@@ -1013,7 +1176,7 @@ window.studioCabinet = (() => {
         }
       }
     }
-    const location = words.replace(/^(?:open|show(?: me)?|go to|pull (?:up|out)|bring up)(?: the| my)? /,'');
+    const location = words.replace(/^(?:open|(?:let s )?explore|show(?: me)?|go to|pull (?:up|out)|bring up)(?: the| my)? /,'');
     if (/^(?:file )?cabinet$/.test(location)) {
       window.workspaceNavigate('cabinet');
       return true;
@@ -1021,7 +1184,9 @@ window.studioCabinet = (() => {
     // Resolve only explicit folder/project requests or an exact, unambiguous
     // stored project name. A miss must never open the first folder by default.
     const target = /^(?:(?:project|folder) (.+)|(.+?) (?:folder|project)( for .+)?)$/.exec(location);
-    if (target || (/^(?:open|pull up|bring up) /.test(words) &&
+    const oneWord=/^(?:open|pull up|bring up|show(?: me)?|explore|let s explore) /.test(words)&&
+      /^[\p{L}\d]{3,}$/u.test(location)&&!/^(calendar|email|emails|mail|inbox|contacts|messages|agenda|schedule|audio|podcast|story|narration|settings|library|video|drive|youtube|home|overview|note|task|folder|files|documents|photos)$/.test(location);
+    if (target || oneWord || (/^(?:open|pull up|bring up) /.test(words) &&
         location.includes(' ') && !/\b(?:contact|contacts|calendar|email|emails|mail|inbox|message|messages|agenda|schedule)\b/.test(location))) {
       const name = target ? target[1]||(target[2]+(target[3]||'')) : location;
       window.workspaceNavigate('cabinet',{name});
@@ -1046,6 +1211,7 @@ window.studioCabinet = (() => {
   window.addEventListener('pageshow',event=>{if(event.persisted && active())open();});
   document.addEventListener('keydown',event=>{
     if (!active() || event.key!=='Escape' || event.defaultPrevented) return;
+    if (view?.room){event.preventDefault();view.room.back();return;}
     if (view?.campaign?.locked) {event.preventDefault();view.campaign.run('cancel');return;}
     if (view?.campaign?.briefing) {event.preventDefault();view.campaign.run('briefClose');return;}
     if (view?.campaign?.movement) {event.preventDefault();view.campaign.run('movementClose');return;}
@@ -1059,5 +1225,5 @@ window.studioCabinet = (() => {
     else if (view?.folder || view?.drawers || view?.opening) backToDesk();
     else window.workspaceNavigate('overview');
   });
-  return {open,command,projectRead,campaignCommand,activeCampaign};
+  return {open,command,projectRead,campaignCommand,activeCampaign,preventLeave};
 })();

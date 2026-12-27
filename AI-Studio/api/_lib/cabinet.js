@@ -42,7 +42,7 @@ async function openFolder(folderId,user,overview=false){
     {redirect:'error',signal:AbortSignal.timeout(10000)});
   if(!folderResponse.ok)throw Error('database');
   if(!rowFrom(await json(folderResponse)))return null;
-  const fields=overview?'kind,title,url,done,revision,created_at,saved_at':ITEM_FIELDS;
+  const fields=overview?'kind,title,url,done,position,revision,created_at,saved_at':ITEM_FIELDS;
   const path=ITEMS+'?folder_id=eq.'+folderId+
     '&select='+fields+'&order=position.asc,created_at.asc,id.asc';
   const response=await supa(path,user.token,{redirect:'error',signal:AbortSignal.timeout(10000)});
@@ -51,8 +51,8 @@ async function openFolder(folderId,user,overview=false){
   if(!Array.isArray(data))throw Error('database');
   if(overview){
     // Project-wide reads never return note bodies, contact details or destinations.
-    return {linked:!!projectRoot(data),items:data.map(({kind,title,done,revision,created_at,saved_at})=>
-      ({kind,title,done,revision,created_at,saved_at}))};
+    return {linked:!!projectRoot(data),items:data.map(({kind,title,done,position,revision,created_at,saved_at})=>
+      ({kind,title,done,revision,created_at:position<0?null:created_at,saved_at}))};
   }
   return {items:data.map(item=>({...item,url:safeUrl(item.url)}))};
 }
@@ -117,13 +117,19 @@ function projectRoot(items){
   return root?root[1]:null;
 }
 
-async function driveIndex(items,read,res){
-  const root=projectRoot(items);
+async function driveIndex(items,read,res,branch){
+  let root=projectRoot(items);
   if(!root)return result(res,404,{error:'A single reviewed Drive folder is required.'});
+  if(branch){
+    const item=items.find(i=>i.kind==='link'&&i.id===branch);
+    const match=item&&/^https:\/\/drive\.google\.com\/drive\/folders\/([\w-]{10,128})\/?$/.exec(item.url);
+    if(!match||match[1]===root)return invalid(res);
+    root+='/'+match[1];
+  }
   try{
     const data=await read(root);
     if(data?.error)return result(res,502,{error:'Jupiter could not read this Drive folder. Check its account and access.'});
-    if(data?.folders?.[0]?.[0]!==root||!Array.isArray(data.files)||!Array.isArray(data.types)||
+    if(data?.folders?.[0]?.[0]!==root.split('/').at(-1)||!Array.isArray(data.files)||!Array.isArray(data.types)||
        !Number.isSafeInteger(data.checkedAt)||typeof data.partial!=='boolean')throw Error('invalid index');
     const {folders,files,types,checkedAt,partial}=data;
     return result(res,200,{folders,files,types,checkedAt,partial});
@@ -133,15 +139,18 @@ async function driveIndex(items,read,res){
 async function handle(action,body,user,res,read){
   try{
     if(action==='cabinet-list'){
+      if(body?.portfolio===true&&exact(body,['action','portfolio']))
+        return result(res,200,{...await readFolders(user),portfolio:true});
       if(!exact(body,['action']))return invalid(res);
       return result(res,200,await readFolders(user));
     }
     if(action==='cabinet-open'||action==='cabinet-files'){
       const overview=action==='cabinet-open'&&body?.overview===true;
-      if(!exact(body,['action','folderId',...(overview?['overview']:[])])||!uuid(body.folderId))return invalid(res);
+      const branch=action==='cabinet-files'&&uuid(body?.branch);
+      if(!exact(body,['action','folderId',...(overview?['overview']:[]),...(branch?['branch']:[])])||!uuid(body.folderId))return invalid(res);
       const opened=await openFolder(body.folderId,user,overview);
       if(!opened)return result(res,404,{error:'Cabinet folder is unavailable.'});
-      if(action==='cabinet-files')return await driveIndex(opened.items,read,res);
+      if(action==='cabinet-files')return await driveIndex(opened.items,read,res,body.branch);
       return result(res,200,opened);
     }
     if(action==='cabinet-add')return await add(body,user,res);

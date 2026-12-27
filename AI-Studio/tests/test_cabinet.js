@@ -69,7 +69,7 @@ global.fetch=async(url,init={})=>{
   }
   assert.equal(init.method||'GET','GET');
   if(query.get('select')?.includes('saved_at')){
-    assert.equal(query.get('select'),'kind,title,url,done,revision,created_at,saved_at');
+    assert.equal(query.get('select'),'kind,title,url,done,position,revision,created_at,saved_at');
     assert(!query.has('id')&&query.has('folder_id'));
   }else assert.equal(query.get('select')?.startsWith('id,kind,title,body,url,done,revision,position,created_at'),true);
   const own=items.filter(row=>row.owner_id===identity.id);
@@ -132,6 +132,18 @@ async function testCabinetFiles(){
     assert.equal(payload.query,rootId);
     assert(payload.expires>=before+45 && payload.expires<=after+45);
     assert.match(payload.nonce,/^[0-9a-f-]{36}$/i);
+
+    for(const branch of [rootId,approved.id,randomUUID(),null,{}])
+      assert.equal((await post({...action,branch})).statusCode,400);
+    assert.equal(tickets.length,1);
+    const child='synthetic_CHILD-123',branch=randomUUID();
+    items.push({...approved,id:branch,title:'Office',url:'https://drive.google.com/drive/folders/'+child});
+    assert.equal((await post({...action,branch})).statusCode,503); // parent result cannot pass as the branch
+    relayResult={...files,folders:[[child,'Office',-1]]};
+    assert.equal((await post({...action,branch})).statusCode,200);
+    assert.equal(JSON.parse(tickets.at(-1).payload).query,rootId+'/'+child);
+    items.pop();
+    relayResult=files;
 
     const count=tickets.length;
     for(const api of ['jupiter-read','jupiter-remote']) {
