@@ -42,15 +42,72 @@ function packet(data as object) as object
     }
 end function
 
+function fixtureLink() as object
+    return {
+        closing: false
+        observeField: sub(field, callback)
+            m.watching = field
+        end sub
+        unobserveField: sub(field)
+            m.watching = ""
+        end sub
+    }
+end function
+
+sub checkHomeProtocol()
+    ticket = "VGVzdA=="
+    section = {
+        value: ""
+        writes: 0
+        flushes: 0
+        read: function(key)
+            return m.value
+        end function
+        write: function(key, value)
+            m.value = value
+            m.writes = m.writes + 1
+            return key = "ticket"
+        end function
+        flush: function()
+            m.flushes = m.flushes + 1
+            return true
+        end function
+    }
+    request = homeRequest(section)
+    requireCheck(request.count() = 2 and request.op = "available" and request.zone = "tv", "first hint has no identity")
+    requireCheck(saveTicket(section, request.ticket, ticket), "save the first validated ticket")
+    request = homeRequest(section)
+    requireCheck(request.count() = 3 and request.ticket = ticket, "next hint adds only the ticket")
+    requireCheck(saveTicket(section, request.ticket, ticket) and section.writes = 1 and section.flushes = 1, "no duplicate registry write")
+    requireCheck(saveTicket(section, request.ticket, "YWJj") and section.writes = 2 and section.flushes = 2, "rotated ticket flushed once")
+    section.value = "invalid!"
+    requireCheck(homeRequest(section).count() = 2 and not saveTicket(invalid, invalid, ticket), "unusable registry fails back to manual")
+    requireCheck(validTicket(ticket) and validTicket("VGVzdA") and validTicket("YWJj+/8="), "padded and unpadded base64")
+    requireCheck(not validTicket("") and not validTicket("A=A=") and not validTicket("AA#A"), "invalid ticket shapes")
+    requireCheck(validTicket(string(320, "A")) and not validTicket(string(324, "A")), "ticket size limit")
+    requireCheck(homeOffer(invalid) = invalid and homeOffer({state: "manual"}) = invalid, "missing home response or ticket")
+    requireCheck(homeOffer({state: "unknown", ticket: ticket}) = invalid, "unknown home state")
+    offer = homeOffer({state: "match", ticket: ticket, phrase: "Sea Sky Lantern"})
+    requireCheck(offer.count() = 2 and offer.phrase = "Sea Sky Lantern" and offer.ticket = invalid, "only the comparison words reach the scene")
+    for each phrase in ["Sea Sky", "sea Sky Lantern", "Sea Sky Lamp1", "Sea  Sky Ocean", "Sea Sky Mountain", "XX Sea Sun"]
+        requireCheck(homeOffer({state: "match", ticket: ticket, phrase: phrase}) = invalid, "bad comparison phrase rejected")
+    end for
+    requireCheck(homeOffer({state: "remembered", ticket: ticket, phrase: "Sea Sky Lantern"}) = invalid, "remembered cannot request comparison")
+    requireCheck(homeOffer({state: "connect", ticket: ticket}) = invalid, "connect needs a grant")
+    offer = homeOffer({state: "connect", ticket: ticket, access: "fixture"})
+    requireCheck(offer.count() = 1 and offer.state = "connect" and offer.access = invalid, "connect delivers no credentials")
+end sub
+
 sub main()
     m.failed = false
+    checkHomeProtocol()
     m.body = fixtureGroup()
     m.canvas = {}
     m.top = {}
     m.watchdog = {duration: 29}
     m.settled = {}
     m.exitLimit = {}
-    m.hintTask = {}
+    m.hintTask = fixtureLink()
     m.hintInterval = {}
     m.cooling = false
     m.status = {}
@@ -63,6 +120,29 @@ sub main()
     requireCheck(m.hintTask.control = "STOP", "quick keypad return respects the interval")
     onHintInterval()
     requireCheck(m.hintTask.control = "RUN" and m.cooling, "waiting keypad renews availability")
+    onOffer(packet({state: "match", phrase: "Sea Sky Lantern"}))
+    requireCheck(m.homePhrase.text = "Sea Sky Lantern" and m.keys.count() = 12, "comparison retains manual keypad")
+    onOffer(packet({state: "remembered"}))
+    requireCheck(m.homePhrase.text = "Waiting for laptop", "remembered clears comparison")
+    onOffer(packet({state: "manual"}))
+    requireCheck(m.homePhrase.text = "" and m.pinText = "", "manual withdraws the prompt")
+    onOffer(packet({state: "match", phrase: "Sea Sky Lantern"}))
+    onKeyEvent("OK", true)
+    onOffer(packet({state: "connect"}))
+    requireCheck(m.homePhrase.text = "" and m.worker = invalid and len(m.pinText) = 1 and m.hintTask.closing, "first digit wins a reconnect race")
+    onKeyEvent("back", true)
+    onOffer(packet({state: "connect"}))
+    requireCheck(m.mode = "entry" and m.pinText = "" and m.worker = invalid, "erase cannot revive a cancelled offer")
+    onHintInterval()
+    onOffer(packet({state: "connect"}))
+    requireCheck(m.mode = "joining" and m.worker.accepted = 0 and m.worker.watching = "delivery" and m.hintTask = invalid, "hand off the approved Task without a code")
+    onDelivery(packet({state: "ready", revision: 2}))
+    requireCheck(m.mode = "ready" and m.book = invalid and m.worker.accepted = 0, "empty home session awaits render")
+    onSettled()
+    requireCheck(m.worker.accepted = 2, "home connection uses ordinary render receipt")
+    onDelivery(packet({state: "closed", reason: "expired"}))
+    requireCheck(m.mode = "entry" and m.worker = invalid and m.cooling, "home session returns to the keypad without an early poll")
+    m.hintTask = fixtureLink()
     m.hintTask.control = "STOP"
     m.canvas.visible = false
     onHintInterval()
@@ -85,7 +165,7 @@ sub main()
     end for
     requireCheck(len(m.pinText) = 8 and m.keyIndex = 11, "eight entries select Pair")
     hintAvailable()
-    requireCheck(m.hintTask.control = "RUN" and m.hintTask.pin = invalid, "availability never receives the entered digits")
+    requireCheck(m.hintTask.control = "STOP" and m.hintTask.pin = invalid, "availability pauses while entering digits")
     m.hintTask.control = "STOP"
     onKeyEvent("back", true)
     requireCheck(len(m.pinText) = 7 and m.keyIndex = 10, "Back returns to the last digit including zero")
@@ -109,6 +189,8 @@ sub main()
     requireCheck(validUpdate({state: "closed"}, 3) and accessEnded(410), "accept session end")
     requireCheck(pollDelay(30, true, 1) = 0 and pollDelay(30, false, 4) = 1500, "send receipts promptly and throttle idle polls")
 
+    requireCheck(m.hintTask.closing, "manual pairing cancels the pending availability request")
+    m.hintTask.control = "STOP"
     m.worker = {accepted: -1}
     onDelivery(packet({state: "waiting", verify: "0000"}))
     onHintInterval()
@@ -147,6 +229,15 @@ sub main()
     openKeypad("expired")
     requireCheck(m.hintTask.control = "RUN", "return to keypad resumes availability after the interval")
     onKeyEvent("back", true)
+    onOffer(packet({state: "connect"}))
     requireCheck(m.hintTask.closing and m.hintInterval.control = "stop" and m.top.exitRequested, "exit cancels hint and timer")
+    m.top.exitRequested = false
+    m.cooling = false
+    openKeypad("")
+    onOffer(packet({state: "connect"}))
+    onKeyEvent("back", true)
+    requireCheck(m.mode = "leaving" and m.worker.closing and m.exitLimit.control = "start", "Back closes the promoted Task")
+    onDelivery(packet({state: "closed", reason: "left"}))
+    requireCheck(m.top.exitRequested and m.worker = invalid, "close finishes after the leave request")
     if not m.failed then print "PASS complete"
 end sub

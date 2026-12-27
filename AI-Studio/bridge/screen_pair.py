@@ -1,22 +1,33 @@
-"""Two owner-controlled read-only displays. Nothing in this broker goes to disk."""
+"""Read-only displays. Only explicitly remembered fingerprints can survive restart."""
 import json
+import os
 import re
 import secrets
+import tempfile
 import threading
 import time
 from contextlib import contextmanager
+from pathlib import Path
 
 ZONES = ('tv', 'tablet')
 FRESH_SECONDS = 28
+MAX_TRUST = 180 * 86400
+WORDS = ("Amber Apple Birch Blue Brook Cedar Clay Cloud Coral Cove Dawn Delta Dune Eagle Elm Fern "
+         "Finch Fog Forest Fox Frost Gold Grove Hazel Hill Iris Jade Lake Leaf Lime Maple Meadow "
+         "Mint Mist Moon Moss Oak Ocean Olive Onyx Orchid Owl Palm Peach Pearl Pine Plum Pond "
+         "Rain Reed River Rose Sage Sand Sea Sky Snow Solar Star Stone Sun Tide Wave Willow").split()
 KINDS = {'radar', 'day', 'mail', 'email', 'contacts', 'calendar', 'cabinet',
          'campaign', 'research', 'study', 'income', 'audio'}
 FIELDS = {
     'available': set(),
+    'hello': {'device', 'viewer', 'until', 'temporary'},
+    'remember': {'host', 'owner', 'tag'}, 'resume': {'host', 'owner', 'tag'}, 'forget': {'owner'},
     'start': {'host', 'code'}, 'check': {'host'}, 'approve': {'host', 'verify'},
     'clear': {'host'}, 'stop': {'host'}, 'show': {'host', 'frame'}, 'page': {'host', 'delta'},
     'join': {'viewer', 'code'}, 'listen': {'viewer', 'after'}, 'leave': {'viewer'}
 }
-PATTERNS = {'viewer': r'[0-9a-f]{64}', 'host': r'[0-9a-f]{32}', 'code': r'[0-9]{8}', 'verify': r'[0-9]{4}'}
+PATTERNS = {'viewer': r'[0-9a-f]{64}', 'host': r'[0-9a-f]{32}', 'code': r'[0-9]{8}', 'verify': r'[0-9]{4}',
+            'device': r'[0-9a-f]{64}', 'owner': r'[0-9a-f]{64}', 'tag': r'[0-9a-f]{32}'}
 
 
 def text(value, size):
@@ -47,6 +58,58 @@ def _unique_object(pairs):
     return result
 
 
+class TrustStore:
+    """One protected file, at most one owner/device binding per zone."""
+    def __init__(self, home, protect):
+        self.path = home / "screen-trust.dpapi"
+        self.protect = protect
+
+    def _check(self):
+        if self.path.is_symlink() or self.path.resolve() != self.path.absolute():
+            raise ValueError()
+
+    def load(self, now):
+        self._check()
+        if not self.path.exists():
+            return {}
+        if not self.path.is_file():
+            raise ValueError()
+        with self.path.open('rb') as stream:
+            sealed = stream.read(4097)
+        if not 0 < len(sealed) <= 4096:
+            raise ValueError()
+        raw = self.protect(sealed, decrypt=True)
+        if not isinstance(raw, bytes) or raw == sealed or len(raw) > 1024:
+            raise ValueError()
+        saved = json.loads(raw, object_pairs_hook=_unique_object)
+        if not isinstance(saved, dict) or set(saved) - set(ZONES):
+            raise ValueError()
+        for entry in saved.values():
+            if (not isinstance(entry, dict) or set(entry) != {'owner', 'device', 'until'}
+                    or type(entry['until']) is not int or not 0 < entry['until'] <= now + MAX_TRUST
+                    or any(not isinstance(entry[k], str) or not re.fullmatch(PATTERNS[k], entry[k])
+                           for k in ('owner', 'device'))):
+                raise ValueError()
+        return {zone: entry for zone, entry in saved.items() if now < entry['until']}
+
+    def save(self, saved):
+        self._check()
+        raw = json.dumps(saved, separators=(',', ':')).encode()
+        sealed = self.protect(raw)
+        if not isinstance(sealed, bytes) or sealed == raw or not 0 < len(sealed) <= 4096:
+            raise ValueError()
+        stream = tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False)
+        temp = Path(stream.name)
+        try:
+            with stream:
+                stream.write(sealed)
+                stream.flush()
+                os.fsync(stream.fileno())
+            temp.replace(self.path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
 def parse(query):
     if not isinstance(query, str) or len(query) > 41000:
         raise ValueError()
@@ -56,9 +119,12 @@ def parse(query):
         raise ValueError() from exc
     if not isinstance(msg, dict) or not isinstance(msg.get('op'), str):
         raise ValueError()
+    for name, pattern in PATTERNS.items():
+        if name in msg and (not isinstance(msg[name], str) or not re.fullmatch(pattern, msg[name])):
+            raise ValueError()
     if msg['op'] == 'presence':
         hosts = msg.get('hosts')
-        if (set(msg) != {'op', 'hosts'} or not isinstance(hosts, dict)
+        if (set(msg) not in ({'op', 'hosts'}, {'op', 'hosts', 'owner'}) or not isinstance(hosts, dict)
                 or any(zone not in ZONES or not isinstance(host, str)
                        or not re.fullmatch(PATTERNS['host'], host) for zone, host in hosts.items())):
             raise ValueError()
@@ -70,9 +136,9 @@ def parse(query):
         fields.add('reviewed')
     if set(msg) != fields:
         raise ValueError()
-    for name, pattern in PATTERNS.items():
-        if name in msg and (not isinstance(msg[name], str) or not re.fullmatch(pattern, msg[name])):
-            raise ValueError()
+    if msg['op'] == 'hello' and (type(msg['temporary']) is not bool or type(msg['until']) is not int
+                                  or not 0 < msg['until'] < 2 ** 53):
+        raise ValueError()
     if 'after' in msg and (type(msg['after']) is not int or not 0 <= msg['after'] < 2 ** 31):
         raise ValueError()
     if 'delta' in msg and (type(msg['delta']) is not int or msg['delta'] not in (-1, 1)):
@@ -98,8 +164,12 @@ class Invitations:
     Long polls use separate relay slots. A move needs a receipt from the receiver's
     next poll so a disconnected display cannot make the source window disappear.
     """
-    def __init__(self, clock=time.monotonic, wait=16, ack=3):
+    def __init__(self, clock=time.monotonic, wait=16, ack=3, *, trust=None, wall=time.time):
         self.clock, self.wait, self.ack = clock, wait, ack
+        self.trust, self.wall = trust, wall
+        self.saved = None if trust is not None else {}
+        self.blocked = set()
+        self.offers = {}
         self.rows = {}
         self.hints = {}
         self.tv_updating = False
@@ -107,7 +177,7 @@ class Invitations:
 
     def tv_idle(self):
         with self.changed:
-            return not self.tv_updating and "tv" not in self.rows and "tv" not in self.hints
+            return not self.tv_updating and not any("tv" in s for s in (self.rows, self.hints, self.offers))
 
     @contextmanager
     def reserve_tv_update(self):
@@ -127,24 +197,123 @@ class Invitations:
     def _live(self, zone, row):
         now = self.clock()
         return (self.rows.get(zone) is row and row['end'] > now and
+                ('until' not in row or self.wall() < row['until']) and
+                ('ackBy' not in row or row['receipt'] >= 2 or now < row['ackBy']) and
                 (not row.get('active') or
                  (now - row['hostSeen'] < 45 and now - row['seen'] < 45)))
 
     def expire(self):
         with self.changed:
+            now, wall = self.clock(), self.wall()
+            for zone, saved in list((self.saved or {}).items()):
+                if wall >= saved['until']:
+                    del self.saved[zone]
+                    self.blocked.discard(zone)
+            for zone, offer in list(self.offers.items()):
+                if now >= min(offer['end'], offer['seen'] + 40) or wall >= offer['until']:
+                    del self.offers[zone]
             for zone, end in list(self.hints.items()):
-                if self.clock() >= end:
+                if now >= end:
                     del self.hints[zone]
             for zone, row in list(self.rows.items()):
                 if not self._live(zone, row):
                     del self.rows[zone]
                     self.changed.notify_all()
 
+    def _store(self, saved):
+        try:
+            if self.trust is not None:
+                self.trust.save(saved)
+        except Exception:
+            return False
+        self.saved = saved
+        return True
+
+    def _home(self, zone, owner):
+        saved = (self.saved or {}).get(zone)
+        mine = bool(saved and saved['owner'] == owner)
+        out = {'saved': mine}
+        offer = self.offers.get(zone)
+        if offer and (not saved or mine) and zone not in self.blocked:
+            out['tag'] = offer['tag']
+            if not saved:
+                out['phrase'] = offer['phrase']
+            if offer['temporary']:
+                out['temporary'] = True
+        return out
+
+    def _hello(self, msg, zone, row, now):
+        wall = self.wall()
+        device, temporary = msg['device'], msg['temporary']
+        manual = {'state': 'manual'}
+        if not wall < msg['until'] <= wall + MAX_TRUST:
+            return manual
+        if row:
+            # Only the next matching hello may fill a pending owner claim.
+            # The API supplies a new viewer every time, never recycle one.
+            if (row.get('device') != device or row.get('active') or row['temporary'] != temporary
+                    or now - row['hostSeen'] >= 45):
+                return manual
+            row.update(viewer=msg['viewer'], active=True, seen=now, end=now + 8 * 3600,
+                       revision=2, reset=True, ackBy=now + 45, until=min(row['until'], msg['until']))
+            self.changed.notify_all()
+            return {'state': 'connect'}
+        saved, offer = (self.saved or {}).get(zone), self.offers.get(zone)
+        if (self.saved is None or zone in self.blocked or (zone == 'tv' and self.tv_updating)
+                or (saved and (saved['device'] != device or temporary))
+                or (offer and (offer['device'] != device or offer['temporary'] != temporary))):
+            self.hints[zone] = now + 40
+            return manual
+        if not offer:
+            offer = self.offers[zone] = dict(device=device, temporary=temporary, tag=secrets.token_hex(16),
+                                             until=msg['until'], end=now + 180)
+            if not saved:
+                offer['phrase'] = ' '.join(secrets.SystemRandom().sample(WORDS, 3))
+        offer['seen'] = now
+        offer['until'] = min(offer['until'], msg['until'])
+        if saved:
+            offer['until'] = min(offer['until'], saved['until'])
+            return {'state': 'remembered'}
+        return {'state': 'match', 'phrase': offer['phrase']}
+
+    def _claim(self, msg, zone, now):
+        if zone in self.rows or (zone == 'tv' and self.tv_updating):
+            return {'state': 'busy'}
+        offer, saved = self.offers.get(zone), self.saved.get(zone)
+        owner = msg['owner']
+        if (not offer or zone in self.blocked or not secrets.compare_digest(msg['tag'], offer['tag'])
+                or bool(saved) != (msg['op'] == 'resume')
+                or (saved and (saved['owner'] != owner or saved['device'] != offer['device']))):
+            return {'state': 'expired'}
+        binding = dict(owner=owner, device=offer['device'], until=offer['until'])
+        if not saved and not offer['temporary'] and not self._store({**self.saved, zone: binding}):
+            return {'state': 'expired'}
+        del self.offers[zone]
+        self.hints.pop(zone, None)
+        self.rows[zone] = dict(**binding, temporary=offer['temporary'], host=msg['host'], hostSeen=now,
+                               end=now + 60, revision=1, receipt=0, page=0)
+        return {'state': 'ok'}
+
+    def _forget(self, zone, owner, row):
+        saved = self.saved.get(zone)
+        if (saved and saved['owner'] != owner) or (row and row.get('owner', owner) != owner):
+            return {'state': 'expired'}
+        self.offers.pop(zone, None)
+        if row and row.get('owner') == owner:
+            del self.rows[zone]
+            self.changed.notify_all()
+        if saved and not self._store({z: v for z, v in self.saved.items() if z != zone}):
+            # Keep the live link closed and refuse rejoin until removal can be retried.
+            self.blocked.add(zone)
+            return {'state': 'expired'}
+        self.blocked.discard(zone)
+        return {'state': 'ok'}
+
     def _presence(self, zone, host, now):
         # Observing a connection cannot keep either side alive or take it over.
         row = self.rows.get(zone)
         if not row or 'viewer' not in row:
-            return 'available' if zone in self.hints else 'offline'
+            return 'available' if zone in self.hints or zone in self.offers else 'offline'
         fresh = now - row['seen'] < FRESH_SECONDS
         if not fresh and not row.get('active'):
             return 'offline'
@@ -184,13 +353,30 @@ class Invitations:
         msg = parse(query)
         op = msg['op']
         with self.changed:
+            if self.saved is None and (op == 'hello' or 'owner' in msg):
+                try:
+                    self.saved = self.trust.load(self.wall())
+                except Exception:
+                    # No trust actions on an unreadable file. Ordinary pairing
+                    # remains available and a visible TV still blocks updates.
+                    if op not in ('presence', 'hello'):
+                        return {'state': 'expired'}
             self.expire()
             now = self.clock()
             if op == 'presence':
-                return {'state': 'ok', **{zone: self._presence(zone, msg['hosts'].get(zone), now)
-                                         for zone in ZONES}}
+                result = {'state': 'ok', **{zone: self._presence(zone, msg['hosts'].get(zone), now)
+                                            for zone in ZONES}}
+                if 'owner' in msg:
+                    result['home'] = {zone: self._home(zone, msg['owner']) for zone in ZONES}
+                return result
             zone = msg['zone']
             row = self.rows.get(zone)
+            if op == 'hello':
+                return self._hello(msg, zone, row, now)
+            if op in ('remember', 'resume'):
+                return self._claim(msg, zone, now)
+            if op == 'forget':
+                return self._forget(zone, msg['owner'], row)
             if op == 'available':
                 # The web boundary filters network hints. They are never
                 # membership, cannot reserve a slot and keep no session alive.
@@ -201,6 +387,7 @@ class Invitations:
                 if row or (zone == 'tv' and self.tv_updating):
                     return {'state': 'busy'}
                 qr = matrix(origin + '/screen.html#' + msg['code']) if zone == 'tablet' else None
+                self.offers.pop(zone, None)
                 self.rows[zone] = dict(end=now + 180, host=msg['host'], code=msg['code'],
                                        revision=1, receipt=0, hostSeen=now, page=0)
                 return {'state': 'ok', 'qr': qr}
@@ -227,6 +414,8 @@ class Invitations:
                 self.changed.notify_all()
                 return {'state': 'ok'}
             if op == 'check':
+                if 'owner' in row and row['receipt'] < 2:
+                    return {'state': 'ok', 'connected': False}
                 if row.get('active'):
                     return {'state': 'ok', 'connected': True, 'reset': row.get('reset', False)}
                 return {'state': 'ok', 'verify': row.get('verify')}
@@ -235,7 +424,7 @@ class Invitations:
                     return {'state': 'unconfirmed'}
                 del row['verify']
                 row.update(active=True, end=now + 8 * 3600)
-            elif not row.get('active'):
+            elif not row.get('active') or ('owner' in row and row['receipt'] < 2):
                 return {'state': 'unconfirmed'}
             elif op == 'show' and row.get('reset') and not msg.get('reviewed'):
                 # A periodic refresh or earlier permission must not put the

@@ -4,6 +4,7 @@
         <field id="pin" type="string" />
         <field id="closing" type="boolean" value="false" />
         <field id="accepted" type="integer" value="-1" alwaysNotify="true" />
+        <field id="offer" type="assocarray" alwaysNotify="true" />
         <field id="delivery" type="assocarray" alwaysNotify="true" />
     </interface>
     <script type="text/brightscript" uri="DisplayProtocol.brs" />

@@ -20,8 +20,7 @@ sub init()
     m.settled.observeField("fire", "onSettled")
     m.exitLimit = m.top.findNode("exitLimit")
     m.exitLimit.observeField("fire", "finishExit")
-    m.hintTask = createObject("roSGNode", "DisplayLink")
-    m.hintTask.functionName = "sendAvailability"
+    m.hintTask = invalid
     m.hintInterval = m.top.findNode("hintInterval")
     m.hintInterval.observeField("fire", "onHintInterval")
     m.cooling = false
@@ -41,7 +40,7 @@ sub openKeypad(reason as string)
     else if reason = "offline"
         m.entryNote.text = "Connection lost. Check Wi-Fi and pair again."
     else if reason = "expired"
-        m.entryNote.text = "Session ended. Use a new code to reconnect."
+        m.entryNote.text = "Session ended. Reconnect from the laptop."
     else if reason = "busy"
         m.entryNote.text = "Too many attempts. Wait before pairing again."
     end if
@@ -51,11 +50,43 @@ end sub
 
 ' The one-shot interval survives a quick return from an unsuccessful join.
 sub hintAvailable()
-    if m.cooling or m.mode <> "entry" or m.worker <> invalid or not m.canvas.visible then return
+    if m.cooling or m.mode <> "entry" or m.worker <> invalid or not m.canvas.visible or m.pinText <> "" then return
+    if m.hintTask = invalid
+        m.hintTask = createObject("roSGNode", "DisplayLink")
+        m.hintTask.functionName = "sendAvailability"
+        m.hintTask.observeField("offer", "onOffer")
+    end if
     m.cooling = true
     m.hintTask.closing = false
     m.hintTask.control = "RUN"
     m.hintInterval.control = "start"
+end sub
+
+sub onOffer(event as object)
+    if m.hintTask = invalid or m.mode <> "entry" or m.worker <> invalid then return
+    if m.hintTask.closing or m.pinText <> "" or not m.canvas.visible then return
+    offer = event.getData()
+    if offer.state = "connect"
+        m.worker = m.hintTask
+        m.hintTask = invalid
+        m.worker.unobserveField("offer")
+        m.worker.observeField("delivery", "onDelivery")
+        resetView("joining", "CONNECTING")
+        drawStandby("Connecting this TV", "Keep the laptop open while AVA connects.", "")
+        m.watchdog.duration = 29
+        m.watchdog.control = "start"
+        m.worker.accepted = 0
+    else if offer.state = "match"
+        m.entryNote.text = ""
+        m.entryHelp.text = "Match these words on the laptop or enter a code."
+        m.homePhrase.text = offer.phrase
+    else if offer.state = "remembered"
+        m.entryNote.text = ""
+        m.entryHelp.text = "Open AI BOX on the laptop or enter a code."
+        m.homePhrase.text = "Waiting for laptop"
+    else
+        manualPrompt()
+    end if
 end sub
 
 sub onHintInterval()
@@ -68,7 +99,7 @@ sub pairNow()
         m.entryNote.text = "Enter all eight digits first."
         return
     end if
-    m.hintTask.closing = true
+    if m.hintTask <> invalid then m.hintTask.closing = true
     m.worker = createObject("roSGNode", "DisplayLink")
     m.worker.observeField("delivery", "onDelivery")
     m.worker.pin = m.pinText
@@ -147,7 +178,7 @@ sub releaseLink()
 end sub
 
 sub closeDisplay()
-    m.hintTask.closing = true
+    if m.hintTask <> invalid then m.hintTask.closing = true
     m.hintInterval.control = "stop"
     m.watchdog.control = "stop"
     resetView("leaving", "")
@@ -177,11 +208,16 @@ sub editPin(erase as boolean)
             m.pinText = left(m.pinText, len(m.pinText) - 1)
         end if
     else if len(m.pinText) < 8
+        if m.pinText = ""
+            if m.hintTask <> invalid then m.hintTask.closing = true
+            manualPrompt()
+        end if
         m.pinText = m.pinText + m.keys[m.keyIndex].text
         if len(m.pinText) = 8 then m.keyIndex = 11
     end if
     m.entryNote.text = ""
     updateKeypad()
+    if m.pinText = "" then hintAvailable()
 end sub
 
 function onKeyEvent(key as string, pressed as boolean) as boolean

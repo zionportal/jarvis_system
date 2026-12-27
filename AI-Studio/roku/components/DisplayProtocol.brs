@@ -17,11 +17,56 @@ function pairingDigits(value as dynamic, size as integer) as boolean
     return true
 end function
 
+function validAccess(value as dynamic) as boolean
+    if not textValue(value) then return false
+    return len(value) > 0 and len(value) <= 4096
+end function
+
 function validGrant(data as dynamic) as boolean
     if type(data) <> "roAssociativeArray" then return false
-    if not textValue(data.access) then return false
-    if len(data.access) = 0 or len(data.access) > 4096 then return false
+    if not validAccess(data.access) then return false
     return pairingDigits(data.verify, 4)
+end function
+
+function validTicket(value as dynamic) as boolean
+    if not textValue(value) then return false
+    if len(value) = 0 or len(value) > 320 then return false
+    pattern = createObject("roRegex", "^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}(==)?|[A-Za-z0-9+/]{3}=?)?$", "")
+    return pattern.isMatch(value)
+end function
+
+function homeRequest(section as dynamic) as object
+    request = {op: "available", zone: "tv"}
+    if section <> invalid
+        ticket = section.read("ticket")
+        if validTicket(ticket) then request.ticket = ticket
+    end if
+    return request
+end function
+
+function saveTicket(section as dynamic, previous as dynamic, ticket as string) as boolean
+    if previous = ticket then return true
+    if section = invalid or not validTicket(ticket) then return false
+    if not section.write("ticket", ticket) then return false
+    return section.flush()
+end function
+
+' Build the only home information that may cross into the render thread.
+function homeOffer(data as dynamic) as dynamic
+    if type(data) <> "roAssociativeArray" then return invalid
+    if not validTicket(data.ticket) or not textValue(data.state) then return invalid
+    if data.state = "match"
+        if data.count() <> 3 or not textValue(data.phrase) then return invalid
+        words = createObject("roRegex", "^[A-Z][a-z]{2,6} [A-Z][a-z]{2,6} [A-Z][a-z]{2,6}$", "")
+        if not words.isMatch(data.phrase) then return invalid
+        return {state: "match", phrase: data.phrase}
+    else if data.state = "connect"
+        if data.count() <> 3 or not validAccess(data.access) then return invalid
+        return {state: "connect"}
+    else if data.state = "remembered" or data.state = "manual"
+        if data.count() = 2 then return {state: data.state}
+    end if
+    return invalid
 end function
 
 function validHeading(item as dynamic) as boolean

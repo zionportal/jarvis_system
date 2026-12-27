@@ -88,6 +88,8 @@
 #screens-details h3{font-size:21px}
 #screens-details a{font-size:13px;color:#94f0ff;overflow-wrap:anywhere;line-height:1.35}
 #screens-details .sc-number{font:600 28px/1.2 var(--hud-font);letter-spacing:.12em;color:#9efaff}
+#screens-details .sc-phrase{padding:11px 14px;border:1px solid #77ecff57;border-radius:12px;background:#69e6ff0b;color:#a1f2ff;font:600 18px/1.4 "Segoe UI",sans-serif;letter-spacing:.025em;text-align:center}
+#screens-details .sc-subtle{min-height:32px;padding:6px 8px;font-size:13px;border-color:transparent;color:#a1bdcd;background:transparent}
 #screens-details canvas{width:min(100%,156px);aspect-ratio:1;image-rendering:pixelated;border-radius:7px}
 #screens-details label{display:flex;align-items:start;gap:8px;font-size:13px;color:#adc5d6}
 #screens-details input{width:16px;height:16px;margin:2px 0;accent-color:#78efff;flex-shrink:0}

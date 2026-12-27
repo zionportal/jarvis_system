@@ -11,8 +11,11 @@ window.StudioScreenLinks=(()=>{
   const desktop=/\bElectron\/\d/i.test(navigator.userAgent);
   const zones=Object.keys(names);
   const states=['offline','available','waiting','ready','quiet','elsewhere'];
+  const suspended=new Set();
+  let offers={};
   let snapshot={}, observed=0, probe, timer, failures=0, paused=false;
   const fresh=()=>observed>0&&Date.now()-observed<30000&&navigator.onLine;
+  const home=zone=>desktop&&fresh()?offers[zone]:undefined;
   const usable=l=>!!l?.ready&&(l.local?!l.win.closed:!l.quiet&&!l.missed&&navigator.onLine&&(!desktop||fresh()));
   function status(zone){
     if(zone==='jupiter')return fresh()?'ready':failures||!navigator.onLine?'unknown':'checking';
@@ -28,7 +31,7 @@ window.StudioScreenLinks=(()=>{
   function pause(){
     clearTimeout(timer);
     probe?.controller.abort();probe=null;
-    snapshot={};observed=failures=0;
+    offers={};snapshot={};observed=failures=0;
     changed();
   }
   function survey(){
@@ -47,6 +50,8 @@ window.StudioScreenLinks=(()=>{
         const data=await window.studioSession.request('screen-pair',{op:'presence',hosts},{signal:controller.signal});
         if(probe!==attempt)return;
         if(controller.signal.aborted||Date.now()-started>9000||!zones.every(z=>states.includes(data?.[z])))throw Error();
+        const previous=JSON.stringify(offers);
+        offers=desktop&&data.home||{};
         snapshot={};observed=started;failures=0;
         for(const [i,z] of zones.entries()){
           const l=links.get(z);
@@ -55,14 +60,18 @@ window.StudioScreenLinks=(()=>{
           if(l!==held[i]||l?.local)continue;
           if(!l){
             if(['offline','available','elsewhere'].includes(data[z]))snapshot[z]=data[z];
+            const offer=home(z);
+            if(offer?.saved&&offer.tag&&data[z]==='available'&&!suspended.has(z)&&!document.hidden)
+              connectHome(z,'resume',offer.tag).catch(()=>{});
           }else if(l.ready&&hosts[z]===l.host&&l.approvedAt<started){
             if(data[z]==='ready'||data[z]==='quiet')l.quiet=data[z]==='quiet';
             else drop(l,names[z]+' disconnected.');
           }
         }
+        if(previous!==JSON.stringify(offers))publish();
       }catch{
         if(probe!==attempt)return;
-        observed=0;snapshot={};failures++;
+        observed=0;snapshot={};offers={};failures++;
       }finally{
         clearTimeout(timeout);
         if(probe===attempt){
@@ -98,6 +107,7 @@ window.StudioScreenLinks=(()=>{
     if(!current(l))return;
     links.delete(l.zone);
     delete snapshot[l.zone];
+    if(offers[l.zone]?.tag)offers[l.zone]={saved:offers[l.zone].saved};
     clearTimeout(l.timer);
     clearTimeout(l.expiry);
     clearInterval(l.beat);
@@ -110,12 +120,13 @@ window.StudioScreenLinks=(()=>{
     window.dispatchEvent(new CustomEvent('studio-screen-ended',{detail:{zone:l.zone,message}}));
     publish();
   }
-  function init(zone,local){
+  function init(zone,local,homeLink=false){
     if(!window.studioSession.signedIn)throw Error('Sign in to Studio before connecting a display.');
     if(!names[zone]||links.has(zone))throw Error('Disconnect this screen before pairing again.');
-    const l={zone,local,phase:'starting',page:0,version:0,ready:false};
+    const l={zone,local,home:homeLink,phase:homeLink?'connecting':'starting',page:0,version:0,ready:false};
     links.set(zone,l);
-    l.expiry=setTimeout(()=>drop(l,'Pairing expired. Start again when the display is ready.'),180000);
+    l.expiry=homeLink?setTimeout(()=>drop(l,names[zone]+' did not reconnect.'),60000)
+      :setTimeout(()=>drop(l,'Pairing expired. Start again when the display is ready.'),180000);
     publish();
     return l;
   }
@@ -132,6 +143,7 @@ window.StudioScreenLinks=(()=>{
     try{
       const info=await rpc(l,'check');
       if(!current(l))return;
+      if(l.home&&!l.ready&&info.connected)connected(l);
       if(info.verify&&!l.ready&&l.phase==='code'){
         l.phase='verify';l.verify=info.verify;l.code=l.qr=null;publish();
       }
@@ -145,9 +157,54 @@ window.StudioScreenLinks=(()=>{
         l.timer=setTimeout(()=>check(l),3500);
         return;
       }
-      if(l.phase!=='approving'&&ready===l.ready)return drop(l,names[l.zone]+' disconnected. Pair again to continue.');
+      if(l.phase!=='approving'&&ready===l.ready)return drop(l,names[l.zone]+' disconnected.'+
+        (l.home?'':' Pair again to continue.'));
     }
     if(current(l))l.timer=setTimeout(()=>check(l),l.ready?16000:2500);
+  }
+  // This window only ever claims a fresh, blank link. Returning receivers
+  // acknowledge it before the controller can request a view.
+  async function connectHome(zone,op,tag){
+    const offer=home(zone);
+    if(!tag||offer?.tag!==tag||offer.saved!==(op==='resume')||document.hidden)
+      throw Error('The display changed. Check the screen again.');
+    const l=init(zone,false,true);
+    try{
+      const result=await rpc(l,op,{tag});
+      l.host=result.host;
+      if(!current(l)){stop(l);return;}
+      if(!/^[a-f0-9]{32}$/.test(l.host))throw Error('Check your display and try again.');
+      suspended.delete(zone);
+      offers[zone]={saved:!offer.temporary};
+      l.timer=setTimeout(()=>check(l),2500);
+      publish();
+    }catch(error){
+      drop(l);
+      throw error;
+    }
+  }
+  function disconnect(zone){
+    suspended.add(zone);
+    const l=links.get(zone);
+    if(l)drop(l);
+    else publish();
+  }
+  async function reconnect(zone){
+    suspended.delete(zone);
+    const offer=home(zone);
+    if(offer?.saved&&offer.tag)await connectHome(zone,'resume',offer.tag);
+    else publish();
+  }
+  async function forget(zone){
+    if(!home(zone)?.saved)throw Error('Check your Home connection before forgetting this screen.');
+    const result=await rpc({zone},'forget');
+    if(!result.ok)throw Error('Could not forget this display.');
+    suspended.add(zone);
+    delete offers[zone];
+    const l=links.get(zone);
+    if(l?.home)drop(l);
+    else publish();
+    watch();
   }
   async function pair(zone){
     const l=init(zone,false);
@@ -216,6 +273,13 @@ window.StudioScreenLinks=(()=>{
       l.port.postMessage({state,revision:++l.version,frame,page});
     });
   }
+  function connected(l){
+    l.phase='connected';l.ready=true;l.verify=null;l.approvedAt=Date.now();
+    clearTimeout(l.expiry);
+    if(!l.local)l.expiry=setTimeout(()=>drop(l,'Display session ended.'),8*3600000);
+    publish();
+    if(!l.local)watch();
+  }
   async function approve(l){
     if(!current(l)||l.phase!=='verify')return;
     l.phase='approving';publish();
@@ -223,11 +287,7 @@ window.StudioScreenLinks=(()=>{
       if(l.local)await localSend(l,'ready');
       else await rpc(l,'approve',{verify:l.verify});
       if(!current(l))return;
-      l.phase='connected';l.ready=true;l.verify=null;l.approvedAt=Date.now();
-      clearTimeout(l.expiry);
-      if(!l.local)l.expiry=setTimeout(()=>drop(l,'Display session ended.'),8*3600000);
-      publish();
-      if(!l.local)watch();
+      connected(l);
     }catch{drop(l,'Could not verify the display. Pair it again.');}
   }
   async function send(l,op,value,reviewed=false){
@@ -252,7 +312,7 @@ window.StudioScreenLinks=(()=>{
     }catch{
       if(reset&&current(l))throw Error(resetView(l));
       drop(l);
-      throw Error(names[l.zone]+' did not confirm receipt. Check the display and pair again.');
+      throw Error(names[l.zone]+' did not confirm receipt. Check the display and try again.');
     }finally{l.sending=false;}
   }
   function endAll(){
@@ -261,5 +321,6 @@ window.StudioScreenLinks=(()=>{
   }
   window.addEventListener('pagehide',()=>{paused=true;endAll();});
   window.addEventListener('studio-session',({detail})=>{if(!detail.signedIn)endAll();else watch();});
-  return {get:zone=>links.get(zone),pair,local,approve,position,send,drop,endAll,desktop,status,survey,usable};
+  return {get:zone=>links.get(zone),pair,local,approve,position,send,drop,endAll,desktop,status,survey,usable,
+    home,connectHome,reconnect,disconnect,forget,isPaused:zone=>suspended.has(zone)};
 })();

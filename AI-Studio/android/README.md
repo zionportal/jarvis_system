@@ -13,17 +13,21 @@ Home uses its existing availability replies to notice a [new release](../README.
 
 The local two-button menu and WebView permissions live in the signed APK. Continue to use the original signing identity for any new APK. This build does not request the power to install other packages.
 
-## Pair in Home
+## Reconnect in Home
+
+Open Home and leave the number field empty. When three words appear, compare them with the tablet light on the signed-in AI BOX laptop. Use **Words match** only if they agree. A remembered tablet reconnects to an empty session. The page keeps an expiring, revocable display ticket in IndexedDB when supported. If storage is blocked, choose **Connect once** or use a code. The signed APK and its storage, cookie and navigation restrictions are unchanged. Verify storage across actual WebView launches on the Samsung separately.
+
+## Manual pairing in Home
 
 The hosted code-entry page can signal that a tablet is waiting to pair. On the configured home network, look for amber on the desktop. This works without a new APK. The signal is independent of the viewer grant and stops on pairing, hiding or leaving. A browser on the display page can give the same hint. After disconnecting, re-enter Home to announce again. External mode leaves the tablet independent.
 
 1. Open **Ava Display** on the tablet and tap **Home**. Leave the app visible. Only Home keeps the screen awake.
-2. On the laptop open **Settings → Screens → Tablet to the right → Pair tablet**.
+2. On the laptop open **Settings → Screens → Tablet to the right**. Choose **Pair tablet** or **Use a code instead**.
 3. Enter the eight digits in the app within three minutes and tap the arrow. Using the camera to scan the laptop QR opens the browser viewer instead.
 4. Compare the four digits privately. Select **Numbers match** on the laptop only when they agree. Keep sharing review enabled.
 5. Try a public Market Radar view. Pause rotation, type **Move this right** on the laptop, review the destination and confirm. Check the tablet and use **Bring back to laptop** to clear the tablet and restore the view.
 
-After approval or **Bring back to laptop**, an empty screen is normal. Tap the empty display to see **Connected · waiting for a view** or **Reconnecting…** for about three seconds. Tapping also reveals Disconnect. If startup stalls for 25 seconds, the app offers **Try again**. Switching apps, locking the tablet, losing connectivity or refreshing Studio may end the session. Open the viewer again and request a fresh code. Home never needs an account password.
+After approval or **Bring back to laptop**, an empty screen is normal. Tap the empty display to see **Connected · waiting for a view** or **Reconnecting…** for about three seconds. Tapping also reveals Disconnect. If startup stalls for 25 seconds, the app offers **Try again**. Switching apps, locking the tablet, losing connectivity or refreshing Studio may end the session. Reopen Home to reconnect a remembered tablet. Manual pairings need a fresh code. Home never needs an account password.
 
 ## Build locally
 

@@ -60,6 +60,9 @@
     // Never treat conversational assent or a question as permission.
     if(words==='confirm sharing')return {action:'approve'};
     if(words==='cancel sharing')return {action:'cancel'};
+    if(/^(?:the )?words match$/.test(words))return {action:'match'};
+    if(words==='confirm forget')return {action:'revoke'};
+    if(words==='cancel connection')return {action:'cancel'};
     const ask=words.replace(/[.?!]+$/,'').replace(/,? please$/,'')
       .replace(/^(?:(?:can|could|would|will) you )?(?:please )?/,'')
       .replace(/\bt(?:\.? |\.)v\b/g,'tv').replace(/\be[- ]mail(s?)\b/g,'email$1');
@@ -77,6 +80,8 @@
       return {action:'settings'};
     const connect=/^(?:connect|pair|set up) (.+)$/.exec(ask);
     if(connect&&['tv','tablet'].includes(device(connect[1])))return {action:'settings',target:device(connect[1])};
+    const home=/^(remember|forget|reconnect) (.+)$/.exec(ask);
+    if(home&&['tv','tablet'].includes(device(home[2])))return {action:home[1],target:device(home[2])};
 
     const control=/^(clear|blank|disconnect) (.+)$/.exec(ask);
     if(control){

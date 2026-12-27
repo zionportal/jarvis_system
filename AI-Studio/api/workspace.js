@@ -122,7 +122,7 @@ module.exports = async function(req,res) {
     if (['password-login','restore','link-session','logout'].includes(action))return await authenticate(req,res);
     const user = await identity(req);
     if (!user) return fail(res,401,'Please sign in to use your account.');
-    if (action === 'screen-pair') return await require('./_lib/screens').host(req.body,res);
+    if (action === 'screen-pair') return await require('./_lib/screens').host(req.body,res,req.headers,user.id);
     if (action==='market-radar') {
       const radar=require('../radar-data'), query=req.body.request;
       if (Object.keys(req.body).length!==2 || !radar.valid(query)) return fail(res,400,'Check the radar fields.');

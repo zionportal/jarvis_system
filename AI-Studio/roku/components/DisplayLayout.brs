@@ -62,6 +62,8 @@ sub resetView(mode as string, status as string)
     m.digits = []
     m.keys = []
     m.entryNote = invalid
+    m.entryHelp = invalid
+    m.homePhrase = invalid
     m.book = invalid
     m.stops = [0]
     m.page = 0
@@ -77,10 +79,17 @@ sub resetView(mode as string, status as string)
     end if
 end sub
 
+sub manualPrompt()
+    m.entryHelp.text = "On the laptop, open Settings > Screens. Choose TV above, then Pair Roku TV."
+    m.homePhrase.text = ""
+end sub
+
 sub drawKeypad()
     m.hint.text = "Arrows     Choose a key          OK     Select          Back     Delete or exit"
     caption(m.body, "Connect this TV", 164, 240, 875, 104, m.display, m.paper)
-    paragraph(m.body, "On the laptop, open Settings > Screens. Choose TV above, then Pair Roku TV.", 166, 354, 815, m.normal, m.muted)
+    m.entryHelp = caption(m.body, "", 166, 354, 870, 0, m.normal, m.muted)
+    m.homePhrase = caption(m.body, "", 166, 445, 875, 74, m.title, m.ice)
+    manualPrompt()
     caption(m.body, "8 DIGITS   /   VALID FOR 3 MINUTES", 166, 525, 790, 60, m.meta, m.ice)
     for i = 0 to 7
         x = 166 + 88 * i + 30 * int(i / 4)

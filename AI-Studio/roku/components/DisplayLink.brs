@@ -3,13 +3,35 @@ sub init()
     m.top.functionName = "runLink"
 end sub
 
-' A separate instance receives neither the PIN nor the viewer grant.
-' A 204 response and an older server declining the hint are both silent.
+' Only the device ticket survives this Task. The PIN and access stay out of the registry.
 sub sendAvailability()
     m.port = createObject("roMessagePort")
     m.top.observeField("closing", m.port)
+    section = createObject("roRegistrySection", "AvaDisplay")
+    request = homeRequest(section)
     if not m.top.closing
-        sendDisplay({op: "available", zone: "tv"}, 3500)
+        reply = sendDisplay(request, 3500)
+        offer = homeOffer(reply.data)
+        if offer <> invalid
+            if not m.top.closing
+                saved = saveTicket(section, request.ticket, reply.data.ticket)
+                if not saved and offer.state <> "connect" then offer = {state: "manual"}
+            end if
+            if offer.state = "connect"
+                grant = reply.data.access
+                reply = invalid
+                m.top.observeField("accepted", m.port)
+                reason = runSession(grant, "")
+                grant = ""
+                m.top.unobserveField("accepted")
+                m.top.delivery = {state: "closed", reason: reason}
+            else if not m.top.closing
+                m.top.offer = offer
+            end if
+        else if not m.top.closing
+            ' Withdraw any old comparison phrase on a 204 or an interrupted request.
+            m.top.offer = {state: "manual"}
+        end if
     end if
     m.top.unobserveField("closing")
 end sub
@@ -28,12 +50,7 @@ sub runLink()
             grant = reply.data.access
             verify = reply.data.verify
             reply = invalid
-            reason = followScreen(grant, verify)
-            if reason <> "expired"
-                ' A cancelled poll cannot satisfy the leave request.
-                m.port = createObject("roMessagePort")
-                goodbye = sendDisplay({op: "leave", access: grant}, 1100)
-            end if
+            reason = runSession(grant, verify)
             grant = ""
             verify = ""
         else if reply.status = 0 or reply.status >= 500
@@ -47,13 +64,32 @@ sub runLink()
     m.top.delivery = {state: "closed", reason: reason}
 end sub
 
+function runSession(grant as string, verify as string) as string
+    reason = "left"
+    if verify = "" and not m.top.closing
+        ' The user may have begun typing since the request. Wait for the scene
+        ' to promote this Task before listening or accepting any content.
+        m.top.offer = {state: "connect"}
+        if awaitSignal(2200, 0) then reason = followScreen(grant, "")
+    else if verify <> ""
+        reason = followScreen(grant, verify)
+    end if
+    if reason <> "expired"
+        ' A cancelled poll cannot satisfy the leave request.
+        m.port = createObject("roMessagePort")
+        goodbye = sendDisplay({op: "leave", access: grant}, 1100)
+    end if
+    return reason
+end function
+
 function followScreen(grant as string, verify as string) as string
     revision = 0
     retries = 0
     rapid = 0
-    confirmed = false
+    confirmed = (verify = "")
+    homePending = confirmed
     if m.top.closing then return "left"
-    m.top.delivery = {state: "waiting", verify: verify}
+    if not confirmed then m.top.delivery = {state: "waiting", verify: verify}
     while not m.top.closing
         elapsed = createObject("roTimespan")
         elapsed.mark()
@@ -71,6 +107,8 @@ function followScreen(grant as string, verify as string) as string
             if not awaitSignal(delays[retries - 1], -1) then return "left"
         else
             if data.state = "closed" then return "expired"
+            if homePending and (data.state <> "ready" or data.revision <> 2) then return "offline"
+            homePending = false
             retries = 0
             changed = data.revision <> revision
             packet = {state: data.state, revision: data.revision}
@@ -138,6 +176,7 @@ function sendDisplay(payload as object, timeout as integer) as object
     transfer.enableHostVerification(true)
     transfer.addHeader("Content-Type", "application/json")
     transfer.addHeader("Accept", "application/json")
+    if payload.op = "available" then transfer.addHeader("X-AVA-Home", "1")
     timer = createObject("roTimespan")
     timer.mark()
     if not transfer.asyncPostFromString(formatJson(payload)) then return failed
@@ -146,13 +185,15 @@ function sendDisplay(payload as object, timeout as integer) as object
         event = wait(remaining, m.port)
         if event = invalid then exit while
         if type(event) = "roSGNodeEvent"
-            if event.getField() = "closing" then exit while
+            ' Drain one in-flight hint after typing starts so a late connect
+            ' can leave immediately instead of occupying the manual pairing slot.
+            if event.getField() = "closing" and payload.op <> "available" then exit while
         else if type(event) = "roUrlEvent"
             if event.getSourceIdentity() = transfer.getIdentity()
                 status = event.getResponseCode()
                 if status < 0 then status = 0
                 result = {status: status, data: invalid}
-                if status = 200 and (payload.op = "join" or payload.op = "listen")
+                if status = 200 and (payload.op = "join" or payload.op = "listen" or payload.op = "available")
                     body = event.getString()
                     if len(body) <= 32768 then result.data = parseJson(body)
                 end if

@@ -30,8 +30,9 @@
       standby.hidden=false;
       document.body.classList.add('pairing-open');
     }
+    const defaultTitle=el('heading').textContent, defaultDetail=el('instruction').textContent;
     function pairing(error='') {
-      prompt('Connect this tablet','On your laptop, open Screens and choose Tablet.',error);
+      prompt(defaultTitle,defaultDetail,error);
       form.hidden=false;
     }
     function reveal() {
@@ -59,9 +60,77 @@
       method:'POST',credentials:'omit',cache:'no-store',redirect:'error',
       headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
     });
-    // The visible code-entry page can announce availability, never an identity
-    // or pairing code. This request is independent of the session and its polls.
+    // The only durable value is the revocable Home ticket. A blocked or
+    // unavailable database leaves it in memory for this page only.
+    function homeStorage(value) {
+      return new Promise((resolve,reject)=>{
+        let db, transaction, done=false;
+        function finish(ok,result) {
+          if (done) return;
+          done=true;
+          clearTimeout(timeout);
+          if (!ok) {
+            try { transaction?.abort(); } catch { /* Already finished. */ }
+          }
+          db?.close();
+          if (ok) resolve(result);
+          else reject(Error());
+        }
+        const timeout=setTimeout(()=>finish(false),1200);
+        try {
+          const open=indexedDB.open('ava-display-home',1);
+          open.onerror=open.onblocked=()=>finish(false);
+          open.onupgradeneeded=()=>{
+            if (done) return open.transaction.abort();
+            open.result.createObjectStore('home');
+          };
+          open.onsuccess=()=>{
+            db=open.result;
+            if (done) return db.close();
+            try {
+              transaction=db.transaction('home','readwrite');
+              const store=transaction.objectStore('home');
+              const req=value===undefined ? store.get('ticket') : store.put(value,'ticket');
+              transaction.onabort=()=>finish(false);
+              transaction.oncomplete=()=>finish(true,req.result);
+            } catch { finish(false); }
+          };
+        } catch { finish(false); }
+      });
+    }
+    const validTicket=value=>typeof value==='string' && value.length<=320 && /^[A-Za-z0-9+/_-]+={0,2}$/.test(value);
+    let ticket='', temporary=false, storageReady;
     let hints=!tv && !initial, nextHint=0, hintTimer, hintRequest;
+    const waiting=()=>hints && !current && !form.hidden && !document.hidden && navigator.onLine && !location.hash;
+    const homeIdle=()=>waiting() && !code.value && !form.contains(document.activeElement) && !el('error').textContent;
+    function homeReply(reply) {
+      const {state,ticket:issued,phrase,access}=reply||{};
+      if (!validTicket(issued) || !['manual','match','remembered','connect'].includes(state) ||
+          (state==='match' && (typeof phrase!=='string' || !/^[A-Z][a-z]{2,6}(?: [A-Z][a-z]{2,6}){2}$/.test(phrase))) ||
+          (state==='connect' && (typeof access!=='string' || !access || access.length>512 || access===issued))) throw Error();
+      if (!homeIdle()) {
+        if (state==='connect') release(access);
+        return;
+      }
+      if (issued!==ticket) {
+        ticket=issued;
+        if (!temporary) homeStorage(ticket).catch(()=>{temporary=true;});
+      }
+      if (state==='connect') {
+        pauseHints();
+        const session=current={automatic:true,access,after:0,page:0};
+        prompt('Connecting','Keep Screens open on your laptop.');
+        disconnect.hidden=false;
+        listen(session);
+        return;
+      }
+      const title=state==='match' ? phrase : state==='remembered' ? 'Waiting for your laptop' : defaultTitle;
+      if (el('heading').textContent!==title) {
+        el('heading').textContent=title;
+        el('instruction').textContent=state==='match' ? 'Compare these three words in Screens on your laptop.' :
+          state==='remembered' ? 'This tablet is remembered. You can also enter a code.' : defaultDetail;
+      }
+    }
     // Only a fresh availability reply can trigger a refresh. Keep the baseline
     // for this page, and discard confirmations across activity or failed polls.
     let baseline='', candidate='', quietSince=performance.now(), activity=0, attempted=false;
@@ -72,7 +141,7 @@
     }
     function observeRelease(response,started) {
       const tag=response.headers.get('X-AVA-Release') || '';
-      if (response.status!==204 || !/^[a-f0-9]{24}$/.test(tag)) return deferRefresh();
+      if (!/^[a-f0-9]{24}$/.test(tag)) return deferRefresh();
       if (attempted || tv || !hints || current || standby.hidden || form.hidden ||
           document.hidden || !navigator.onLine || location.hash) return;
       if (!baseline) baseline=tag;
@@ -92,21 +161,43 @@
       }
       hintRequest=null;
     }
-    function available() {
+    async function available() {
       pauseHints();
-      if (!hints || current || form.hidden || document.hidden || !navigator.onLine) return;
-      const now=performance.now();
-      if (now>=nextHint) {
-        nextHint=now+20000;
-        const request=hintRequest=new AbortController(), started=activity;
-        fetch('/api/display',{...options({op:'available',zone:'tablet'}),signal:request.signal})
-          .then(response=>{
-            if (hintRequest===request) observeRelease(response,started);
-          })
-          .catch(()=>{if (hintRequest===request) deferRefresh();})
-          .finally(()=>{if (hintRequest===request) hintRequest=null;});
+      if (!waiting()) return;
+      const remaining=nextHint-performance.now();
+      if (remaining>0) {
+        hintTimer=setTimeout(available,Math.ceil(remaining));
+        return;
       }
-      hintTimer=setTimeout(available,Math.ceil(nextHint-now));
+      const request=hintRequest=new AbortController(), started=activity;
+      try {
+        storageReady ||= homeStorage().then(saved=>{
+          if (validTicket(saved)) ticket=saved;
+        }).catch(()=>{temporary=true;});
+        await storageReady;
+        if (hintRequest!==request || !waiting()) return;
+        const home=homeIdle(), body={op:'available',zone:'tablet'};
+        if (home && ticket) body.ticket=ticket;
+        if (home && temporary) body.temporary=true;
+        const init=options(body);
+        if (home) init.headers['X-AVA-Home']='1';
+        nextHint=performance.now()+20000;
+        hintTimer=setTimeout(available,20000);
+        const response=await fetch('/api/display',{...init,signal:request.signal});
+        if (response.status===200 && home) {
+          const reply=await response.json();
+          if (hintRequest===request) homeReply(reply);
+        } else if (response.status!==204) throw Error();
+        else if (hintRequest===request && homeIdle()) {
+          el('heading').textContent=defaultTitle;
+          el('instruction').textContent=defaultDetail;
+        }
+        if (hintRequest===request) observeRelease(response,started);
+      } catch { if (hintRequest===request) deferRefresh(); }
+      finally { if (hintRequest===request) hintRequest=null; }
+    }
+    function release(access) {
+      fetch('/api/display',{...options({op:'leave',access}),keepalive:true}).catch(()=>{});
     }
     function end(reason='Disconnected.',notify=true) {
       const session=current;
@@ -121,13 +212,10 @@
         if (notify) session.port.postMessage({type:'leave'});
         session.port.close();
       }
-      if (notify && session.access) {
-        const request=options({op:'leave',access:session.access});
-        fetch('/api/display',{...request,keepalive:true}).catch(()=>{});
-      }
+      if (notify && session.access) release(session.access);
       session.access='';
       if (!tv) {
-        pairing(reason);
+        pairing(session.automatic && hints ? '' : reason);
         available();
       }
     }
@@ -154,11 +242,15 @@
     function receive(session, message) {
       const {state,revision,frame,page=0}=message||{};
       if (state==='closed') {
-        hints=false;
+        if (!session.automatic) hints=false;
         return end('Screen disconnected.',false);
       }
+      // A Home grant must begin with a fresh, blank connection. No frame
+      // may be rendered until we have acknowledged its ready revision.
+      if (session.automatic && !session.approved && (state!=='ready' || revision!==2)) throw Error();
       if (state==='idle') return;
       if (!Number.isSafeInteger(revision) || revision<0 || revision<session.after) throw Error();
+      if (session.automatic && revision===session.after) throw Error();
       if (state==='waiting') {
         if (session.approved) throw Error();
       } else if (state==='ready' || state==='clear') {
@@ -200,7 +292,7 @@
           data=await post(session,{op:'listen',access:session.access,after:session.after});
         } catch (error) {
           if (session!==current) return;
-          if (error.expired || !navigator.onLine || !session.approved || ++retries>2) {
+          if (session.automatic || error.expired || !navigator.onLine || !session.approved || ++retries>2) {
             return end('Connection ended. Pair again with a new code.');
           }
           blank('Reconnecting.');
@@ -239,7 +331,7 @@
         const reply=await pending;
         if (typeof reply?.access!=='string' || !reply.access || typeof reply.verify!=='string' || !/^\d{4}$/.test(reply.verify)) throw Error();
         if (session!==current) {
-          fetch('/api/display',{...options({op:'leave',access:reply.access}),keepalive:true}).catch(()=>{});
+          release(reply.access);
           return;
         }
         session.access=reply.access;
@@ -294,6 +386,7 @@
         if (/^\d{8}$/.test(value)) {
           hints=false;
           pauseHints();
+          if (current?.automatic) end();
           join(value);
         }
       });

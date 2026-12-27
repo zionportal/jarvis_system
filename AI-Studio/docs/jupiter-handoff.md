@@ -2,6 +2,12 @@
 
 ## Home display status
 
+**Prepared locally · December 27, 2026 UTC.** [Remember a home screen](../README.md#remember-a-home-screen) is awaiting the owner's release decision. The installed connector, hosted app and TV still use the versions below. The new flow compares three words once on the signed-in home desktop. Later launches start blank, with a new sharing review. Manual pairing stays available. The updater login never grants display access.
+
+All 86 local checks passed. Isolated tests covered simultaneous TV and tablet, owner and network checks, expiry, revocation and spoken confirmation. An additional local run connected the Node handlers to the Python broker with a temporary Windows-protected store. Both simulated displays reconnected blank after a broker restart. Unreviewed sharing was blocked and forgetting the TV preserved the tablet.
+
+After authorization, check for active sessions or an upload, back up the two changed connector modules and the previous ZIP privately, verify a preview, update the connector and release the matching site. Stage only the verified production ZIP for the idle updater. Check the TV version and saved ticket across relaunches. Check the Samsung WebView's storage across Home launches. The owner should compare the words privately. Keep matching phrases out of screenshots.
+
 **Live · December 27, 2026 UTC.** Studio serves `9f31c52` on the existing standalone project. Preview and production matched the 99 deployment files checked. All 82 local checks passed. The original connector restarted with no active displays. Its signed status read succeeded and all 16 installed modules matched the checkout. Run `python -B AI-Studio/tests/check_laptop.py --jupiter --live` from the repository root to check the files and the hosted ZIP. This check cannot verify an installation on a device.
 
 **Quiet updates.** The [hosted clients](../README.md#quiet-updates) pick up the new code on their next normal load. The live assets refreshed exactly once in each browser test with a simulated session and release change for AI BOX, Home and External. Physical launch checks are still open. Retain the current Windows executable and Android launcher.
@@ -16,7 +22,7 @@ On December 27, 2026, Jupiter began observing idle Home at 20:15:24 UTC. At 20:1
 
 **Rollback.** The connector module saved before the Dynamic Menu change corresponds to `9f31c52`. The preceding web deployment and connector code were `9c26cb5`. Keep the rollback copies, deployment references, protected enrollment, receipt and working TV package outside Git. Check for active sessions and uploads before a rollback. A connector restart ends pairings. TV recovery is separate and requires explicit approval.
 
-The desktop reads both zones from the existing in-memory Jupiter connector. The original pairing and sharing checks remain mandatory for new sessions. The encrypted relay carries the zone and state. A controller cannot adopt a session from another window. A status read does not extend either heartbeat. The optional [home network tag](../README.md#screens) filters pre-pair hints only. Refresh it privately after a public address change. No polling by a web-only session, service installation, LAN scan or new inbound port is needed.
+The live desktop reads both zones from the existing Jupiter connector. New sessions on the live version require manual pairing. A controller cannot adopt a session from another window. A status read does not extend either heartbeat. The [home network tag](../README.md#screens) filters availability hints. The prepared version also requires a home match on both ends for remembered connections. Refresh the tag privately after a public address change. Web-only sessions do not poll for displays.
 
 For local verification run `python -B -X utf8 tests/test_screen_presence.py --local-voice` from AI-Studio with the existing offline speech runtime. Leave `STUDIO_TEST_SITE` unset. The test uses a local broker and simulated receivers. Optional `SCREENS_TEST_SHOTS` outputs code-free previews outside Git.
 

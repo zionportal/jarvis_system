@@ -54,7 +54,14 @@ for(const [text,expected] of [
   ['Previous page on the Samsung tablet',{action:'page',target:'tablet',delta:-1}],
   ['Confirm sharing',{action:'approve'}],
   ['Ava, confirm sharing.',{action:'approve'}],
-  ['Cancel sharing',{action:'cancel'}]
+  ['Cancel sharing',{action:'cancel'}],
+  ['Ava, remember the Roku TV',{action:'remember',target:'tv'}],
+  ['Remember my Samsung tablet',{action:'remember',target:'tablet'}],
+  ['The words match.',{action:'match'}],
+  ['Reconnect the TV',{action:'reconnect',target:'tv'}],
+  ['Forget the tablet',{action:'forget',target:'tablet'}],
+  ['Confirm forget',{action:'revoke'}],
+  ['Cancel connection',{action:'cancel'}]
 ])assert.deepEqual(parse(text),expected,text);
 
 for(const [label,kind] of [
@@ -74,6 +81,8 @@ for(const input of [
   'Ava,\nmove this to the TV','Move this to the \u202eTV','"Move this to the TV"',
   'Yes','Okay','Approve','Confirm','Confirm sharing?','Cancel','Please confirm sharing',
   'Do not confirm sharing','She said confirm sharing','Confirm sharing and clear the TV',
+  'Do the words match?','Words match?','Do not confirm forget','Confirm forget?', 'Forget all my contacts',
+  'Remember the TV and send my inbox','Forget the laptop','Reconnect all screens',
   'Open Connections','Show my connections','What services are connected?','Which accounts are online?',
   'Ava, what’s connected to Google?','Which devices are connected?','Is Gmail connected?',
   'What’s online?','Show my connected apps','What’s connected and open my inbox',

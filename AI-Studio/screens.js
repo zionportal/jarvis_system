@@ -16,9 +16,11 @@ window.studioScreens=(()=>{
   let zone='tv',pending,parked,returned,expiry,toastTimer,refresh,busy=false;
   const terms={ready:'Ready',available:'Pair now',elsewhere:'In use elsewhere',quiet:'Signal lost',
     offline:'No signal',unknown:'Unverified',checking:'Checking',starting:'Opening',code:'Pairing',
-    verify:'Verify',approving:'Confirming',waiting:'Waiting'};
+    verify:'Verify',approving:'Confirming',waiting:'Waiting',connecting:'Connecting'};
   const shade=state=>state==='ready'?'ready':state==='offline'?'offline':
     ['unknown','checking'].includes(state)?'unknown':'attention';
+  const describe=(z,state)=>state==='available'&&links.home(z)?.phrase?'Match words':
+    state==='available'&&links.home(z)?.saved?(links.isPaused(z)?'Paused':'Remembered'):terms[state];
   function updateLights(){
     const enabled=links.desktop&&window.studioSession.signedIn;
     lights.hidden=!enabled;
@@ -27,7 +29,7 @@ window.studioScreens=(()=>{
       const z=b.dataset.light,state=links.status(z);
       b.dataset.state=shade(state);
       const title=z==='jupiter'?'Jupiter':z==='tv'?'TV above':'Tablet to the right';
-      b.title=b.ariaLabel=title+' · '+(z==='jupiter'&&state==='ready'?'Online':terms[state]);
+      b.title=b.ariaLabel=title+' · '+(z==='jupiter'&&state==='ready'?'Online':describe(z,state));
     }
     if(!panel.open)return;
     tower.hidden=!enabled;
@@ -35,7 +37,7 @@ window.studioScreens=(()=>{
     tower.textContent=up==='ready'?'Jupiter online':up==='checking'?'Checking Jupiter…':'Jupiter unavailable. Display status is unverified.';
     for(const b of panel.querySelectorAll('[data-zone]')){
       const z=b.dataset.zone,state=links.status(z);
-      const label=!enabled&&!links.get(z)?'Not linked':terms[state];
+      const label=!enabled&&!links.get(z)?'Not linked':describe(z,state);
       b.classList.toggle('online',state==='ready');
       b.dataset.state=shade(state);
       b.querySelector('.sc-state').textContent=label;
@@ -46,7 +48,7 @@ window.studioScreens=(()=>{
     const lines=[links.status('jupiter')==='ready'?'Jupiter online.':'Jupiter unavailable.'];
     for(const z of zones){
       const state=links.status(z);
-      const note={available:'detected, ready to pair',elsewhere:'in use by another window',offline:'not detected',
+      const note={available:links.home(z)?.saved?'remembered, waiting to reconnect':'detected, ready to pair',elsewhere:'in use by another window',offline:'not detected',
         ready:'connected',verify:'waiting for verification'}[state]||terms[state].toLowerCase();
       lines.push(name[z]+' '+note+'.');
     }
@@ -107,13 +109,35 @@ window.studioScreens=(()=>{
       b.setAttribute('aria-pressed',String(b.dataset.zone===zone));
     }
     panel.querySelector('[data-sc=end]').hidden=!any;
-    const l=links.get(zone),tv=zone==='tv';
+    const l=links.get(zone),tv=zone==='tv',home=links.home(zone);
+    const forgetButton=()=>button('Forget '+name[zone],'forget').classList.add('sc-subtle');
     info.replaceChildren();
     append('small',tv?'Above   /   North':'Right   /   East');
     append('h3',tv?'Roku TV':'Samsung tablet');
     if(!l){
       if(links.desktop&&links.status(zone)==='elsewhere'){
-        append('p','This display is paired in another window. Disconnect it there before pairing here.');
+        append('p','This display is connected in another window. Disconnect it there to use it here.');
+        if(home?.saved)forgetButton();
+        return;
+      }
+      if(home?.phrase&&home.tag){
+        append('p','Check that these words match the ones on your '+name[zone]+'.');
+        append('strong',home.phrase,'sc-phrase');
+        append('p',home.temporary?'This screen can connect for this visit only.':
+          'This screen will reconnect at home. You choose what to share each time.');
+        const match=button(home.temporary?'Words match · Connect once':'Words match · Remember '+name[zone],'match',true);
+        match.offer=home;
+        button('Use a code instead','pair').classList.add('sc-subtle');
+        if(tv)button('Open Windows TV window','local').classList.add('sc-subtle');
+        return;
+      }
+      if(home?.saved){
+        append('p',links.isPaused(zone)?'Automatic connection paused on this desk.':
+          'Remembered. '+(tv?'Open AVA Display on your TV.':'Open Home on your tablet.'));
+        if(links.isPaused(zone))button('Reconnect '+name[zone],'reconnect',true);
+        button('Use a code instead','pair');
+        if(tv)button('Open Windows TV window','local');
+        forgetButton();
         return;
       }
       if(tv){
@@ -133,7 +157,9 @@ window.studioScreens=(()=>{
       }
       return;
     }
-    if(l.phase==='starting'||l.phase==='approving'){
+    if(l.phase==='connecting'){
+      append('p','Waiting for '+name[zone]+' to confirm the connection. Your work stays on the laptop.');
+    }else if(l.phase==='starting'||l.phase==='approving'){
       append('p',l.phase==='starting'?'Preparing a private connection…':'Waiting for the display…');
     }else if(l.phase==='code'){
       if(!tv&&l.qr)qr(l.qr);
@@ -158,13 +184,16 @@ window.studioScreens=(()=>{
         button('Bring back to laptop','back',true);
         button('Clear display','clear');
       }
-      const label=append('label');
-      const check=document.createElement('input');
-      check.type='checkbox';check.checked=!!l.allow;
-      check.onchange=()=>{l.allow=check.checked;};
-      label.append(check,'Skip the sharing prompt on this display until disconnected');
+      if(!l.home){
+        const label=append('label');
+        const check=document.createElement('input');
+        check.type='checkbox';check.checked=!!l.allow;
+        check.onchange=()=>{l.allow=check.checked;};
+        label.append(check,'Skip the sharing prompt on this display until disconnected');
+      }
     }
-    button(l.ready?'Disconnect':'Cancel pairing','disconnect');
+    button(l.ready?'Disconnect':l.home?'Cancel connection':'Cancel pairing','disconnect');
+    if(home?.saved)forgetButton();
   }
   async function open(which){
     if(!await window.studioSession.ready()){
@@ -180,7 +209,38 @@ window.studioScreens=(()=>{
   }
   function cancel(){
     clearTimeout(expiry);pending=null;prompt.hidden=true;
+    prompt.querySelector('[data-sc=share]').textContent='Confirm sharing';
+    prompt.ariaLabel='Review screen sharing';
     for(const node of prompt.querySelectorAll('h2,p,small'))node.textContent='';
+  }
+  async function reviewScreen(action,target){
+    if(!links.desktop)return say('Use AI BOX on the laptop at home.');
+    await links.survey();
+    const offer=links.home(target),label=name[target];
+    if(action==='reconnect'){
+      if(links.get(target))return say(label+' already has a connection in progress.');
+      if(!offer?.saved)return say('No remembered '+label+' found on this network.');
+      await links.reconnect(target);
+      return say('Waiting for '+label+'.');
+    }
+    const remember=action==='remember';
+    if(remember&&!offer?.phrase)return say(offer?.saved?label+' is already remembered.':
+      'Open '+(target==='tv'?'AVA Display on your TV':'Home on your tablet')+' and wait for three words.');
+    if(!remember&&!offer?.saved)return say('No remembered '+label+' found on this network.');
+    if(panel.open)panel.close();
+    const confirm=remember?'Words match':'Confirm forget';
+    pending={screenAction:action,target,tag:offer.tag};
+    prompt.ariaLabel='Review display connection';
+    prompt.querySelector('small').textContent=label+' · '+(remember?(offer.temporary?'Connect once':'Remember screen'):'Remove connection');
+    prompt.querySelector('h2').textContent=remember?offer.phrase:'Forget '+label+'?';
+    prompt.querySelector('p').textContent=remember?
+      'Say “Words match” only if you see these words on your '+label+'. '+
+        (offer.temporary?'This connection lasts one visit.':'It will reconnect at home with no view shared.'):
+      'The saved connection will end. Say “Confirm forget” to remove it.';
+    prompt.querySelector('[data-sc=share]').textContent=confirm;
+    prompt.hidden=false;
+    expiry=setTimeout(()=>{cancel();say('Connection request expired.');},45000);
+    return remember?'Check the words on both screens.':'Confirm removing the saved connection.';
   }
   function closeReader(){
     returned=null;reader.hidden=true;window.StudioScreenView.clear(sheet);
@@ -241,7 +301,7 @@ window.studioScreens=(()=>{
     if(!frame)return say('Open '+(labels[kind]||'the view')+' first. Only reading views can be shared.');
     const item={frame,source,dest,action,context:source?.context||content.context(frame.kind),
       returned:!source&&frame===returned};
-    if(dest.allow)return transfer(item);
+    if(dest.allow&&!dest.home)return transfer(item);
     pending=item;
     prompt.querySelector('small').textContent=(source?name[source.zone]:'Laptop')+'  →  '+name[target];
     prompt.querySelector('h2').textContent=(action==='copy'?'Show ':'Move ')+labels[frame.kind]+'?';
@@ -313,10 +373,20 @@ window.studioScreens=(()=>{
         if(window.studioSession.signedIn&&!signal.aborted)return say(summary());
         return;
       }
-      if(action==='approve')return approved?await transfer(approved,true):say('No view is waiting for approval.');
-      if(action==='cancel')return say('Sharing canceled.');
+      if(['remember','forget','reconnect'].includes(action))return await reviewScreen(action,target);
+      if(action==='match'&&approved?.screenAction==='remember'){
+        await links.connectHome(approved.target,'remember',approved.tag);
+        return say('Connecting '+name[approved.target]+'.');
+      }
+      if(action==='revoke'&&approved?.screenAction==='forget'){
+        await links.forget(approved.target);
+        return say(name[approved.target]+' forgotten.');
+      }
+      if(action==='match'||action==='revoke')return say('No matching connection request.');
+      if(action==='approve')return approved?.dest?await transfer(approved,true):say('No view is waiting for approval.');
+      if(action==='cancel')return say(approved?.screenAction?'Connection change canceled.':'Sharing canceled.');
       if(action==='disconnect'){
-        for(const z of selected)if(links.get(z))links.drop(links.get(z));
+        for(const z of selected)links.disconnect(z);
         return say('Disconnected.');
       }
       if(action==='clear'){
@@ -367,12 +437,15 @@ window.studioScreens=(()=>{
     if(op==='place')links.position().catch(e=>say(e.message));
     if(op==='pair')links.pair(zone).catch(e=>say(e.message));
     if(op==='approve'&&l)links.approve(l);
-    if(op==='disconnect'&&l)links.drop(l);
+    if(op==='match'&&b.offer)links.connectHome(zone,'remember',b.offer.tag).catch(e=>say(e.message));
+    if(op==='reconnect'||op==='forget')run({action:op,target:zone});
+    if(op==='disconnect'&&l)links.disconnect(zone);
     if(op==='end')run({action:'disconnect',target:'all'});
     if(op==='back')run({action:'back',kind:'current',from:zone});
     if(op==='clear')run({action:'clear',target:zone});
     if(op==='move')run({action:'move',kind:'current',target:zone});
-    if(op==='share'||op==='cancel')run({action:op==='share'?'approve':'cancel'});
+    if(op==='share')run({action:pending?.screenAction==='remember'?'match':pending?.screenAction==='forget'?'revoke':'approve'});
+    if(op==='cancel')run({action:'cancel'});
     if(op==='return-close')closeReader();
   }
   for(const root of [panel,reader,prompt])root.addEventListener('click',act);
@@ -411,10 +484,13 @@ window.studioScreens=(()=>{
         if(link===parked)unpark();
       }
     }
-    if(pending&&(!links.usable(pending.dest)||pending.source&&!links.usable(pending.source)))cancel();
+    if(pending?.screenAction){
+      const offer=links.home(pending.target);
+      if(pending.screenAction==='remember'?offer?.tag!==pending.tag:!offer?.saved)cancel();
+    }else if(pending&&(!links.usable(pending.dest)||pending.source&&!links.usable(pending.source)))cancel();
     const before=panel.querySelector('[data-zone="'+zone+'"] .sc-state').textContent;
     updateLights();
-    if(panel.open&&before!==terms[links.status(zone)])draw();
+    if(panel.open&&before!==describe(zone,links.status(zone)))draw();
   });
   window.addEventListener('studio-screen-ended',({detail})=>{
     if(parked?.zone===detail.zone)unpark();

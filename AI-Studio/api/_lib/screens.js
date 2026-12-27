@@ -42,30 +42,106 @@ const fields={start:[],approve:['host','verify'],show:['host','frame'],page:['ho
 const lampStates=['offline','available','waiting','ready','quiet','elsewhere'];
 const validHost=h=>typeof h==='string'&&/^[a-f0-9]{32}$/.test(h);
 
-async function presence(body,res){
+const phraseFormat=/^[A-Z][a-z]{2,6}(?: [A-Z][a-z]{2,6}){2}$/;
+function offer(value){
+  if(typeof value?.saved!=='boolean')throw Error();
+  const result={saved:value.saved};
+  if(value.tag!==undefined){
+    if(!validHost(value.tag))throw Error();
+    result.tag=value.tag;
+    if(!value.saved){
+      if(typeof value.phrase!=='string'||!phraseFormat.test(value.phrase))throw Error();
+      result.phrase=value.phrase;
+      if(value.temporary===true)result.temporary=true;
+    }
+  }
+  return result;
+}
+
+async function presence(body,res,owner){
   const {hosts}=body;
   if(!exact(body,['action','op','hosts'])||!hosts||Array.isArray(hosts)||typeof hosts!=='object'||
       Object.entries(hosts).some(([z,h])=>!zones.includes(z)||!validHost(h)))return invalid(res);
   try{
-    const data=await forward({op:'presence',hosts});
+    const data=await forward({op:'presence',hosts,...(owner?{owner}:{})});
     if(data?.state!=='ok'||zones.some(z=>!lampStates.includes(data[z])||
         (!hosts[z]&&['ready','quiet','waiting'].includes(data[z]))))return offline(res);
-    return res.status(200).json({tv:data.tv,tablet:data.tablet});
+    const result={tv:data.tv,tablet:data.tablet};
+    if(owner&&data.home)result.home={tv:offer(data.home.tv),tablet:offer(data.home.tablet)};
+    return res.status(200).json(result);
   }catch{return offline(res);}
 }
 
-// A short, anonymous hint only. A shared ISP address is never identity.
-// Only the platform-set address is used, and it never leaves this function.
+// The network filters requests. Only a signed-in owner can approve a specific
+// display, and Jupiter checks its saved fingerprint on every fresh connection.
+function atHome(headers){
+  const address=headers?.['x-vercel-forwarded-for'],tag=process.env.AI_STUDIO_HOME_TAG;
+  return process.env.VERCEL==='1'&&typeof address==='string'&&isIP(address)&&
+    typeof tag==='string'&&/^[a-f0-9]{64}$/.test(tag)&&
+    timingSafeEqual(relay.derive(relay.secret(),'screens/home/v1/'+address),Buffer.from(tag,'hex'));
+}
+function homeService(headers){
+  return headers?.host==='jupiter-voice-studio.vercel.app'&&atHome(headers);
+}
+const deviceLabel='screens/home-device/v1';
+const lifetime=179*86400;
+const bursts=new Map();
+
+// This sealed identity is useless as a viewer grant. A new or expired identity
+// always needs a new match. No hardware ID or installer credential enters Studio.
+function identity(zone,ticket){
+  const now=Math.floor(Date.now()/1000);
+  if(ticket){
+    try{
+      const data=relay.open(relay.secret(),deviceLabel,ticket,320);
+      if(data.zone===zone&&typeof data.serial==='string'&&/^[a-f0-9]{64}$/.test(data.serial)&&
+         Number.isSafeInteger(data.until)&&data.until>now&&data.until<=now+lifetime+60)
+        return {ticket,...data};
+    }catch{ /* A missing or invalid ticket can only request a fresh match. */ }
+  }
+  const data={zone,serial:randomBytes(32).toString('hex'),until:now+lifetime};
+  return {ticket:relay.seal(relay.secret(),deviceLabel,data),...data};
+}
+async function hello(body,res,headers){
+  const {zone,temporary=false}=body;
+  if(!exact(body,['op','zone',...(Object.hasOwn(body,'ticket')?['ticket']:[]),
+                  ...(Object.hasOwn(body,'temporary')?['temporary']:[])])||!zones.includes(zone)||
+     typeof temporary!=='boolean'||(Object.hasOwn(body,'ticket')&&
+     (typeof body.ticket!=='string'||body.ticket.length>320)))return invalid(res);
+  if(!homeService(headers))return res.status(204).end();
+  // A normal receiver asks once per 20 seconds. Bound bursts before opening
+  // a relay connection, with room for a launch, retries and manual reloads.
+  const now=Date.now();
+  let burst=bursts.get(zone);
+  if(!burst||now>=burst.end)bursts.set(zone,burst={end:now+20000,count:0});
+  if(++burst.count>8)return res.status(204).end();
+  const {ticket,serial,until}=identity(zone,body.ticket);
+  const device=relay.derive(relay.secret(),'screens/device/v1/'+zone+'/'+serial).toString('hex');
+  const viewer=randomBytes(32).toString('hex');
+  const row=await forward({op:'hello',zone,device,viewer,until,temporary});
+  if(!['match','remembered','manual','connect'].includes(row?.state))return res.status(204).end();
+  const result={state:row.state,ticket};
+  if(row.state==='match'){
+    if(typeof row.phrase!=='string'||!phraseFormat.test(row.phrase))return res.status(204).end();
+    result.phrase=row.phrase;
+  }
+  if(row.state==='connect'){
+    const end=Math.min(Date.now()+8*3600000,until*1000);
+    result.access=relay.seal(relay.secret(),label,{zone,viewer,end,home:true});
+  }
+  return res.status(200).json(result);
+}
+
+// Older apps announce an anonymous hint only.
 const lastHint=new Map();
 async function available(body,res,headers){
   const {zone}=body;
+  if(headers?.['x-ava-home']==='1'){
+    try{return await hello(body,res,headers);}catch{return res.status(204).end();}
+  }
   if(!exact(body,['op','zone'])||!zones.includes(zone))return invalid(res);
   try{
-    const address=headers?.['x-vercel-forwarded-for'],tag=process.env.AI_STUDIO_HOME_TAG;
-    if(process.env.VERCEL==='1'&&typeof address==='string'&&isIP(address)&&
-       typeof tag==='string'&&/^[a-f0-9]{64}$/.test(tag)&&
-       timingSafeEqual(relay.derive(relay.secret(),'screens/home/v1/'+address),Buffer.from(tag,'hex'))&&
-       Date.now()-(lastHint.get(zone)||0)>=10000){
+    if(atHome(headers)&&Date.now()-(lastHint.get(zone)||0)>=10000){
       lastHint.set(zone,Date.now());
       await forward({op:'available',zone});
     }
@@ -73,9 +149,30 @@ async function available(body,res,headers){
   return res.status(204).end();
 }
 
-async function host(body,res){
+async function homeCommand(body,res,owner){
+  const {op,zone,tag}=body,forget=op==='forget';
+  if(!owner)return error(res,403,'Use the signed-in desktop at home.');
+  if(!zones.includes(zone)||!exact(body,['action','op','zone',...(forget?[]:['tag'])])||
+     (!forget&&!validHost(tag)))return invalid(res);
+  try{
+    const host=randomBytes(16).toString('hex');
+    const result=await forward({op,zone,owner,...(forget?{}:{tag,host})});
+    if(result?.state==='busy')return error(res,409,'This display is already in use.');
+    if(result?.state==='expired')return error(res,410,forget?
+      'Removal not confirmed. Retry Forget before restarting Jupiter.':'The display changed. Check the screen again.');
+    if(result?.state!=='ok')return offline(res);
+    return res.status(200).json(forget?{ok:true}:{host});
+  }catch{return offline(res);}
+}
+
+async function host(body,res,headers,userId){
   const {zone,op,host,verify,frame,delta}=body;
-  if(op==='presence')return presence(body,res);
+  if(['presence','remember','resume','forget'].includes(op)){
+    // Electron selects the primary desk UI only. workspace.js verifies the owner.
+    const owner=userId&&/\bElectron\/\d/i.test(headers?.['user-agent'])&&homeService(headers)
+      ?relay.derive(relay.secret(),'screens/owner/v1/'+userId).toString('hex'):null;
+    return op==='presence'?presence(body,res,owner):homeCommand(body,res,owner);
+  }
   if(!zones.includes(zone)||typeof op!=='string'||!Object.hasOwn(fields,op)||
       !exact(body,['action','op','zone',...fields[op],...(op==='show'&&typeof body.reviewed==='boolean'?['reviewed']:[])])||
       (op!=='start'&&!validHost(host))||
@@ -126,7 +223,7 @@ async function viewer(body,res,headers){
      (op==='listen'&&(!Number.isInteger(after)||after<0||after>2147483647)))return invalid(res);
   let grant;
   try{ grant=relay.open(relay.secret(),label,access,512); }catch{return ended(res);}
-  if(!zones.includes(grant.zone)||!(grant.end>Date.now()))return ended(res);
+  if(!zones.includes(grant.zone)||!(grant.end>Date.now())||(grant.home&&!homeService(headers)))return ended(res);
   try{
     const row=await forward({op,zone:grant.zone,viewer:grant.viewer,...(op==='listen'?{after}:{})});
     if(row?.state==='closed')return res.status(200).json({state:'closed',revision:0});
