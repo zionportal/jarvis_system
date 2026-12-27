@@ -114,6 +114,8 @@ Build briefs, articles, social posts and campaign plans from the project's resea
 
 ### Workflow Manager — Idea
 
+**Measured opportunities.** “Show keyword priorities” opens the same decision in voice and text. A reviewed sample can show a dated organic rank, actual landing page, competitors and local monthly estimate. Use the [campaign review template](opportunity-review.md) to carry evidence, caveats, approvals and outcomes across project types. Only the local Google adapter is implemented in this view. A missing count is left unknown.
+
 **Morning overview and project handoff — proposed sequence**
 
 1. **Prepare.** On Jupiter, reuse each approved read once per freshness window. Keep a dated result per folder with the source, account, market, suggested action, evidence, uncertainty, effort and next check. Retain failures and the last reliable result. The current ranking check runs on an active view. Overnight project preparation needs a separate approved trigger and a verified run.

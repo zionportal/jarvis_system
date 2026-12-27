@@ -50,6 +50,22 @@
   & .kd-evidence a:hover {text-decoration:underline}
   & .kd-evidence a svg {display:inline-block;vertical-align:middle;margin-left:.4em;color:var(--cp-ice)}
   & .kd-evidence time {font:500 .81em/1.6 var(--cp-mono);color:var(--cp-muted)}
+  & .kd-evidence ol {margin:.25em 0 0;padding-left:1.7em;color:#e1f4fa;font-size:.94em}
+  & .kd-evidence li::marker {color:var(--cp-ice)}
+  & .kd-metrics {display:flex;gap:.5em 1.1em;align-items:center;flex-wrap:wrap;color:#bfdeea;
+    font-size:.91em;margin:.78em 0}
+  & .kd-metrics b {font:600 1.14em var(--cp-mono);color:var(--cp-ice)}
+  & .kd-compare {width:100%;margin:.65em 0;border-collapse:collapse;table-layout:fixed;
+    color:#c7dfed;text-align:right;font-size:clamp(12px,3.2cqw,16px);line-height:1.35}
+  & .kd-compare :is(th,td) {padding:.4em .36em;border-bottom:1px solid #43748b5c}
+  & .kd-compare th {font-weight:500}
+  & .kd-compare th:first-child {text-align:left}
+  & .kd-compare thead {font-size:.92em;color:#9ebfce}
+  & .kd-compare td {font-variant-numeric:tabular-nums;font-weight:600}
+  & .kd-compare .kd-chosen {background:#1d536d57;color:var(--cp-ice)}
+  & .kd-measured .kd-body {padding-block:.2em}
+  & .kd-measured .kd-action {margin-top:.72em}
+  & .kd-measured h3 {font-size:clamp(20px,5.3cqw,30px);text-wrap:balance}
   & .kd-caveat,& .kd-alert {font-size:.9em;margin-top:1em}
   & .kd-alert {color:var(--cp-amber)}
   &.kd-empty {grid-template-columns:minmax(0,42em);justify-content:center}
@@ -74,6 +90,10 @@
     & .kd-meta {padding-bottom:.35em}
     & .kd-body {padding:.14em .3em}
     & h3 {font-size:clamp(19px,4.9cqw,25px);margin:.28em 0}
+    &.kd-measured h3 {font-size:clamp(18px,4.6cqw,23px)}
+    & .kd-metrics {margin:.36em 0;gap:.14em .75em}
+    & .kd-compare {margin:.36em 0}
+    & .kd-compare :is(th,td) {padding-block:.13em}
     & p {line-height:1.36}
     & .kd-action {margin-top:.55em;padding:.5em .65em}
     & .kd-action strong {display:inline-flex;vertical-align:middle;margin:0 .65em 0 0}

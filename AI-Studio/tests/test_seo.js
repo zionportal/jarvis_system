@@ -210,6 +210,96 @@ const report={property:'https://example.test/',source:'search-console',start:'20
   assert.deepEqual(scope({organic:feed,relatedSearches}).relatedSearches,[{term:'COASTAL GUIDE',queries:['Coastal trail parking']}]);
   assert.equal(scope({relatedSearches}).relatedSearches,undefined);
   assert.equal(scope({organic:feed,relatedSearches:[{}]}).relatedSearches,undefined);
+  // A separate review can contain untracked terms only for a complete, in-market mapping.
+  const found={term:'Coastal trail parking',position:2,depth:8,top:organic.rows[0].top,url:more.url,monthly:null};
+  const absent={term:'Coastal trail entrance',position:null,depth:5,url:'',monthly:null,
+    top:['one.example','two.example','three.example','four.example','five.example']};
+  const deep={...absent,term:'River trail map',position:20,depth:20,url:info.site};
+  const opportunityReview={source:'serpapi',day:'2026-12-03',site:info.site,market:geo.organic.market,
+    device:'desktop',rows:[found,absent,deep]};
+  const volume={source:'google-ads',provider:'keyword-planner',market:opportunityReview.market,
+    checkedAt:'2026-12-04',months:12};
+  const snapshot=(change={},extra={})=>scope({opportunityReview:{...opportunityReview,...change},...extra});
+  assert.deepEqual(snapshot().opportunityReview,opportunityReview); // first of two owned results wins
+  assert.deepEqual(snapshot({},{baseline:null,info:{...reviewInfo,status:'access-required'}}).opportunityReview,opportunityReview);
+  for(const provider of ['keyword-planner','itseo']){
+    const measured={...opportunityReview,volume:{...volume,provider},rows:[{...found,monthly:0},{...absent,monthly:21},deep]};
+    assert.deepEqual(snapshot(measured).opportunityReview,measured);
+  }
+  // Both observations have their own rank, URL, depth and estimate. No new lookup.
+  const callCount=calls.length,readCount=roots.length;
+  const local={...absent,term:'ocean guide',monthly:150};
+  const pair={...found,term:'Ocean guide in River City, GA',monthly:0,local};
+  for(const suffix of ['in River City, GA','River City GA','in River City, Georgia','River City G.A.']){
+    const item={...pair,term:'Ocean guide '+suffix};
+    assert.deepEqual(snapshot({volume,rows:[item]}).opportunityReview.rows,[item]);
+  }
+  const pairs=Array.from({length:10},(_,i)=>({...pair,term:'Guide '+i+' River City GA',
+    local:{...local,term:'guide '+i,monthly:null}}));
+  assert.deepEqual(snapshot({volume,rows:pairs}).opportunityReview.rows,pairs);
+  const unmeasured={...pair,monthly:null,local:{...local,monthly:null}};
+  assert.deepEqual(snapshot({rows:[unmeasured]}).opportunityReview.rows,[unmeasured]);
+  assert.deepEqual(snapshot({rows:[{...pair,monthly:null}]}),scope());
+  for(const invalid of [
+    {term:'Ocean guide in River City'},{term:'Ocean guide in River City FL'},
+    {term:'River City GA ocean guide'},{term:'Ocean guide in River City GA today'},
+    {term:'Ocean guide near River City, GA'},{term:'Ocean-guide in River City GA'},{local:null},
+    ...[{term:'other guide'},{term:'ocean guide in'},{term:'ocean guide river city'},{local},
+      {source:'serpapi'},{market:geo.organic.market},{url:more.url},{depth:3},{monthly:-1},
+      {position:3,url:more.url},{top:found.top},{monthly:undefined}
+    ].map(change=>({local:{...local,...change}}))
+  ])assert.deepEqual(snapshot({volume,rows:[found,{...pair,...invalid}]}),scope());
+  assert.equal(calls.length,callCount);assert.equal(roots.length,readCount);
+  const otherInfo={...reviewInfo,matches:reviewInfo.matches.concat({term:'Different campaign',url:more.url})};
+  for(const extra of [{info:otherInfo},{organic:{...geo.organic,market:'River City,Florida,United States'}}]){
+    const scoped=snapshot({},extra);
+    assert.equal(scoped.opportunityReview,undefined);
+    assert.deepEqual(scoped.baseline,report);
+  }
+  assert.equal(scope({opportunityReview,info:{...info,matches:[],status:'unavailable'},baseline:null}).opportunityReview,undefined);
+  assert.equal(projectReport({info,baseline:report,opportunityReview},campaign.data.keywords,'River City GA').opportunityReview,undefined);
+  for(const target of [undefined,'','River City','River City FL','Other City GA'])
+    assert.equal(projectReport({...geo,opportunityReview},campaign.data.keywords,target).opportunityReview,undefined);
+  const ten=Array.from({length:10},(_,i)=>({...deep,term:'z'.repeat(159)+i}));
+  assert.deepEqual(snapshot({rows:ten}).opportunityReview.rows,ten);
+  const longHost=('a'.repeat(60)+'.').repeat(4)+'org';
+  const bulky=ten.map(row=>({...row,url:info.site+'p'.repeat(480)+'/',top:Array(5).fill(longHost)}));
+  assert(Buffer.byteLength(JSON.stringify(bulky))>18000);
+  assert.equal(snapshot({rows:bulky.slice(0,8)}).opportunityReview.rows.length,8);
+  const base=scope();
+  for(const bad of [
+    null,{},'x'.repeat(50000),...[
+      {rows:[]},{rows:[...ten,absent]},{rows:bulky},{extra:'private'},{source:'serpclean'},
+      {day:'2026-02-29'},{device:'mobile'},{site:'https://other.test/'},{market:'River City,Florida,United States'},
+      {market:'River City GA'},{rows:[found,{...found,term:'COASTAL  trail parking'}]},
+      {rows:[{...found,monthly:0}]},{rows:[{...found,monthly:10}]},{volume:null},
+      ...[{source:'manual'},{provider:'other'},{months:11},{market:'Other City,Georgia,United States'},
+        {checkedAt:'2026-12-32'},{extra:'private'}].map(change=>({volume:{...volume,...change}})),
+      ...[{term:''},{term:' padded'},{term:'bad\u202ephrase'},{term:'x'.repeat(161)},{extra:'private'},
+        {depth:4},{depth:21},{depth:7.5},{position:0},{position:9},{position:4},{position:1.5},
+        {position:6},{position:null,url:''},{top:absent.top},{top:found.top.slice(0,4)},
+        {top:['127.0.0.1',...found.top.slice(1)]},{top:['UPPER.example',...found.top.slice(1)]},
+        {monthly:-1},{monthly:'0'},{monthly:0.5},{monthly:Number.MAX_SAFE_INTEGER+1},
+        ...['','https://other.test/','https://user@example.test/','http://example.test/','https://example.test:443/',
+          more.url+'?id=x',more.url+'#x',info.site+'/other',info.site+'a/../b/',info.site+'a/%2f/',
+          info.site+'private\\path/'].map(url=>({url}))
+      ].map(change=>({volume,rows:[deep,{...found,...change}]})),
+      {rows:[{...absent,url:more.url}]},{rows:[{...absent,position:5}]}
+    ].map(change=>({...opportunityReview,...change}))
+  ])assert.deepEqual(scope({opportunityReview:bad}),base);
+  // The optional 18 KB allowance never increases the original project input limit.
+  assert.throws(()=>scope({opportunityReview,padding:'x'.repeat(45000)}),/Invalid search report/);
+  // A valid snapshot cannot push a large report over 80 KB or suppress its verified data.
+  const matches=Array.from({length:20},(_,i)=>({...info.matches[0],term:'x'.repeat(157)+i}));
+  const pages=Array.from({length:22},(_,i)=>({...more,url:info.site+i+'/',discoveryMarket:geo.organic.market,
+    title:'旅'.repeat(250),h1:'旅'.repeat(250)}));
+  const full={...geo,info:{...info,pages:[...info.pages,...pages],matches:[...info.matches,...matches]},
+    reviews:sixReviews.map(r=>({...r,terms:matches.map(m=>m.term),shared:'旅'.repeat(220),
+      difference:'旅'.repeat(220),next:'旅'.repeat(220)}))};
+  const large=extra=>projectReport({...full,...extra},full.info.matches,'River City GA');
+  const originalReport=large({}),extra={opportunityReview:{...opportunityReview,rows:bulky.slice(0,8)}};
+  assert(Buffer.byteLength(JSON.stringify({...originalReport,...extra}))>80000);
+  assert.deepEqual(large(extra),originalReport);
   for(const target of ['River City, GA','River City GA','River City, Georgia','River City, Georgia, USA'])
     assert.equal(projectReport(geo,campaign.data.keywords,target).organic.rows.length,1);
   for(const target of ['','River City','River City, FL','Other City, GA']){

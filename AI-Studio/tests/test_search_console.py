@@ -88,6 +88,40 @@ class SearchConsoleTests(unittest.TestCase):
     def read(self, root="approved_root"):
         return sc.read(self.home, root, self.provider, protect)
 
+    def test_private_measured_opportunities_do_not_expand_queries(self):
+        data = organic_project()
+        market = data["organic"]["market"] = "Coast,Georgia,United States"
+        row = dict(term="Sea view", position=2, depth=9, url=ORGANIC_SITE+"guide/", monthly=0,
+                   top=data["organic"]["rows"][0]["top"])
+        report = dict(site=ORGANIC_SITE, market=market, source="serpapi", device="desktop",
+                      day="2024-01-01", rows=[row], volume=dict(source="google-ads", provider="itseo",
+                      months=12, checkedAt="2024-01-01", market=market))
+        data["opportunityReview"] = report
+        self.configure(data)
+        self.assertEqual(self.read()["opportunityReview"], report)
+        self.assertNotIn("Sea view", str(self.calls))
+        pair = dict(row, term="Sea view in Coast, GA", local=dict(row, monthly=10))
+        data["opportunityReview"] = dict(report, rows=[pair])
+        self.configure(data)
+        self.assertEqual(self.read()["opportunityReview"]["rows"][0]["local"]["monthly"], 10)
+        for bad in (dict(pair, term="Sea view Elsewhere, GA"), dict(pair, local=pair)):
+            data["opportunityReview"] = dict(report, rows=[bad])
+            self.configure(data)
+            self.assertNotIn("opportunityReview", self.read())
+        for change in ({"term": ""}, {"monthly": -1}, {"monthly": False}, {"position": 1},
+                       {"url": "https://example.org/"}, {"depth": 99}, {"private": 1}):
+            data["opportunityReview"] = dict(report, rows=[dict(row, **change)])
+            self.configure(data)
+            actual = self.read()
+            self.assertIn("organic", actual)
+            self.assertNotIn("opportunityReview", actual)
+        for invalid in (dict(report, market="Elsewhere"), dict(report, day="2099-01-01"),
+                        dict(report, rows=[row, row]), dict(report, volume=None),
+                        {k: v for k, v in report.items() if k != "volume"}):
+            data["opportunityReview"] = invalid
+            self.configure(data)
+            self.assertNotIn("opportunityReview", self.read())
+
     def test_reviewed_roots_and_properties_only(self):
         self.assertEqual(self.read("unknown"), {"baseline": None, "info": None})
         self.assertFalse(self.calls)

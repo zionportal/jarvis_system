@@ -9,8 +9,11 @@
     return Number.isSafeInteger(n) && n>=1 && n<=1000?n:null;
   }
   function discoveryCommand(phrase) {
-    const ask=phrase.replace(/[,.!? ]+/g,' ').trim().replace(/ please$/,'');
-    if(/^what (?:do|would) you recommend$/.test(ask))return {action:'discoveryRecommend'};
+    const ask=phrase.replace(/[,.!? ]+/g,' ').trim().replace(/ please$/,'').replace(/’/g,"'");
+    if(/^(?:what (?:do|would) you recommend|which ones? should we go after first)$/.test(ask))return {action:'discoveryRecommend'};
+    if(/^where do we rank(?: for this key ?word)?$/.test(ask) ||
+       /^how many people are searching for this(?: key ?word)?$/.test(ask) ||
+       /^what(?:'s| is) the search volume(?: for this(?: key ?word)?)?$/.test(ask))return {action:'discoveryRead'};
     if(/^why (?:this|that) (?:one|keyword|opportunity)$/.test(ask))return {action:'discoveryWhy'};
     if(/^(?:show (?:me )?(?:the )?)?next opportunity$/.test(ask))return {action:'discoveryNext'};
     if(/^(?:show (?:me )?(?:the )?)?previous opportunity$/.test(ask))return {action:'discoveryPrevious'};

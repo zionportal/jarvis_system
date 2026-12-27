@@ -122,7 +122,7 @@ Open a campaign. Use the lightbulb in **Keyword tracker** or say or type “What
 Explode keeps the current draft and displays the shortlist, one recommendation and its dated evidence. “What do you recommend?”, “Show opportunity two”, “Next opportunity”, “Previous opportunity”, “Why this one?”, “Read that back”, “Stop” and “Back to campaign” work with either input. The order stays fixed until you ask again. Spoken answers use an available local device voice.
 
 - Compare the current tracker with reviewed site headings and titles, Google related searches when available, organic result titles and relevant project file titles. Exclude tracked phrases after matching case, punctuation and market variations. Prefer new reviewed topics, then observed related searches, alternative wording, result titles and Drive leads. Corroboration from different sources can move an idea up. Equal evidence keeps source order.
-- The tracker alone can suggest up to three combinations when two other topics use both endings after the same noun. These appear as **Phrase to test**. A file title indicates possible material only. Missing from this list never proves absence from Google or the website. No candidate is assigned search volume, traffic, difficulty or rank.
+- The tracker alone can suggest up to three combinations when two other topics use both endings after the same noun. These appear as **Phrase to test**. A file title indicates possible material only. A missing phrase can already rank well. Discovery never generates volume, traffic, difficulty or rank.
 - “Track this keyword” or “Track opportunity two” opens a review. “Cancel” keeps the current idea. “Save changes” adds one private keyword with a source note and no ranking to the existing Supabase campaign, subject to its 50-keyword cap and revision check. Replacing the proposed phrase drops its source note. Reopening discovery removes tracked ideas. The reviewed provider list, site and Drive stay unchanged.
 
 **Project setup and recovery.** Use the same private search mapping, Drive root and owner checks as the baseline. No changes to the owner database or credentials are needed. To include an extra reviewed page, add its canonical page record under `pages`, with `marketMentioned` true and `discoveryMarket` set to the reviewed campaign market. Keep the review date accurate. The server exposes these additional same-site pages only to a matching market containing all the reviewed targets. Never add an unapproved search to `matches`. Remove the optional page records to retire a source.
@@ -130,6 +130,12 @@ Explode keeps the current draft and displays the shortlist, one recommendation a
 Discovery makes no additional provider or model requests. When the existing opt-in weekly check runs, Jupiter retains at most three [related search phrases](https://serpapi.com/related-searches) per approved Google query from the same successful batch. It keeps these in the existing Windows-protected cache alongside the report. Incomplete batches do not replace the previous evidence. No extra search, timer or scheduled job is introduced. An older cache or missing provider data simply omits this signal. Each response filters suggestions to the campaign's own observed seeds and matching market. The campaign still works with only its own tracker and files.
 
 Release `campaign-market.js` with both the web UI and the SEO function. Update `bridge/rank_refresh.py` and `bridge/search_console.py` together on Jupiter. Restore the preceding site and matching adapter modules for rollback. Older versions ignore optional page metadata and the extra cache field. Leave the protected allowance ledger intact. Reviewed keywords and notes use the existing campaign format.
+
+### Compare measured opportunities
+
+Say or type “Show keyword priorities” or “Which keyword opportunities should we go after first?” in a campaign. Explode shows a dated review when the project, market and wording match. Ask “Where do we rank?” or “What is the search volume?” about the selection. The evidence includes the ranking URL, domains ahead and the source of the demand estimate. “0 reported” may reflect low or suppressed activity. “Unknown” means no usable measurement.
+
+For paired local searches, compare both wordings from the same city. Focus on the wording with the higher reported demand. When both estimates match, use the shorter phrase. Each row keeps its own rank, page and estimate. Protect first-place results. Among remaining opportunities, prioritize positive demand, then positions 4–10, larger or unresolved gaps and existing top-three positions. Shared leaders can suggest related work. The order is a research recommendation. This one-time review never changes the weekly list or starts paid work. See the [reusable decision sheet and private format](docs/opportunity-review.md).
 
 ### Top three plans
 
@@ -410,6 +416,7 @@ python tests/test_campaign_layout.py
 python tests/test_campaign_research.py
 python tests/test_campaign_inquiry.py
 python tests/test_campaign_discovery.py
+python tests/test_campaign_priority.py
 python tests/test_campaign_plan.py
 python tests/test_campaign_videos.py
 python tests/test_campaign_voice_ui.py

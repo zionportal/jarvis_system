@@ -62,6 +62,9 @@ for(const ctx of [{active:true},{...base,board:true},{...base,editor:'research'}
   {...base,editor:'seo'},{...base,editor:'inquiry'},{...base,editor:'discovery',discovery:true}]){
   for(const [text,value] of [
     ['Ava, what keywords are we missing in River City, Georgia?', 'River City, Georgia'],
+    ['Show keyword demand and rankings in River City, Georgia.', 'River City, Georgia'],
+    ['Okay Ava. Show me key word demand and rankings. In River City? Georgia.', 'River City, Georgia'],
+    ['Prioritize our keyword opportunities near Blue Sky.', 'Blue Sky'],
     ['Ava. What keywords are we missing in River City? Georgia.', 'River City, Georgia'],
     ['Okay. Ava. What key words are we missing? In River City Georgia.', 'River City Georgia'],
     ['which search terms are we missing near St. Cloud, OR?', 'St. Cloud, OR'],
@@ -70,12 +73,18 @@ for(const ctx of [{active:true},{...base,board:true},{...base,editor:'research'}
     ['Ava, find keyword gaps around São Vale.', 'São Vale']
   ])assert.deepEqual(route(text,ctx),{...discover,value},text);
   for(const text of ['What keywords are we missing?', 'Which keywords are we not tracking?',
+    'Ava, which keyword opportunities should we go after first?', 'Prioritize our keyword opportunities',
+    'Show keyword priorities', 'Compare the ten keyword opportunities', 'Compare the 10 keyword opportunities',
+    'Show keyword demand and rankings', 'Ava, let’s compare those ten opportunities.',
     'Show me our keyword gaps', 'Discover untracked keywords'])
     assert.deepEqual(route(text,ctx),discover,text);
 }
 for(const ctx of [{active:false,project:true},...['draft','new','keywords','measurement','note','rankEdit'].map(editor=>({...base,editor}))])
   assert.equal(route('What keywords are we missing in River City?',ctx),null,ctx.editor);
 for(const text of ['What keywords are we missing in River City and show sources?',
+  'Show keyword demand and rankings in River City and track this keyword',
+  'Show keyword priorities then open the inbox', 'Compare the ten keyword opportunities and publish them',
+  'Prioritize our keyword opportunities in River City; show sources',
   'What keywords are we missing and track this keyword?', 'What keywords are we missing in River City, then email it?',
   'What keywords are we missing in River City? Open the inbox', 'What keywords are we missing in',
   'What keywords are we missing in River City; add an angle', 'What keywords are we missing in '+'a'.repeat(161),
@@ -84,12 +93,23 @@ for(const text of ['What keywords are we missing in River City and show sources?
 assert.deepEqual(route('Show opportunities',base),{action:'researchGaps'});
 assert.deepEqual(route('Show missing keywords',{...base,editor:'seo'}),{action:'seoMissing'});
 assert.deepEqual(route('What do you recommend?',base),expected('actions'));
+assert.deepEqual(route('Where do we rank?',base),expected('ranks'));
+assert.deepEqual(route('Where do we rank for this keyword?',{...base,editor:'inquiry'}),expected('ranks','this keyword'));
+for(const text of ['Show priorities', 'Show demand and rankings', 'Which opportunities should we go after first?',
+  'Which ones should we go after first?', 'What is the search volume?', 'How many people are searching for this?'])
+  assert.equal(route(text,base),null,text);
 const discovery={...base,editor:'discovery',discovery:true};
 for(const [text,answer] of [
   ['Show opportunity two', {action:'discoveryPick',value:2}],
   ['Tell me about number two.', {action:'discoveryPick',value:2}],
   ['Ava, show me opportunity number 12.', {action:'discoveryPick',value:12}],
   ['What do you recommend?', {action:'discoveryRecommend'}],
+  ['Which ones should we go after first?', {action:'discoveryRecommend'}],
+  ['Where do we rank?', {action:'discoveryRead'}],
+  ['Ava, where do we rank for this keyword?', {action:'discoveryRead'}],
+  ['How many people are searching for this?', {action:'discoveryRead'}],
+  ['What is the search volume?', {action:'discoveryRead'}],
+  ['What’s the search volume for this key word?', {action:'discoveryRead'}],
   ['Why this one?', {action:'discoveryWhy'}],
   ['Next opportunity', {action:'discoveryNext'}],
   ['Previous opportunity', {action:'discoveryPrevious'}],
@@ -105,6 +125,8 @@ for(const [text,answer] of [
     assert.notEqual(route(text,ctx)?.action,answer.action,text);
 }
 for(const text of ['Show opportunity zero', 'Tell me about number 1001', 'Track opportunity -2',
+  'Where do we rank for another keyword?', 'What is the search volume for another project?',
+  'How many people are searching for this and add an angle?', 'Which ones should we go after first and save?',
   'Track opportunity 2.5', 'Track this keyword and save changes', 'Track opportunity two and send it',
   'Track opportunity two. Track opportunity two.', 'Track this\nkeyword', 'Stop and publish', 'Save changes'])
   assert.equal(route(text,discovery),null,text);

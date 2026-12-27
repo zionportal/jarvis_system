@@ -317,7 +317,7 @@ window.studioCampaign = (() => {
         const data=await session.request('campaign-baseline',{folderId:folder.id,id},{signal:job.signal});
         if(!current()||campaign?.id!==id||reportRequest!==job)return;
         report={baseline:data.baseline,info:data.info,organic:data.organic,marketMismatch:data.marketMismatch,
-          reviews:data.reviews||[],relatedSearches:data.relatedSearches||[]};
+          reviews:data.reviews||[],relatedSearches:data.relatedSearches||[],opportunityReview:data.opportunityReview};
       }catch(error){
         if(!current()||campaign?.id!==id||reportRequest!==job)return;
         report={...report,loading:false,error:error.message||'Check the connection to Jupiter.'};

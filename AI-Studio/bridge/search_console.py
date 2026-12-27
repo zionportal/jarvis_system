@@ -342,6 +342,58 @@ def organic(data, info, terms):
     return result
 
 
+def opportunity_review(review, info, comparison):
+    """A private, dated sample. This list is never passed to a search provider."""
+    check(isinstance(review, dict))
+    fields = {"site", "source", "device", "day", "market", "rows"}
+    check(set(review) in (fields, fields | {"volume"}))
+    check(review["site"] == comparison["site"] == info["site"]
+          and review["source"] == "serpapi" and review["device"] == "desktop"
+          and review["market"] == comparison["market"]
+          and re.fullmatch(r"[^,]+,[^,]+,\s*United States", review["market"])
+          and iso_day(review["day"]) <= dt.date.today())
+    check(len(json.dumps(review, separators=(",", ":")).encode()) <= 18_000)
+    host = urlsplit(info["site"]).hostname
+    check(public_hostname(host))
+    if "volume" in review:
+        volume = review["volume"]
+        check(isinstance(volume, dict)
+              and set(volume) == {"source", "provider", "market", "months", "checkedAt"}
+              and volume["source"] == "google-ads" and volume["provider"] in ("keyword-planner", "itseo")
+              and volume["market"] == review["market"] and volume["months"] == 12
+              and iso_day(volume["checkedAt"]) <= dt.date.today())
+    check(isinstance(review["rows"], list) and 1 <= len(review["rows"]) <= 10)
+    seen = set()
+
+    def measurement(row, parent=None):
+        fields = {"term", "position", "depth", "url", "monthly", "top"}
+        check(isinstance(row, dict) and (set(row) == fields or
+              (parent is None and set(row) == fields | {"local"})))
+        term, pos, depth, monthly = (row[k] for k in ("term", "position", "depth", "monthly"))
+        check(isinstance(term, str) and 1 <= len(term) <= 160 and term.isprintable()
+              and term == term.strip() and term.lower() not in seen)
+        seen.add(term.lower())
+        check(type(depth) is int and 5 <= depth <= 20)
+        check(pos is None or (type(pos) is int and 1 <= pos <= depth))
+        checked_top(row["top"], canonical_host(host), pos, depth)
+        if pos is None:
+            check(row["url"] == "")
+        else:
+            check(public_review_url(row["url"]).startswith(info["site"]))
+        check(monthly is None or ("volume" in review and type(monthly) is int and 0 <= monthly < 2**53))
+        if parent:
+            city, state, _ = (s.strip() for s in review["market"].split(","))
+            # The API also resolves the state abbreviation against its canonical list.
+            suffix = r" +(?:in +)?" + re.escape(city) + r"[, ]+(?:" + re.escape(state) + r"|[a-z]\.? *[a-z]\.?)"
+            check(re.fullmatch(re.escape(term) + suffix, parent, re.I))
+        if "local" in row:
+            measurement(row["local"], term)
+
+    for row in review["rows"]:
+        measurement(row)
+    return review
+
+
 def read(home, root, provider, protect):
     """The signed request provides only a Drive root. No remote site, terms or dates."""
     path = home / "search-projects.json"
@@ -371,6 +423,11 @@ def read(home, root, provider, protect):
                 output["relatedSearches"] = related
         except Exception:
             # A failed optional refresh must not discard a valid reviewed snapshot.
+            pass
+    if "opportunityReview" in data and "organic" in output:
+        try:
+            output["opportunityReview"] = opportunity_review(data["opportunityReview"], info, output["organic"])
+        except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
             pass
     site, alias = info["site"], data["account"]
     domain = "sc-domain:" + urlsplit(site).hostname.removeprefix("www.")

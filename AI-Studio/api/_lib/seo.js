@@ -1,5 +1,5 @@
 // Project data comes from the signed, encrypted Jupiter relay. Keep the response
-// bounded and expose only the keywords in the owner's selected campaign.
+// bounded and scope tracked terms and reviewed opportunities to one campaign.
 'use strict';
 const {isIP}=require('node:net');
 const ensure = ok => { if(!ok)throw Error('Invalid search report'); };
@@ -123,7 +123,62 @@ function reviewReport(value,pageMap,terms,links){
   }
   return clean;
 }
-const {sameMarket}=require('../../campaign-market');
+const {forms,sameMarket}=require('../../campaign-market');
+// Keep all words and punctuation in the query itself. Only the trailing
+// city and state (with an optional "in") may be left out.
+function localVariant(term,local,market){
+  const full=key(term).replace(/ +/g,' '),phrase=key(local).replace(/ +/g,' ');
+  if(!full.startsWith(phrase+' ')||phrase.endsWith(' in'))return false;
+  const place=full.slice(phrase.length+1).replace(/^in /,'')
+    .replace(/\b([a-z])\. *([a-z])\.?$/,'$1$2').replace(/[, .]+/g,' ').trim();
+  return forms(market).includes(place);
+}
+// Opportunity checks are a separate, finite snapshot, never a rank query
+// or an expansion of the approved Search Console terms.
+function opportunityReport(value,site,market,organic){
+  const measured=Object.hasOwn(value||{},'volume');
+  ensure(Buffer.byteLength(JSON.stringify(value))<=18000&&
+    exact(value,['source','day','site','market','device','rows',...(measured?['volume']:[])])&&
+    value.source==='serpapi'&&value.device==='desktop'&&value.site===site&&
+    reviewText(value.market,100)&&/^[^,]+,[^,]+,\s*United States$/.test(value.market)&&
+    value.market.split(',').every(part=>part.trim())&&sameMarket(market,value.market)&&
+    organic&&sameMarket(organic.market,value.market)&&
+    Array.isArray(value.rows)&&value.rows.length>=1&&value.rows.length<=10);
+  const result={source:value.source,day:day(value.day),site,market:value.market,device:value.device,rows:[]};
+  if(measured){
+    const v=value.volume;
+    ensure(exact(v,['source','provider','market','checkedAt','months'])&&v.source==='google-ads'&&
+      ['keyword-planner','itseo'].includes(v.provider)&&v.market===value.market&&v.months===12);
+    result.volume={source:v.source,provider:v.provider,market:v.market,checkedAt:day(v.checkedAt),months:v.months};
+  }
+  const target=new URL(site),own=hostname(target.hostname).replace(/^www\./,''),seen=new Set();
+  ensure(!target.port);
+  const fields=['term','position','depth','top','url','monthly'];
+  function checkedRow(row,parent){
+    const paired=!parent&&Object.hasOwn(row||{},'local');
+    ensure(exact(row,paired?[...fields,'local']:fields));
+    const {term,position,depth,url,monthly}=row;
+    ensure(reviewText(term,160)&&term&&term.trim()===term&&
+      Number.isInteger(depth)&&depth>=5&&depth<=20&&
+      (position===null||Number.isInteger(position)&&position>=1&&position<=depth)&&
+      Array.isArray(row.top)&&row.top.length===5&&(monthly===null||measured&&count(monthly)));
+    if(parent)ensure(localVariant(parent,term,value.market));
+    else{
+      const name=key(term.normalize('NFKC')).replace(/ +/g,' ');
+      ensure(!seen.has(name));seen.add(name);
+    }
+    const top=row.top.map(hostname),first=top.findIndex(host=>host.replace(/^www\./,'')===own);
+    ensure(position!==null&&position<=5?first===position-1:first===-1);
+    if(position===null)ensure(url==='');
+    else ensure(pageUrl(url,target.origin)===url&&url.startsWith(site)&&
+      !/[%\\?#]/.test(url)&&!url.slice(site.length-1).includes('//'));
+    const checked={term,position,depth,top,url,monthly};
+    if(paired)checked.local=checkedRow(row.local,term);
+    return checked;
+  }
+  result.rows=value.rows.map(row=>checkedRow(row));
+  return result;
+}
 // Only allow public query strings paired with an observed, in-scope seed.
 // Never pass through provider links, snippets or fields from another campaign.
 function relatedSearches(groups,organic){
@@ -142,7 +197,7 @@ function relatedSearches(groups,organic){
 }
 function projectReport(data,keywords,market){
   ensure(data&&typeof data==='object'&&!Array.isArray(data)&&!data.error);
-  const bounded={...data};delete bounded.reviews;delete bounded.relatedSearches;
+  const bounded={...data};delete bounded.reviews;delete bounded.relatedSearches;delete bounded.opportunityReview;
   ensure(Buffer.byteLength(JSON.stringify(bounded))<=45000);
   const {baseline,info}=data;
   if(info===null && baseline===null){ensure(!Object.hasOwn(data,'organic')&&!Object.hasOwn(data,'reviews'));return {baseline:null,info:null};}
@@ -181,7 +236,8 @@ function projectReport(data,keywords,market){
   }
   // An extra page must be specifically reviewed for this market. Its project
   // targets must all belong to the active campaign. Never widen rank queries.
-  if(!result.marketMismatch&&links.length&&links.length===matches.length&&market){
+  const scoped=!result.marketMismatch&&links.length&&links.length===matches.length&&market;
+  if(scoped){
     for(const page of pages){
       if(!used.has(page.url)&&page.marketMentioned&&text(page.discoveryMarket,100)&&sameMarket(market,page.discoveryMarket))
         result.info.pages.push(pageMap.get(page.url));
@@ -189,7 +245,18 @@ function projectReport(data,keywords,market){
   }
   const related=relatedSearches(data.relatedSearches,result.organic);
   if(related.length&&Buffer.byteLength(JSON.stringify(related))<=11000)result.relatedSearches=related;
-  if(baseline===null){ensure(Buffer.byteLength(JSON.stringify(result))<=80000);return result;}
+  function finish(){
+    ensure(Buffer.byteLength(JSON.stringify(result))<=80000);
+    if(scoped&&result.organic&&Object.hasOwn(data,'opportunityReview')){
+      try{
+        const checked=opportunityReport(data.opportunityReview,site,market,result.organic);
+        if(Buffer.byteLength(JSON.stringify({...result,opportunityReview:checked}))<=80000)
+          result.opportunityReview=checked;
+      }catch{} // A malformed optional snapshot must never hide the baseline.
+    }
+    return result;
+  }
+  if(baseline===null)return finish();
   const {property,start,end,source,rows}=baseline;
   const hostname=new URL(site).hostname;
   ensure(source==='search-console'&&(property===site||property==='sc-domain:'+hostname||
@@ -206,7 +273,6 @@ function projectReport(data,keywords,market){
     if(terms.has(key(term)))clean.push({term,clicks,impressions,ctr,position});
   }
   result.baseline={property,start,end,source,rows:clean};
-  ensure(Buffer.byteLength(JSON.stringify(result))<=80000);
-  return result;
+  return finish();
 }
 module.exports={projectReport};

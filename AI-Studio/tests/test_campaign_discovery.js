@@ -18,7 +18,7 @@ const rows=[{title:'Shore trail parking',topic:'parking'},{title:'Coastal trail 
   {title:'Coastal trail map in River City GA-Coastal trail map in River City GA',topic:'duplicate'},
   {title:'Coastal trail map advice',topic:'advice',date:Number.MAX_SAFE_INTEGER},
   {title:'Staff photos',topic:'staff'},{title:'Coastal trail map name@example.com',topic:'unsafe'}];
-const report={info,organic:{source:'serpapi',day:'2026-11-12',rows:[
+const report={info,organic:{source:'serpapi',market:place,day:'2026-11-12',rows:[
   {term,position:2,title:'Coastal trail lighting River City GA | Example'}]},
   relatedSearches:[{term,queries:['River City Georgia coastal trail map','Parking near the coast','<script>']},
     {term:'A different seed',queries:['Unrelated search']}]};
@@ -54,3 +54,33 @@ assert.match(note(inferred[0]),/fern wall prints/);
 assert.equal(collect({...store,keywords:store.keywords.slice(1)}).length,0);
 assert.deepEqual(collect({...store,keywords:[...store.keywords,{term:'palm wall prints'}]}),[]);
 console.log('PASS discovery source filtering, priority, topic equivalence, advisory patterns and project isolation');
+
+// Rank and demand attach to the exact search, never to a neighboring variant.
+const sample={source:'serpapi',site,day:'2026-01-02',device:'desktop',market:place,
+  volume:{source:'google-ads',provider:'itseo',market:place,months:12,checkedAt:'2026-01-03'},
+  rows:items.slice(0,4).map(({term},i)=>({term,position:[1,3,4,null][i],depth:9,
+    url:i===3?'':site+'actual/',monthly:[800,null,0,null][i],
+    top:['north.test','south.test','west.test','east.test','news.test']}))};
+const measured=(s=sample,other=report)=>collect(data,{...other,opportunityReview:s},rows);
+const tested=measured();
+assert.equal(tested[0].term,items[2].term);
+assert.equal(tested[1].sample.paired,true);
+assert.match(summary({ideas:tested,index:0}),/zero monthly searches/);
+assert.match(summary({ideas:tested,index:1}),/unknown/);
+assert.match(note(tested[0]),/actual/);
+assert.equal(tested.find(i=>i.sample?.pos===1).sample.label,'Protect');
+assert.equal(tested.find(i=>i.sample?.pos===null).sample.rank,'Outside first 9');
+assert.equal(tested.filter(i=>i.sample).length,4);
+assert.deepEqual(measured({...sample,market:'Other City, GA'}),items);
+assert.deepEqual(measured({...sample,site:'https://outside.test/'}),items);
+assert.deepEqual(measured({...sample,rows:[{...sample.rows[0],term:'Bicycle paths River City GA'}]}),items);
+assert.equal(measured({...sample,rows:[sample.rows[2],{...sample.rows[1],monthly:30}]})[0].term,items[1].term);
+console.log('PASS priority order, shared leaders, landing page, uncertain demand, literal scope');
+const paired=measured({...sample,rows:[{...sample.rows[0],monthly:0,
+  local:{...sample.rows[3],term:'Bicycle paths',monthly:10}}]})[0];
+assert.equal(paired.sample.term,'Bicycle paths');
+assert.equal(paired.pair[0].pos,1);
+assert.equal(paired.pair[1].pos,null);
+assert.match(summary({ideas:[paired],market:place,index:0}),/With the city in the search, position 1, zero reported searches.*Without it, outside the first 9, about 10/);
+assert.match(note(paired),/Bicycle paths · Outside first 9 · 10 est./);
+assert.equal(measured({...sample,rows:[{...sample.rows[0],local:{...sample.rows[3],term:'Bicycle paths'}}]})[0].sample.monthly,800);

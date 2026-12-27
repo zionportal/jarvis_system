@@ -28,7 +28,11 @@
     const ask=(place?request.slice(0,place.index):request).toLowerCase().replace(/[,.!? ]+/g,' ').trim()
       .replace(/^(?:please |so )+/,'').replace(/\bkey word(s?)\b/g,'keyword$1');
     const question=/^(?:(?:tell|show) me )?(?:what|which) (?:local )?(?:keywords?|search terms?) (.+)$/.exec(ask);
-    if(question&&/^(?:(?:are we|am i|we're|we are) missing(?: out on)?|are we not tracking|aren't we tracking|are missing)$/.test(question[1]) ||
+    const priorities=/^(?:which keyword opportunities should we go after first|prioriti[sz]e (?:our |the )?keyword opportunities)$/.test(ask) ||
+      /^show(?: me)? (?:our |the )?keyword (?:priorities|demand and rankings)$/.test(ask) ||
+      /^compare (?:our |the |those )?(?:(?:ten|10) )?keyword opportunities$/.test(ask) ||
+      /^(?:let's |let us )?(?:compare|rank|prioriti[sz]e|review) (?:the|these|those|our) (?:ten|10) opportunities$/.test(ask);
+    if(priorities || question&&/^(?:(?:are we|am i|we're|we are) missing(?: out on)?|are we not tracking|aren't we tracking|are missing)$/.test(question[1]) ||
        /^(?:find|discover|show|identify|check)(?: me)? (?:our |the )?(?:missing keywords|keyword gaps|untracked keywords|new keyword opportunities)$/.test(ask)){
       if(context.editor==='performance'||(context.editor==='seo'&&!place&&/^show (?:me )?(?:the )?missing keywords$/.test(ask)))return null;
       if(!place)return {action:'discoverKeywords'};
