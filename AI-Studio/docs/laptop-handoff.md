@@ -1,6 +1,8 @@
 # AI BOX • Laptop handoff
 
-**Live · December 27, 2026.** The [home display release](jupiter-handoff.md#home-display-status) is `b8e46b3`. Use the installed AI BOX 1.0.4 desktop on Olympian. Open AVA Display 1.0.6 on TV or Home on the tablet. Select its light or say or type “Remember the TV” or “Remember my tablet.” Check all three words on the actual device before choosing “Words match.” A remembered display reconnects blank on the home network. Every fresh session needs a sharing review. Disconnect pauses reconnect for this desk. Forget removes a saved connection after confirmation. Keep matching words and private views out of screenshots.
+**Verified on Olympian · December 27, 2026, 21:12 UTC.** Both TV and Tablet returned to Ready without any additional code or match. The owner confirmed the laptop indicators. Jupiter saw both remembered connections remain active after the Samsung app reopened and AVA Display on the Hisense automatically upgraded from 1.0.6 to 1.0.7. Leave working connections alone. This test covered physical reconnect. No new content transfer was requested.
+
+**Live · December 27, 2026.** The [home display release](jupiter-handoff.md#home-display-status) is `df5f30e`. Keep the installed AI BOX 1.0.4 desktop visible on Olympian. Open AVA Display on the TV or Home in the Samsung app. A remembered screen should connect automatically and stay blank until you choose a view. Only for the first connection, select its light or say or type “Remember the TV” or “Remember my tablet.” Check all three words on the actual device before choosing “Words match.” Every fresh session needs a sharing review. Disconnect pauses reconnect for this desk. Forget removes a saved connection after confirmation. Keep matching words and private views out of screenshots.
 
 **Verify automatic return.** Keep the signed-in desktop visible. Once both lights are Ready, press Back on the Samsung and reopen Home. Use Home on the Roku remote and reopen AVA. Check each separately. Each should start blank and return to Ready without another match. Allow up to 90 seconds for the previous session to expire and the apps to check in. Say or type “What's connected?” If Home offers only Connect once, check whether Android WebView can save site data. A change of home internet address can suppress the signal. [Manual pairing](../README.md#manual-pairing-and-windows-extend) remains available.
 
@@ -15,7 +17,7 @@ Keep the existing Jupiter connector online. Use [AI BOX for Windows](../electron
 ## Use the current setup
 
 1. Leave a working session alone. In AI BOX, **Ctrl+Shift+D** opens **Displays**. Choose **Roku TV** or **Samsung tablet** to inspect its connection. The Windows monitor list is separate.
-2. Open **AVA Display** on the Hisense or **Ava Display → Home** on the Samsung. Leave the number field empty for home recognition. On first use compare the words privately. If manual pairing is needed, choose **Use a code instead**, enter the eight digits on the receiver and compare the four digits privately before approval. The camera QR opens a separate browser session.
+2. Open **AVA Display** on the Hisense or **Ava Display → Home** on the Samsung. Leave it on the waiting screen for home recognition. On first use compare the words privately. If manual pairing is needed, choose **Use a code instead** on the laptop, open manual entry on the receiver, enter the eight digits and compare the four digits privately before approval. The camera QR opens a separate browser session.
 3. Pause one Market Radar item. Use **Move this right** or **Move this up** and review the destination. Reopen Market Radar before choosing a different item for the other screen. Each return card brings back just its own view.
 4. After a return, a black screen is normal. Use **OK** on the idle Roku or tap the empty tablet to check the link. A session lasts at most eight hours and can expire sooner on signal loss. Reopen a remembered receiver for a fresh blank connection. Use **Reconnect** if you deliberately disconnected it.
 
@@ -49,15 +51,15 @@ Git carries the implementation, tests and this checkpoint. Sessions, credentials
    python -B AI-Studio/tests/check_laptop.py --live
    ```
 
-5. The hosted ZIP and TV both matched 1.0.5 after the [automatic update](jupiter-handoff.md#home-display-status). Prefer the **AI BOX** desktop shortcut. For the browser fallback, use the existing signed-in browser profile. Let the owner sign in privately if needed. Keep credentials and pairing codes out of screenshots, chat and logs.
+5. Check the [current receiver versions](jupiter-handoff.md#home-display-status). Prefer the **AI BOX** desktop shortcut. For the browser fallback, use the existing signed-in browser profile. Let the owner sign in privately if needed. Keep credentials, matching phrases and pairing codes out of screenshots, chat and logs.
 
 ## Repeatable checks for a new controller
 
 Use a public Market Radar item or a harmless sample. Leave sharing confirmation on. Treat each quoted command as both a text and voice test using the primary mic. Basic display directions are routed locally without a paid chat call. Use the owner to speak if microphone input is unavailable.
 
-- [ ] **Right.** On the laptop say or type “Open screens.” Select **Tablet → Pair tablet**. Scan the QR code on the tablet or enter the eight digits at [Ava Display](https://jupiter-voice-studio.vercel.app/screen.html). Compare the four digits privately on both devices before choosing **Numbers match**. Keep the tablet viewer visible. Windows Extend is unnecessary for this path.
+- [ ] **Right.** Select **Home** in Ava Display on the Samsung. On the laptop say or type “Open screens.” Select **Tablet**. Let an existing match reconnect. If this is the first use, compare the three words privately before choosing **Words match**. Keep the tablet viewer visible.
 - [ ] **Confirm and return.** Open Market Radar. Try “Move this right” and “Cancel sharing.” Verify no content moved. Repeat and say “Confirm sharing.” Check that the tablet alone shows the selected view and the laptop retains its dock. Try “Bring it back from the tablet.” Verify the source and destination before continuing.
-- [ ] **Above.** Use the installed [Roku channel](../roku/README.md) and choose **Pair Roku TV**. If using Windows Extend instead, position the TV above the laptop, select **TV → Open Windows TV window** and verify the empty window is on the TV before confirming. Use one TV connection at a time.
+- [ ] **Above.** Open the installed [Roku channel](../roku/README.md). Let it reconnect or complete a first word match. For Windows Extend, position the TV above the laptop, select **TV → Open Windows TV window** and verify the empty window is on the TV before confirming. Use one TV connection at a time.
 - [ ] **Both.** With both paired, try “Move this up,” “Move this from the TV to the tablet,” and “Bring it back from the tablet.” Confirm each transfer. Check the receiving screen before counting a move as successful. Verify different views can stay on each screen. Try “Clear both screens.” Disconnect test sessions when finished, leaving the owner's existing sessions intact.
 
 If a check fails, record the first failing step and a redacted error. Verify the site, signed-in session, Jupiter availability and whether the display is visible. A code lasts three minutes. Reopen Screens and generate a fresh one if necessary. Only selected Ava reading views transfer. General Windows apps need an extended display.
