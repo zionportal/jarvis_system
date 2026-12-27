@@ -65,6 +65,7 @@ window.studioSession=(()=>{
     });
   }
   async function logout(){
+    window.StudioScreenLinks?.endAll();
     await exclusive(async()=>{
       await json(await send('logout'));
       forgetLegacy();state(false,'logout');

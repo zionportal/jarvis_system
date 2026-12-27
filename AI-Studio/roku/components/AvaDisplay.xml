@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="AvaDisplay" extends="Scene">
+    <interface>
+        <field id="exitRequested" type="boolean" value="false" />
+    </interface>
+    <script type="text/brightscript" uri="DisplayLayout.brs" />
+    <script type="text/brightscript" uri="AvaDisplay.brs" />
+    <children>
+        <Group visible="false">
+            <Label id="displayFont" font="font:ExtraLargeBoldSystemFont" />
+            <Label id="titleFont" font="font:LargeBoldSystemFont" />
+            <Label id="strongFont" font="font:MediumBoldSystemFont" />
+            <Label id="bodyFont" font="font:MediumSystemFont" />
+            <Label id="metaFont" font="font:SmallSystemFont" />
+        </Group>
+        <Group id="canvas">
+            <Group id="trim" />
+            <Group id="body" />
+        </Group>
+        <Timer id="watchdog" duration="29" repeat="false" />
+        <Timer id="settled" duration="0.06" repeat="false" />
+        <Timer id="exitLimit" duration="1.7" repeat="false" />
+    </children>
+</component>

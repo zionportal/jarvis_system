@@ -43,6 +43,24 @@ The old app kept only a short-lived access grant. A valid old tab can migrate un
 
 `session.js` removes email credentials from the URL fragment and serializes renewal across tabs where Web Locks are available. `api/_lib/session.js` checks the owner for every protected operation. Only a pre-dispatch 401 can trigger a single retry. Keep both files in the deployment and never cache workspace API responses.
 
+## Screens
+
+Keep Studio open on the laptop. Use **Settings → Screens** or say or type “Open screens.” The laptop keeps the dock, microphone, keyboard and original editors. Install Ava in a standalone window using the browser's install option when available.
+
+- **Tablet to the right.** Choose **Pair tablet**. Scan the QR code with the tablet camera or open [Ava Display](https://jupiter-voice-studio.vercel.app/screen.html) in Chrome on the tablet and enter the eight digits. The tablet can add this page to its home screen. It does not need a Google or Studio login.
+- **TV above.** Open Ava Display on the Roku and choose **Pair Roku TV** on the laptop. Enter the eight digits using the remote. For first-time setup follow [Roku's installer guide](https://developer.roku.com/dev/docs/developer-setup) and use **Download Roku app** in Screens. Upload the ZIP intact. Keep the device password private. Avoid replacing a different developer app.
+- **Extended Windows TV.** As an alternative to the Roku channel, connect with Windows + K, select Extend in Windows + P, then **Open Windows TV window** in Screens. Move the empty window onto the TV or allow window placement. Confirm only when the TV shows the separate “TV above” window. Double-click for full screen. Duplicate shows everything on the laptop.
+
+For both standalone displays, compare the four digits on each device with the laptop before pressing **Numbers match**. Codes last three minutes and work once. Keep displays visible. Leaving the viewer, refreshing the laptop, signing out or losing the connection can end the session. Pair again after a disconnect. The laptop and Jupiter must be online for independent displays.
+
+“Move this up” transfers the selected view to the TV. “Show my contacts on the tablet” copies a reading view. Review the destination and contents, then say or type “Confirm sharing” or “Cancel sharing.” You can skip that review per display for this connection in Screens. Try “Next page on the TV”, “Move this from the TV to the tablet”, “Bring it back from the tablet”, “Clear both screens” or “Disconnect all screens”. A move waits for a receipt before hiding or clearing its source.
+
+Each display shows one bounded reading view. Supported views include the day overview, Cabinet and campaigns, Research, Bible Study, income, Radar, Calendar, mail headers, the focused message, contacts and Audio Library. Long lists and excerpts can be shortened. Market Radar can advance while that same board is open. Other views are snapshots. Repeat the command to update one. No external Windows apps, file contents, attachments, live media streams, editing forms or owner sessions are mirrored.
+
+The authenticated controller uses the existing Jupiter connection. A separate viewer endpoint accepts only join, listen and leave. The viewer grant stays in memory, independent of the browser's Studio sign-in. Jupiter holds one short-lived session per zone in memory with a 45-second active heartbeat limit and an eight-hour maximum. Viewer waits use separate relay capacity. No new database tables, public Jupiter listener, model API or scheduled task are required. Disconnect displays before leaving the workspace.
+
+Run `python roku/build.py` before deploying. Include the generated `ava-roku.zip` in the web release. The build packages the manifest, two tile sizes and the SceneGraph application only. Keep `roku/` source off the web server. Update `bridge/screen_pair.py`, `bridge/relay.py` and `bridge/jupiter.py` together in the installed connector with the pinned QR dependency. Restart the existing connector. For rollback restore the preceding connector and web deployment. Restarting clears all display sessions.
+
 ## Cabinet
 
 Select the brass drawer below Overview, or say or type “Open the Cabinet”. The closed folders slide onto the desk as Cabinet shrinks to the lower right. With reduced motion enabled the covers appear immediately. Select a cover or, when there’s only one, say or type “Open the folder”. Only then does Studio fetch its contents.
@@ -434,6 +452,15 @@ Use Node.js and Python with Playwright, Chromium and the bridge requirements. Ru
 
 ```sh
 node tests/test_vibe_workspace.js
+node tests/test_screen_intent.js
+node tests/test_screen_api.js
+python tests/test_screen_pair.py
+python tests/test_screen_content.py
+python tests/test_screen_view.py
+python tests/test_screen_receiver.py
+python tests/test_screens.py
+python tests/test_screen_contacts.py
+python tests/test_ava_install.py
 node tests/test_tickets.js
 node tests/test_prepared_inbox.js
 node tests/test_relay.js

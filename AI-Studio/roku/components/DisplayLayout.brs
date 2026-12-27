@@ -1,0 +1,256 @@
+' 1920 x 1080 scene. All readable content stays inside the five-percent safe area.
+function panel(parent as object, x, y, w, h, color) as object
+    node = parent.createChild("Rectangle")
+    node.translation = [x, y]
+    node.width = w
+    node.height = h
+    node.color = color
+    return node
+end function
+
+function caption(parent as object, value as string, x, y, w, h, face, color, align = "left" as string) as object
+    node = parent.createChild("Label")
+    node.translation = [x, y]
+    node.width = w
+    node.height = h
+    node.font = face
+    node.color = color
+    node.horizAlign = align
+    node.vertAlign = "center"
+    node.wrap = (h = 0)
+    node.text = value
+    return node
+end function
+
+function paragraph(parent as object, value as string, x, y, w, face, color) as integer
+    if value = "" then return 0
+    label = caption(parent, value, x, y, w, 0, face, color)
+    return int(label.localBoundingRect().height + 1)
+end function
+
+sub drawTrim()
+    for x = 120 to 1800 step 120
+        panel(m.trim, x, 155, 1, 804, "0x15476432")
+    end for
+    for y = 155 to 955 step 100
+        panel(m.trim, 112, y, 1696, 1, "0x15476432")
+    end for
+    panel(m.trim, 112, 146, 1696, 2, m.rule)
+    panel(m.trim, 112, 145, 120, 4, m.ice)
+    panel(m.trim, 112, 959, 1696, 2, m.rule)
+    panel(m.trim, 1764, 958, 44, 4, m.ice)
+    ' AVA chevron
+    for i = 0 to 1
+        bar = panel(m.trim, 125 + i * 24, 78, 8, 46, m.ice)
+        bar.scaleRotateCenter = [4, 23]
+        bar.rotation = 0.52 * (2 * i - 1)
+    end for
+    panel(m.trim, 134, 108, 15, 5, m.ice)
+    caption(m.trim, "A V A", 190, 67, 155, 68, m.title, m.paper)
+    panel(m.trim, 350, 82, 2, 37, m.rule)
+    caption(m.trim, "AI STUDIO", 390, 67, 400, 68, m.meta, m.ice)
+    m.status = caption(m.trim, "", 935, 66, 873, 68, m.meta, m.ice, "right")
+    m.hint = caption(m.trim, "", 112, 965, 1300, 56, m.meta, m.muted)
+    m.counter = caption(m.trim, "", 1430, 965, 378, 56, m.meta, m.ice, "right")
+end sub
+
+sub resetView(mode as string, status as string)
+    m.settled.control = "stop"
+    m.mode = mode
+    m.revision = -1
+    m.pinText = ""
+    m.digits = []
+    m.keys = []
+    m.entryNote = invalid
+    m.book = invalid
+    m.stops = [0]
+    m.page = 0
+    if m.body.getChildCount() > 0 then m.body.removeChildrenIndex(m.body.getChildCount(), 0)
+    m.status.text = status
+    m.hint.text = "Back     Disconnect"
+    m.counter.text = ""
+    m.canvas.visible = (mode <> "clear" and mode <> "leaving")
+    if m.canvas.visible
+        m.top.backgroundColor = "0x041424FF"
+    else
+        m.top.backgroundColor = "0x000000FF"
+    end if
+end sub
+
+sub drawKeypad()
+    m.hint.text = "Arrows     Choose a key          OK     Select          Back     Delete or exit"
+    caption(m.body, "Connect this TV", 164, 240, 875, 104, m.display, m.paper)
+    paragraph(m.body, "Enter the eight-digit code from AVA on your laptop.", 166, 370, 755, m.normal, m.muted)
+    caption(m.body, "PAIRING CODE", 166, 525, 720, 60, m.meta, m.ice)
+    for i = 0 to 7
+        x = 166 + 88 * i + 30 * int(i / 4)
+        panel(m.body, x, 603, 78, 102, "0x0A3045FF")
+        rule = panel(m.body, x, 701, 78, 4, m.rule)
+        digit = caption(m.body, "", x, 602, 78, 100, m.title, m.paper, "center")
+        m.digits.push({digit: digit, rule: rule})
+    end for
+    m.entryNote = caption(m.body, "", 166, 744, 876, 0, m.normal, m.amber)
+    symbols = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Delete", "0", "Pair"]
+    for i = 0 to 11
+        x = 1102 + 210 * (i mod 3)
+        y = 266 + 146 * int(i / 3)
+        edge = panel(m.body, x, y, 194, 130, m.rule)
+        tile = panel(m.body, x + 2, y + 2, 190, 126, "0x0A2C40FF")
+        face = m.title
+        if i = 9 or i = 11 then face = m.strong
+        label = caption(m.body, symbols[i], x, y, 194, 130, face, m.paper, "center")
+        m.keys.push({edge: edge, tile: tile, label: label, text: symbols[i]})
+    end for
+end sub
+
+sub updateKeypad()
+    for i = 0 to 7
+        slot = m.digits[i]
+        slot.digit.text = mid(m.pinText, i + 1, 1)
+        slot.rule.color = m.rule
+        if i = len(m.pinText) then slot.rule.color = m.ice
+    end for
+    for i = 0 to 11
+        item = m.keys[i]
+        if i = m.keyIndex
+            item.edge.color = "0xC6FFFFFF"
+            item.tile.color = m.ice
+            item.label.color = "0x032433FF"
+        else
+            item.edge.color = m.rule
+            item.tile.color = "0x0A2C40FF"
+            item.label.color = m.paper
+            if i = 11 and len(m.pinText) = 8 then item.label.color = m.ice
+        end if
+    end for
+end sub
+
+' Concentric instrument marks are decorative. No simulated activity or signal values.
+sub drawDial(parent as object, cx, cy, radius, centerText as string)
+    for ring = 1 to 2
+        for i = 0 to 47
+            a = i * 6.2831853 / 48
+            distance = radius * (0.55 + ring * 0.2)
+            w = 3
+            h = 9
+            color = m.rule
+            if ring = 2 then color = "0x42BFD6FF"
+            if i mod 6 = 0
+                h = 22
+                w = 5
+                color = m.ice
+            end if
+            mark = panel(parent, cx + distance * sin(a) - w / 2, cy - distance * cos(a) - h / 2, w, h, color)
+            mark.scaleRotateCenter = [w / 2, h / 2]
+            mark.rotation = -a
+        end for
+    end for
+    caption(parent, centerText, cx - radius, cy - 42, radius * 2, 84, m.title, m.ice, "center")
+end sub
+
+sub drawStandby(heading as string, note as string, verify as string)
+    caption(m.body, heading, 166, 298, 990, 104, m.display, m.paper)
+    paragraph(m.body, note, 166, 445, 840, m.normal, m.muted)
+    if verify <> ""
+        for i = 0 to 3
+            x = 166 + i * 138
+            panel(m.body, x, 606, 119, 136, "0x0D3A51FF")
+            panel(m.body, x, 739, 119, 3, m.ice)
+            caption(m.body, mid(verify, i + 1, 1), x, 604, 119, 136, m.display, m.paper, "center")
+        end for
+    end if
+    drawDial(m.body, 1410, 549, 286, "A V A")
+end sub
+
+function workCard(frame as object, index as integer, x, y, width) as integer
+    section = frame.sections[index]
+    card = m.book.createChild("Group")
+    card.translation = [x, y]
+    color = "0x081F32FF"
+    edge = m.rule
+    if index = 0
+        color = "0x0B2D41FF"
+        edge = m.ice
+    end if
+    backing = panel(card, 0, 0, width, 1, color)
+    accent = panel(card, 0, 0, 5, 1, edge)
+    leftInset = 36
+    hasDial = (index = 0 and frame.kind = "radar")
+    if hasDial then leftInset = 386
+    textWidth = width - leftInset - 36
+    headingColor = m.paper
+    if index = 0 and (frame.kind = "day" or frame.kind = "income") then headingColor = m.amber
+    topY = 23
+    topY = topY + paragraph(card, section.title, leftInset, topY, textWidth, m.strong, headingColor) + 8
+    if section.subtitle <> invalid
+        topY = topY + paragraph(card, section.subtitle, leftInset, topY, textWidth, m.meta, m.ice) + 12
+    end if
+    for each part in section.lines
+        topY = topY + paragraph(card, part, leftInset, topY, textWidth, m.normal, m.paper) + 8
+    end for
+    topY = topY + 17
+    if hasDial
+        if topY < 342 then topY = 342
+        drawDial(card, 190, int(topY / 2), 148, "RADAR")
+    end if
+    backing.height = topY
+    accent.height = topY
+    return topY
+end function
+
+sub addReadingStops(y as integer, rowHeight as integer)
+    startY = m.stops[m.stops.count() - 1]
+    if y + rowHeight <= startY + m.viewHeight then return
+    ' Keep ordinary rows intact. For oversized messages overlap a line at each break.
+    if rowHeight <= m.viewHeight and y > startY
+        m.stops.push(y)
+    else
+        while y + rowHeight > startY + m.viewHeight
+            startY = startY + m.viewHeight - 80
+            m.stops.push(startY)
+        end while
+    end if
+end sub
+
+sub drawWork(frame as object, requested as integer)
+    viewport = m.body.createChild("Group")
+    viewport.translation = [112, 170]
+    m.viewHeight = 768
+    viewport.clippingRect = [0, 0, 1696, m.viewHeight]
+    m.book = viewport.createChild("Group")
+    y = paragraph(m.book, frame.title, 0, 0, 1696, m.title, m.paper) + 12
+    if frame.subtitle <> invalid
+        y = y + paragraph(m.book, frame.subtitle, 0, y, 1696, m.normal, m.muted) + 8
+    end if
+    y = y + 14
+    addReadingStops(0, y)
+    count = frame.sections.count()
+    i = 0
+    while i < count
+        wide = (i = 0 and (count mod 2 = 1 or frame.kind = "radar"))
+        if wide or i = count - 1
+            rowHeight = workCard(frame, i, 0, y, 1696)
+            i = i + 1
+        else
+            rowHeight = workCard(frame, i, 0, y, 836)
+            otherHeight = workCard(frame, i + 1, 860, y, 836)
+            if otherHeight > rowHeight then rowHeight = otherHeight
+            i = i + 2
+        end if
+        addReadingStops(y, rowHeight)
+        y = y + 21 + rowHeight
+    end while
+    goToPage(requested)
+end sub
+
+sub goToPage(requested as integer)
+    pages = m.stops.count()
+    if requested < 0 then requested = 0
+    if requested >= pages then requested = pages - 1
+    m.page = requested
+    m.book.translation = [0, -m.stops[requested]]
+    if pages > 1
+        m.hint.text = "Left / Right     Change page          Back     Disconnect"
+        m.counter.text = (requested + 1).toStr() + "   /   " + pages.toStr()
+    end if
+end sub

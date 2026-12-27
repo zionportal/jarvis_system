@@ -72,7 +72,7 @@ def response_frames(service, result):
         yield {"offset": offset, "length": len(audio), "audioPart": audio[offset:offset + AUDIO_CHUNK]}
 
 
-def serve(socket, key, authorize, dispatch, pool, slots, ready):
+def serve(socket, key, authorize, dispatch, pool, slots, ready, display_slots):
     topic = "realtime:" + derive(key, "topic").hex()
 
     def send(event, payload, ref=None):
@@ -82,7 +82,7 @@ def serve(socket, key, authorize, dispatch, pool, slots, ready):
         box = seal(key, "reply", dict(id=request_id, **fields))
         send("broadcast", dict(type="broadcast", event="reply", payload=dict(box=box)))
 
-    def process(request_id, args):
+    def process(request_id, args, reservation):
         try:
             for frame in response_frames(args[0], dispatch(*args)):
                 reply(request_id, **frame)
@@ -90,7 +90,7 @@ def serve(socket, key, authorize, dispatch, pool, slots, ready):
             # Never include provider exceptions, URLs, or response bodies in logs.
             reply(request_id, result={"error": "Jupiter could not complete this request."})
         finally:
-            slots.release()
+            reservation.release()
 
     send("phx_join", JOIN, "1")
     joined = json.loads(socket.recv(timeout=10))
@@ -125,21 +125,24 @@ def serve(socket, key, authorize, dispatch, pool, slots, ready):
             request_id = json.loads(ticket["payload"])["nonce"]
         except Exception:
             continue
-        if not slots.acquire(blocking=False):
+        # Never let two listening screens consume mail, speech or pairing capacity.
+        reservation = display_slots if args[0] == "screen-wait" else slots
+        if not reservation.acquire(blocking=False):
             reply(request_id, result={"error": "Jupiter is busy. Please try again shortly."})
             continue
         try:
             reply(request_id, pending=True)
-            pool.submit(process, request_id, args)
+            pool.submit(process, request_id, args, reservation)
         except Exception:
-            slots.release()
+            reservation.release()
             raise
 
 
 def listen(origin, key, authorize, dispatch, ready):
     delay = 2
     slots = threading.BoundedSemaphore(4)
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    display_slots = threading.BoundedSemaphore(3)
+    with ThreadPoolExecutor(max_workers=7) as pool:
         while True:
             try:
                 config = settings(origin, key)
@@ -147,7 +150,7 @@ def listen(origin, key, authorize, dispatch, ready):
                 url = "wss://" + config["url"][8:] + "/realtime/v1/websocket?" + query
                 # A signed six-second mono clip fits in 172 KiB after both base64 encodings.
                 with connect(url, open_timeout=10, close_timeout=3, max_size=176128, logger=logger) as ws:
-                    serve(ws, key, authorize, dispatch, pool, slots, ready)
+                    serve(ws, key, authorize, dispatch, pool, slots, ready, display_slots)
             except Exception:
                 if ready.is_set():
                     delay = 2

@@ -291,7 +291,7 @@ window.jupiter = (() => {
   async function desktopQuestion(input,signal,progress,onLevel){
     // Context takes priority for overlapping commands such as “Open audio”.
     // Wait for the same session check on typed and transcribed campaign requests.
-    if(typeof input==='string' && window.workspacePage()!=='cabinet' && window.audioStudio.command(input))return true;
+    if(typeof input==='string' && window.workspacePage()!=='cabinet' && !window.StudioScreenIntent?.parse(input) && window.audioStudio.command(input))return true;
     if(pending||question||dialog.open||(window.vibeIsActive()&&typeof input!=='string'))throw Error('Finish the other voice or sign-in request first.');
     if(!await window.studioSession.ready())return false;
     signal.throwIfAborted();
@@ -303,6 +303,12 @@ window.jupiter = (() => {
     if(typeof input!=='string')window.studioInquiry?.quiet();
     const {text,reads,campaignMulti}=typeof input==='string'?{text:input,reads:window.quickVoice.parse(input)}:
       await recognize(input,signal,progress,onLevel,campaignToken);
+    if(window.studioScreens){
+      const intent=window.StudioScreenIntent.parse(text);
+      if(intent){await window.studioScreens.run(intent,signal);return true;}
+      window.studioScreens.resume();
+      if(window.studioScreens.connected())window.desktopCards.clear();
+    }
     if(window.studioCabinet?.campaignCommand?.(text,typeof input!=='string'))return true;
     if(campaignMulti)throw Error('The campaign question was not recognized. Please try again or type it.');
     if((typeof input!=='string'||window.workspacePage()==='cabinet') && window.audioStudio.command(text))return true;

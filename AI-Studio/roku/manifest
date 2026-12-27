@@ -1,0 +1,9 @@
+title=AVA Display
+major_version=1
+minor_version=0
+build_version=1
+ui_resolutions=fhd
+mm_icon_focus_fhd=pkg:/images/ava-fhd.png
+mm_icon_focus_hd=pkg:/images/ava-hd.png
+splash_color=#041424
+splash_min_time=0

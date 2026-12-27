@@ -3,7 +3,7 @@ const inbox = require('./_lib/inbox');
 const cabinet = require('./_lib/cabinet');
 const campaigns = require('./_lib/campaigns');
 const {OWNER,supa,identity,authenticate}=require('./_lib/session');
-const {createHmac, randomUUID} = require('node:crypto');
+const {signTicket} = relay;
 const services = new Map([
   ['calendar',['workspace','stacks','creator']],
   ['drive',['workspace','stacks','creator']],
@@ -18,11 +18,6 @@ const services = new Map([
   ['profiles',['local']],
   ['verify',['workspace','stacks','creator']]
 ]);
-
-function signTicket(service,account,query) {
-  const payload = JSON.stringify({service,account,query,expires:Math.floor(Date.now()/1000)+45,nonce:randomUUID()});
-  return {payload,signature:createHmac('sha256',relay.secret()).update(payload).digest('hex')};
-}
 
 async function ticket(body,res,remote=false,user=null) {
   const {service,account,query=''} = body;
@@ -125,6 +120,7 @@ module.exports = async function(req,res) {
     if (['password-login','restore','link-session','logout'].includes(action))return await authenticate(req,res);
     const user = await identity(req);
     if (!user) return fail(res,401,'Please sign in to use your account.');
+    if (action === 'screen-pair') return await require('./_lib/screens').host(req.body,res);
     if (action==='market-radar') {
       const radar=require('../radar-data'), query=req.body.request;
       if (Object.keys(req.body).length!==2 || !radar.valid(query)) return fail(res,400,'Check the radar fields.');

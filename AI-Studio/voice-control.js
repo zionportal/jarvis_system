@@ -67,7 +67,8 @@
     typing=typeof input==='string';
     if(!typing)window.audioStudio.pause();
     const controller=quick=new AbortController();
-    window.desktopCards.clear();
+    // Preserve the displayed Calendar until we know whether this is a screen move.
+    if(!window.studioScreens?.connected())window.desktopCards.clear();
     reflect();
     function progress(stage,message){
       if(quick!==controller)return;
@@ -120,11 +121,13 @@
   window.voiceCancelPendingStart=()=>{
     request++;preparing=false;cancelQuick();reflect();
   };
-  function showDesktop(){
+  function switchPage(run){
+    const previous=switching;
     switching=true;
-    try{window.workspaceNavigate('overview');}finally{switching=false;}
+    try{return run();}finally{switching=previous;}
   }
-  window.desktopVoice={assistantName,refreshHints,startLive,cancelQuick,signIn,isAsking:()=>!!quick,ask,showDesktop};
+  function showDesktop(){switchPage(()=>window.workspaceNavigate('overview'));}
+  window.desktopVoice={assistantName,refreshHints,startLive,cancelQuick,signIn,isAsking:()=>!!quick,ask,showDesktop,switchPage};
   window.addEventListener('studio-session',({detail})=>{
     if(detail.signedIn&&!quick&&!preparing&&!window.vibeIsActive())status.textContent='';
   });
@@ -159,6 +162,7 @@
     ask(text);
   };
   el('desktop-history').onclick=()=>{options(false);window.dotShowConversation();};
+  el('screens-menu').onclick=()=>{options(false);window.studioScreens?.open();};
   el('audio-help').addEventListener('click',()=>options(false));
   el('direction-form').onsubmit=event=>{
     event.preventDefault();

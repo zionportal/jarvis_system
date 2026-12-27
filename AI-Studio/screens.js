@@ -1,0 +1,364 @@
+// One laptop owns focus. Receivers get inert reading views, never a copy of the app.
+window.studioScreens=(()=>{
+  'use strict';
+  const el=id=>document.getElementById(id),links=window.StudioScreenLinks,content=window.StudioScreenContent;
+  const panel=el('studio-screens'),info=el('screens-details'),hint=el('screens-feedback');
+  const prompt=el('screens-prompt'),badge=el('screens-status'),notice=el('screens-note');
+  const reader=el('screens-return'),sheet=reader.firstElementChild;
+  const park=el('screens-park');
+  const zones=['tv','tablet'],name={tv:'TV',tablet:'Tablet',laptop:'Laptop'};
+  const labels={radar:'Market Radar',day:'Today',mail:'Inbox headers',email:'Focused email',contacts:'Contacts',
+    calendar:'Calendar',cabinet:'Cabinet',campaign:'Campaign',income:'Income',study:'Bible Study',
+    research:'Research',audio:'Audio library'};
+  const paired=()=>zones.map(links.get).filter(l=>l?.ready);
+  const connected=()=>paired().length>0;
+  let zone='tv',pending,parked,returned,expiry,toastTimer,refresh,busy=false;
+
+  function say(message){
+    clearTimeout(toastTimer);
+    if(panel.open){hint.textContent=message;return message;}
+    notice.hidden=!message;notice.textContent=message;
+    toastTimer=setTimeout(()=>{notice.hidden=true;notice.textContent='';},5700);
+    return message;
+  }
+  function append(tag,text,cls){
+    const node=document.createElement(tag);node.textContent=text||'';
+    if(cls)node.className=cls;
+    info.append(node);return node;
+  }
+  function button(text,key,primary=false){
+    const b=append('button',text,primary?'sc-bright':'');
+    b.type='button';b.dataset.sc=key;return b;
+  }
+  function qr(matrix){
+    if(!Array.isArray(matrix)||matrix.length>96||!matrix.every(r=>typeof r==='string'&&r.length===matrix.length))return;
+    const code=append('canvas');
+    code.ariaLabel='Scan on your tablet to pair';
+    code.width=code.height=matrix.length*6;
+    const ctx=code.getContext('2d');
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,code.width,code.height);
+    ctx.fillStyle='#00121e';
+    matrix.forEach((row,y)=>[...row].forEach((bit,x)=>{if(bit==='1')ctx.fillRect(x*6,y*6,6,6);}));
+  }
+  function draw(){
+    const ready=paired(),any=zones.some(links.get);
+    badge.hidden=!any;
+    badge.lastElementChild.textContent=parked?'Return from '+name[parked.zone]:
+      ready.map(l=>name[l.zone]).join(' · ')||'Pairing';
+    badge.ariaLabel=parked?'Bring back from '+name[parked.zone]:'Manage screens';
+    badge.title=badge.ariaLabel;
+    park.hidden=!parked;
+    park.replaceChildren();
+    if(parked)for(const link of ready.filter(l=>l.frame)){
+      const card=document.createElement('button');
+      card.type='button';
+      const direction=document.createElement('small'),label=document.createElement('strong'),back=document.createElement('span');
+      direction.textContent=link.zone==='tv'?'↑   TV above':'Tablet right   →';
+      label.textContent=labels[link.frame.kind];
+      back.textContent='Bring back to laptop';
+      card.append(direction,label,back);
+      card.onclick=()=>run({action:'back',kind:'current',from:link.zone});
+      park.append(card);
+    }
+    clearInterval(refresh);
+    if(ready.some(l=>l.frame?.kind==='radar'))refresh=setInterval(rotate,4500);
+    if(!panel.open)return;
+    for(const b of panel.querySelectorAll('[data-zone]')){
+      const link=links.get(b.dataset.zone);
+      b.setAttribute('aria-pressed',String(b.dataset.zone===zone));
+      b.classList.toggle('online',!!link?.ready);
+    }
+    panel.querySelector('[data-sc=end]').hidden=!any;
+    const l=links.get(zone),tv=zone==='tv';
+    info.replaceChildren();
+    append('small',tv?'Above   /   North':'Right   /   East');
+    append('h3',tv?'Roku TV':'Samsung tablet');
+    if(!l){
+      if(tv){
+        append('p','Open Ava Display on your Roku and enter a code from this laptop.');
+        button('Pair Roku TV','pair',true);
+        const download=append('a','Download Roku app');
+        download.href='/ava-roku.zip';download.download='ava-roku.zip';
+        button('Open Windows TV window','local');
+        append('p','For Windows, use Extend. Duplicate shows the entire laptop.');
+      }else{
+        append('p','Scan a code with your tablet camera or open the display page in Chrome. Add it to your home screen for next time.');
+        button('Pair tablet','pair',true);
+        const url=append('a',location.host+'/screen.html');
+        url.href='/screen.html';url.target='_blank';url.rel='noopener';
+      }
+      return;
+    }
+    if(l.phase==='starting'||l.phase==='approving'){
+      append('p',l.phase==='starting'?'Preparing a private connection…':'Waiting for the display…');
+    }else if(l.phase==='code'){
+      if(!tv&&l.qr)qr(l.qr);
+      append('strong',l.code.slice(0,4)+' '+l.code.slice(4),'sc-number');
+      append('p',tv?'Enter this code on Ava Display within 3 minutes.':
+        'Scan or enter this code at '+location.host+'/screen.html within 3 minutes.');
+    }else if(l.phase==='verify'){
+      if(l.local){
+        append('p','Check that “TV above” appears on the TV by itself. Drag that window above the laptop if needed. Double-click it for full screen.');
+        if(window.getScreenDetails)button('Place on extended display','place');
+      }else{
+        append('strong',l.verify,'sc-number');
+        append('p','Continue only if these four digits match the ones on your '+(tv?'TV.':'tablet.'));
+      }
+      button(l.local?'Use this TV window':'Numbers match','approve',true);
+    }else{
+      append('p',l.frame?'Showing '+labels[l.frame.kind]+'.':'Connected. Say or type “Move this '+(tv?'up':'right')+'”.');
+      if(content.capture()||returned)button('Move current view here','move',true);
+      if(l.frame){
+        button('Bring back to laptop','back',true);
+        button('Clear display','clear');
+      }
+      const label=append('label');
+      const check=document.createElement('input');
+      check.type='checkbox';check.checked=!!l.allow;
+      check.onchange=()=>{l.allow=check.checked;};
+      label.append(check,'Skip the sharing prompt on this display until disconnected');
+    }
+    button(l.ready?'Disconnect':'Cancel pairing','disconnect');
+  }
+  async function open(which){
+    if(!await window.studioSession.ready()){
+      window.dotShowConversation?.();return say('Sign in on the laptop to connect a display.');
+    }
+    if(zones.includes(which))zone=which;
+    cancel();hint.textContent='';notice.hidden=true;
+    if(!panel.open)panel.showModal();
+    draw();
+    panel.querySelector('[data-zone="'+zone+'"]').focus({preventScroll:true});
+    return 'Screen settings opened.';
+  }
+  function cancel(){
+    clearTimeout(expiry);pending=null;prompt.hidden=true;
+    for(const node of prompt.querySelectorAll('h2,p,small'))node.textContent='';
+  }
+  function closeReader(){
+    returned=null;reader.hidden=true;window.StudioScreenView.clear(sheet);
+  }
+  function unpark(){
+    parked=null;document.body.classList.remove('sc-park');
+    draw();
+  }
+  function resume(){
+    cancel();if(parked)unpark();if(returned)closeReader();
+  }
+  function activeFrame(kind){
+    if(returned)return kind==='current'||kind===returned.kind?returned:null;
+    if(parked)return null;
+    return content.capture(kind);
+  }
+  function remote(kind,from,except){
+    const options=paired().filter(l=>l.frame&&l!==except&&(!from||from===l.zone)&&
+      (kind==='current'||kind===l.frame.kind));
+    if(options.length>1)throw Error('Which screen? Say “Bring back from the TV” or “Bring back from the tablet”.');
+    return options[0];
+  }
+
+  async function reveal(kind,signal){
+    // Open a named read-only source from an empty desk. Never replace an editor.
+    if(window.workspacePage()!=='overview'||el('mail-center').hidden===false||
+       document.querySelector('dialog[open]')||activeFrame('current'))return null;
+    const request={calendar:'Check my calendar',mail:'Check my emails',contacts:'Show contacts'}[kind];
+    if(request){
+      await window.jupiter.desktopQuestion(request,signal,()=>{});
+    }else if(kind==='radar'||kind==='day'||kind==='cabinet'||kind==='study'||kind==='income'||kind==='research'){
+      const commands={day:'Show me my day',radar:'Open Market Radar',study:'Open Bible Study',income:'Show income ideas',research:'Open Research Desk'};
+      window.desktopVoice.switchPage(()=>kind==='cabinet'?window.workspaceNavigate('cabinet'):
+        window.studioCabinet.campaignCommand(commands[kind]));
+    }else if(kind==='audio')window.desktopVoice.switchPage(()=>window.workspaceNavigate('studio'));
+    else return null;
+    const until=Date.now()+12000;
+    do{
+      signal.throwIfAborted();
+      const frame=activeFrame(kind);
+      if(frame)return frame;
+      await new Promise(resolve=>setTimeout(resolve,140));
+    }while(Date.now()<until&&!document.hidden);
+    return null;
+  }
+  async function prepare(intent,signal){
+    const {kind,from,target,action}=intent;
+    const dest=links.get(target);
+    if(!dest?.ready){await open(target);return say('Connect the '+name[target]+' first.');}
+    if(panel.open)panel.close();
+    let source,frame;
+    if(!from||from==='laptop')frame=activeFrame(kind);
+    if(!frame&&from!=='laptop'){
+      source=remote(kind,from,dest);
+      frame=source?.frame;
+    }
+    if(!frame&&!from&&!parked)frame=await reveal(kind,signal);
+    if(!frame)return say('Open '+(labels[kind]||'the view')+' first. Only reading views can be shared.');
+    const item={frame,source,dest,action,context:source?.context||content.context(frame.kind),
+      returned:!source&&frame===returned};
+    if(dest.allow)return transfer(item);
+    pending=item;
+    prompt.querySelector('small').textContent=(source?name[source.zone]:'Laptop')+'  →  '+name[target];
+    prompt.querySelector('h2').textContent=(action==='copy'?'Show ':'Move ')+labels[frame.kind]+'?';
+    const description={mail:'Visible sender names and subjects',email:'Sender, subject and visible message text',
+      contacts:'Visible contact details',radar:'Current signals and source counts while this radar remains open',
+      calendar:'Visible appointments',audio:'Library titles and selected excerpt'}[frame.kind]||frame.title+' · selected view';
+    prompt.querySelector('p').textContent=description+'. Say “Confirm sharing” or “Cancel sharing”.';
+    prompt.hidden=false;
+    expiry=setTimeout(()=>{cancel();say('Sharing request expired.');},45000);
+    return 'Confirm sharing on the laptop.';
+  }
+  async function transfer(item){
+    const {frame,source,dest,action,context}=item;
+    if(links.get(dest.zone)!==dest||!dest.ready)return say('The screen changed. Ask again.');
+    let latest;
+    if(source)latest=links.get(source.zone)===source?source.frame:null;
+    else latest=item.returned?returned:activeFrame(frame.kind);
+    const rotating=!source&&frame.kind==='radar'&&context&&content.context('radar')===context;
+    if(!latest||(!rotating&&JSON.stringify(latest)!==JSON.stringify(frame)))
+      return say('The view changed. Select it again before sharing.');
+    await links.send(dest,'show',frame);
+    dest.context=context;
+    if(action==='move'){
+      if(source){
+        if(parked===source)parked=dest;
+        await links.send(source,'clear');
+      }else if(item.returned)closeReader();
+      else if(frame.kind==='audio')el('audio-minimize').click();
+      else if(el('mail-tool').open&&['contacts','calendar'].includes(frame.kind)&&content.context(frame.kind)===context){
+        el('mail-tool').querySelector('header button').click();
+      }
+      else if(!document.querySelector('dialog[open]')&&content.context(frame.kind)===context){
+        parked=dest;
+        document.body.classList.add('sc-park');
+      }
+    }
+    draw();
+    return say(labels[frame.kind]+' on '+name[dest.zone]+'.');
+  }
+  async function bring(intent){
+    const l=remote(intent.kind,intent.from);
+    if(!l)return say('There is no matching view on a connected screen.');
+    const frame=l.frame;
+    if(panel.open)panel.close();
+    resume();
+    const live=content.capture(frame.kind);
+    if(!live||JSON.stringify(live)!==JSON.stringify(frame)){
+      if(document.querySelector('dialog[open]'))return say('Close the open dialog first.');
+      reader.hidden=false;
+      if(!window.StudioScreenView.render(sheet,frame,'tablet')){closeReader();return say('Could not reopen this view.');}
+      returned=frame;
+    }
+    await links.send(l,'clear');
+    return say(labels[frame.kind]+' back on the laptop.');
+  }
+  async function run(intent,signal=new AbortController().signal){
+    if(busy)return say('Finishing the current screen request.');
+    busy=true;
+    const {action,target}=intent,selected=target==='all'?zones:[target];
+    const approved=pending;
+    cancel();
+    try{
+      if(action==='settings')return await open(target);
+      if(!await window.studioSession.ready())return say('Sign in on the laptop first.');
+      signal.throwIfAborted();
+      if(action==='approve')return approved?await transfer(approved):say('No view is waiting for approval.');
+      if(action==='cancel')return say('Sharing canceled.');
+      if(action==='disconnect'){
+        for(const z of selected)if(links.get(z))links.drop(links.get(z));
+        return say('Disconnected.');
+      }
+      if(action==='clear'){
+        for(const z of selected){
+          const l=links.get(z);
+          if(!l?.ready)continue;
+          if(parked===l)unpark();
+          await links.send(l,'clear');
+        }
+        return say('Display cleared.');
+      }
+      if(action==='page'){
+        const l=links.get(target);
+        if(!l?.frame)return say('That screen has no open view.');
+        await links.send(l,'page',intent.delta);
+        return 'Reading position updated.';
+      }
+      if(action==='back')return await bring(intent);
+      return await prepare(intent,signal);
+    }catch(e){if(!signal.aborted)return say(e.message);}
+    finally{busy=false;}
+  }
+  async function rotate(){
+    if(document.hidden||busy||pending||panel.open)return;
+    const candidates=paired().filter(l=>l.frame?.kind==='radar'&&l.context&&!l.sending);
+    if(!candidates.length)return;
+    // Only the same live Radar can advance. All other selections are snapshots.
+    const classList=document.body.classList;
+    if(parked)classList.remove('sc-park');
+    let frame,context;
+    try{context=content.context('radar');frame=context&&content.capture('radar');}
+    finally{if(parked)classList.add('sc-park');}
+    if(!frame)return;
+    for(const l of candidates){
+      if(context!==l.context||JSON.stringify(frame)===JSON.stringify(l.frame))continue;
+      try{await links.send(l,'show',frame);l.context=context;}catch(e){say(e.message);}
+    }
+  }
+
+  function act(event){
+    const b=event.target.closest('button');
+    if(!b)return;
+    if(b.dataset.zone){zone=b.dataset.zone;hint.textContent='';draw();return;}
+    const op=b.dataset.sc,l=links.get(zone);
+    hint.textContent='';
+    if(op==='close')panel.close();
+    if(op==='local')links.local();
+    if(op==='place')links.position().catch(e=>say(e.message));
+    if(op==='pair')links.pair(zone).catch(e=>say(e.message));
+    if(op==='approve'&&l)links.approve(l);
+    if(op==='disconnect'&&l)links.drop(l);
+    if(op==='end')run({action:'disconnect',target:'all'});
+    if(op==='back')run({action:'back',kind:'current',from:zone});
+    if(op==='clear')run({action:'clear',target:zone});
+    if(op==='move')run({action:'move',kind:'current',target:zone});
+    if(op==='share'||op==='cancel')run({action:op==='share'?'approve':'cancel'});
+    if(op==='return-close')closeReader();
+  }
+  for(const root of [panel,reader,prompt])root.addEventListener('click',act);
+  // Native dialogs make the desk inert. Keep the same mic, keyboard and
+  // confirmation controls available in an open contact list or agenda.
+  const tool=el('mail-tool'),controls=el('voice-control');
+  const anchors=[controls,prompt,notice].map(node=>{
+    const anchor=document.createComment('screen control');
+    node.before(anchor);return {anchor,node};
+  });
+  function toolControls(){
+    const inside=tool.open&&connected()&&tool.querySelector('#mail-contacts,.mail-times');
+    tool.classList.toggle('sc-readable',!!inside);
+    for(const {anchor,node} of anchors){
+      if(inside&&!tool.contains(node))tool.append(node);
+      if(!inside&&tool.contains(node))anchor.after(node);
+    }
+  }
+  tool.addEventListener('toggle',toolControls);
+  tool.addEventListener('close',toolControls);
+  new MutationObserver(toolControls).observe(el('mail-tool-content'),{childList:true});
+  window.addEventListener('studio-screens',toolControls);
+  panel.addEventListener('close',()=>{info.replaceChildren();hint.textContent='';});
+  el('screens-open').onclick=()=>open();
+  badge.onclick=()=>parked?run({action:'back',kind:'current',from:parked.zone}):open();
+  window.addEventListener('studio-screens',draw);
+  window.addEventListener('studio-screen-ended',({detail})=>{
+    if(parked?.zone===detail.zone)unpark();
+    if([pending?.dest?.zone,pending?.source?.zone].includes(detail.zone))cancel();
+    if(detail.message)say(detail.message);
+  });
+  window.addEventListener('workspace-page',resume);
+  window.addEventListener('studio-session',({detail})=>{
+    if(!detail.signedIn){resume();panel.close();notice.hidden=true;}
+  });
+  window.addEventListener('pagehide',()=>{resume();panel.close();});
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape'||panel.open||!el('desktop-voice-menu').hidden||window.desktopVoice.isAsking())return;
+    if(pending||returned||parked){e.stopImmediatePropagation();resume();}
+  },true);
+  return {open,run,connected,resume};
+})();

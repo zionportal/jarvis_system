@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="glass" cx=".5" cy=".42" r=".64">
+      <stop stop-color="#0b4660"/><stop offset="1" stop-color="#010b18"/>
+    </radialGradient>
+    <linearGradient id="ice" x2="0" y2="1">
+      <stop stop-color="#c8ffff"/><stop offset="1" stop-color="#28daef"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#glass)" d="M0 0h512v512H0z"/>
+  <g fill="none" stroke="#5deffa">
+    <circle cx="256" cy="256" r="196" stroke-width="10" stroke-dasharray="3 9.315" opacity=".55"/>
+    <circle cx="256" cy="256" r="173" stroke-width="7" stroke-dasharray="209 63" transform="rotate(7 256 256)"/>
+  </g>
+  <path transform="translate(130 141) scale(7)" fill="url(#ice)" d="M2 27 17 2h2l15 25H22l-4-7-4 7H9l9-15 6 10h2L18 8 6 27Z"/>
+</svg>

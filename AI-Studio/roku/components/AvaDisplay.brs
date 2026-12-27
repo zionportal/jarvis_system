@@ -1,0 +1,200 @@
+sub init()
+    m.top.backgroundUri = ""
+    m.top.backgroundColor = "0x041424FF"
+    m.canvas = m.top.findNode("canvas")
+    m.trim = m.top.findNode("trim")
+    m.body = m.top.findNode("body")
+    m.display = m.top.findNode("displayFont").font
+    m.title = m.top.findNode("titleFont").font
+    m.strong = m.top.findNode("strongFont").font
+    m.normal = m.top.findNode("bodyFont").font
+    m.meta = m.top.findNode("metaFont").font
+    m.ice = "0x80F7FFFF"
+    m.paper = "0xF1FBFFFF"
+    m.muted = "0xB4D3E7FF"
+    m.amber = "0xFFDA9FFF"
+    m.rule = "0x285A72FF"
+    m.watchdog = m.top.findNode("watchdog")
+    m.watchdog.observeField("fire", "onDeadline")
+    m.settled = m.top.findNode("settled")
+    m.settled.observeField("fire", "onSettled")
+    m.exitLimit = m.top.findNode("exitLimit")
+    m.exitLimit.observeField("fire", "finishExit")
+    m.worker = invalid
+    drawTrim()
+    openKeypad("")
+    m.top.setFocus(true)
+end sub
+
+sub openKeypad(reason as string)
+    resetView("entry", "PAIR THIS TV")
+    m.pinText = ""
+    m.keyIndex = 4
+    drawKeypad()
+    if reason = "code"
+        m.entryNote.text = "Code expired or incorrect. Try a fresh code."
+    else if reason = "offline"
+        m.entryNote.text = "Connection lost. Check Wi-Fi and pair again."
+    else if reason = "expired"
+        m.entryNote.text = "Session ended. Use a new code to reconnect."
+    else if reason = "busy"
+        m.entryNote.text = "Too many attempts. Wait before pairing again."
+    end if
+    updateKeypad()
+end sub
+
+sub pairNow()
+    if len(m.pinText) <> 8
+        m.entryNote.text = "Enter all eight digits first."
+        return
+    end if
+    m.worker = createObject("roSGNode", "DisplayLink")
+    m.worker.observeField("delivery", "onDelivery")
+    m.worker.pin = m.pinText
+    m.pinText = ""
+    resetView("joining", "PAIRING")
+    drawStandby("Checking the code", "Keep the laptop open while AVA connects.", "")
+    m.watchdog.control = "start"
+    m.worker.control = "RUN"
+end sub
+
+sub onDelivery(event as object)
+    data = event.getData()
+    if m.mode = "leaving"
+        if data.state = "closed" then finishExit()
+        return
+    end if
+    if m.worker = invalid then return
+    m.watchdog.control = "stop"
+    if data.state = "closed"
+        releaseLink()
+        openKeypad(data.reason)
+        return
+    end if
+    m.watchdog.control = "start"
+    if data.state = "idle" then return
+    if data.state = "offline"
+        resetView("offline", "RECONNECTING")
+        drawStandby("Connection interrupted", "Your work is hidden until AVA reconnects.", "")
+        return
+    else if data.state = "waiting"
+        if m.mode <> "waiting"
+            resetView("waiting", "VERIFY THIS TV")
+            drawStandby("Confirm on the laptop", "Check that these four digits match before approving this TV.", data.verify)
+        end if
+        return
+    else if data.state = "ready"
+        if m.mode <> "ready"
+            resetView("ready", "CONNECTED")
+            drawStandby("TV connected", "Choose what to show here from the laptop.", "")
+        end if
+    else if data.state = "clear"
+        resetView("clear", "")
+    else if data.state = "show"
+        if m.mode <> "show" or m.revision <> data.revision
+            resetView("show", "CONNECTED")
+            drawWork(data.frame, data.page)
+        end if
+    else
+        return
+    end if
+    ' Give SceneGraph a render cycle before acknowledging a move to this TV.
+    m.revision = data.revision
+    m.settled.control = "start"
+end sub
+
+sub onSettled()
+    if m.worker = invalid or m.revision < 0 then return
+    m.worker.accepted = m.revision
+end sub
+
+sub onDeadline()
+    if m.worker = invalid then return
+    m.worker.closing = true
+    releaseLink()
+    openKeypad("offline")
+end sub
+
+sub releaseLink()
+    if m.worker <> invalid then m.worker.unobserveField("delivery")
+    m.worker = invalid
+end sub
+
+sub closeDisplay()
+    m.watchdog.control = "stop"
+    resetView("leaving", "")
+    if m.worker = invalid
+        finishExit()
+    else
+        m.exitLimit.control = "start"
+        m.worker.closing = true
+    end if
+end sub
+
+sub finishExit()
+    m.exitLimit.control = "stop"
+    releaseLink()
+    m.top.exitRequested = true
+end sub
+
+sub editPin(erase as boolean)
+    if erase
+        if len(m.pinText) > 0 then m.pinText = left(m.pinText, len(m.pinText) - 1)
+    else if len(m.pinText) < 8
+        m.pinText = m.pinText + m.keys[m.keyIndex].text
+        if len(m.pinText) = 8 then m.keyIndex = 11
+    end if
+    m.entryNote.text = ""
+    updateKeypad()
+end sub
+
+function onKeyEvent(key as string, pressed as boolean) as boolean
+    if not pressed then return false
+    if m.mode = "leaving" then return true
+    if key = "back"
+        if m.mode = "entry" and len(m.pinText) > 0
+            editPin(true)
+        else
+            closeDisplay()
+        end if
+        return true
+    end if
+    if m.mode = "entry"
+        column = m.keyIndex mod 3
+        row = int(m.keyIndex / 3)
+        if key = "up"
+            row = (row + 3) mod 4
+        else if key = "down"
+            row = (row + 1) mod 4
+        else if key = "left"
+            column = (column + 2) mod 3
+        else if key = "right"
+            column = (column + 1) mod 3
+        else if key = "replay"
+            editPin(true)
+            return true
+        else if key = "OK"
+            if m.keyIndex = 11
+                pairNow()
+            else
+                editPin(m.keyIndex = 9)
+            end if
+            return true
+        else
+            return false
+        end if
+        m.keyIndex = 3 * row + column
+        updateKeypad()
+        return true
+    end if
+    if m.mode = "show"
+        if key = "right" or key = "down" or key = "fastforward"
+            goToPage(m.page + 1)
+            return true
+        else if key = "left" or key = "up" or key = "rewind"
+            goToPage(m.page - 1)
+            return true
+        end if
+    end if
+    return false
+end function

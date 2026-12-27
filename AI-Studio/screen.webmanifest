@@ -1,0 +1,16 @@
+{
+  "name": "AVA Screen",
+  "short_name": "AVA",
+  "description": "A dedicated display for views shared from your AI Studio laptop.",
+  "id": "/screen.html",
+  "scope": "/screen.html",
+  "start_url": "/screen.html",
+  "display": "standalone",
+  "background_color": "#03111f",
+  "theme_color": "#03111f",
+  "icons": [
+    {"src": "/ava-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/ava-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/screen-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

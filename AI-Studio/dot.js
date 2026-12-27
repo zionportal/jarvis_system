@@ -22,6 +22,7 @@
   function close(){window.voiceCancelPendingStart?.();if(floating){visible=false;floating=false;panel.hidden=true;panel.classList.remove('vibe-floating');}window.vibeStop?.();refreshButton();}
   function full(){floating=false;visible=false;panel.classList.remove('vibe-floating');panel.style.removeProperty('left');panel.style.removeProperty('top');panel.style.removeProperty('right');panel.style.removeProperty('bottom');refreshButton();}
   window.dotIsVisible=()=>floating&&visible;
+  window.dotMinimize=minimize;
   window.dotShowConversation=()=>openFloat();
   window.dotBeforeNavigate=()=>{panel.hidden=true;full();};
   orb.addEventListener('click',event=>{if(suppressClick){suppressClick=false;event.preventDefault();return;}if(floating&&visible)minimize();else openFloat();});

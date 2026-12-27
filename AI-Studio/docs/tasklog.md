@@ -94,7 +94,7 @@ Next, compare equivalent periods from the same source and request page-level evi
 
 Open the scanner by voice, text or the radar icon. Review one source, check the date and choose a signal to investigate. Match up to eight topics in each source locally. Each publisher has its own refresh time on Jupiter. The current US trend list carries observed search activity. Keep publisher stories, manual observations, demand estimates and confirmed sales separate. X reviews and Amazon bestseller positions need a manual check. Investigate brings an unchecked source into Research Desk for confirmation.
 
-For later display pairing, keep the laptop as the only dock. Allow the owner to choose which board appears on a paired screen. Leave private client material on the primary screen unless explicitly selected. Screen pairing remains planned.
+**Paired screens.** Settings → Screens maps TV above and tablet right. The laptop keeps the only dock, voice and text. The owner selects a view, checks the destination and confirms sharing. Standalone displays use a short pairing code, number matching and a separate read-only grant. Windows Extend can also provide the TV window. Verify the actual Roku installation and tablet connection separately from browser tests. Never save pairing codes, display grants or the Roku password in this log.
 
 ### Bible Study and Research Desk — Existing
 
@@ -175,6 +175,6 @@ Jupiter's [mail reader](../bridge/mail_agent.py) can prepare unread messages ahe
 
 1. **First walkthrough.** Use a sample campaign folder containing an email, a PDF and an audio clip. Open it, edit the audio, return, explode the folder and gather it again. Check that the same three items remain and the edit appears once.
 2. **Next walkthrough.** Simulate one urgent email during that edit. Try both voice and text. Verify one alert, the right reply draft, no send on cancellation, no cross-folder disclosure and a return to the original edit.
-3. **Later, multiple screens.** Keep one dock on the primary device. A TV above could show four emails, related tasks and Calendar. A tablet to the right could show two emails and Contacts. Support eight directions relative to the primary device, eventually with HoloHands. Keep a single-screen layout fully usable.
+3. **Multiple screens.** The TV and tablet can each hold an independently selected reading view. Keep a single-screen layout fully usable. Later, allow layouts with several panels per screen, eight directions and HoloHands gestures.
 
 **Still open** — which other tools deserve a permanent dock icon, what counts as urgent, and which displays may show private material. When a decision lands, update the relevant entry and the next walkthrough here.

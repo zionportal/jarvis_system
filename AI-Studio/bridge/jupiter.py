@@ -16,6 +16,7 @@ import unicodedata
 import google_consent
 import cabinet_files
 import market_radar
+import screen_pair
 import search_console
 import mail_content
 import local_speech
@@ -45,6 +46,9 @@ ALLOWED["campaign-briefing"] = ("local",)
 ALLOWED["campaign-videos"] = ("workspace",)
 ALLOWED["opportunity-leads"] = ("local",)
 ALLOWED["market-radar"] = ("local",)
+ALLOWED["screen-pair"] = ("local",)
+ALLOWED["screen-wait"] = ("local",)
+screens = screen_pair.Invitations()
 radar = market_radar.Radar(HOME, lambda *args, **kwargs: account_store.protect(*args, **kwargs))
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
 consent = google_consent.Consent()
@@ -77,6 +81,10 @@ def authorize(body, key):
             raise ValueError()
     elif service == "market-radar":
         market_radar.parse(query)
+    elif service in ("screen-pair", "screen-wait"):
+        op = screen_pair.parse(query)["op"]
+        if (service == "screen-wait") != (op == "listen"):
+            raise ValueError()
     elif service == "cabinet-index":
         parts = query.split("/")
         if len(parts) > 2 or not all(cabinet_files.valid_root(key) for key in parts):
@@ -612,6 +620,8 @@ def opportunity_leads(path, now):
 
 def dispatch(service, account, query, config):
     try:
+        if service in ("screen-pair", "screen-wait") and account == "local":
+            return screens.handle(query, ORIGIN)
         if service == "market-radar" and account == "local":
             return radar.handle(query)
         if service == "opportunity-leads" and account == "local" and query == "upwork":
@@ -768,6 +778,7 @@ class JupiterServer(ThreadingHTTPServer):
 
     def service_actions(self):
         super().service_actions()
+        screens.expire()
         now = time.monotonic()
         if now >= self.next_market_check:
             self.next_market_check = now + 60

@@ -1,6 +1,6 @@
 // Encrypted, transient RPC over the project's existing Supabase Realtime transport.
 // The shared Windows/Vercel secret never goes to the browser or Supabase.
-const {createCipheriv,createDecipheriv,createHmac,randomBytes,timingSafeEqual} = require('node:crypto');
+const {createCipheriv,createDecipheriv,createHmac,randomBytes,randomUUID,timingSafeEqual} = require('node:crypto');
 const prefix = 'ai-studio/realtime/v1/';
 
 function secret() {
@@ -43,6 +43,11 @@ function configure(body,res) {
      !timingSafeEqual(derive(key,'bootstrap/'+time+'/'+nonce),Buffer.from(proof,'hex')))
     return res.status(403).json({error:'Connector authentication required.'});
   return res.status(200).json({box:seal(key,'config',{nonce,...publicConfig()})});
+}
+
+function signTicket(service,account,query) {
+  const payload=JSON.stringify({service,account,query,expires:Math.floor(Date.now()/1000)+45,nonce:randomUUID()});
+  return {payload,signature:createHmac('sha256',secret()).update(payload).digest('hex')};
 }
 
 function call(ticket) {
@@ -112,4 +117,4 @@ function call(ticket) {
     socket.onclose=socket.onerror=()=>finish();
   });
 }
-module.exports={call,configure,derive,seal,open,secret};
+module.exports={call,configure,derive,seal,open,secret,signTicket};

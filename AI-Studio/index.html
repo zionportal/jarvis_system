@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI STUDIO</title>
+  <meta name="theme-color" content="#050e1b">
+  <link rel="manifest" href="/ava.webmanifest">
+  <link rel="apple-touch-icon" href="/ava-192.png">
+  <link rel="icon" type="image/png" href="/ava-192.png">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/os.css">
   <link rel="stylesheet" href="/hud.css">
@@ -24,6 +28,8 @@
   <link rel="stylesheet" href="/cabinet-rooms.css">
   <link rel="stylesheet" href="/market-radar.css">
   <link rel="stylesheet" href="/radar-desk.css">
+  <link rel="stylesheet" href="/screen-view.css">
+  <link rel="stylesheet" href="/screens.css">
 </head>
 <body class="overview-mode">
   <aside class="sidebar" aria-label="Application dock">
@@ -63,6 +69,15 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-5-2 2-2a5 5 0 0 1 7 7l-2 2m-3 3-2 2a5 5 0 0 1-7-7l2-2"/></svg>
             <span>Connections<small>Google accounts and cloud storage</small></span>
             <svg class="row-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+          <button id="screens-open" type="button" class="settings-row" aria-haspopup="dialog" aria-controls="studio-screens">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h17v11H2zM6 19h6M9 15v4M15 10h7v11h-7z"/></svg>
+            <span>Screens<small>Roku TV above · Samsung tablet to the right</small></span>
+            <svg class="row-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+          <button id="ava-install" type="button" class="settings-row">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v5h16v-5M12 3v12m-5-5 5 5 5-5"/></svg>
+            <span>Install Ava<small>Open Ava in its own window on this device</small></span>
           </button>
           <label class="settings-row" for="mail-refresh">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
@@ -299,6 +314,41 @@
     <div id="cards-grid" role="list" aria-label="Results"></div>
   </section>
   <div id="voice-home"></div>
+  <button type="button" id="screens-status" aria-label="Manage screens" title="Manage screens" hidden>
+    <svg viewBox="0 0 32 24" aria-hidden="true"><rect x="2" y="2" width="21" height="14" rx="2"/><path d="M12 16v4M6 20h11"/><rect x="20" y="10" width="10" height="12" rx="2"/></svg>
+    <span></span>
+  </button>
+  <dialog id="studio-screens" aria-labelledby="screens-title">
+    <header><div><small>AVA &nbsp; / &nbsp; Workspace</small><h2 id="screens-title">Screens</h2></div>
+      <button type="button" data-sc="close" aria-label="Close Screens">×</button>
+    </header>
+    <div class="sc-layout">
+      <div class="sc-map" aria-label="Display arrangement">
+        <button type="button" data-zone="tv" aria-label="TV above" aria-pressed="true">
+          <span class="sc-device"><svg viewBox="0 0 28 24" aria-hidden="true"><rect x="2" y="2" width="24" height="16" rx="2"/><path d="M8 22h12M14 18v4"/></svg>TV</span>
+          <span class="sc-detail">Above</span>
+        </button>
+        <span class="sc-laptop">
+          <span class="sc-device"><svg viewBox="0 0 28 24" aria-hidden="true"><rect x="4" y="3" width="20" height="14" rx="2"/><path d="M2 19h24l-2 2H4z"/></svg>Laptop</span>
+          <span class="sc-detail">Dock &amp; voice</span>
+        </span>
+        <button type="button" data-zone="tablet" aria-label="Tablet to the right" aria-pressed="false">
+          <span class="sc-device"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 19h2"/></svg>Tablet</span>
+          <span class="sc-detail">Right</span>
+        </button>
+      </div>
+      <div id="screens-details"></div>
+    </div>
+    <div id="screens-feedback" role="status" aria-live="polite"></div>
+    <footer><span>Only the views you choose appear on a paired screen.</span><button type="button" data-sc="end" hidden>Disconnect all</button></footer>
+  </dialog>
+  <div id="screens-park" aria-label="On your displays" hidden></div>
+  <aside id="screens-prompt" aria-label="Review screen sharing" hidden>
+    <div role="status"><small></small><h2></h2><p></p></div>
+    <div><button type="button" data-sc="cancel">Cancel</button><button type="button" data-sc="share" class="sc-bright">Confirm sharing</button></div>
+  </aside>
+  <div id="screens-note" role="status" aria-live="polite" hidden></div>
+  <section id="screens-return" aria-label="Returned view" hidden><div></div><button type="button" data-sc="return-close">Close view</button></section>
   <section id="cabinet-page" aria-label="Cabinet" hidden></section>
   <div id="voice-control" class="voice-control">
     <button id="mail-restore" type="button" aria-controls="mail-center" hidden></button>
@@ -313,6 +363,10 @@
           </button>
         </div>
       </form>
+      <button id="screens-menu" type="button" aria-haspopup="dialog" aria-controls="studio-screens">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h17v11H2zM6 19h6M9 15v4M15 10h7v11h-7z"/></svg>
+        <span>Screens<small>TV above · Tablet to the right</small></span>
+      </button>
       <button id="desktop-history" type="button">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 21V3h9l5 5v13H5Zm9-18v6h5M8.5 13h7M8.5 17H14"/></svg><span>Conversation<small>Saved messages · AI chat may use credits</small></span>
       </button>
@@ -472,6 +526,7 @@
     <div id="mail-tool-content"></div>
   </dialog>
   <script src="/session.js"></script>
+  <script src="/ava-install.js"></script>
   <script src="/audio-library.js"></script>
   <script src="/audio-scripts.js"></script>
   <script src="/audio-engine.js"></script>
@@ -554,5 +609,10 @@
   <script src="/campaign-inquiry.js"></script>
   <script src="/campaign.js"></script>
   <script src="/cabinet.js"></script>
+  <script src="/screen-intent.js"></script>
+  <script src="/screen-content.js"></script>
+  <script src="/screen-view.js"></script>
+  <script src="/screen-links.js"></script>
+  <script src="/screens.js"></script>
 </body>
 </html>

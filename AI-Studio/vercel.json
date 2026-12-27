@@ -1,5 +1,23 @@
 {
+  "functions": {
+    "api/display.js": {"maxDuration": 30}
+  },
   "headers": [
+    {
+      "source": "/ava-roku.zip",
+      "headers": [
+        {"key":"Content-Type","value":"application/zip"},
+        {"key":"Content-Disposition","value":"attachment; filename=\"ava-roku.zip\""}
+      ]
+    },
+    {
+      "source": "/screen.html",
+      "headers": [
+        {"key":"X-Frame-Options","value":"DENY"},
+        {"key":"Permissions-Policy","value":"camera=(), microphone=(), geolocation=()"},
+        {"key":"Cache-Control","value":"no-store"}
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [

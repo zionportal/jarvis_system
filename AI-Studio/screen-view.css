@@ -1,0 +1,244 @@
+/* A single scroll surface for touch, remotes and Studio's page commands. */
+.sv-screen {
+  --sv-ice:#81faff;
+  --sv-muted:#b5d7e7;
+  --sv-line:#48b8df64;
+  --sv-mono:"Cascadia Mono",Consolas,monospace;
+  --sv-unit:clamp(17px,1.76vw,25px);
+  --sv-inset:clamp(16px,3.2vmin,52px);
+  --sv-gap:clamp(12px,1.65vmin,40px);
+  --sv-edge:clamp(8px,1.25vmin,28px);
+  position:relative;
+  isolation:isolate;
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:0;
+  display:grid;
+  grid-template:auto minmax(0,1fr)/minmax(0,1fr);
+  gap:.75em;
+  padding:var(--sv-inset) 0;
+  background:
+    radial-gradient(ellipse at 66% 14%,#07598040,transparent 65%),
+    radial-gradient(ellipse at 4% 100%,#0a385b54,transparent 72%),
+    linear-gradient(148deg,#041524,#010915 62%,#02101e);
+  color:#ebf8ff;
+  font:400 var(--sv-unit)/1.42 "Segoe UI",system-ui,sans-serif;
+  color-scheme:dark;
+  overflow:hidden;
+}
+.sv-screen[data-zone=tv] {
+  --sv-unit:clamp(18px,min(1.68vw,3.12vh),72px);
+  --sv-inset:max(3.4vw,4.2vh);
+  --sv-gap:clamp(13px,2.2vmin,60px);
+  --sv-edge:calc(.55 * var(--sv-inset));
+}
+@media (orientation:portrait) {
+  .sv-screen[data-zone=tablet] {--sv-unit:clamp(17px,2.55vw,26px)}
+}
+.sv-screen,.sv-screen * {box-sizing:border-box}
+.sv-screen :is(h1,h2,p) {margin:0;color:inherit;line-height:inherit;letter-spacing:normal}
+.sv-screen :is(h1,h2,p,article,div) {min-width:0;overflow-wrap:anywhere}
+.sv-screen::before,.sv-screen::after {content:"";position:absolute;inset:var(--sv-edge);pointer-events:none}
+.sv-screen::before {
+  z-index:-1;opacity:.54;
+  background-image:linear-gradient(#4cc3ec0b 1px,transparent 1px),linear-gradient(90deg,#4cc3ec0b 1px,transparent 1px);
+  background-size:2.5em 2.5em;
+  mask-image:radial-gradient(ellipse at 60% 60%,#000 20%,transparent 85%);
+}
+.sv-screen::after {
+  --sv-mark:linear-gradient(#72f4ff,#72f4ff);
+  background:var(--sv-mark) left top/1em 2px,var(--sv-mark) left top/2px .75em,
+    var(--sv-mark) right top/1em 2px,var(--sv-mark) right top/2px .75em,
+    var(--sv-mark) left bottom/1em 2px,var(--sv-mark) left bottom/2px .75em,
+    var(--sv-mark) right bottom/1em 2px,var(--sv-mark) right bottom/2px .75em;
+  background-repeat:no-repeat;opacity:.68
+}
+.sv-screen .sv-bar,.sv-screen .sv-brand,.sv-screen .sv-person,.sv-screen .sv-heading {
+  display:flex;align-items:center
+}
+.sv-screen .sv-bar {
+  margin:0 var(--sv-inset);gap:1em;font:550 .75em/1.3 var(--sv-mono);
+  color:#e4f9ff;letter-spacing:.045em;text-transform:uppercase;white-space:nowrap
+}
+.sv-screen .sv-brand {
+  margin-right:auto;gap:.55em;
+  font:700 1.42em/1.1 "Segoe UI",system-ui,sans-serif;letter-spacing:.23em
+}
+.sv-screen .sv-brand svg {width:1.5em;fill:#59f7ff;filter:drop-shadow(0 0 .4em #05ccff85)}
+.sv-screen .sv-studio {
+  border-left:1px solid #45d7e5a8;padding-left:1.35em;letter-spacing:.15em;
+  font:550 .68em/1.3 var(--sv-mono);color:#c6f8fc
+}
+.sv-screen .sv-date {white-space:pre}
+.sv-screen .sv-counter {color:var(--sv-ice);border-right:1px solid var(--sv-line);padding-right:1em}
+.sv-screen .sv-scroll {
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;overflow-anchor:none;
+  scrollbar-width:thin;scrollbar-color:#3bb6cc66 transparent;scroll-behavior:auto
+}
+.sv-screen .sv-scroll:focus-visible {outline:2px solid var(--sv-ice);outline-offset:-2px}
+.sv-screen .sv-content {
+  display:flex;flex-direction:column;gap:var(--sv-gap);
+  min-height:100%;padding:.3em var(--sv-inset) .65em
+}
+.sv-screen .sv-heading {gap:.4em 1.1em;flex-wrap:wrap}
+.sv-screen .sv-heading-title {
+  font-size:1.57em;line-height:1.16;font-weight:660;letter-spacing:-.035em;color:#f5fdff
+}
+.sv-screen .sv-summary {
+  color:#d0ecf7;border-left:1px solid #4ac0deac;padding-left:1.1em;line-height:1.32
+}
+.sv-screen .sv-heading::after {
+  content:"";flex:1;height:1px;background:linear-gradient(90deg,#47dbedb0,#45e7ff12)
+}
+.sv-screen .sv-board {
+  display:grid;align-content:start;gap:var(--sv-gap);
+  grid-template-columns:repeat(2,minmax(0,1fr))
+}
+.sv-screen .sv-card {
+  display:flex;flex-direction:column;justify-content:flex-start;gap:.52em;
+  padding:1em 1.15em;isolation:isolate;
+  background:linear-gradient(135deg,#0a2c42f5,#031727f2 70%);
+  border:max(1px,.05em) solid var(--sv-line);border-radius:.94em;box-shadow:inset 0 1px #b9f9ff1c
+}
+.sv-screen .sv-lead {
+  background:radial-gradient(ellipse at 0 0,#0e6c8240,transparent 75%),linear-gradient(152deg,#0a2d42,#031928 82%);
+  border-color:#74edf5;border-width:max(1.5px,.08em);
+  box-shadow:0 0 .85em #0dcfff26,inset 0 0 1.15em #19d9ee21,inset 0 1px #ceffff87
+}
+.sv-screen .sv-title {
+  font-weight:640;font-size:1.2em;line-height:1.21;letter-spacing:-.018em;color:#fbfeff
+}
+.sv-screen .sv-subtitle {font-size:.94em;line-height:1.35;color:var(--sv-ice)}
+.sv-screen .sv-details {display:grid;gap:.48em;white-space:pre-wrap}
+.sv-screen .sv-line {unicode-bidi:plaintext}
+.sv-screen .sv-board:where(:has(>.sv-card:last-child:nth-child(odd)))>.sv-lead {grid-column:1/-1}
+.sv-screen .sv-board[data-count="1"] {grid-template-columns:minmax(0,1fr)}
+.sv-screen .sv-board[data-count="1"] .sv-card {padding:1.25em 1.5em}
+.sv-screen .sv-board[data-count="1"] .sv-title {font-size:1.48em}
+.sv-screen :is(.sv-board[data-count="1"],.sv-board[data-count="2"],.sv-board[data-count="3"]) {
+  flex:1;align-content:stretch
+}
+.sv-screen:is([data-kind=day],[data-kind=income],[data-kind=cabinet]) .sv-lead .sv-title {color:#ffda9f}
+.sv-screen:is([data-kind=day],[data-kind=income]) .sv-lead .sv-line:first-child {
+  color:#fcfeff;font-size:1.24em;line-height:1.26;font-weight:590
+}
+.sv-screen:is([data-kind=study],[data-kind=audio],[data-kind=email]) .sv-board[data-count="1"] {
+  width:min(100%,48em);margin-inline:auto
+}
+.sv-screen:is([data-kind=study],[data-kind=audio],[data-kind=email]) .sv-line {line-height:1.55}
+.sv-screen:is([data-kind=study],[data-kind=audio],[data-kind=email]) .sv-details {gap:.78em}
+
+/* Selected message and visible previews share one reading order. */
+.sv-screen .sv-person {gap:.8em}
+.sv-screen .sv-avatar {
+  flex:none;width:2.48em;aspect-ratio:1;display:grid;place-items:center;
+  border-radius:.62em;border:1px solid #52daf4ba;
+  background:linear-gradient(145deg,#0f8caf,#084663 70%);box-shadow:inset 0 1px .4em #31f5fc42;
+  color:#f7ffff;letter-spacing:.01em;line-height:1;font-weight:650
+}
+.sv-screen:is([data-kind=mail],[data-kind=email]) .sv-subtitle {font-size:1.08em;color:#e9fbff;font-weight:600}
+.sv-screen:is([data-kind=mail],[data-kind=email]) .sv-person {border-bottom:1px solid var(--sv-line);padding-bottom:.7em}
+.sv-screen:is([data-kind=mail],[data-kind=email]) .sv-line:first-child {font-size:.9em;color:var(--sv-muted)}
+.sv-screen[data-kind=mail] .sv-lead {padding:1.3em;gap:.9em;justify-content:center}
+.sv-screen[data-kind=mail] .sv-lead .sv-person {font-size:1.17em}
+.sv-screen[data-kind=mail] .sv-lead .sv-title {font-size:1.55em}
+.sv-screen[data-kind=mail] .sv-line:nth-child(2) {color:#ffe2a0}
+.sv-screen[data-kind=mail] .sv-board {flex:1;align-content:stretch}
+.sv-screen[data-kind=mail] .sv-card:not(.sv-lead) {padding:.85em 1em;font-size:.91em}
+.sv-screen[data-kind=mail] .sv-board:is([data-count="3"],[data-count="4"]) .sv-lead {grid-area:1/1/3/2}
+.sv-screen[data-kind=mail] .sv-board[data-count="4"] .sv-lead {grid-row-end:4}
+.sv-screen[data-kind=mail] .sv-board[data-count="4"] .sv-card:not(.sv-lead) {gap:.4em;padding:.65em 1em}
+.sv-screen[data-kind=mail] .sv-board[data-count="4"] .sv-card:not(.sv-lead) .sv-avatar {width:2em}
+.sv-screen[data-kind=mail] .sv-board[data-count="5"] {grid-template-columns:1.5fr 1fr 1fr}
+.sv-screen[data-kind=mail] .sv-board[data-count="5"] .sv-lead {grid-area:1/1/3/2}
+
+/* Address book and agenda keep the names aligned with their details. */
+.sv-screen:is([data-kind=contacts],[data-kind=calendar]) .sv-board {
+  grid-template-columns:minmax(0,1fr);gap:.48em;flex:0;align-content:start
+}
+@media (orientation:landscape) {
+  .sv-screen[data-kind=contacts] .sv-board:is([data-count="4"],[data-count="5"]) {flex:1;align-content:stretch}
+}
+.sv-screen:is([data-kind=contacts],[data-kind=calendar]) .sv-board .sv-card {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.06fr);
+  align-items:center;gap:.25em 1em;padding:.75em 1em;border-radius:.72em
+}
+.sv-screen[data-kind=contacts] .sv-avatar {border-radius:50%;width:2.4em}
+.sv-screen[data-kind=contacts] .sv-name .sv-title {font-size:1.14em}
+.sv-screen[data-kind=contacts] .sv-details {gap:.15em}
+.sv-screen[data-kind=calendar] .sv-details {grid-column:2;grid-row:1/3}
+.sv-screen[data-kind=calendar] .sv-board[data-count="1"] .sv-card {display:flex;align-items:stretch;gap:.64em}
+.sv-screen[data-kind=calendar] .sv-line {border-left:2px solid var(--sv-ice);padding-left:.72em}
+
+/* Radar has one station per visible source. It performs no checks of its own. */
+.sv-screen[data-kind=radar] .sv-board {
+  grid-template-columns:minmax(0,.8fr) minmax(0,1.25fr);align-content:start
+}
+.sv-screen[data-kind=radar] .sv-board .sv-lead {grid-column:2;justify-content:center;gap:.75em}
+.sv-screen[data-kind=radar] .sv-card:not(.sv-lead) {padding:.78em 1.15em}
+.sv-screen[data-kind=radar] .sv-details {gap:.3em .6em}
+.sv-screen[data-kind=radar] .sv-lead .sv-title {font-size:1.5em}
+.sv-screen[data-kind=radar] .sv-chart {
+  display:grid;place-items:center;container-type:inline-size;
+  background:radial-gradient(ellipse at center,#087d9c4d,transparent 69%)
+}
+.sv-screen .sv-dial {
+  position:relative;isolation:isolate;width:min(99%,39vh);aspect-ratio:1;border-radius:50%;
+  color:var(--sv-ice);background:radial-gradient(circle,#08567133,#08415638 64%,transparent 65%)
+}
+.sv-screen .sv-dial svg {width:100%;height:100%;display:block;fill:none;stroke:#5cebff4a;stroke-width:.85}
+.sv-screen .sv-dial circle:first-of-type {stroke:#79f7ffc9;stroke-width:5;stroke-dasharray:1 4.28}
+.sv-screen .sv-dial circle:nth-of-type(2) {stroke:#66def3b0;stroke-width:1.5}
+.sv-screen .sv-dial circle:nth-of-type(3) {stroke:#4ac7e795;stroke-width:2.5;stroke-dasharray:93 23.24}
+.sv-screen .sv-dial path:last-child {stroke:currentColor;stroke-width:2.4}
+.sv-screen .sv-sweep {
+  position:absolute;inset:6%;border-radius:50%;transform:rotate(54deg);
+  background:conic-gradient(transparent 290deg,#51e9ff18 325deg,#3fe8f962 359deg,#b2ffff 360deg)
+}
+.sv-screen .sv-station,.sv-screen .sv-core {
+  position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;line-height:1;
+  border:1px solid #79ebffb3;background:radial-gradient(circle at center,#104a60,#001725 85%);
+  box-shadow:0 0 .9em #00cbff30
+}
+.sv-screen .sv-station {
+  transform:translate(-50%,-50%);width:13%;aspect-ratio:1;
+  font-size:min(5.5cqw,2.15vh);font-weight:620
+}
+.sv-screen .sv-current {color:#fff;border:2px solid #afffff;background:#0c7384;box-shadow:0 0 1em #58faff78}
+.sv-screen .sv-core {inset:33%;flex-direction:column;gap:.25em}
+.sv-screen .sv-count {color:#f1feff;font-size:min(13cqw,5vh);font-weight:560}
+.sv-screen .sv-unit {text-transform:uppercase;font:600 min(4.6cqw,1.8vh)/1.2 var(--sv-mono);letter-spacing:.08em}
+.sv-screen .sv-sources .sv-details {grid-template-columns:repeat(2,minmax(0,1fr));font-size:.93em}
+@media (prefers-reduced-motion:no-preference) {
+  .sv-screen .sv-sweep {animation:sv-rotate 18s linear infinite}
+  @keyframes sv-rotate {to {transform:rotate(414deg)}}
+}
+
+@media (max-width:850px) {
+  .sv-screen[data-kind=mail] .sv-board[data-count="5"] {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sv-screen[data-kind=mail] .sv-board[data-count="5"] .sv-lead {grid-area:auto/1/auto/-1}
+  .sv-screen .sv-sources .sv-details {grid-template-columns:minmax(0,1fr)}
+}
+@media (max-aspect-ratio:4/5),(max-width:660px) {
+  .sv-screen .sv-board,.sv-screen[data-kind=radar] .sv-board,
+  .sv-screen[data-kind=mail] .sv-board[data-count] {grid-template-columns:minmax(0,1fr)}
+  .sv-screen[data-kind=mail] .sv-board[data-count] .sv-lead,
+  .sv-screen[data-kind=radar] .sv-board .sv-lead {grid-area:auto}
+  .sv-screen .sv-dial {width:min(80vw,32vh)}
+  .sv-screen .sv-station {font-size:min(4.4vw,1.74vh)}
+  .sv-screen .sv-count {font-size:min(10.4vw,4.1vh)}
+  .sv-screen .sv-unit {font-size:min(3.7vw,1.5vh)}
+  .sv-screen .sv-sources .sv-details {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sv-screen .sv-board[data-count="1"] .sv-card,.sv-screen[data-kind=mail] .sv-lead {padding:1em}
+}
+@media (max-width:590px) {
+  .sv-screen .sv-date,.sv-screen .sv-studio {display:none}
+  .sv-screen .sv-heading {display:grid;gap:.4em}
+  .sv-screen .sv-summary {border:0;padding:0}
+  .sv-screen .sv-heading::after {display:none}
+  .sv-screen:is([data-kind=contacts],[data-kind=calendar]) .sv-board .sv-card {display:flex;align-items:stretch;gap:.52em}
+  .sv-screen .sv-sources .sv-details {grid-template-columns:1fr}
+  .sv-screen .sv-bar {letter-spacing:0;gap:.55em}
+  .sv-screen .sv-counter {padding-right:.55em}
+}

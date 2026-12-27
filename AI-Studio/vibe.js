@@ -83,6 +83,12 @@
     }
     busy=true;if(!window.vibeIsActive())signal('thinking',false);el('vibe-send').disabled=true;el('vibe-text').value='';message('user',text);const thinking=message('assistant','Thinking…');
     try{
+      const screenIntent=window.StudioScreenIntent?.parse(text);
+      if(screenIntent&&window.studioScreens){
+        window.dotMinimize?.();
+        thinking.textContent=await window.studioScreens.run(screenIntent)||'Check the display controls.';
+        return;
+      }
       if(window.audioStudio.command(text)){
         thinking.textContent='Opened the requested Audio controls.';
         return;

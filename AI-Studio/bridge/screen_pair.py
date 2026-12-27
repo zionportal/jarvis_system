@@ -1,0 +1,177 @@
+"""Two owner-controlled read-only displays. Nothing in this broker goes to disk."""
+import json
+import re
+import secrets
+import threading
+import time
+
+KINDS = {'radar', 'day', 'mail', 'email', 'contacts', 'calendar', 'cabinet',
+         'campaign', 'research', 'study', 'income', 'audio'}
+FIELDS = {
+    'start': {'host', 'code'}, 'check': {'host'}, 'approve': {'host', 'verify'},
+    'clear': {'host'}, 'stop': {'host'}, 'show': {'host', 'frame'}, 'page': {'host', 'delta'},
+    'join': {'viewer', 'code'}, 'listen': {'viewer', 'after'}, 'leave': {'viewer'}
+}
+PATTERNS = {'viewer': r'[0-9a-f]{64}', 'host': r'[0-9a-f]{32}', 'code': r'[0-9]{8}', 'verify': r'[0-9]{4}'}
+
+
+def text(value, size):
+    return isinstance(value, str) and len(value) <= size and not re.search(r'[\x00-\x1f\x7f]', value)
+
+
+def valid_frame(frame):
+    if not isinstance(frame, dict) or set(frame) != {'kind', 'title', 'subtitle', 'sections'}:
+        return False
+    if (not isinstance(frame['kind'], str) or frame['kind'] not in KINDS or not text(frame['title'], 120)
+            or not text(frame['subtitle'], 180) or not isinstance(frame['sections'], list)
+            or not 1 <= len(frame['sections']) <= 10):
+        return False
+    for item in frame['sections']:
+        if (not isinstance(item, dict) or set(item) - {'title', 'subtitle', 'lines'}
+                or not text(item.get('title'), 120) or not text(item.get('subtitle', ''), 180)
+                or not isinstance(item.get('lines'), list) or not 1 <= len(item['lines']) <= 12
+                or not all(text(line, 600) for line in item['lines'])):
+            return False
+    data = json.dumps(frame, ensure_ascii=False, separators=(',', ':'))
+    return len(data) <= 20000 and len(data.encode()) <= 40000
+
+
+def parse(query):
+    if not isinstance(query, str) or len(query) > 41000:
+        raise ValueError()
+    msg = json.loads(query)
+    if (not isinstance(msg, dict) or msg.get('zone') not in ('tv', 'tablet')
+            or not isinstance(msg.get('op'), str) or msg['op'] not in FIELDS
+            or set(msg) != FIELDS[msg['op']] | {'op', 'zone'}):
+        raise ValueError()
+    for name, pattern in PATTERNS.items():
+        if name in msg and (not isinstance(msg[name], str) or not re.fullmatch(pattern, msg[name])):
+            raise ValueError()
+    if 'after' in msg and (type(msg['after']) is not int or not 0 <= msg['after'] < 2 ** 31):
+        raise ValueError()
+    if 'delta' in msg and (type(msg['delta']) is not int or msg['delta'] not in (-1, 1)):
+        raise ValueError()
+    if 'frame' in msg and not valid_frame(msg['frame']):
+        raise ValueError()
+    return msg
+
+
+def matrix(url):
+    try:
+        import qrcode
+    except ImportError:
+        return None  # Manual entry works during an adapter upgrade.
+    qr = qrcode.QRCode(border=4)
+    qr.add_data(url)
+    return [''.join('1' if bit else '0' for bit in row) for row in qr.get_matrix()]
+
+
+class Invitations:
+    """Pair once, verify on the laptop, then deliver the last selected view only.
+
+    Long polls use separate relay slots. A move needs a receipt from the receiver's
+    next poll so a disconnected display cannot make the source window disappear.
+    """
+    def __init__(self, clock=time.monotonic, wait=16, ack=3):
+        self.clock, self.wait, self.ack = clock, wait, ack
+        self.rows = {}
+        self.changed = threading.Condition()
+
+    def _live(self, zone, row):
+        now = self.clock()
+        return (self.rows.get(zone) is row and row['end'] > now and
+                (not row.get('active') or
+                 (now - row['hostSeen'] < 45 and now - row['seen'] < 45)))
+
+    def expire(self):
+        with self.changed:
+            for zone, row in list(self.rows.items()):
+                if not self._live(zone, row):
+                    del self.rows[zone]
+                    self.changed.notify_all()
+
+    def _listen(self, zone, row, after):
+        if after > row['revision']:
+            return {'state': 'closed'}
+        row['seen'] = self.clock()
+        row['receipt'] = max(row['receipt'], after)
+        self.changed.notify_all()
+        self.changed.wait_for(lambda: after != row['revision'] or not self._live(zone, row), self.wait)
+        if not self._live(zone, row):
+            return {'state': 'closed'}
+        result = {'revision': row['revision']}
+        if after == row['revision']:
+            result['state'] = 'idle'
+        elif not row.get('active'):
+            result['state'] = 'waiting'
+        elif row.get('frame'):
+            result.update(state='show', frame=row['frame'], page=row['page'])
+        else:
+            result['state'] = 'ready' if row['revision'] == 2 else 'clear'
+        return result
+
+    def handle(self, query, origin):
+        msg = parse(query)
+        op, zone = msg['op'], msg['zone']
+        with self.changed:
+            self.expire()
+            now, row = self.clock(), self.rows.get(zone)
+            if op == 'start':
+                if row:
+                    return {'state': 'busy'}
+                qr = matrix(origin + '/screen.html#' + msg['code']) if zone == 'tablet' else None
+                self.rows[zone] = dict(end=now + 180, host=msg['host'], code=msg['code'],
+                                       revision=1, receipt=0, hostSeen=now, page=0)
+                return {'state': 'ok', 'qr': qr}
+            if op == 'join':
+                if not row or not secrets.compare_digest(row.get('code', ''), msg['code']):
+                    return {'state': 'expired'}
+                del row['code']
+                row.update(viewer=msg['viewer'], verify=f'{secrets.randbelow(10000):04d}', seen=now)
+                return {'state': 'ok', 'verify': row['verify']}
+            if 'viewer' in msg:
+                if not row or not secrets.compare_digest(row.get('viewer', ''), msg['viewer']):
+                    return {'state': 'closed'}
+                if op == 'listen':
+                    return self._listen(zone, row, msg['after'])
+                del self.rows[zone]
+                self.changed.notify_all()
+                return {'state': 'closed'}
+            if not row or not secrets.compare_digest(row['host'], msg['host']):
+                return {'state': 'expired'}
+            row['hostSeen'] = now
+            if op == 'stop':
+                del self.rows[zone]
+                self.changed.notify_all()
+                return {'state': 'ok'}
+            if op == 'check':
+                if row.get('active'):
+                    return {'state': 'ok', 'connected': True}
+                return {'state': 'ok', 'verify': row.get('verify')}
+            if op == 'approve':
+                if not secrets.compare_digest(row.get('verify', ''), msg['verify']):
+                    return {'state': 'unconfirmed'}
+                del row['verify']
+                row.update(active=True, end=now + 8 * 3600)
+            elif not row.get('active'):
+                return {'state': 'unconfirmed'}
+            elif op == 'clear':
+                row.pop('frame', None)
+                row['page'] = 0
+            elif op == 'page':
+                if not row.get('frame'):
+                    return {'state': 'unavailable'}
+                row['page'] = max(0, min(100, row['page'] + msg['delta']))
+            else:
+                row.update(frame=msg['frame'], page=0)
+            row['revision'] += 1
+            revision = row['revision']
+            self.changed.notify_all()
+            if op in ('show', 'approve', 'page', 'clear'):
+                self.changed.wait_for(lambda: row['receipt'] >= revision or not self._live(zone, row), self.ack)
+                if row['receipt'] < revision or not self._live(zone, row) or row['revision'] != revision:
+                    if row['revision'] == revision and self.rows.get(zone) is row:
+                        del self.rows[zone]
+                        self.changed.notify_all()
+                    return {'state': 'offline'}
+            return {'state': 'ok', 'revision': revision}
