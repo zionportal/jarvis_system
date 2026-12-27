@@ -270,8 +270,13 @@ def _slot(host):
 def _home_idle(host):
     active = _query(host, "active-app")
     # No TV input, screensaver, other app, AVA session, paused or playing media.
-    if (active.tag != "active-app" or len(active) != 1 or active[0].tag != "app"
-            or active[0].get("id") != "Roku" or active[0].get("type") != "menu"):
+    if active.tag != "active-app" or len(active) != 1 or active[0].tag != "app":
+        return False
+    # The enrolled Hisense reports Roku's Dynamic Menu instead of the legacy menu.
+    app = active[0]
+    identity = app.get("id"), app.get("type")
+    if identity != ("Roku", "menu") and not (
+            identity == ("562859", "home") and app.text == "Roku Dynamic Menu"):
         return False
     player = _query(host, "media-player")
     return player.tag == "player" and player.get("state") in ("close", "closed", "idle", "none")

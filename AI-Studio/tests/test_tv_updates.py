@@ -14,6 +14,9 @@ import roku_updates as ru
 import roku_package
 from screen_pair import Invitations
 
+HISENSE_HOME = ('<active-app><app id="562859" type="home" version="1.2.3">'
+                'Roku Dynamic Menu</app></active-app>')
+
 
 def installer(checksum="032993e0b0da51136f3b97a10bbd641d"):
     data = {"packages": [{"fileType": "zip", "appType": "channel", "md5": checksum}]}
@@ -95,6 +98,35 @@ class TestTVUpdates(unittest.TestCase):
         self.create()._check()
         self.assertEqual(len(self.posts), 1)
         self.assertEqual(self.invite(), "ok")
+
+    def test_hisense_dynamic_home_updates_once_after_two_minutes(self):
+        self.active = HISENSE_HOME
+        self.media = '<player state="close"/>'
+        for self.seconds in (0, 30, 60, 90, 119):
+            self.assertEqual(self.agent._check(), "checking-idle")
+            self.assertFalse(self.posts)
+        self.public.assert_not_called()
+        self.active = HISENSE_HOME.replace('version="1.2.3"', 'version="9.8.7"')
+        self.seconds = 120
+        self.assertEqual(self.agent._check(), "installed")
+        self.assertEqual(self.create()._check(), "installed")
+        self.assertEqual(len(self.posts), 1)
+        self.public.assert_called_once()
+
+    def test_hisense_dynamic_home_rejects_ambiguous_or_busy_tv(self):
+        for active, state in [
+            (HISENSE_HOME.replace('id="562859"', 'id="562858"'), "close"),
+            (HISENSE_HOME.replace('type="home"', 'type="menu"'), "close"),
+            (HISENSE_HOME.replace("Roku Dynamic Menu", "Roku Dynamic Menu Plus"), "close"),
+            (HISENSE_HOME.replace("</active-app>", "<screensaver/></active-app>"), "close"),
+            (HISENSE_HOME, "pause"),
+            (HISENSE_HOME, "paused"),
+        ]:
+            with self.subTest(active=active, state=state):
+                self.active, self.media = active, f'<player state="{state}"/>'
+                self.assertEqual(self.cycle(), "waiting-for-home")
+                self.assertFalse(self.posts)
+        self.public.assert_not_called()
 
     def test_stale_or_replaced_slot_is_untouched(self):
         for title, version, status in [("Other", "1.0.3", "preserve-developer-slot"),
