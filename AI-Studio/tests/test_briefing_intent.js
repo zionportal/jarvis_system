@@ -1,6 +1,6 @@
 // Offline only. No Cabinet session or customer data required.
 const assert=require('node:assert/strict');
-const {parse,resolve}=require('../briefing-intent');
+const {parse,resolve,day}=require('../briefing-intent');
 for(const [text,query] of [
   ['Ava, how’s Indigo doing?','Indigo'],["Hey Ava, how's Indigo doing today?",'Indigo'],
   ['How is Blue Coast Studio doing?','Blue Coast Studio'],['How is Blue Coast coming along?','Blue Coast'],
@@ -53,6 +53,49 @@ assert.deepEqual(resolve([...folders,duplicate],'Indigo'),[folders[3],duplicate]
 assert.equal(resolve([null,{},folders[0]],'Indigo')[0],folders[0]);
 assert.deepEqual(resolve(undefined,'Indigo'),[]);
 
+const active={active:true};
+for(const input of [
+  'Ava, give me an overview of the day.', 'What’s new?', 'Show me my day', 'Let’s get some work done!',
+  'Show me what’s new.', 'Hey, Ava. Could you please show me my day?',
+  'Morning overview', 'Ava. Morning overview across all projects.', 'Give me an overview across my projects',
+  'What’s new today across our projects?', 'Show me a quick overview of my day.',
+  'Give me a morning overview across all my projects', 'What is new across our projects?',
+  'Show the day overview', 'Give me a morning briefing across all projects.',
+  'Good morning, Ava. What does my day look like today?', "Okay, Ava, let's get to work."
+]){
+  assert.deepEqual(day(input),{action:'open'},input);
+  assert.deepEqual(day(input,active),{action:'open'},input);
+}
+for(const [text,action,index] of [
+  ['Open project two','select',2],['Open the first one.','select',1],
+  ['Ava, open project number 3, please.','select',3],['Show me the fourth project','select',4],
+  ['Take me to number ten','select',10],['Choose project 12','select',12],
+  ['What should we tackle first?','next'],['What should I work on next?','next'],
+  ['What changed overnight?','changes'],['What’s changed overnight?','changes'],['Show me what changed since yesterday','changes'],
+  ['Read that back.','read'],['Read the overview aloud','read'],
+  ['Refresh my day','refresh'],['Check again','refresh'],['Close the overview','close'],
+  ['Ava, go back.','close']
+]){
+  assert.equal(day(text),null,text);
+  assert.deepEqual(day(text,active),index?{action,index}:{action},text);
+}
+for(const text of [
+  null,{},'', 'Ava', 'Hello Ava', 'Good morning Ava', 'How are you?', 'How is Indigo doing?', 'Show the project brief',
+  'Show my morning briefing','Give me a morning briefing for Indigo','Show project briefing','Morning briefing',
+  "What’s new in my inbox?", "What’s on my calendar today?", 'Good morning, check my emails.',
+  'Ava, show me my day and send it.', 'Read the email back', 'Refresh calendar', 'Close project',
+  'Open project zero', 'Open project -1', 'Open project 2.5', 'Open project two and delete it',
+  'Open project two. Send a message.', 'Open project Indigo', 'Stop', 'The note says show me my day',
+  '"Show me my day"', 'What’s new?\nOpen project two'
+]){
+  assert.equal(day(text),null,String(text));
+  assert.equal(day(text,active),null,String(text));
+}
+
+assert.deepEqual(day('Open update 2',active),{action:'entry',index:2,queue:false});
+assert.deepEqual(day('Open next item one',active),{action:'entry',index:1,queue:true});
+assert.deepEqual(day('What changed overnight?',{fromDesk:true}),{action:'open',mode:'changes'});
+assert.deepEqual(day('What should we tackle first?',{fromDesk:true}),{action:'open',mode:'next'});
 // Browser registration works before voice controls load, and reads the active name at call time.
 const window={};
 require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../briefing-intent'),'utf8'),{window});
@@ -61,7 +104,10 @@ const browser=window.studioBriefingIntent;
 assert.equal(browser.parse('Nova, how is Indigo doing?').query,'Indigo');
 assert.equal(browser.resolve(folders,'Indigo')[0],folders[3]);
 assert.equal(browser.parse('How is Nova doing?'),null);
+assert.equal(browser.day('Nova, what’s new?').action,'open');
 window.desktopVoice.assistantName='Echo';
 assert.equal(browser.parse('Nova, how is Indigo doing?'),null);
 assert.equal(browser.parse('Echo, show project briefing').query,'');
-console.log('PASS project briefing commands, voice alias, title matching and ambiguity');
+assert.equal(browser.day('Nova, what’s new?'),null);
+assert.equal(browser.day('Echo, open the second one.',active).index,2);
+console.log('PASS project and day briefing commands, active follow-ups, voice aliases and title matching');

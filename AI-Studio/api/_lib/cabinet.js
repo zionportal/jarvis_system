@@ -37,17 +37,23 @@ async function readFolders(user){
   return {folders:data.map(({id,cabinet,title,summary})=>({id,cabinet,title,summary}))};
 }
 
-async function openFolder(folderId,user){
+async function openFolder(folderId,user,overview=false){
   const folderResponse=await supa(FOLDERS+'?id=eq.'+folderId+'&select=id&limit=1',user.token,
     {redirect:'error',signal:AbortSignal.timeout(10000)});
   if(!folderResponse.ok)throw Error('database');
   if(!rowFrom(await json(folderResponse)))return null;
+  const fields=overview?'kind,title,url,done,revision,created_at,saved_at':ITEM_FIELDS;
   const path=ITEMS+'?folder_id=eq.'+folderId+
-    '&select='+ITEM_FIELDS+'&order=position.asc,created_at.asc,id.asc';
+    '&select='+fields+'&order=position.asc,created_at.asc,id.asc';
   const response=await supa(path,user.token,{redirect:'error',signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw Error('database');
   const data=await json(response);
   if(!Array.isArray(data))throw Error('database');
+  if(overview){
+    // Project-wide reads never return note bodies, contact details or destinations.
+    return {linked:!!projectRoot(data),items:data.map(({kind,title,done,revision,created_at,saved_at})=>
+      ({kind,title,done,revision,created_at,saved_at}))};
+  }
   return {items:data.map(item=>({...item,url:safeUrl(item.url)}))};
 }
 
@@ -131,8 +137,9 @@ async function handle(action,body,user,res,read){
       return result(res,200,await readFolders(user));
     }
     if(action==='cabinet-open'||action==='cabinet-files'){
-      if(!exact(body,['action','folderId'])||!uuid(body.folderId))return invalid(res);
-      const opened=await openFolder(body.folderId,user);
+      const overview=action==='cabinet-open'&&body?.overview===true;
+      if(!exact(body,['action','folderId',...(overview?['overview']:[])])||!uuid(body.folderId))return invalid(res);
+      const opened=await openFolder(body.folderId,user,overview);
       if(!opened)return result(res,404,{error:'Cabinet folder is unavailable.'});
       if(action==='cabinet-files')return await driveIndex(opened.items,read,res);
       return result(res,200,opened);

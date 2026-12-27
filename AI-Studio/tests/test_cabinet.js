@@ -68,7 +68,10 @@ global.fetch=async(url,init={})=>{
     return response([project(row,query.get('select'))]);
   }
   assert.equal(init.method||'GET','GET');
-  assert.equal(query.get('select')?.startsWith('id,kind,title,body,url,done,revision,position,created_at'),true);
+  if(query.get('select')?.includes('saved_at')){
+    assert.equal(query.get('select'),'kind,title,url,done,revision,created_at,saved_at');
+    assert(!query.has('id')&&query.has('folder_id'));
+  }else assert.equal(query.get('select')?.startsWith('id,kind,title,body,url,done,revision,position,created_at'),true);
   const own=items.filter(row=>row.owner_id===identity.id);
   if(query.has('id')){
     const row=own.find(item=>item.id===query.get('id').slice(3));
@@ -189,6 +192,17 @@ async function testCabinetFiles(){
   const openCall=dbCalls().at(-1).url;
   assert(openCall.includes('folder_id=eq.'+folderId));
   assert.equal(new URL(openCall).searchParams.get('order'),'position.asc,created_at.asc,id.asc');
+  const day={action:'cabinet-open',folderId,overview:true};
+  assert.equal((await post(day,'')).statusCode,401);
+  assert.equal((await post({...day,folderId:foreignFolder})).statusCode,404);
+  assert.equal((await post({...day,owner_id:otherId})).statusCode,400);
+  assert.equal((await post({...day,action:'cabinet-files'})).statusCode,400);
+  const overview=await post(day);
+  assert.equal(overview.statusCode,200);
+  assert.equal(overview.value.linked,false);
+  assert.equal(overview.value.items[0].title,'Review draft');
+  assert(!('body' in overview.value.items[0])&&!('url' in overview.value.items[0]));
+  assert(!new URL(dbCalls().at(-1).url).searchParams.get('select').includes('body'));
 
   // Missing and unowned folders have the same response and never reach item reads.
   const missing=await post({action:'cabinet-open',folderId:foreignFolder});

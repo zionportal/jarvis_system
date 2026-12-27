@@ -298,7 +298,9 @@ window.jupiter = (() => {
     await api('session',{},{signal});
     signal.throwIfAborted();
     const campaignToken=typeof input==='string'?null:window.studioCabinet?.activeCampaign?.();
-    if(campaignToken)window.studioInquiry?.quiet();
+    // The day overview and notebook also read aloud, without an active
+    // campaign. Stop local readback before capturing the next question.
+    if(typeof input!=='string')window.studioInquiry?.quiet();
     const {text,reads,campaignMulti}=typeof input==='string'?{text:input,reads:window.quickVoice.parse(input)}:
       await recognize(input,signal,progress,onLevel,campaignToken);
     if(window.studioCabinet?.campaignCommand?.(text,typeof input!=='string'))return true;

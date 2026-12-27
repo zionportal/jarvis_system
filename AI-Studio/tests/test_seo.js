@@ -138,6 +138,17 @@ const report={property:'https://example.test/',source:'search-console',start:'20
   assert.equal(morning.statusCode,200);
   assert.deepEqual(morning.value,baselineResult);
   assert.equal(callsToJupiter,2);
+  const dayBrief={...brief,overview:true,revision:1};
+  assert.equal((await post(dayBrief,'')).statusCode,401);
+  assert.equal((await post({...dayBrief,revision:2})).statusCode,409);
+  assert.equal((await post({...dayBrief,action:'campaign-baseline'})).statusCode,400);
+  assert.equal((await post({...dayBrief,query:'another project'})).statusCode,400);
+  assert.equal(callsToJupiter,2);
+  const dayReading=await post(dayBrief);
+  assert.equal(dayReading.statusCode,200);
+  assert.equal(callsToJupiter,3);
+  assert.deepEqual(dayReading.value.info,{site:info.site});
+  assert(!('baseline' in dayReading.value));
   relay.call=original;
   const review={day:'2026-11-30',terms:['COASTAL GUIDE','unselected phrase'],
     ownUrl:'https://example.test/coast/',otherUrl:'https://research.example.org/guides/coast/',
@@ -263,6 +274,10 @@ const report={property:'https://example.test/',source:'search-console',start:'20
   const partial=[{...found,history:[]},absent,{...pair,local:{...local,history:[priorLocal]}}];
   assert.deepEqual(snapshot({volume,rows:partial}).opportunityReview.rows,partial);
   assert.deepEqual(snapshot({update}).opportunityReview,{...opportunityReview,update});
+  const timed={...update,savedAt:'2026-12-04T02:31:09Z'};
+  assert.deepEqual(snapshot({update:timed}).opportunityReview.update,timed);
+  for(const savedAt of ['2026-12-04','2026-02-29T02:31:09Z','other',null,[]])
+    assert.deepEqual(snapshot({update:{...update,savedAt}}),scope());
   for(const bad of [null,{state:'wrong',due:update.due},{state:'paused'},{...update,due:'2026-02-29'},
     {...update,extra:'private'}])assert.deepEqual(snapshot({update:bad}),scope());
   for(const history of [null,{},[null],[prior,prior],

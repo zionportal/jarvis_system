@@ -96,6 +96,16 @@ For a shop, track comparable listing or campaign responses. For a video channel,
 
 **Verify a new project.** From Overview ask “How is [folder name] doing?” by voice and keyboard. Confirm the folder and selected campaign. Compare any highlighted changes with the underlying dated evidence. An empty project should show an empty notebook. A missing feed should leave work visible. If names overlap, verify the chooser before any campaign data loads. Use “Read that back”, then return to the project. Record a decision only after review.
 
+## Day overview across projects
+
+Each authorized Cabinet folder is one numbered project. All its saved campaigns and notebook tasks contribute to priority. A folder can start with tasks alone. Add another folder through the existing owner provisioning workflow. Unlinked drives, accounts and unprovisioned projects are outside the overview.
+
+1. **Time window.** Use yesterday at 6 PM through today at 8 AM in America/Chicago, ending early at the current time during the night. Include the start, exclude the 8 AM boundary. Compare local wall times so daylight saving transitions do not shift the cutoff.
+2. **Evidence.** Use creation times and the latest server-stamped save per item or campaign. Keep note bodies, links, editor instructions and drafts inside the project. A rank refresh appears only when Jupiter saved a complete, validated batch in that window. The change compares the two dated positions, which may be a week apart. An attempted check, a date without a time, a deadline and a first reading cannot establish overnight movement. Multiple edits to a record collapse into its latest save. This view is not a historical audit log.
+3. **Order.** First handle overdue unfinished plan steps and content, oldest deadline first. Next handle today's targets, confirmed fresh search declines, and recent declining link metrics. Then consider work ready for review, measured search opportunities, open tasks, other fresh evidence, upcoming deadlines and drafts. Stale or conflicting observations call for verification. Equal priorities use stable project names and folder IDs. This is a suggested order, with no automatic execution.
+4. **Handling missing data.** Show a warning for an unavailable notebook, campaign list or linked report. Other folders stay available. Refresh reads the saved records again. A selected campaign is rechecked in its folder before opening. Changed revisions cannot carry forward an obsolete recommendation. A signed-out session clears the view.
+5. **Verification.** Use the day tests with a synthetic folder that sorts first by name, a second with an overdue step and an overnight task, and a separate same-day target. Verify the priority and date cutoffs, return from the selected item, test keyboard and local voice, and check that no draft, email, publication, file scan or paid lookup occurs.
+
 ## Weekly movement
 
 For each new project, choose one platform, audience, location, device, metric and success measure. Record who authorized the checks, their limit and the review interval. Keep the site's identity, reviewed terms, snapshots and permissions in that project's private record. Reuse the following settings only after reviewing each group. An example for two approved groups follows.

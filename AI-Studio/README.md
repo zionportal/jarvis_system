@@ -117,6 +117,16 @@ Select **Research** in the folder or open the magnifying glass in the keyword tr
 
 **Read the changes.** In a campaign, say or type “Which keywords moved up or down and what should we tackle next?” or select **Show keyword movement** in Explode. Use “Show gains”, “Show drops”, “What should we tackle next?”, “Read that back” and “Back to campaign”. Only consecutive numeric positions for the same query and provider contribute to movement. First observations, same-day conflicts and searches outside the results checked stay separate. Search Console averages and manual entries remain independent.
 
+### Day overview
+
+From the main microphone or text box, ask **“Ava, give me an overview of the day”**, **“What’s new?”**, **“Show me my day”** or **“Let’s get some work done.”** The sunrise control on the Cabinet desk opens the same view. Explicit mail and calendar questions still open the requested tool.
+
+- **Today** shows one first action and its rationale, overnight saves, and every signed-in Cabinet project. **“What changed overnight?”** focuses the activity. **“What should we tackle first?”** shows the next five suggestions. **“Read that back”** uses a local English browser voice when available.
+- Say **“Open project two”**, **“Open update one”** or **“Open next item one”** to inspect the corresponding project briefing. Select the sunrise in that briefing to return. **“Refresh my day”** rereads saved work. Escape or **“Close day overview”** returns home. Unsaved campaign work blocks a project switch.
+- Uses existing owner-scoped reads with a narrow overview projection. Only a saved search report is requested from Jupiter. No polling, model generation, Drive scan, live video fetch, publication or provider search is started by the overview. The work list stays in memory. See [how priorities and the time window work](docs/opportunity-review.md#day-overview-across-projects).
+
+**Installation.** After the Cabinet and campaign schemas, run [the save-time migration](database/ai-studio-day.sql) once in a transaction on the verified project. Check the owner and role policies, test synthetic inserts and edits in a rolled-back transaction, and verify direct timestamp writes are denied. Existing saves are left undated. Install the matching rank refresh and Search Console adapter modules on Jupiter. For rollback restore the previous app and adapter together. The additive nullable timestamps can stay in place with the old clients.
+
 ### Project morning briefing
 
 From the desktop, say or type **“Ava, how’s [project name] doing?”**. A unique word from a folder title also works. “Give me a morning briefing for [project name]” works for projects named after a channel or platform. In an open project, select the sunrise button or say **“Show my morning briefing”**. The full question, voice recording and keyboard use the same signed-in route. Voice requests read the summary using a local English browser voice when one is available. Typed requests stay quiet until “Read that back”.
@@ -433,6 +443,8 @@ python tests/test_campaign_movement.py
 node tests/test_briefing_intent.js
 node tests/test_campaign_briefing.js
 python tests/test_project_briefing.py
+node tests/test_day_overview.js
+python tests/test_day_overview.py
 python tests/test_campaign_plan.py
 python tests/test_campaign_videos.py
 python tests/test_campaign_voice_ui.py

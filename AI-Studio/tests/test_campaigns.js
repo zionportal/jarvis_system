@@ -52,6 +52,19 @@ const data=()=>({market:'River City',keywords:[{term:'Example',ranks:[{day:'2026
  assert.equal((await post({...request,data:{...data(),market:'Changed'}})).statusCode,409);
  assert.equal((await post({...request,id:randomUUID()})).statusCode,409);
  r=await post({action:'campaign-list',folderId:folder});assert.equal(r.statusCode,200);assert.equal(r.value.campaigns.length,1);
+  const day={action:'campaign-list',folderId:folder,overview:true};
+  assert.equal((await post(day,'')).statusCode,401);
+  assert.equal((await post({...day,folderId:wrong})).statusCode,404);
+  assert.equal((await post({...day,overview:'true'})).statusCode,400);
+  assert.equal((await post({...request,overview:true})).statusCode,400);
+  rows[0].saved_at='2026-12-27T04:30:00Z';
+  const daySnapshot=await post(day);
+  assert.equal(daySnapshot.statusCode,200);
+  const saved=daySnapshot.value.campaigns[0];
+  assert.equal(saved.saved_at,rows[0].saved_at);
+  assert.equal(saved.id,id);
+  assert.equal(saved.data.keywords[0].angles[0].assets.video.status,'draft');
+  assert(!/"(?:note|body|refs|url|question|ranks|detail)":/.test(JSON.stringify(saved)));
  r=await post({...request,revision:1,data:{...data(),market:'Updated'}});assert.equal(r.statusCode,200);assert.equal(r.value.campaign.revision,2);
  assert.equal((await post({...request,revision:1,data:{...data(),market:'Updated'}})).statusCode,200); // retry after lost response
  assert.equal(rows[0].revision,2);

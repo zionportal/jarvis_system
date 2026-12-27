@@ -225,6 +225,7 @@ window.studioCampaign = (() => {
     function briefState(){
       return window.studioBriefing.build({
         project:folder.title,campaign:active?campaign:null,report,unavailable:!records,
+        focus:discovery?.focus,hasCampaigns:!!records?.length,
         tasks:project.items.filter(item=>item.kind==='task'),
         movement:active?discoveryUI.movement(campaign.data,report,'all'):null
       });
@@ -249,7 +250,9 @@ window.studioCampaign = (() => {
         if(discovery?.briefing){discovery.spoken=true;readBrief();}
         return;
       }
-      if(!active&&records?.length>1){
+      const notebook=project.dayNotebook;
+      project.dayNotebook=false;
+      if(!active&&!notebook&&records?.length>1){
         campaigns();
         editor.briefing=true;
         const note='Choose a campaign for your briefing.';
@@ -259,10 +262,11 @@ window.studioCampaign = (() => {
       }
       dismiss();
       if(files?.visible)files.close();
-      active=!!campaign;
+      active=!!campaign&&!notebook;
       voiceContext={};
       project.board=true;
-      discovery={briefing:true,spoken};
+      discovery={briefing:true,spoken,focus:project.dayFocus};
+      project.dayFocus=null;
       if(active&&(act==='briefRefresh'||report.error))loadReport();
       render();
       readBrief();

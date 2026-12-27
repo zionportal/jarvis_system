@@ -160,9 +160,15 @@ def iso_day(value):
 
 
 def checked_update(update):
-    check(isinstance(update, dict) and set(update) == {"state", "due"}
+    check(isinstance(update, dict) and set(update) - {"savedAt"} == {"state", "due"}
           and update.get("state") in {"current", "checking", "paused", "unavailable", "limited"})
-    return {"state": update["state"], "due": iso_day(update.get("due")).isoformat()}
+    result = {"state": update["state"], "due": iso_day(update.get("due")).isoformat()}
+    if "savedAt" in update:
+        stamp = update["savedAt"]
+        check(isinstance(stamp, str) and len(stamp) == 20 and
+              dt.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").strftime("%Y-%m-%dT%H:%M:%SZ") == stamp)
+        result["savedAt"] = stamp
+    return result
 
 
 def public_review_url(value):

@@ -234,6 +234,7 @@ class RankRefreshTests(unittest.TestCase):
             return sc.read(self.home, 'ok_one', lambda _: self.fail('Unexpected Google request'),
                            protect, saved_only=True)
         initial = brief()
+        self.assertNotIn('savedAt', initial['organic']['update'])
         self.assertEqual(initial['organic']['day'], '2026-12-19')
         self.assertEqual(initial['opportunityReview']['day'], '2026-12-19')
         self.assertFalse(self.requests)
@@ -248,6 +249,8 @@ class RankRefreshTests(unittest.TestCase):
         updated = brief()
         for group in ('organic', 'opportunityReview'):
             self.assertEqual(updated[group]['day'], DAY.isoformat())
+            self.assertEqual(updated[group]['update']['savedAt'], '2026-12-26T12:00:00Z')
+            self.assertEqual(brief()[group]['update'], updated[group]['update'])
             self.assertEqual(updated[group]['rows'][0]['history'][-1]['day'], '2026-12-19')
         self.assertFalse(self.requests)
         self.assertFalse(DeferredThread.pending)

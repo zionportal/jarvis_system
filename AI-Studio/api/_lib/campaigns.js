@@ -57,8 +57,32 @@ async function folder(folderId,user){
   const r=await read(FOLDERS+'?id=eq.'+folderId+'&owner_id=eq.'+user.id+'&select=id&limit=1',user);
   if(!r.ok)throw Error('database');return (await array(r)).length===1;
 }
+// A day overview can span many projects. Keep drafts, URLs, instructions,
+// files and full measurement histories inside the individual project.
+function overviewCampaign(row){
+  const {saved_at,...campaign}=row;
+  if(!validRow(campaign))throw Error('invalid record');
+  const {id,title,revision,data}=campaign;
+  const keywords=data.keywords.map(({term,rankPlan,angles})=>({
+    term,rankPlan:rankPlan&&{steps:rankPlan.steps.map(({title,day,done})=>({title,day,done}))},
+    angles:angles.map(({assets})=>({assets:Object.fromEntries(Object.entries(assets)
+      .map(([key,{title,status,day}])=>[key,{title,status,day}]))}))
+  }));
+  const links=(data.tracking||[]).map(({title,channel,points})=>({title,channel,points:points.slice(-2)}));
+  return {id,title,revision,saved_at,data:{market:data.market,keywords},links};
+}
+function overviewReport(report){
+  const reduce=({term,position,depth,top,history,crossCheck,monthly,local})=>({
+    term,position,depth,top:top?.slice(0,1),history:history?.slice(-1),crossCheck,monthly,
+    local:local&&reduce(local)
+  });
+  const group=g=>g&&{...g,rows:g.rows.map(reduce)};
+  return {marketMismatch:report.marketMismatch,info:report.info&&{site:report.info.site},
+    organic:group(report.organic),opportunityReview:group(report.opportunityReview)};
+}
 async function handle(action,body,user,res,readBaseline){
   try{
+    const overview=body?.overview===true;
     if(action==='campaign-videos'){
       if(!user?.token||!uuid(user.id))return result(res,401,{error:'Please sign in.'});
       const preview=body?.preview===true;
@@ -94,12 +118,15 @@ async function handle(action,body,user,res,readBaseline){
     }
     if(action==='campaign-baseline'||action==='campaign-briefing'){
       if(!user?.token||!uuid(user.id))return result(res,401,{error:'Please sign in.'});
-      if(!exact(body,['action','folderId','id'])||body.action!==action||!uuid(body.folderId)||!uuid(body.id))return invalid(res);
+      if(!exact(body,['action','folderId','id',...(overview?['overview','revision']:[])])||body.action!==action||
+          !uuid(body.folderId)||!uuid(body.id)||overview&&(action!=='campaign-briefing'||
+          !Number.isSafeInteger(body.revision)||body.revision<1))return invalid(res);
       const query=new URLSearchParams({id:'eq.'+body.id,folder_id:'eq.'+body.folderId,owner_id:'eq.'+user.id,select:FIELDS});
       const response=await read(TABLE+'?'+query,user);
       if(!response.ok)throw Error('database');
       const rows=await array(response);
       if(rows.length!==1||!validRow(rows[0])||rows[0].id!==body.id)return result(res,404,{error:'Campaign unavailable.'});
+      if(overview&&rows[0].revision!==body.revision)return conflict(res);
       const {openFolder,projectRoot}=require('./cabinet');
       const opened=await openFolder(body.folderId,user);
       const root=opened&&projectRoot(opened.items);
@@ -107,20 +134,22 @@ async function handle(action,body,user,res,readBaseline){
       try{
         const data=await readBaseline(root);
         const report=require('./seo').projectReport(data,rows[0].data.keywords,rows[0].data.market);
-        return result(res,200,report);
+        return result(res,200,overview?overviewReport(report):report);
       }catch{return result(res,503,{error:'Search baseline unavailable. Check Jupiter and try again.'});}
     }
     const list=action==='campaign-list';
-    if(!(list?exact(body,['action','folderId']):action==='campaign-save'&&exact(body,['action','folderId','id','title','revision','data']))||
+    if(!(list?exact(body,['action','folderId',...(overview?['overview']:[])]):action==='campaign-save'&&exact(body,['action','folderId','id','title','revision','data']))||
       !uuid(body.folderId))return invalid(res);
     if(!list&&(!uuid(body.id)||!str(body.title,160,true)||!Number.isSafeInteger(body.revision)||
        body.revision<0||body.revision>2147483646||!valid(body.data)))return invalid(res);
     if(!await folder(body.folderId,user))return result(res,404,{error:'Cabinet folder is unavailable.'});
     if(list){
-      const r=await read(TABLE+'?folder_id=eq.'+body.folderId+'&owner_id=eq.'+user.id+'&select='+FIELDS+'&order=title.asc,id.asc&limit=101',user);
+      const r=await read(TABLE+'?folder_id=eq.'+body.folderId+'&owner_id=eq.'+user.id+'&select='+FIELDS+(overview?',saved_at':'')+'&order=title.asc,id.asc&limit=101',user);
       if(!r.ok)throw Error('database');
       const campaigns=await array(r);
-      if(campaigns.length>100||!campaigns.every(validRow)||Buffer.byteLength(JSON.stringify(campaigns),'utf8')>4194304)throw Error('invalid records');
+      if(campaigns.length>100||Buffer.byteLength(JSON.stringify(campaigns),'utf8')>4194304)throw Error('invalid records');
+      if(overview)return result(res,200,{campaigns:campaigns.map(overviewCampaign)});
+      if(!campaigns.every(validRow))throw Error('invalid records');
       return result(res,200,{campaigns});
     }
     const title=body.title.trim();

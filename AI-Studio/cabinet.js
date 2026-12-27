@@ -156,13 +156,17 @@ window.studioCabinet = (() => {
   function shell(title) {
     window.desktopVoice?.refreshHints?.();
     const bar = el('div','cb-bar'), path = el('div','cb-path'), ops = el('div','cb-actions');
-    if (view?.folder) {
+    if (view?.day) {
+      ops.append(button('Read that back','audio',()=>dayAction({action:'read'}),'cb-plain',true));
+    } else if (view?.folder) {
       const desk = button('Desk','back',backToDesk,'cb-crumb');
       desk.setAttribute('aria-label','Back to desk');
       path.append(desk,glyph('next'),
         el('span','cb-cabinet-name',view.folder.cabinet),glyph('next'));
       const campaigns=view.campaign;
       if (campaigns) {
+        if (view.fromDay && campaigns.briefing)
+          ops.append(button('Back to day overview','sunrise',()=>campaignCommand('Show me my day'),'cb-plain',true));
         if (!campaigns.briefing) ops.append(button('Morning briefing','sunrise',()=>campaigns.run('briefOpen'),'cb-plain',true));
         if (campaigns.active) {
           ops.append(button('Notebook','folder',()=>campaigns.showNotebook(),'cb-btn cp-bookmark'));
@@ -178,8 +182,10 @@ window.studioCabinet = (() => {
     const h = el('h1','',title);
     h.tabIndex = -1;
     path.append(h);
-    ops.append(button('Refresh Cabinet','reload',reload,'cb-plain',true),
-      button('Close Cabinet','close',()=>window.workspaceNavigate('overview'),'cb-plain',true));
+    if (view?.desk || view?.drawers)
+      ops.append(button('Day overview','sunrise',()=>campaignCommand('Show me my day'),'cb-plain',true));
+    ops.append(button(view?.day?'Refresh day overview':'Refresh Cabinet','reload',reload,'cb-plain',true),
+      button(view?.day?'Close day overview':'Close Cabinet','close',()=>window.workspaceNavigate('overview'),'cb-plain',true));
     bar.append(path,ops);
     const content = el('div','cb-content');
     const status = el('div','cb-status');
@@ -251,13 +257,13 @@ window.studioCabinet = (() => {
   function backToDesk() {
     if (view?.campaign?.locked) return;
     if (!view?.folders || view.desk || saving || detail) return;
-    if (view.opening) request.abort();
+    if (view.opening || view.day) {request?.abort();window.studioInquiry.quiet();}
     showDesk(view.folders,'',!!view.drawers);
   }
   function restoreCabinet() {
     if (view?.campaign?.locked) return;
     if (!view?.folders || view.drawers || saving || detail) return;
-    if (view.opening) request.abort();
+    if (view.opening || view.day) {request?.abort();window.studioInquiry.quiet();}
     showDrawers(view.folders);
   }
   function showDrawers(folders) {
@@ -337,7 +343,82 @@ window.studioCabinet = (() => {
       window.studioInquiry.speak([notice,examples].filter(Boolean).join(' '),message);
     }
   }
+  function drawDay(focus=false) {
+    const {state}=view.day;
+    const content=shell('Today');
+    const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+      .replaceAll('"','&quot;').replaceAll("'","&#39;");
+    content.innerHTML=window.studioDayView(state,{esc,icon:glyph});
+    content.onclick=event=>{
+      const button=event.target.closest('[data-day-action]');
+      if(!button || !view?.day)return;
+      const {dayAction:action,index,entry}=button.dataset;
+      dayAction({action,index:Number(index),entry:Number(entry)});
+    };
+    if (focus) content.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+    else if (document.activeElement!==document.getElementById('direction')) root.querySelector('h1').focus({preventScroll:true});
+  }
+  function dayAction({action,index,entry,queue},spoken=false) {
+    const day=view?.day;
+    if (!day)return;
+    window.studioInquiry.quiet();
+    if (action==='close')return window.workspaceNavigate('overview');
+    if (action==='stop') {day.spoken=false;return;}
+    if (action==='refresh')return open({day:{spoken}});
+    if (action==='read')spoken=true;
+    if (['all','changes','next'].includes(action)) day.mode=action;
+    if (!day.state) {
+      day.spoken=spoken;
+      return message('Checking saved project work…');
+    }
+    if (action==='entry') {
+      const row=(queue?day.state.upNext:day.state.changes)[index-1];
+      if (!row) {
+        const note=queue?'Choose an item in Up next.':'Choose a recorded overnight update.';
+        message(note);
+        if(spoken)window.studioInquiry.speak(note,message);
+        return;
+      }
+      action='select';entry=index-1;index=row.index;
+    }
+    if (action==='select') {
+      const next=queue??(day.mode==='next');
+      const project=day.state.projects[index-1],event=next?null:day.state.changes[entry];
+      const pick=event || (next&&day.state.upNext[entry]) || project;
+      if (!project || pick.index!==index) {
+        const note='Choose a project number from today’s list.';
+        message(note);
+        if(spoken)window.studioInquiry.speak(note,message);
+        return;
+      }
+      const selection=pick.id?{id:pick.id,keyword:pick.keyword,format:pick.format}:false;
+      const focus=!event&&!pick.search&&pick.level<10?pick:null;
+      return loadFolder(project.folder,false,view.folders,selection,{spoken,fromDay:true,focus});
+    }
+    if (day.state.mode!==day.mode) {
+      day.state.mode=day.mode;
+      drawDay(true);
+    }
+    if (spoken)window.studioInquiry.speak(window.studioDay.spoken(day.state),message);
+  }
+  async function showDay(folders,signal) {
+    const day=view.day;
+    view.folders=folders;
+    if (!folders.length) {
+      const note='No project folders yet.';
+      blank(note);
+      if (day.spoken)window.studioInquiry.speak(note,message);
+      return;
+    }
+    const state=await window.studioDay.load(folders,session,signal);
+    if (signal.aborted||!session.signedIn||!active()||day!==view?.day)return;
+    day.state=state;
+    state.mode=day.mode;
+    drawDay();
+    if(day.spoken)dayAction({action:'read'});
+  }
   function reset() {
+    if (view?.day) window.studioInquiry.quiet();
     view?.campaign?.dispose();
     view?.files?.dispose();
     request?.abort();
@@ -350,11 +431,13 @@ window.studioCabinet = (() => {
     if (!active()) return;
     if (target?.resume && view && root.childNodes.length && session.signedIn) return;
     reset();
+    if(target?.day)view={day:{mode:target.day.mode||'all',spoken:target.day.spoken}};
     const signal = beginRequest();
     const loading = el('div','cb-loading');
     loading.append(cabinetCase());
-    shell('Opening Cabinet…').append(loading);
-    message('Opening Cabinet…');
+    const label=target?.day?'Checking saved project work…':'Opening Cabinet…';
+    shell(label).append(loading);
+    message(label);
     try {
       const authorized = await session.ready();
       if (signal.aborted) return;
@@ -364,6 +447,7 @@ window.studioCabinet = (() => {
       }
       const {folders} = await session.request('cabinet-list',{}, {signal});
       if (signal.aborted) return;
+      if (target?.day) return await showDay(folders,signal);
       if (target?.brief) return chooseBriefing(folders,target.brief,target.id);
       if (target?.drawers && folders.length) return showDrawers(folders);
       if (target?.campaign===true && !target.id && !target.name && folders.length===1)
@@ -374,10 +458,11 @@ window.studioCabinet = (() => {
         showDesk(folders,choices.length?'Choose which folder to open.':'No matching folder. Choose a folder.',false);
       } else showDesk(folders,'',!target?.refresh);
     } catch {
-      if (!signal.aborted) blank('Cabinet could not load your folders.',()=>open(target),'Try again');
+      if (!signal.aborted) blank(target?.day?'Could not load the day overview.':'Cabinet could not load your folders.',()=>open(target),'Try again');
     }
   }
   async function loadFolder(folder, board=false, folders=view.folders, campaign, brief) {
+    if(view?.day)window.studioInquiry.quiet();
     view?.campaign?.dispose();
     view?.files?.dispose();
     const signal = beginRequest();
@@ -397,7 +482,13 @@ window.studioCabinet = (() => {
       if (signal.aborted) return;
       const cover = root.querySelectorAll('.cb-desk .cb-folio')[folders.indexOf(folder)];
       const origin = cover?.getBoundingClientRect();
-      view = {folder,items,board,folders};
+      if (brief?.fromDay && campaign?.id && !records?.campaigns.some(c=>c.id===campaign.id)) {
+        view=null;
+        blank('That campaign is no longer available.',()=>open({day:{}}),'Refresh day overview');
+        return;
+      }
+      view = {folder,items,board,folders,fromDay:brief?.fromDay,dayFocus:brief?.focus,
+        dayNotebook:brief?.fromDay&&!campaign?.id};
       const project=view;
       view.files = window.studioProjectFiles({folderId:folder.id,items,session,el,glyph,button,
         clean,message,redraw:()=>project.campaign?.active?project.campaign.showNotebook():renderPocket(),
@@ -405,7 +496,8 @@ window.studioCabinet = (() => {
       view.campaign = window.studioCampaign({root,session,project,records:records?.campaigns,
         render,message,board:toggleBoard,preferred:campaign,
         reload:target=>open(target||{id:folder.id,campaign:true}),isCurrent:()=>view===project&&session.signedIn});
-      render();
+      // Enter a selected campaign in saved-only mode before its first mount.
+      if (!brief||!view.campaign.active)render();
       if (brief) {
         // The briefing needs only the saved campaign and notebook. Load
         // the Drive index when the user actually returns to project work.
@@ -455,6 +547,7 @@ window.studioCabinet = (() => {
   function reload() {
     if (view?.campaign?.locked) return;
     if (saving || detail) return message('Finish or cancel the open item before refreshing.');
+    if (view?.day) return dayAction({action:'refresh'});
     if (view?.campaign?.briefing) return view.campaign.run('briefRefresh');
     return open(view?.folder ? {id:view.folder.id,board:view.board,campaign:view.campaign?.selection} : {drawers:view?.drawers,refresh:true});
   }
@@ -785,6 +878,19 @@ window.studioCabinet = (() => {
     if (!session.signedIn || saving || detail || !window.studioCampaignCommand) return false;
     const controller=active()&&view?.campaign;
     const briefing=window.studioBriefingIntent;
+    const inDay=!!(active()&&view?.day);
+    const daily=briefing?.day(text,{active:inDay,fromDesk:window.workspacePage()==='overview'&&!window.mailCenter?.active});
+    if (daily) {
+      if (controller?.locked) {controller.hint();return true;}
+      if (controller?.hasDrafts) {message('Save or finish the open plan before changing projects.');return true;}
+      if (daily.action==='open') {
+        window.workspaceNavigate('cabinet',{day:{spoken,mode:daily.mode}});
+      } else dayAction(daily,spoken);
+      return true;
+    }
+    if (inDay && /^(?:stop|stop reading|be quiet)$/.test(clean(direction(text)))) {
+      dayAction({action:'stop'});return true;
+    }
     const ask=briefing?.parse(text,{fromDesk:!controller});
     if (active() && view?.briefChoices?.length && !ask) {
       const value=direction(text);
@@ -932,6 +1038,7 @@ window.studioCabinet = (() => {
   });
   window.addEventListener('workspace-page',({detail:page})=>{
     if (page==='cabinet') return;
+    if (view?.day) {view.day.spoken=false;window.studioInquiry.quiet();}
     if (page==='studio' && view && !saving && !detail) return;
     reset();
   });

@@ -47,12 +47,15 @@
       ' between '+previous.day+' and '+latest.day+'.';
     return {text,spoken:text};
   }
-  function build({project,campaign,report={},movement,tasks=[],unavailable=false}){
+  function build({project,campaign,report={},movement,tasks=[],unavailable=false,focus,hasCampaigns=false}){
     const today=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Chicago'});
     const open=tasks.filter(t=>!t.done).map(t=>t.title),taskCount=plural(open.length,'open task');
     if(!campaign){
-      const warning=unavailable?'Campaigns are unavailable.':'No campaign in this folder.';
+      const warning=unavailable?'Campaigns are unavailable.':hasCampaigns?'':'No campaign in this folder.';
+      const at=focus?.task?open.indexOf(focus.priority):-1;
+      if(at>0)open.unshift(...open.splice(at,1));
       const priority={title:open[0]||'No open tasks',action:open.length?'First open item in the notebook.':''};
+      if(at>=0)priority.action='Selected in the day overview.';
       const spoken=[project+'.',warning,taskCount+'.',open.length?'Start with '+open[0]+'.':''].filter(Boolean).join(' ');
       return {notebook:true,project,today,warning,priority,open,completed:tasks.length-open.length,spoken};
     }
@@ -79,7 +82,9 @@
     const summary=comparable?counts.up+' up, '+counts.down+' down and '+counts.same+' unchanged.':
       rows.length?result.overview:'';
     const period=tip?.delta!=null?tip.priorDay+' to '+tip.day:tip?.day;
-    const priority=tip?{title:tip.term,action:tip.action,
+    const selected=focus?.id===campaign.id&&focus?.revision===campaign.revision&&focus?.priority;
+    const priority=selected?{title:focus.priority,action:focus.action,evidence:[focus.reason,focus.evidence].filter(Boolean).join(' ')}:
+      tip?{title:tip.term,action:tip.action,
       evidence:[tip.conflict?tip.rank+' · '+tip.cross:tip.delta!==null?tip.prior+' → '+tip.rank:tip.rank,
         tip.change,tip.demand,tip.provider+' · '+period].join(' · ')}:
       work.next?{title:work.next.title,action:work.next.term,evidence:'Saved plan · Target '+work.next.day}:
@@ -88,16 +93,16 @@
         'Verify the campaign market and reviewed searches before assessing movement.',evidence:''};
     // Compare the two observed phrasings explicitly. A wording difference
     // is never a gain or a loss, even when both results are from today.
-    const city=tip?.kind==='Local wording'&&report.opportunityReview?.rows.find(r=>r.local?.term===tip.term);
+    const city=!selected&&tip?.kind==='Local wording'&&report.opportunityReview?.rows.find(r=>r.local?.term===tip.term);
     const pair=city&&Number.isInteger(city.position)&&city.position!==tip.position?
       'With the city in the search, the same site ranked #'+city.position+'.':'';
-    const reading=!tip||tip.conflict?'':(tip.delta?'It moved from '+tip.prior+' to '+tip.rank:
+    const reading=selected?focus.reason:!tip||tip.conflict?'':(tip.delta?'It moved from '+tip.prior+' to '+tip.rank:
       'On '+spokenDay(tip.day)+', it was '+tip.rank.replace(/^Outside/,'outside the'))+'.';
     const other=highlights.find(r=>r!==tip);
     const change=other?other.term+' moved from '+other.prior+' to '+other.rank+'.':'';
     const spoken=[project&&project!==title?project+'.':'',title+'.',warning,summary,
-      change,'Start with '+priority.title+'.',reading,pair,tip?.monthly>0?'About '+tip.monthly+' searches per month.':'',
-      tip||!work.next?priority.action:'Target date '+work.next.day+'.',work.total?work.plan+'.':'',
+      change,'Start with '+priority.title+'.',reading,pair,!selected&&tip?.monthly>0?'About '+tip.monthly+' searches per month.':'',
+      selected||tip||!work.next?priority.action:'Target date '+work.next.day+'.',work.total?work.plan+'.':'',
       link.spoken,
       work.assets.ready?plural(work.assets.ready,'asset')+' ready for review.':'',open.length?taskCount+'.':''].filter(Boolean).join(' ');
     return {project,title,market,today,counts,comparable,coverage,feeds,warning,summary,priority,work,performance,initial,highlights,pair,

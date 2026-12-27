@@ -17,7 +17,7 @@ This is the working record of the idea. Update each entry here as decisions chan
 
 ## Dock tools
 
-### Overview and Activity — Existing home, planned activity view
+### Overview and Activity — Home and project day overview available
 
 Keep the center clear until I ask for something. Let me bring up a short list of what changed, what needs a decision and where I left off across tools. Open any entry in its original folder. Let me narrow the list to the current project.
 
@@ -120,7 +120,9 @@ Build briefs, articles, social posts and campaign plans from the project's resea
 
 **Project briefing — implemented.** “How’s [project name] doing?” from Overview and “Show my morning briefing” in a folder share a read-only path for text and voice. The [template](opportunity-review.md#project-briefing-template) works with existing tasks, saved campaigns and dated measurements. Require an unambiguous folder and campaign. Use local readback, protect edits, and defer provider lookups and Drive indexing during a direct briefing. A missing comparison stays unknown. Use “What changed?” and “What should we tackle next?” to drill into ranking evidence.
 
-**Cross-project morning overview and handoff — proposed sequence**
+**Day overview — implemented for Cabinet projects.** Ask “Give me an overview of the day”, “What’s new?”, “Show me my day” or “Let’s get some work done”. The signed-in [project overview](opportunity-review.md#day-overview-across-projects) separates timestamped overnight saves from dated results and upcoming deadlines. Review priorities, select a project or suggested step by number, and return to Today. Keep unprovisioned projects out of the numbers.
+
+**Further sources and handoff — proposed sequence**
 
 1. **Prepare.** On Jupiter, reuse each approved read once per freshness window. Keep a dated result per folder with the source, account, market, suggested action, evidence, uncertainty, effort and next check. Retain failures and the last reliable result. Local organic rankings can refresh unattended. Other sources need their own approved triggers and verified runs.
 2. **Brief.** “Give me an overview of the day” should begin with urgent mail, calendar conflicts and decisions due. Include authorized local weather and relevant news. Summarize overnight work under finished, blocked and awaiting approval. Show up to five recommendations across projects and a count of the rest. Favor deadlines, useful evidence, strategic value and low effort. Suppress repeats until something changes. Only show private panels on approved displays.

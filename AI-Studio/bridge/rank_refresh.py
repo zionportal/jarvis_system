@@ -209,7 +209,12 @@ def _refresh(path, prior, day, validate, protect, related, count, collect, allow
     finally:
         with _LOCK:
             try:
-                _save(path, protect, dict(report=report, state=state, due=retry.isoformat(), related=related))
+                receipt = dict(report=report, state=state, due=retry.isoformat(), related=related)
+                # Only a completed, validated batch has a save time. The maintenance
+                # check itself can run often without new observations.
+                if state == 'current':
+                    receipt['savedAt'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+                _save(path, protect, receipt)
             except Exception:
                 pass
             _RUNNING.discard(path)
@@ -254,7 +259,7 @@ def latest_opportunities(home, root, seed, tracked, protect, review, allowed, *,
 
 def _latest(path, seed, protect, validate, count, collect, allowed, saved_only=False):
     today = dt.date.today()
-    report, state, related = seed, 'current', []
+    report, state, related, saved_at = seed, 'current', [], None
     due = dt.date.fromisoformat(seed['day']) + WEEK
     with _LOCK:
         if path.exists():
@@ -265,6 +270,8 @@ def _latest(path, seed, protect, validate, count, collect, allowed, saved_only=F
                     report = cached
                     due = max(dt.date.fromisoformat(prior['due']), dt.date.fromisoformat(report['day']) + WEEK)
                     state = prior['state']
+                    if saved_only and state == 'current':
+                        saved_at = prior.get('savedAt')
                     if cached['source'] == 'serpapi' and isinstance(prior.get('related'), list):
                         related = prior['related']
             except Exception:
@@ -292,6 +299,8 @@ def _latest(path, seed, protect, validate, count, collect, allowed, saved_only=F
                 _RUNNING.discard(path)
                 state = 'unavailable'
     result = dict(report, update=dict(state=state, due=due.isoformat()))
+    if saved_at is not None:
+        result['update']['savedAt'] = saved_at
     if related and len(json.dumps(related).encode()) <= 11000:
         result['relatedSearches'] = related
     return result

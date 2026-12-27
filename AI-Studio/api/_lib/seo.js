@@ -28,8 +28,16 @@ function hostname(value){
   return value;
 }
 function refreshUpdate(value){
-  ensure(exact(value,['state','due'])&&['current','checking','paused','unavailable','limited'].includes(value.state));
-  return {state:value.state,due:day(value.due)};
+  const timed=Object.hasOwn(value||{},'savedAt');
+  ensure(exact(value,['state','due',...(timed?['savedAt']:[])])&&['current','checking','paused','unavailable','limited'].includes(value.state));
+  const update={state:value.state,due:day(value.due)};
+  if(timed){
+    const stamp=value.savedAt;
+    ensure(typeof stamp==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(stamp)&&
+      Number.isFinite(Date.parse(stamp))&&new Date(stamp).toISOString()===stamp.replace('Z','.000Z'));
+    update.savedAt=stamp;
+  }
+  return update;
 }
 function organicReport(value,site,terms){
   ensure(exact(value,['source','market','device','day','site','rows',...(Object.hasOwn(value||{},'update')?['update']:[])])&&
