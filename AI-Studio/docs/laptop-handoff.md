@@ -2,7 +2,7 @@
 
 **Live web update · December 27, 2026.** The [home display release](jupiter-handoff.md#home-display-status) is `9f31c52`. Keep AI BOX 1.0.4 and the tablet launcher installed. The next normal load enables [quiet updates](../README.md#quiet-updates) on the hosted desk and both tablet paths. Browser trials used simulated sessions. Confirm on the physical devices when available. Leave working sessions alone. Check **What's connected?** by keyboard and microphone. A change of home internet address may suppress amber discovery. Manual pairing remains available.
 
-**Home screen lights.** The hosted desktop displays Jupiter, TV and Tablet at the top once signed in. Say or type “What's connected?” or click a light. Amber means the device needs attention. Cyan means Jupiter responded or this controller has an approved connection. Home on the Samsung uses the hosted display page. External stays standalone. Roku 1.0.3 needs pairing before it can be detected. The 1.0.5 package adds an optional waiting signal from the keypad. Publishing a ZIP does not update the TV. Keep other developer channels intact.
+**Home screen lights.** The hosted desktop displays Jupiter, TV and Tablet at the top once signed in. Say or type “What's connected?” or click a light. Amber means the device needs attention. Cyan means Jupiter responded or this controller has an approved connection. Home on the Samsung uses the hosted display page. External stays standalone. The enrolled Roku updated automatically to 1.0.5. Its keypad signaled availability to Jupiter.
 
 **Working on the tower?** Use the [Jupiter handoff](jupiter-handoff.md). The desktop shortcut opens the installed controller independently of this checkout.
 
@@ -47,7 +47,7 @@ Git carries the implementation, tests and this checkpoint. Sessions, credentials
    python -B AI-Studio/tests/check_laptop.py --live
    ```
 
-5. The hosted ZIP now matches 1.0.5. The [Jupiter handoff](jupiter-handoff.md#home-display-status) tracks the actual TV installation. Leave the pending update to Jupiter. Prefer the **AI BOX** desktop shortcut. For the browser fallback, use the existing signed-in browser profile. Let the owner sign in privately if needed. Keep credentials and pairing codes out of screenshots, chat and logs.
+5. The hosted ZIP and TV both matched 1.0.5 after the [automatic update](jupiter-handoff.md#home-display-status). Prefer the **AI BOX** desktop shortcut. For the browser fallback, use the existing signed-in browser profile. Let the owner sign in privately if needed. Keep credentials and pairing codes out of screenshots, chat and logs.
 
 ## Repeatable checks for a new controller
 

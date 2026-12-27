@@ -2,7 +2,7 @@
 
 **Quiet updates · December 27, 2026 UTC.** `9f31c52` is live. All 82 local checks passed. Jupiter's 16 connector modules matched after restart and the signed relay responded. The production desk and both tablet paths each refreshed once during a simulated release change in isolated browser profiles. The native Windows and Android packages remain unchanged. Confirm on the physical devices at their next ordinary launch.
 
-**TV update pending.** The owner enrolled one Hisense for private updates when idle. The installer confirmed the existing AVA Display 1.0.3 package. Jupiter staged the exact 1.0.5 download. Roku's Limited setting blocked inventory and playback checks, so the worker deferred installation. See the [Jupiter handoff](jupiter-handoff.md#home-display-status) for the one-time setting and verification. Keep manual pairing available.
+**Hisense verified · December 27, 2026, 20:17 UTC.** After the owner enabled mobile app control, Jupiter could verify the player and inventory. Connector `e7bc3be` recognizes this TV's Roku Dynamic Menu. All 56 related checks passed. The running updater observed idle Home for two minutes and installed AVA Display 1.0.5 over 1.0.3. The installed version and authenticated package checksum matched the approved release. AVA opened and Jupiter saw TV available. This test shared no content. See the [Jupiter handoff](jupiter-handoff.md#home-display-status).
 
 **Earlier home display release · December 27, 2026 UTC.** On `9c26cb5`, temporary TV and tablet signals appeared and expired. The hosted Home page independently lit Tablet in a desktop test window and the light cleared after closing it.
 
