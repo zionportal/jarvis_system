@@ -63,7 +63,9 @@ sub resetView(mode as string, status as string)
     m.keys = []
     m.entryNote = invalid
     m.book = invalid
+    m.viewport = invalid
     m.stops = [0]
+    m.pageLimits = []
     m.page = 0
     if m.body.getChildCount() > 0 then m.body.removeChildrenIndex(m.body.getChildCount(), 0)
     m.status.text = status
@@ -207,12 +209,24 @@ function workCard(frame as object, index as integer, x, y, width) as integer
     if section.subtitle <> invalid
         topY = topY + paragraph(card, section.subtitle, leftInset, topY, textWidth, m.meta, m.ice) + 12
     end if
-    for each part in section.lines
-        topY = topY + paragraph(card, part, leftInset, topY, textWidth, m.normal, m.paper) + 8
-    end for
+    ' Short source counts can share a row. Use the taller measured label for wrapping.
+    columns = (frame.kind = "radar" and section.title = "Sources")
+    lineWidth = textWidth
+    if columns then lineWidth = int((textWidth - 24) / 2)
+    i = 0
+    while i < section.lines.count()
+        row = paragraph(card, section.lines[i], leftInset, topY, lineWidth, m.normal, m.paper)
+        i = i + 1
+        if columns and i < section.lines.count()
+            other = paragraph(card, section.lines[i], leftInset + lineWidth + 24, topY, lineWidth, m.normal, m.paper)
+            if other > row then row = other
+            i = i + 1
+        end if
+        topY = topY + row + 8
+    end while
     topY = topY + 17
     if hasDial
-        if topY < 342 then topY = 342
+        if topY < 316 then topY = 316
         drawDial(card, 190, int(topY / 2), 148, "RADAR")
     end if
     backing.height = topY
@@ -225,9 +239,12 @@ sub addReadingStops(y as integer, rowHeight as integer)
     if y + rowHeight <= startY + m.viewHeight then return
     ' Keep ordinary rows intact. For oversized messages overlap a line at each break.
     if rowHeight <= m.viewHeight and y > startY
+        ' Stop drawing at the row break instead of showing a slice of the next page.
+        m.pageLimits.push(y - startY)
         m.stops.push(y)
     else
         while y + rowHeight > startY + m.viewHeight
+            m.pageLimits.push(m.viewHeight)
             startY = startY + m.viewHeight - 80
             m.stops.push(startY)
         end while
@@ -235,11 +252,10 @@ sub addReadingStops(y as integer, rowHeight as integer)
 end sub
 
 sub drawWork(frame as object, requested as integer)
-    viewport = m.body.createChild("Group")
-    viewport.translation = [112, 170]
+    m.viewport = m.body.createChild("Group")
+    m.viewport.translation = [112, 170]
     m.viewHeight = 768
-    viewport.clippingRect = [0, 0, 1696, m.viewHeight]
-    m.book = viewport.createChild("Group")
+    m.book = m.viewport.createChild("Group")
     y = paragraph(m.book, frame.title, 0, 0, 1696, m.title, m.paper) + 12
     if frame.subtitle <> invalid
         y = y + paragraph(m.book, frame.subtitle, 0, y, 1696, m.normal, m.muted) + 8
@@ -270,6 +286,11 @@ sub goToPage(requested as integer)
     if requested < 0 then requested = 0
     if requested >= pages then requested = pages - 1
     m.page = requested
+    height = m.viewHeight
+    if requested < m.pageLimits.count()
+        if m.pageLimits[requested] < height then height = m.pageLimits[requested]
+    end if
+    m.viewport.clippingRect = [0, 0, 1696, height]
     m.book.translation = [0, -m.stops[requested]]
     if pages > 1
         m.hint.text = "Left / Right     Change page          Back     Disconnect"

@@ -78,7 +78,9 @@ These are browser previews. They cannot verify the physical laptop or native TV 
 
 ## Version check before any release
 
-On December 27 the existing Vercel production alias was ready at `6fbb022`, with no Git link. All 16 public web files matched the checkout. The hosted `ava-roku.zip` still matched [the older checkpoint](https://github.com/zionportal/jarvis_system/commit/de576bf4c5690fa38d6741540a46e63113d6de98) at **1.0.1**. The last verified TV install and source are **1.0.3**. The strict `python -B AI-Studio/tests/check_laptop.py --live` comparison correctly fails on `manifest`, `components/AvaDisplay.brs` and `components/DisplayLayout.brs`. This check compares downloads and source only. Avoid using the older download to replace a working channel.
+**Roku preview 1.0.4.** The `preview/ai-box-laptop-tv` branch tests two columns of radar sources and clean page breaks. The native preview is independent of the desktop app's version. Its ten-file ZIP was built and verified outside the deployment tree. The installed TV stays on 1.0.3. Keep the known 1.0.3 rollback ZIP and avoid running the package writer over it. Confirm font measurements, paging and return on a physical screen before promotion.
+
+On December 27 the existing Vercel production alias was ready at `6fbb022`, with no Git link. All 16 public web files matched the checkout. The hosted `ava-roku.zip` still matched [the older checkpoint](https://github.com/zionportal/jarvis_system/commit/de576bf4c5690fa38d6741540a46e63113d6de98) at **1.0.1**. The last verified TV install and source at `9705973` are **1.0.3**. The strict `python -B AI-Studio/tests/check_laptop.py --live` comparison correctly fails on `manifest`, `components/AvaDisplay.brs` and `components/DisplayLayout.brs`. This check compares downloads and source only. Avoid using the older download to replace a working channel.
 
 Jupiter's ignored local ZIP was refreshed to **1.0.3** after verifying the previous bytes could be reproduced from `de576bf`. No release was published.
 
