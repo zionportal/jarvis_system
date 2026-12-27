@@ -90,6 +90,12 @@ Use **SEO** inside the folder or the expanded board. “Show SEO baseline”, �
 
 Next, compare equivalent periods from the same source and request page-level evidence before attributing a change to a page. “Which pages lost visibility this week?” should show the evidence and offer a follow-up task. Keep search, social and video measurements distinct.
 
+### Market Radar — Dock and private watchlists
+
+Open the scanner by voice, text or the radar icon. Review one source, check the date and choose a signal to investigate. Match up to eight topics in each source locally. Each publisher has its own refresh time on Jupiter. The current US trend list carries observed search activity. Keep publisher stories, manual observations, demand estimates and confirmed sales separate. X reviews and Amazon bestseller positions need a manual check. Investigate brings an unchecked source into Research Desk for confirmation.
+
+For later display pairing, keep the laptop as the only dock. Allow the owner to choose which board appears on a paired screen. Leave private client material on the primary screen unless explicitly selected. Screen pairing remains planned.
+
 ### Bible Study and Research Desk — Existing
 
 Use the book for Bible Study. A separate general Research Desk takes investigations from an initial claim to nested topics, citations, counterevidence and personal notes. Open a project's own board to stay in that folder. An unchecked source is a lead. Preserve conflicting accounts and distinguish a personal interpretation from an observation. The owner decides whether to mark a source checked. Follow up with user-approved research providers and source comparison before suggesting conclusions.

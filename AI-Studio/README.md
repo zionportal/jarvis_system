@@ -145,6 +145,25 @@ The authenticated `cabinet-day` endpoint batches projected owner reads and share
 
 **News and breaks.** After “Show local news”, try “Investigate local story one”. The Research Desk prepares an unchecked source with a URL, date and headline. Save it after review or cancel. The same link will reopen that source. “What should we play?” opens two choices. “Quick match” and “I feel like exploring” use only the preference you give in this view. Games are suggestions only.
 
+### Market Radar
+
+Open the circular radar icon between Cabinet and Bible Study, or say or type **“Open the marketing scanner”**. Select any source on the dial or in the list. The center counts visible signals. It does not score demand. Headlines rotate every ten seconds until paused, focused, hovered or hidden. Reduced motion turns off rotation. Use “Show Pinterest trends”, “Next signal”, “Pause rotation”, “Resume rotation”, “Read that back” or “Investigate signal two”. Investigate prepares an unchecked source in the Research Desk. Review and save it, or cancel and return to the radar.
+
+| Source | Automatic coverage | Initial interval |
+| --- | --- | --- |
+| Google Trends | US trending searches from its public RSS. Approximate traffic is distinct from monthly search volume. | 12 hours |
+| YouTube | Official reports on culture, trends and creators | 48 hours |
+| Amazon | Shopping and seller reports from Amazon Retail. Use **Best Sellers** to check the live list yourself. | 48 hours |
+| Pinterest, Google Search, Instagram | Publisher announcements and reports | 72 hours |
+| Bing Search | Official Bing reports | Weekly |
+| X / Twitter | Manual review only. Use Explore X, then “Mark reviewed” and “Confirm review”. | Review every 72 hours |
+
+Only Google Trends provides a search activity signal here. Report feeds do not establish demand, sales or social engagement. Publisher reads use fixed HTTPS hosts, no account credentials and no metered search or model calls. A baseline has no gain indicators. The next successful read flags URLs absent from the previous list. An expired trend drops out after 48 hours and a publisher report after 120 days. Last check means a successful read. A failed read keeps unexpired data and shows the next retry.
+
+**Watchlists.** “Edit watchlist”, “Set topics to gardening and travel”, “Set frequency to every three days”, “Set next check to tomorrow at 10 AM”, “Save watchlist”. Each source can prioritize up to eight private title matches. Selecting a topic or saying “Look up topic one” explicitly opens a search on that platform. No topic is sent in the background. Use Central time for the next check. Intervals are elapsed hours, so the local hour can move at a daylight saving change. Use “Pause checks” or “Resume checks” in the editor, then save. Manual refresh has a ten-minute cooldown. **Add signal** records a dated observation and a public source link. The latest ten observations per source stay in the rolling cache. Save important evidence to the Research Desk for longer retention.
+
+**Operation.** Deploy `radar-data.js`, `market-radar.js`, `market-radar.css`, `radar-desk.js` and `radar-desk.css` with the app and workspace handler. Install `bridge/market_signals.py`, `bridge/market_radar.py` and `bridge/jupiter.py` together on the existing connector. The first owner request initializes `market-radar.dpapi` in its private Windows directory. The existing connector checks the cache once a minute while running, with at most three simultaneous reads. It picks up overdue checks after restart. No browser tab, new scheduler, database grant, OAuth sign-in or subscription is needed. A sequence of failed checks backs off from 15 minutes to at most the source interval or eight hours. An unavailable Jupiter cannot refresh the radar. Sign-out clears the page. Restore the prior site and adapter together for rollback. Retain the protected cache outside Git.
+
 ### Project morning briefing
 
 From the desktop, say or type **“Ava, how’s [project name] doing?”**. A unique word from a folder title also works. “Give me a morning briefing for [project name]” works for projects named after a channel or platform. In an open project, select the sunrise button or say **“Show my morning briefing”**. The full question, voice recording and keyboard use the same signed-in route. Voice requests read the summary using a local English browser voice when one is available. Typed requests stay quiet until “Read that back”.
@@ -466,6 +485,10 @@ node tests/test_day_portfolio.js
 node tests/test_day_context.js
 node tests/test_opportunity_desk.js
 node tests/test_study_board.js
+node tests/test_radar_data.js
+python tests/test_market_signals.py
+python tests/test_market_radar.py
+python tests/test_radar_ui.py
 python tests/test_cabinet_rooms.py
 python tests/test_day_overview.py
 python tests/test_campaign_plan.py

@@ -1,0 +1,14 @@
+#cabinet-page #market-radar {width:100%;height:100%;grid-template-rows:minmax(0,1fr);overflow:hidden}
+#cabinet-page .radar-editor {inset:0;max-height:100%;margin:auto;width:min(100%,550px);z-index:5;
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;color-scheme:dark}
+#cabinet-page .radar-editor form {gap:.72em}
+#cabinet-page .radar-editor label {display:flex;flex-direction:column;gap:.35em;align-items:stretch;font-size:.95em;color:#d6edf5}
+#cabinet-page .radar-editor label:has(input[type=checkbox]) {flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:.6em}
+#cabinet-page .radar-editor input[type=checkbox] {width:1.25em;height:1.25em;accent-color:#87f2ff}
+#cabinet-page .radar-editor select {font:inherit;color:#e5faff;background:#081d30;border:1px solid #3a667f;
+  padding:.72em .92em;border-radius:.65em}
+#cabinet-page .radar-editor small {color:#b3cddd;line-height:1.4}
+#cabinet-page .radar-editor .cb-report:empty {display:none}
+#cabinet-page .radar-editor .cb-editor-actions {flex-wrap:wrap}
+#cabinet-page .radar-editor input:disabled {opacity:.6}
+@media(max-width:560px){#cabinet-page .radar-editor form {gap:.55em}}

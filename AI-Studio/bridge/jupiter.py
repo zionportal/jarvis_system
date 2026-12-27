@@ -1,4 +1,4 @@
-"""Owner-authorized read-only adapter. Run under the existing DOT Windows user."""
+"""Owner-authorized adapter. Provider reads and private local settings only."""
 import base64
 import datetime as dt
 import hashlib
@@ -15,6 +15,7 @@ import urllib.error
 import unicodedata
 import google_consent
 import cabinet_files
+import market_radar
 import search_console
 import mail_content
 import local_speech
@@ -43,6 +44,8 @@ ALLOWED["campaign-seo"] = ("local",)
 ALLOWED["campaign-briefing"] = ("local",)
 ALLOWED["campaign-videos"] = ("workspace",)
 ALLOWED["opportunity-leads"] = ("local",)
+ALLOWED["market-radar"] = ("local",)
+radar = market_radar.Radar(HOME, lambda *args, **kwargs: account_store.protect(*args, **kwargs))
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
 consent = google_consent.Consent()
 lock = threading.Lock()
@@ -72,6 +75,8 @@ def authorize(body, key):
     elif service == "opportunity-leads":
         if query != "upwork":
             raise ValueError()
+    elif service == "market-radar":
+        market_radar.parse(query)
     elif service == "cabinet-index":
         parts = query.split("/")
         if len(parts) > 2 or not all(cabinet_files.valid_root(key) for key in parts):
@@ -607,6 +612,8 @@ def opportunity_leads(path, now):
 
 def dispatch(service, account, query, config):
     try:
+        if service == "market-radar" and account == "local":
+            return radar.handle(query)
         if service == "opportunity-leads" and account == "local" and query == "upwork":
             path = HOME.parent / "DOT" / "Brain" / "opportunities" / "latest.json"
             return opportunity_leads(path, dt.datetime.now(dt.timezone.utc))
@@ -747,6 +754,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class JupiterServer(ThreadingHTTPServer):
+    next_market_check = 0
     """Use the existing listener's maintenance hook, even with the browser closed."""
     next_rank_check = 0
 
@@ -761,6 +769,13 @@ class JupiterServer(ThreadingHTTPServer):
     def service_actions(self):
         super().service_actions()
         now = time.monotonic()
+        if now >= self.next_market_check:
+            self.next_market_check = now + 60
+            try:
+                # Existing connector, only after the owner opens Radar. Feed I/O runs off-thread.
+                radar.maintain()
+            except Exception:
+                self.next_market_check = now + 300
         if now < self.next_rank_check:
             return
         self.next_rank_check = now + 30 * 60

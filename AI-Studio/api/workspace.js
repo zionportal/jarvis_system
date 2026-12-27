@@ -125,6 +125,15 @@ module.exports = async function(req,res) {
     if (['password-login','restore','link-session','logout'].includes(action))return await authenticate(req,res);
     const user = await identity(req);
     if (!user) return fail(res,401,'Please sign in to use your account.');
+    if (action==='market-radar') {
+      const radar=require('../radar-data'), query=req.body.request;
+      if (Object.keys(req.body).length!==2 || !radar.valid(query)) return fail(res,400,'Check the radar fields.');
+      try {
+        const report=await relay.call(signTicket('market-radar','local',JSON.stringify(query)));
+        if(report?.conflict)return fail(res,409,'This source changed or is checking. Refresh before editing.');
+        return res.status(200).json(radar.snapshot(report));
+      } catch { return fail(res,503,'Market Radar could not reach the Jupiter cache.'); }
+    }
     if (action==='opportunity-leads')
       return await require('./_lib/day').handle(action,req.body,user,res,
         ()=>relay.call(signTicket('opportunity-leads','local','upwork')));

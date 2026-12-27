@@ -23,11 +23,17 @@ async function call(body,authorization='Bearer test'){
   assert.ok(access===(await call({...library,id:'different'})).data.material);
   const req={action:'jupiter-read',service:'inbox',account:'workspace'};
   for(const action of ['jupiter-read','jupiter-remote']){
+    assert.equal((await call({action,service:'market-radar',account:'local',query:'{}'})).code,400);
     assert.equal((await call({action,service:'campaign-seo',account:'local',query:'fixture_root_123'})).code,400);
     assert.equal((await call({action,service:'campaign-briefing',account:'local',query:'fixture_root_123'})).code,400);
     assert.equal((await call({action,service:'campaign-videos',account:'workspace',query:'abcdefghijk'})).code,400);
   }
   assert.equal((await call(req,'')).code,401);
+  const radar={action:'market-radar',request:{op:'read'}};
+  assert.equal((await call(radar,'')).code,401);
+  assert.equal((await call({...radar,extra:true})).code,400);
+  assert.equal((await call({...radar,request:{op:'refresh',id:'x'}})).code,400);
+  assert.equal((await call({...radar,request:{op:'read',url:'https://example.test/'}})).code,400);
   assert.equal((await call({...req,service:'send'})).code,400);
   assert.equal((await call({...req,account:'creator'})).code,400);
   const bubbles={...req,service:'mail-bubbles'};
