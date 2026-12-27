@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AVA • HoloHands · Card focus</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important} :root{color-scheme:dark;--ink:#e8f6ff;--cyan:#89f6ff;--teal:#55d7eb;--muted:#a7c1d2;--line:#254761;--gold:#ffd07c;--mono:Consolas,'Courier New',monospace}
+body{margin:0;font:16px/1.42 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;color:var(--ink);min-height:100dvh;background:radial-gradient(ellipse at 50% 46%,#103440 0%,#061829 46%,#030914 83%);isolation:isolate}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:linear-gradient(#739cde09 1px,transparent 1px),linear-gradient(90deg,#739cde09 1px,transparent 1px),radial-gradient(#98e9fc26 1px,transparent 1px);background-size:52px 52px;background-position:26px 26px,26px 26px,0 0;mask-image:linear-gradient(transparent,#fff 35% 70%,transparent)}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:5px}button:disabled{opacity:.54;cursor:auto}svg{display:block}
+#desk{min-height:100dvh;max-width:1650px;margin:auto;display:flex;flex-direction:column;padding:clamp(18px,3vw,50px) clamp(20px,4vw,74px) 26px}
+header,.brand,.tools,.row,.status,.pill,.legend,.target,.cardhead,.cmd{display:flex;align-items:center;gap:13px}
+header,.row,.cardhead{justify-content:space-between}
+.brand{color:var(--cyan)}.brand strong{letter-spacing:.23em;font-size:23px}.brand small{border-left:1px solid var(--line);padding-left:18px;font:600 15px var(--mono);letter-spacing:.16em}
+.mono,.status,.cardhead,.label,.target,.legend,.tiny{font:600 12px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase}.status{color:var(--muted);gap:8px}.status:before{content:"";display:block;width:7px;height:7px;border-radius:50%;background:#58f5bc;box-shadow:0 0 12px #50fca1}
+.ico{width:1.15em;height:1.15em;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pill,.target{border:1px solid #38677d;border-radius:11px;background:#0c2435d4;color:#ddfaff;padding:10px 17px;font-size:14px;font-weight:600;gap:9px}
+.pill:hover,.target:hover,.target.hot{border-color:var(--cyan);color:var(--cyan);background:#133d52;box-shadow:0 0 25px #2fc5d323}
+.tools{gap:25px}.brand>svg{width:36px;filter:drop-shadow(0 0 8px #56dfff75)}
+main{flex:1;display:grid;align-content:center;margin:20px 0;position:relative}
+.heading{margin:0 auto clamp(15px,3vh,32px);width:min(1160px,95%);display:flex;align-items:center;gap:18px}.heading:after{content:"";height:1px;background:linear-gradient(90deg,#407d95,transparent);flex:1}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,2.3vw,36px);letter-spacing:-.04em;font-weight:650}.label{color:var(--muted);white-space:nowrap}.heading .label{letter-spacing:.12em;color:#9ac4d3}
+#deck{width:min(1160px,95%);margin:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(15px,1.9vw,30px);align-items:stretch;perspective:2000px}
+.card,.pull{position:relative;text-align:left;display:flex;flex-direction:column;border:1px solid #41718b;border-top-color:#77b2c4;border-radius:24px;padding:clamp(16px,1.65vw,25px);background:linear-gradient(145deg,#173348f7,#091829f5 44%,#0b2133f7);box-shadow:inset 0 1px 5px #86f9ff12,inset 0 0 42px #3692a30c,0 21px 40px #01071379;transition:transform .25s ease,opacity .3s,border-color .2s,box-shadow .25s;gap:18px;min-width:0}
+.card:before,.pull:before{content:"";width:22%;position:absolute;left:11%;top:-1px;height:2px;background:var(--cyan);box-shadow:0 0 16px var(--cyan);border-radius:10px}.cardhead{color:var(--cyan);font-size:13px;letter-spacing:.12em;display:flex;justify-content:flex-start;gap:10px}.cardhead .ico{width:20px;height:20px}.ix{margin-left:auto;color:#87a5bc;font-size:12px}.card h2{font-size:clamp(18px,1.65vw,26px);line-height:1.18;letter-spacing:-.028em;font-weight:650}.card p{color:var(--muted);font-size:clamp(14px,1.08vw,17px)}
+.card:hover,.card.aim{transform:translateY(-9px);border-color:var(--cyan);box-shadow:0 0 34px #42eff822,0 20px 60px #00101baa,inset 0 0 32px #59dffc13}.card:hover .ix,.card.aim .ix{color:var(--cyan)}
+.visual{border-radius:14px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#06131f;height:clamp(156px,23vh,242px);border:1px solid #26516b}
+.visual>svg{width:100%;height:100%}.visual .sv-coast{height:100%;position:absolute;inset:0;object-fit:cover}
+.blurb{display:grid;gap:8px}.bottom{margin-top:auto;border-top:1px solid var(--line);padding-top:15px;color:#a5c8d8;font-size:14px}.bottom b{color:var(--gold);font-weight:600}
+.pitch{background:radial-gradient(#0f495b,#061623 70%)}.pitch text{fill:#e9fcff;font-family:"Segoe UI",Arial,sans-serif}.pitch .small{font:600 11px var(--mono);fill:#8feafa;letter-spacing:.16em}
+.tasks{display:flex;flex-direction:column;justify-content:space-evenly;gap:8px;padding:5px 14px}.tasks .row{width:100%;flex:1;font-size:clamp(13px,1.1vw,17px);gap:8px}.tasks .row+.row{border-top:1px solid #203746}
+.tasks .ico{color:var(--cyan)}.tasks .row span{flex:1}.tasks i{color:var(--muted);font-style:normal;font-size:.85em}.tasks .good{color:#7ef6c5}.tasks .draft{color:var(--gold)}.bars{height:18px;flex:1;display:flex;align-items:center;gap:3px}.bars i{flex:1;background:#6fdef0;border-radius:2px}
+footer{display:flex;flex-direction:column;align-items:center;gap:15px;color:var(--muted);text-align:center;margin:8px 0}#hint{min-height:1.5em;font-size:15px}#hint strong{color:var(--cyan)}.cmd{border:1px solid #33566b;background:#081c2bef;border-radius:14px;max-width:520px;width:90%;padding:5px 8px 5px 18px;gap:12px}.cmd .ico{color:var(--cyan);font-size:21px}.cmd input{width:100%;background:none;outline:none;border:none;padding:9px 0;min-width:0}.cmd:focus-within{border-color:var(--teal)}.cmd input::placeholder{color:#8ba5b8}.cmd button{padding:8px}
+#overlay{position:absolute;inset:-10px 0;display:grid;place-items:center;background:radial-gradient(ellipse at center,#091b2da3,#050d18ab 76%,transparent);border-radius:32px}
+.pulled #deck{transform:scale(.96);filter:blur(2.4px);opacity:.34}.pulled .heading{opacity:.23}
+.pull{width:min(800px,73vw);padding:clamp(20px,2.3vw,32px);border-color:#7ae5ef;background:linear-gradient(130deg,#14374c 0,#091c2b 52%,#0a2032);box-shadow:0 0 50px #57deff20,inset 0 1px 4px #d4faff52,0 34px 64px #010512b0;cursor:grab;touch-action:none;user-select:none}
+.pull.in{animation:lift .32s cubic-bezier(.19,.85,.32,1) both}@keyframes lift{from{opacity:.3;transform:translate(var(--dx),var(--dy)) scale(.65)}to{opacity:1;transform:none}}
+.pull .cardhead #close{color:var(--ink);padding:4px;margin-left:auto}.pull .cardhead #close:hover{color:var(--cyan)}
+#feature{display:grid;grid-template-columns:1.04fr 1fr;gap:clamp(18px,2vw,36px);align-items:center}
+.pull .visual{height:clamp(180px,31vh,305px)}.copy h2{font-size:clamp(22px,2.2vw,34px);letter-spacing:-.04em;line-height:1.12}
+.copy p{color:#bbd7e6;font-size:clamp(14px,1.1vw,17px);margin-top:16px}.copy .tiny{color:var(--gold);margin-bottom:12px}
+#placement{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px;gap:10px}
+.target{font-size:12px;border-radius:9px;padding:10px 14px}.target .ico{width:18px;height:18px}#placement>span{color:#9fbccb;font-size:14px}
+.arrow{display:grid;place-items:center;width:44px;height:52px;background:#102938c9;border:1px solid #45677c;border-radius:12px;position:absolute;top:calc(50% - 26px);left:3%;color:var(--cyan)}.arrow:last-child{right:3%;left:auto}.arrow:hover{background:#164053}.legend{color:#a0bbcf;gap:10px}
+#hand{pointer-events:none;z-index:4;position:fixed;transform:translate(-50%,-50%);background:#72f8ff12;border:1px solid var(--cyan);width:82px;height:82px;border-radius:50%;box-shadow:0 0 28px #00eaff3d;display:flex;align-items:center;justify-content:center;gap:32px;transition:gap .2s,border-color .2s,box-shadow .2s}
+#hand i{width:16px;height:16px;border:2px solid #fff;border-radius:50%;background:#8afaff;box-shadow:0 0 14px var(--cyan)}
+#hand.pinch{gap:0;border-color:var(--gold);box-shadow:0 0 36px #facc6d80}#hand.pinch i{background:var(--gold)}
+#edge{display:none;position:fixed;z-index:5;pointer-events:none;inset:0;box-shadow:inset 0 18px 38px #72f6ff41;border-top:3px solid var(--cyan)}#edge.right{box-shadow:inset -18px 0 38px #72f6ff41;border:0;border-right:3px solid var(--cyan)}
+@media(max-width:850px){.tools{gap:10px}.status{font-size:10px}#desk{padding:19px 14px}.card{gap:10px;padding:14px}.cardhead{font-size:11px}.tasks{padding:3px 7px}.tasks .row{gap:4px}.tasks .ico{display:none}.pull{width:82vw}.arrow{width:32px;left:0}.arrow:last-child{right:0}.visual{height:155px}.pull .tasks .row{font-size:14px}#placement>span{font-size:12px}}
+@media(max-width:680px){.brand small,.status,.heading:after,.legend,#placement>span{display:none}.heading,.row{gap:8px}.heading{justify-content:space-between}.heading .label{font-size:10px}.pill{font-size:12px;padding:9px 13px}#deck{grid-template-columns:1fr;max-width:440px}.card{padding:19px;gap:14px}.card h2{font-size:22px}.visual{height:190px}.tasks .ico{display:block}.tasks .row{font-size:15px}#overlay{position:fixed;inset:0;background:#040c16ee;z-index:3;padding:20px;overflow:auto}.pull{width:min(92vw,450px);touch-action:pan-y}.pull .visual{height:clamp(120px,25vh,215px)}#feature{grid-template-columns:1fr}.pull .cardhead{gap:6px}#placement{justify-content:space-between}.target{font-size:11px;padding:9px}.arrow{display:none}}
+@media(max-height:670px) and (min-width:681px){#desk{padding-block:14px}main{margin:12px 0}.card{gap:11px}.visual{height:140px}.heading{margin-bottom:12px}.pull{gap:10px}.pull .visual{height:174px}.copy p{margin-top:10px}.bottom{padding-top:10px}footer{gap:5px}#hint{font-size:14px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="desk">
+<header>
+<div class="brand"><svg viewBox="0 0 36 30" aria-hidden="true"><path d="M1 28 18 1l17 27h-6L18 10 7 28zm10 0 7-12 8 12h-6l-2-4-2 4Z" fill="currentColor"/></svg><strong>AVA</strong><small>HOLOHANDS</small></div>
+<div class="tools"><span class="status">Offline demo · Camera off</span><button id="play" class="pill" type="button"><svg class="ico" viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></svg>Play pinch</button></div>
+</header>
+<main>
+<div class="heading"><h1>Blue Coast Report</h1><span class="label">Sample campaign</span></div>
+<div id="deck">
+<button type="button" class="card" data-id="rank" aria-label="Focus keyword">
+<span class="cardhead"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M1 12h6m10 0h6M12 1v5m0 12v5"/><circle cx="12" cy="12" r="2"/></svg>Keyword<span class="ix">01</span></span>
+<span class="visual pitch">
+<svg viewBox="-156 -110 312 216" aria-hidden="true">
+<circle r="94" fill="none" stroke="#2e7188" stroke-width="1"/><circle r="86" fill="none" stroke="#5193aa" stroke-width="5" stroke-dasharray="1 5"/>
+<circle r="75" fill="none" stroke="#153c54" stroke-width="6"/>
+<circle r="75" fill="none" stroke="#6ff2ff" stroke-width="6" stroke-dasharray="324 500" transform="rotate(130)" stroke-linecap="round"/>
+<path stroke="#ffcf71" stroke-width="6" fill="none" d="M65 37a75 75 0 0 1-20 23"/>
+<g fill="none" stroke="#407c93"><path d="M-138 0h50M88 0h50M-130 -10v20M130 -10v20"/><circle r="65"/></g>
+<text class="small" text-anchor="middle" y="-26">RANK</text><text y="24" font-size="52" font-weight="650" text-anchor="middle">#4</text><text y="44" class="small" text-anchor="middle">ORGANIC</text>
+</svg></span>
+<span class="blurb"><h2>Coastal travel guide</h2><p>Coastal Georgia</p></span>
+<span class="bottom row"><span>Goal</span><b>Top three</b></span>
+</button>
+<button type="button" class="card" data-id="video" aria-label="Focus video">
+<span class="cardhead"><svg class="ico" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-3v10l-6-3Z"/></svg>Short video<span class="ix">02</span></span>
+<span class="visual art"></span>
+<span class="blurb"><h2>When is the best time to visit the coast?</h2><p>Summer visitor guide</p></span>
+<span class="bottom row"><span class="bars"></span><span>00:32</span></span>
+</button>
+<button type="button" class="card" data-id="plan" aria-label="Focus plan">
+<span class="cardhead"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v5m8-5v5M3 10h18m-14 5 3 3 6-5"/></svg>Campaign plan<span class="ix">03</span></span>
+<span class="visual tasks">
+<span class="row"><svg class="ico" viewBox="0 0 24 24"><path d="M5 2h10l5 6v14H5zm9 1v6h6M8 13h8m-8 4h6"/></svg><span>Article</span><i class="good">Ready</i></span>
+<span class="row"><svg class="ico" viewBox="0 0 24 24"><path d="M3 10v4m5-9v14m4-17v20m5-15v10m4-7v4"/></svg><span>Voice-over</span><i class="draft">Draft</i></span>
+<span class="row"><svg class="ico" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-3v10l-6-3Z"/></svg><span>Video</span><i>Planned</i></span>
+</span>
+<span class="blurb"><h2>Review the voice-over</h2><p>Next production step</p></span>
+<span class="bottom row"><span>Progress</span><b>1 of 3 ready</b></span>
+</button>
+</div>
+<section id="overlay" aria-label="Focused card" hidden>
+<button type="button" class="arrow" id="prev" aria-label="Previous card">←</button>
+<div class="pull" id="pull"><div class="cardhead"><span id="kind"></span><span style="color:var(--muted)">/</span><span class="tiny" style="color:var(--gold)" id="location">In focus</span><button id="close" aria-label="Return to board"><svg class="ico" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+<div id="feature"><div id="image"></div><div class="copy"><div class="tiny" id="eyebrow"></div><h2 id="title"></h2><p id="description"></p><p id="detail"></p></div></div>
+<div id="placement"><button type="button" class="target" id="tv"><svg class="ico" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/></svg>TV ↑</button>
+<span>Drag up or right to preview a move</span>
+<button type="button" class="target" id="tablet"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M11 17h2"/></svg>Tablet →</button></div></div>
+<button type="button" class="arrow" id="next" aria-label="Next card">→</button>
+</section>
+</main>
+<footer>
+<div id="hint" role="status" aria-live="polite"></div>
+<div class="cmd"><svg class="ico" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.01M9 9h.01M13 9h.01M17 9h.01M5 12h.01M9 12h.01M13 12h.01M17 12h.01M8 15h8"/></svg><input id="text" placeholder="Try “Focus video” or “Next card”" aria-label="Practice a command" maxlength="80" autocomplete="off"><button id="enter" type="button" aria-label="Run practice command"><svg class="ico" viewBox="0 0 24 24"><path d="M20 4v11H3m6-6-6 6 6 6"/></svg></button></div>
+</footer>
+</div>
+<div id="hand" aria-hidden="true" hidden><i></i><i></i></div><div id="edge" aria-hidden="true"></div>
+<script src="../../screen-view.js"></script>
+<script src="../../screen-intent.js"></script>
+<script src="focus-input.js"></script>
+<script>
+'use strict';
+// Reuse the tablet's bridge from a synthetic campaign view. This reader is
+// local-only. No session, receiver, bridge or camera code is loaded.
+function coastline(){
+ const root=document.createElement('div');
+ const sample={kind:'campaign',title:'Blue Coast Report',subtitle:'Summer · Coastal travel',
+   sections:[{title:'Next up',subtitle:'0 of 1 saved item ready for review',
+     lines:['Short video','Draft · Unscheduled']}]};
+ StudioScreenView.render(root,sample,'tablet');
+ const scene=root.querySelector('.sv-coast');
+ scene.remove();
+ StudioScreenView.clear(root);
+ return scene;
+}
+
+const $=s=>document.querySelector(s), all=sel=>Array.from(document.querySelectorAll(sel));
+const deck=all('.card'), info={
+ rank:['Coastal Georgia','One position from the goal','Check the page just ahead of this result. Compare the questions it answers and the local examples it gives before changing the page.','Sample rank for practice. No live search was run.'],
+ video:['Storyboard  /  32 seconds','When is the best time to visit the coast?','Open on the bridge. Cut to a wide shot of the road, then move closer to the details in each photograph.','Next cut · Match the voice-over to the sequence.'],
+ plan:['Production  /  1 of 3 ready','Review the voice-over','The article is ready. Listen for a clear opening, then time the narration against the storyboard.','Next step · Assemble the first cut.']
+};
+$('.art').append(coastline());
+for(let i=0;i<52;i++){const bar=document.createElement('i');bar.style.height=(16+Math.abs(Math.cos(i*1.32)*Math.sin(i*.3))*82)+'%';$('.bars').append(bar)}
+let current=null, demo=0, drag=null;
+const label=card=>card.querySelector('.cardhead').childNodes[1].textContent;
+const hint=message=>$('#hint').textContent=message;
+const resting=()=>hint('Select a card to focus it, or play a simulated pinch.');
+function focusCard(id){
+ const picked=deck.find(c=>c.dataset.id===id);
+ if(!picked)return;
+ const r=picked.getBoundingClientRect();
+ current=id;
+ $('#kind').textContent=label(picked);
+ $('#location').textContent='In focus';
+ const [caption,title,description,detail]=info[id];
+ for(const pair of [['#eyebrow',caption],['#title',title],['#description',description],['#detail',detail]]) $(pair[0]).textContent=pair[1];
+ let art=picked.querySelector('.visual').cloneNode(true);
+ if(id==='video')art.replaceChildren(coastline());
+ $('#image').replaceChildren(art);
+ $('#deck').inert=true;$('#desk').classList.add('pulled');$('#overlay').hidden=false;
+ const pull=$('#pull');
+ pull.classList.remove('in');
+ const b=pull.getBoundingClientRect();pull.style.setProperty('--dx',(r.x+r.width/2-b.x-b.width/2)+'px');pull.style.setProperty('--dy',(r.y+r.height/2-b.y-b.height/2)+'px');
+ pull.classList.add('in');$('#close').focus({preventScroll:true});
+ hint('←  →   Switch cards     ·     Esc   Return to board     ·     Preview only');
+}
+function clearFocus(){
+ cancel();const last=current;current=null;
+ $('#deck').inert=false;$('#overlay').hidden=true;
+ $('#desk').classList.remove('pulled');$('#image').replaceChildren();resting();
+ if(last)deck.find(c=>c.dataset.id===last).focus({preventScroll:true});
+}
+function dispatch(evt){
+ if(evt.action==='focus')return focusCard(evt.card);
+ if(evt.action!=='move'||evt.card!==current||!info[current])return;
+ // Parse a destination exactly as the desk does. Never call a live receiver.
+ const cmd=evt.zone==='tv'?'Move this up':'Move this right';
+ const route=StudioScreenIntent.parse(cmd);
+ if(route?.action!=='move'||route.target!==evt.zone)return;
+ const title=evt.zone==='tv'?'TV above':'Tablet on the right';
+ $('#location').textContent=title+' · Preview';
+ for(const z of ['tv','tablet'])$('#'+z).classList.toggle('hot',z===evt.zone);
+ hint('“'+cmd+'”  ·  '+title+' selected. No device received this card.');
+}
+const input=createFocusInput(dispatch);
+function cancel(){
+ demo++;drag=null;input.reset();$('#hand').hidden=true;$('#edge').style.display='none';$('#play').disabled=false;
+ for(const c of deck)c.classList.remove('aim');
+ for(const z of ['tv','tablet'])$('#'+z).classList.remove('hot');
+}
+const select=id=>{cancel();dispatch({action:'focus',card:id})};
+const move=zone=>{cancel();if(!current)return hint('Focus a card first.');dispatch({action:'move',card:current,zone})};
+const cycle=delta=>{const i=deck.findIndex(c=>c.dataset.id===current);select(deck[i<0?(delta>0?0:deck.length-1):(i+delta+deck.length)%deck.length].dataset.id)};
+deck.forEach(c=>c.onclick=()=>select(c.dataset.id));
+$('#prev').onclick=()=>cycle(-1);$('#next').onclick=()=>cycle(1);$('#close').onclick=clearFocus;
+$('#tv').onclick=()=>move('tv');$('#tablet').onclick=()=>move('tablet');
+$('#overlay').onclick=e=>{if(e.target===$('#overlay'))clearFocus()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});
+window.addEventListener('blur',cancel);
+function command(){
+ const text=$('#text'),s=text.value.trim().toLowerCase().replace(/^(?:hey )?ava[ ,]+/,'').replace(/[.?!]$/,'').replace(/\s+/g,' ');
+ text.value='';if(!s)return;
+ const target=s.match(/^(?:focus|open)(?: on)?(?: the)?(?: card)? (keyword|rank|video|short video|plan|campaign plan|[123]|one|two|three)$/);
+ if(target)return select(({1:'rank',2:'video',3:'plan',one:'rank',two:'video',three:'plan',keyword:'rank',rank:'rank',video:'video','short video':'video',plan:'plan','campaign plan':'plan'})[target[1]]);
+ if(['gather','back','return to board','close','close card'].includes(s))return clearFocus();
+ if(s==='next card'||s==='previous card')return cycle(s[0]==='n'?1:-1);
+ const cmd=StudioScreenIntent.parse(s);
+ if(cmd?.action==='move'&&cmd.kind==='current'&&!cmd.from)return move(cmd.target);
+ hint('Try “Focus plan”, “Next card”, “Move this up” or “Gather”.');
+}
+$('#enter').onclick=command;
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){clearFocus();return}
+ if(e.target===$('#text')){if(e.key==='Enter'){e.preventDefault();command()}return}
+ if(e.metaKey||e.altKey||e.ctrlKey)return;
+ if(/^([1-3]|ArrowLeft|ArrowRight)$/.test(e.key)){
+  e.preventDefault();if(e.key.startsWith('Arrow'))cycle(e.key==='ArrowRight'?1:-1);else select(deck[Number(e.key)-1].dataset.id);
+ }
+});
+const hand=$('#hand');
+function showHand(x,y,closed){
+ hand.hidden=false;hand.style.left=x+'px';hand.style.top=y+'px';hand.classList.toggle('pinch',closed);
+}
+// The scripted demonstration drives the same pinch state machine as the
+// synthetic landmark tests. It cannot read the camera or dispatch a network call.
+$('#play').onclick=()=>{
+ if(current)clearFocus();else cancel();
+ const run=demo,c=deck[1];$('#play').disabled=true;c.classList.add('aim');
+ if(innerWidth<=680)c.scrollIntoView({block:'center'});
+ hint('Two fingers meet over one card. Release to keep it in focus.');
+ const start=performance.now();
+ const step=now=>{
+  if(run!==demo)return;
+  const ms=now-start,b=c.getBoundingClientRect(),x=b.x+b.width*.54,y=b.y+b.height*.47;
+  const gap=ms<500?.62:ms<1280?.16:.62;
+  showHand(x,y,gap<.25);
+  input.sample({time:ms,hand:'training',gap,card:'video',focused:current,zone:null});
+  if(ms<1590&&!current)requestAnimationFrame(step);
+  else{cancel();if(!current)hint('The gesture was interrupted. Press Play pinch to retry.') }
+ };
+ requestAnimationFrame(step);
+};
+const pull=$('#pull');
+pull.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0||e.target.closest('button'))return;
+ cancel();pull.setPointerCapture(e.pointerId);
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY};showHand(e.clientX,e.clientY,true);
+});
+function zoneAt(e){
+ const dx=e.clientX-drag.x,dy=drag.y-e.clientY;
+ if(dx>96&&dx>Math.abs(dy)*1.25)return 'tablet';
+ if(dy>75&&dy>Math.abs(dx)*1.25)return 'tv';
+ return null;
+}
+pull.addEventListener('pointermove',e=>{
+ if(drag?.id!==e.pointerId)return;
+ const zone=zoneAt(e);showHand(e.clientX,e.clientY,true);
+ for(const dest of ['tv','tablet'])$('#'+dest).classList.toggle('hot',zone===dest);
+ $('#edge').style.display=zone?'block':'none';$('#edge').classList.toggle('right',zone==='tablet');
+ hint(zone?'Release for the '+(zone==='tv'?'TV':'tablet')+' preview.':'Drag up for the TV or right for the tablet.');
+});
+pull.addEventListener('pointerup',e=>{
+ if(drag?.id!==e.pointerId)return;
+ const zone=zoneAt(e);cancel();if(zone)move(zone);else hint('Card stays in focus. Press Esc to return.');
+});
+for(const event of ['pointercancel','lostpointercapture'])pull.addEventListener(event,e=>{if(drag?.id===e.pointerId)cancel()});
+resting();
+</script></body></html>
