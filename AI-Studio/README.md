@@ -39,6 +39,16 @@ Keep actual values in an approved secret store, never in Git, client code or cha
 
 The current email sign-in link redirects to the existing production URL in `api/workspace.js`. Moving the app to another hostname requires reviewing that redirect, the Supabase allowed redirect URLs, and the endpoint origin checks. Do not reuse this configuration unchanged for a different host.
 
+## Quiet updates
+
+AI BOX on Windows and the tablet's External browser load the same hosted app. The next normal launch picks up the update logic. For subsequent releases, `studio-updates.js` reads a short deployment fingerprint from Studio responses and checks it again with a credential-free HEAD request. A visible, signed-in empty desk can refresh after 90 seconds of inactivity. A browser with no normal traffic checks after 15 quiet minutes. Idle updates wait through work, dialogs, media, unsaved scripts, recording, voice and display sessions. Returning to the same deployment does nothing. Site data and cookies stay in place.
+
+The tablet's Home receiver checks the same fingerprint on its existing waiting signals. It waits for two matching replies and at least one quiet minute with an empty, unfocused pairing form. Joining, reading, using a code or disconnecting prevents a forced reload. If a WebView blocks refresh, the next normal entry loads the new page. The Windows extended TV does not reload independently.
+
+These releases cover the hosted application. Native Electron and Android package changes have separate installation and signing requirements. Keep the existing native installations. The [private Roku release procedure](roku/README.md#private-updates-on-jupiter) uses the approved TV, its local installer and the existing Jupiter process.
+
+Keep `api/_lib/release.js` and `studio-updates.js` in the web deployment. The release signal uses the [Vercel deployment identifier](https://vercel.com/docs/environment-variables/system-environment-variables#vercel_deployment_id) or deployment URL. It carries no target URL or device instructions. Missing metadata defers updates until the next normal load.
+
 ## Settings and sign-in
 
 Use the gear in the dock for **Settings**. The owner can sign in with a password or an email link. The server checks the confirmed email and trusted role. It keeps the current browser session in Secure, HttpOnly, SameSite=Strict host cookies. The renewal cookie lasts up to 30 days from the last renewal, subject to Supabase session limits and revocation. After sign-in Studio verifies that the browser kept the session. On refresh or in another tab, Studio checks for an existing session. If a tab missed a login notification, Ava checks again before showing the sign-in form. Failure to load the conversation offers a retry without asking for a new password. Clearing site data or ending a private browsing session removes it.

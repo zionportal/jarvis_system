@@ -10,13 +10,23 @@ window.studioSession=(()=>{
   let previous=null;
   try{previous=sessionStorage.getItem('aiStudioSession');}catch{}
   let signedIn=false,known=false,restoring=null,generation=0;
+  let requests=0;
+  const tracked=fn=>async(...args)=>{
+    requests++;
+    try{return await fn(...args);}
+    finally{requests--;}
+  };
   const channel=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('studio-session'):null;
   const exclusive=run=>navigator.locks?navigator.locks.request('studio-sign-in',run):run();
-  const send=(action,params={},signal,bearer)=>fetch('/api/workspace',{
-    method:'POST',credentials:'same-origin',cache:'no-store',signal,
-    headers:{'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},
-    body:JSON.stringify({...params,action})
-  });
+  const send=async(action,params={},signal,bearer)=>{
+    const response=await fetch('/api/workspace',{
+      method:'POST',credentials:'same-origin',cache:'no-store',signal,
+      headers:{'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},
+      body:JSON.stringify({...params,action})
+    });
+    window.studioUpdates?.observe(response);
+    return response;
+  };
   async function json(response){
     const data=await response.json().catch(()=>null);
     if(!data)throw Error('Could not reach Studio. Please try again.');
@@ -77,7 +87,7 @@ window.studioSession=(()=>{
     if(data==='login')restore().catch(()=>{known=false;});
   };
   function begin(link){
-    return (link?login(link):restore()).catch(error=>{
+    return (link?tracked(login)(link):restore()).catch(error=>{
       if(link){
         const status=document.getElementById('vibe-login-status');
         if(status)status.textContent=error.message;
@@ -128,5 +138,7 @@ window.studioSession=(()=>{
   window.addEventListener('pageshow',event=>{
     if(event.persisted)restore().catch(()=>{known=false;});
   });
-  return {ready,post,request,login,logout,get signedIn(){return signedIn;}};
+  return {ready,post:tracked(post),request:tracked(request),login:tracked(login),logout:tracked(logout),
+    get signedIn(){return signedIn;},
+    get canRefresh(){return known&&signedIn&&!restoring&&!requests;}};
 })();

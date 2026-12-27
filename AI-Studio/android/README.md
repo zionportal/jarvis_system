@@ -7,6 +7,12 @@ Version 1.2 opens a two-button menu. The menu works offline. Both connections ne
 
 Use Android **Back** in Home to end the display session and return to these choices. If the keyboard is open, dismiss it first. Swiping in from an edge reveals hidden navigation controls. Returning from External leaves the menu open. The app never guesses a mode from the network.
 
+## Hosted updates
+
+Home uses its existing availability replies to notice a [new release](../README.md#quiet-updates) while waiting for pairing. No additional asset path, WebView bridge or storage permission is needed. A code being entered or an active connection always takes priority. Reopening Home naturally requests the latest hosted page even if Android declined a reload. External uses the full browser's independent update checks.
+
+The local two-button menu and WebView permissions live in the signed APK. Continue to use the original signing identity for any new APK. This build does not request the power to install other packages.
+
 ## Pair in Home
 
 The hosted code-entry page can signal that a tablet is waiting to pair. On the configured home network, look for amber on the desktop. This works without a new APK. The signal is independent of the viewer grant and stops on pairing, hiding or leaving. A browser on the display page can give the same hint. After disconnecting, re-enter Home to announce again. External mode leaves the tablet independent.

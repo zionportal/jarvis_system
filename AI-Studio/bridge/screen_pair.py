@@ -4,6 +4,7 @@ import re
 import secrets
 import threading
 import time
+from contextlib import contextmanager
 
 ZONES = ('tv', 'tablet')
 FRESH_SECONDS = 28
@@ -101,7 +102,27 @@ class Invitations:
         self.clock, self.wait, self.ack = clock, wait, ack
         self.rows = {}
         self.hints = {}
+        self.tv_updating = False
         self.changed = threading.Condition()
+
+    def tv_idle(self):
+        with self.changed:
+            return not self.tv_updating and "tv" not in self.rows and "tv" not in self.hints
+
+    @contextmanager
+    def reserve_tv_update(self):
+        # Block only a new TV invitation during the final upload. Keep serving
+        # tablet operations and never hold the broker lock for network I/O.
+        with self.changed:
+            reserved = self.tv_idle()
+            if reserved:
+                self.tv_updating = True
+        try:
+            yield reserved
+        finally:
+            if reserved:
+                with self.changed:
+                    self.tv_updating = False
 
     def _live(self, zone, row):
         now = self.clock()
@@ -177,7 +198,7 @@ class Invitations:
                     self.hints[zone] = now + 33
                 return {'state': 'ok'}
             if op == 'start':
-                if row:
+                if row or (zone == 'tv' and self.tv_updating):
                     return {'state': 'busy'}
                 qr = matrix(origin + '/screen.html#' + msg['code']) if zone == 'tablet' else None
                 self.rows[zone] = dict(end=now + 180, host=msg['host'], code=msg['code'],

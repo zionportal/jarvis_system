@@ -62,9 +62,34 @@
     // The visible code-entry page can announce availability, never an identity
     // or pairing code. This request is independent of the session and its polls.
     let hints=!tv && !initial, nextHint=0, hintTimer, hintRequest;
+    // Only a fresh availability reply can trigger a refresh. Keep the baseline
+    // for this page, and discard confirmations across activity or failed polls.
+    let baseline='', candidate='', quietSince=performance.now(), activity=0, attempted=false;
+    function deferRefresh() {
+      quietSince=performance.now();
+      candidate='';
+      activity++;
+    }
+    function observeRelease(response,started) {
+      const tag=response.headers.get('X-AVA-Release') || '';
+      if (response.status!==204 || !/^[a-f0-9]{24}$/.test(tag)) return deferRefresh();
+      if (attempted || tv || !hints || current || standby.hidden || form.hidden ||
+          document.hidden || !navigator.onLine || location.hash) return;
+      if (!baseline) baseline=tag;
+      if (started!==activity || code.value || form.contains(document.activeElement) ||
+          el('error').textContent || el('status').textContent) return deferRefresh();
+      if (tag===baseline) { candidate=''; return; }
+      if (tag!==candidate) { candidate=tag; return; }
+      if (performance.now()-quietSince<60000) return;
+      attempted=true;
+      try { window.location.reload(); } catch { /* Home may block navigation. */ }
+    }
     function pauseHints() {
       clearTimeout(hintTimer);
-      hintRequest?.abort();
+      if (hintRequest) {
+        hintRequest.abort();
+        deferRefresh();
+      }
       hintRequest=null;
     }
     function available() {
@@ -73,8 +98,13 @@
       const now=performance.now();
       if (now>=nextHint) {
         nextHint=now+20000;
-        hintRequest=new AbortController();
-        fetch('/api/display',{...options({op:'available',zone:'tablet'}),signal:hintRequest.signal}).catch(()=>{});
+        const request=hintRequest=new AbortController(), started=activity;
+        fetch('/api/display',{...options({op:'available',zone:'tablet'}),signal:request.signal})
+          .then(response=>{
+            if (hintRequest===request) observeRelease(response,started);
+          })
+          .catch(()=>{if (hintRequest===request) deferRefresh();})
+          .finally(()=>{if (hintRequest===request) hintRequest=null;});
       }
       hintTimer=setTimeout(available,Math.ceil(nextHint-now));
     }
@@ -109,12 +139,16 @@
     disconnect.onclick=leave;
     window.addEventListener('pagehide',leave);
     document.addEventListener('visibilitychange',()=>{
+      deferRefresh();
       if (document.hidden) { pauseHints(); end(); }
       else if (!tv) available();
     });
     if (!tv) {
-      window.addEventListener('offline',()=>{pauseHints(); end('Offline. Reconnect and pair again.');});
-      window.addEventListener('online',available);
+      for (const event of ['pointerdown','pointermove','pointerup','keydown','input','focusin','focusout']) {
+        document.addEventListener(event,deferRefresh,{passive:true});
+      }
+      window.addEventListener('offline',()=>{deferRefresh(); pauseHints(); end('Offline. Reconnect and pair again.');});
+      window.addEventListener('online',()=>{deferRefresh(); available();});
     }
 
     function receive(session, message) {
@@ -254,6 +288,7 @@
       pairing();
       // A QR link can also navigate an already-open standalone display.
       window.addEventListener('hashchange',()=>{
+        deferRefresh();
         const value=location.hash.slice(1);
         history.replaceState(null,'',location.pathname);
         if (/^\d{8}$/.test(value)) {

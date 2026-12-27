@@ -15,6 +15,7 @@ frame = dict(kind="email", title="Fixture inbox", subtitle="Only this message",
                             lines=["Visible only while connected", "<img src=x>"] + ["x" * 520] * 9)])
 pending, calls, errors = [], [], []
 hint_status = 404  # An older endpoint must not prevent normal pairing.
+hint_release = ""
 
 
 def serve(route):
@@ -48,7 +49,8 @@ def serve(route):
     calls.append(body["op"])
     if body["op"] == "available":
         assert body == {"op": "available", "zone": "tablet"}
-        return route.fulfill(status=hint_status)
+        headers = {"X-AVA-Release": hint_release} if hint_release else {}
+        return route.fulfill(status=hint_status, headers=headers)
     if body["op"] == "join":
         assert body == {"op": "join", "zone": "tablet", "code": "01234567"}
         return route.fulfill(json={"access": "fake-grant", "verify": "0012"})
@@ -273,6 +275,110 @@ with sync_playwright() as pw:
     advance(60000, 1)
     tablet.close()
 
+    # Home refresh uses only the existing 20s hints. Wait for each response
+    # before advancing simulated time, so slow or cancelled polls don't count.
+    tablet = ctx.new_page()
+    tablet.set_default_timeout(5000)
+    tablet.add_init_script("""
+      const send = window.fetch;
+      window.replies = 0;
+      window.fetch = async (url, options) => {
+        const reply = await send(url, options);
+        if (JSON.parse(options.body).op === 'available') window.replies++;
+        return reply;
+      };
+    """)
+    navigations = []
+    tablet.on("framenavigated", lambda f: navigations.append(f.url))
+    tablet.goto(url)
+    until(lambda: tablet.evaluate("replies") == 1)
+
+    def poll(tag, status=204):
+        global hint_release, hint_status
+        hint_release, hint_status = tag, status
+        count = tablet.evaluate("replies")
+        before = len(navigations)
+        ctx.clock.fast_forward(20100)
+        until(lambda: tablet.evaluate("replies") == count + 1)
+        assert len(navigations) == before
+
+    a, b, c = ("a" * 24, "b" * 24, "c" * 24)
+    for tag in (a, a, a, a, b, c, a, b, "", b, b, "A" * 24, b, b, "a" * 23, b, b):
+        poll(tag)
+    poll(b, 503)
+    poll(b)
+    poll(b)
+    tablet.touchscreen.tap(20, 20)
+    poll(b)
+    poll(b)
+    field = tablet.locator("#code")
+    field.fill("012")
+    field.blur()
+    for _ in range(4):
+        poll(b)
+    assert field.input_value() == "012"
+    field.fill("")
+    for _ in range(4):
+        poll(b)
+    field.blur()
+    poll(b)
+    poll(b)
+    hidden(True)
+    hidden(False)
+    poll(b)
+    poll(b)
+    online(False)
+    online(True)
+    poll(b)
+    poll(b)
+    poll(c)  # Idle for a minute, but only one sample of this release.
+    with tablet.expect_navigation(url=url):
+        ctx.clock.fast_forward(20100)
+    until(lambda: tablet.evaluate("replies") == 1)
+    assert navigations == [url, url]
+    assert tablet.evaluate("navigation.activation.navigationType") == "reload"
+    assert tablet.evaluate("!localStorage.length && !sessionStorage.length")
+
+    # A platform veto must not cause repeated attempts, even on newer releases.
+    tablet.evaluate("""() => {
+      window.vetoes = 0;
+      navigation.addEventListener('navigate', e => {
+        if (e.navigationType === 'reload') { e.preventDefault(); window.vetoes++; }
+      }, {once:true});
+    }""")
+    for tag in (b, b, b, b, a, a, a):
+        poll(tag)
+    assert tablet.evaluate("vetoes") == 1 and navigations == [url, url]
+
+    # A validation error stays readable even after the empty field loses focus.
+    tablet.reload()
+    until(lambda: tablet.evaluate("replies") == 1)
+    field.press("Enter")
+    field.blur()
+    for _ in range(4):
+        poll(b)
+    expect(tablet.locator("#error")).to_contain_text("eight digits")
+
+    # Pair while a confirmed change is deferred. No refresh may interrupt a
+    # session, and disconnect leaves the tablet parked until explicitly reopened.
+    tablet.reload()
+    until(lambda: tablet.evaluate("replies") == 1)
+    poll(c)
+    poll(c)
+    field.fill("01234567")
+    field.press("Enter")
+    expect(tablet.locator("#verify")).to_have_text("0012")
+    reply(0, "ready", 2)
+    until(lambda: len(pending) == 1)
+    ctx.clock.fast_forward(20100)
+    tablet.touchscreen.tap(110, 120)
+    tablet.locator("#disconnect").tap()
+    until(lambda: calls.count("leave") == 5)
+    pending.clear()
+    ctx.clock.fast_forward(80000)
+    assert tablet.evaluate("replies") == 3 and navigations == [url] * 4
+    tablet.close()
+
     # The local popup uses the exact opener and a transferred port, never HTTP pairing.
     prior = list(calls)
     laptop = ctx.new_page()
@@ -325,4 +431,4 @@ with sync_playwright() as pw:
     blank(tv)
     assert prior == calls and not errors, (calls, errors)
     browser.close()
-    print("Tablet availability, pairing, paging, privacy, recovery and local TV acknowledgements passed")
+    print("Tablet availability, idle refresh, pairing, paging, privacy, recovery and local TV acknowledgements passed")

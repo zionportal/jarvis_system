@@ -1,8 +1,21 @@
 # Ava Display on Roku
 
-Version 1.0.5 adds a waiting signal for AI BOX. A separate task reports only the TV zone while the keypad is visible, at most every 20 seconds. Pairing and exit stop it. The laptop may show amber on the configured home network. Cyan still requires verification and a receipt. Older channels can continue to pair normally. An app update requires a separate approved installation.
+Version 1.0.5 adds a waiting signal for AI BOX. A separate task reports only the TV zone while the keypad is visible, at most every 20 seconds. Pairing and exit stop it. The laptop may show amber on the configured home network. Cyan still requires verification and a receipt. Older channels can continue to pair normally.
 
 Use the native channel for TV above when the laptop should stay independent of Windows casting. Keep the laptop controller and its Jupiter connection online. No Google or Studio password belongs on this TV.
+
+## Private updates on Jupiter
+
+The owner approved private AVA Display updates only for the enrolled 65-inch Hisense. The local developer workstation uses Roku's [installer](https://developer.roku.com/dev/docs/developer-setup) and [developer query tools](https://developer.roku.com/dev/docs/rsg-sdk-rk-ecp). These checks run outside the TV app. No publisher account, web hook, public desktop port, scheduled job or subscription was added.
+
+1. **Enroll once.** On Jupiter, run `python -B roku/setup_updates.py` from AI-Studio under the Windows account running the connector. Discovery requires exactly one matching, powered developer TV. The password goes only in the private form. The installer checks it with HTTP Digest on the trusted local network. Windows DPAPI protects the local profile under `%LOCALAPPDATA%\AI-Studio`. Never put the password in shell arguments or a server setting. An existing profile blocks replacement.
+2. **Release on Jupiter.** Build and test the channel as usual. Include `ava-roku.zip` in the existing Studio deployment. After verifying that release, run `python -B roku/build.py --stage-update` as the developer's final release step. This stages the locally built archive only if the production download is byte-identical. Ordinary local builds and Git pushes cannot install software. A changed build must have a higher manifest version.
+3. **Wait for idle.** The existing connector checks for the local profile and staged ZIP. It requires the enrolled identity, an existing AVA Display developer slot, a lower version, no screen session or waiting signal, and an idle Roku Home menu with no playback for at least two minutes. If the TV denies inventory or playback checks, check **Settings → System → Advanced system settings → Control by mobile apps → Network access → Enabled**. Leave the TV on Home when convenient. It may launch AVA after installation. No keypress, forced close, power, reboot, uninstall or unrelated developer install is issued.
+4. **Verify.** The connector rechecks the public bytes, local file, identity, slot and idle status before upload. It validates the version and the authenticated installer's package checksum afterward. The local `roku-update-status.json` includes the release digest, version, timestamp and result only. A pending `verifying` receipt survives process restarts. If an upload is uncertain the worker reads the inventory again instead of sending it twice. A different app, unverifiable identity or a changed public download blocks replacement.
+
+To pause, move the approved ZIP out of the connector directory when no upload is in progress. Keep the verification receipt. On an address change or login failure, verify the physical device and preserve the old protected profile privately before a new enrollment. Restore a prior channel only through an explicitly approved manual recovery. The automatic path never downgrades.
+
+Offline checks from AI-Studio are `python -B tests/test_roku_release.py`, `python -B tests/test_roku_enrollment.py` and `python -B tests/test_tv_updates.py`. They use synthetic device and installer responses.
 
 ## Install the channel
 

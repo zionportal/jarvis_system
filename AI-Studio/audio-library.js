@@ -110,5 +110,5 @@ window.audioLibrary = (() => {
   window.addEventListener('studio-session', ({detail}) => {
     if (!detail.signedIn && detail.wasSignedIn) reset();
   });
-  return {list, save, remove};
+  return {list, save, remove, get hasVolatile() { return volatile.size > 0; }};
 })();

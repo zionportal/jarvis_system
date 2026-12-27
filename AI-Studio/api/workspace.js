@@ -1,4 +1,5 @@
 const relay = require('./_lib/relay');
+const release = require('./_lib/release');
 const inbox = require('./_lib/inbox');
 const cabinet = require('./_lib/cabinet');
 const campaigns = require('./_lib/campaigns');
@@ -105,6 +106,7 @@ async function messages(user) {
 }
 module.exports = async function(req,res) {
   res.setHeader('Cache-Control','no-store');
+  release(res);
   if (req.method !== 'POST' || !originOk(req)) return fail(res,403,'Invalid request.');
   const action = req.body?.action;
   try {

@@ -17,6 +17,7 @@ import google_consent
 import cabinet_files
 import market_radar
 import screen_pair
+import roku_updates
 import search_console
 import mail_content
 import local_speech
@@ -49,6 +50,7 @@ ALLOWED["market-radar"] = ("local",)
 ALLOWED["screen-pair"] = ("local",)
 ALLOWED["screen-wait"] = ("local",)
 screens = screen_pair.Invitations()
+tv_releases = roku_updates.Updater(HOME, lambda *a, **kw: account_store.protect(*a, **kw), screens)
 radar = market_radar.Radar(HOME, lambda *args, **kwargs: account_store.protect(*args, **kwargs))
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
 consent = google_consent.Consent()
@@ -780,6 +782,10 @@ class JupiterServer(ThreadingHTTPServer):
         super().service_actions()
         screens.expire()
         now = time.monotonic()
+        try:
+            tv_releases.maintain()
+        except Exception:
+            tv_releases.next_check = now + 300
         if now >= self.next_market_check:
             self.next_market_check = now + 60
             try:

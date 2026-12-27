@@ -10,6 +10,12 @@ window.audioStudio = (() => {
   const editors = {}, dirty = new Set(), recordings = new Map();
   let page = 'overview', mode = 'library', minimized = false, voices = [];
   let items = [], results = [], chosen, lookup = 0, noticeTimer, busy, returnFocus;
+  let localWork = 0;
+  async function trackLocal(task) {
+    ++localWork;
+    try { return await task; }
+    finally { --localWork; }
+  }
   const current = () => editors[mode];
   const story = () => mode === 'story';
   const dialogue = () => mode === 'podcast' || story();
@@ -259,7 +265,7 @@ window.audioStudio = (() => {
     if (!p?.created) return;
     review('Remove from Library?', label(p.title), 'Remove this saved script and its temporary audio from this browser? Downloaded files stay on your device.',
       'Remove', async () => {
-        await library.remove(p.id);
+        await trackLocal(library.remove(p.id));
         expire(p.id);
         if (editors[p.mode].id === p.id) editors[p.mode] = structuredClone(starters.find(s => s.mode === p.mode));
         chosen = null;
@@ -572,7 +578,7 @@ window.audioStudio = (() => {
     try {
       if (!/\.txt$/i.test(file.name)) throw Error('Choose a plain text (.txt) file.');
       if (file.size > 40000) throw Error('Use a script under 10,000 characters.');
-      const text = (await file.text()).replace(/\r\n?/g,'\n').trim();
+      const text = (await trackLocal(file.text())).replace(/\r\n?/g,'\n').trim();
       if (p !== current()) return;
       if (!text || text.length > 10000 || text.includes('\0')) throw Error('Use 1 to 10,000 characters of plain text.');
       replaceContent(dialogue() ? parseDialogue(text,p.cast,mode) : {text},file.name.replace(/\.txt$/i,''));
@@ -817,7 +823,7 @@ window.audioStudio = (() => {
       if (!await owner() || current() !== p) return;
       const record = snapshot(p);
       const before = JSON.stringify(p);
-      const stored = await library.save(record);
+      const stored = await trackLocal(library.save(record));
       if (p === current() && JSON.stringify(p) === before) {
         Object.assign(p,structuredClone(record));
         dirty.delete(p.mode);
@@ -1242,5 +1248,27 @@ window.audioStudio = (() => {
     useProject({...blank('narration'),title:title.slice(0,160),text});
     return true;
   }
+  // Reload only from an empty desk. Minimized tools, unsaved audio in another
+  // editor, and a receiver awaiting approval all outlive the visible page.
+  window.studioWorkIsIdle = () => {
+    if (document.readyState !== 'complete' || auth?.signedIn !== true || page !== 'overview' ||
+        $('overview-page')?.hidden !== false || !document.body.classList.contains('overview-mode')) return false;
+    if (busy || localWork || minimized || active || recordings.size || dirty.size ||
+        library?.hasVolatile !== false || Object.values(editors).some(p => !p.id)) return false;
+    const links = window.StudioScreenLinks;
+    if (!window.studioScreens || typeof links?.get !== 'function' || links.get('tv') || links.get('tablet')) return false;
+    if (window.vibeIsIdle?.() !== true || window.desktopVoice?.isAsking?.() !== false ||
+        $('desktop-voice')?.getAttribute('aria-pressed') !== 'false' || window.mailCenter?.active !== false ||
+        window.speechSynthesis?.speaking || window.speechSynthesis?.pending) return false;
+    if (document.querySelector('dialog[open], .vibe-floating, body.dot-available, body.sc-park') ||
+        document.activeElement?.matches('input, textarea, select') || document.activeElement?.isContentEditable ||
+        [...document.querySelectorAll('audio, video')].some(media => !media.paused || media.srcObject)) return false;
+    const closed = ['studio-page','cabinet-page','account-page','vibe-page','audio-tools','desktop-voice-menu',
+      'dot-mic-indicator','mail-center','mail-restore','desktop-results','cards-restore','j-cancel',
+      'screens-status','screens-prompt','screens-park','screens-return','screens-note'];
+    const drafts = ['idea','draft','custom-tone','direction','desktop-question','vibe-text',
+      'account-password','account-confirm','signin-password'];
+    return closed.every(id => $(id)?.hidden === true) && drafts.every(id => $(id)?.value === '');
+  };
   return {command,fromCampaign, pause:() => { player.pause(); $('sample-audio').pause(); }};
 })();

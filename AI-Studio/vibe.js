@@ -4,6 +4,9 @@
   let voiceRun=0, voiceStarting=false, voiceActive=false, voiceAbort=null, voiceTimer=null, uiReady=false, uiLoading=null, lastLevelAt=0;
   function signal(state,microphone=Boolean(mic)){window.dispatchEvent(new CustomEvent('vibe-state',{detail:{state,microphone}}));}
   window.vibeIsActive=()=>voiceStarting||voiceActive;
+  // A hidden conversation can still be streaming or hold a partial voice turn.
+  window.vibeIsIdle=()=>!window.vibeIsActive()&&!busy&&!uiLoading&&!live&&!mic&&
+    !playing.size&&!pendingUser&&!pendingAssistant;
   const auth=window.studioSession, api=auth.request;
   window.jupiter.bind(api);
   function showAuth(signed){

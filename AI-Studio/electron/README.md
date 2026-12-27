@@ -2,6 +2,12 @@
 
 AI BOX loads the existing Studio deployment and Jupiter connector. The installed desktop shortcut opens one controller. The web app and the Android viewer continue to work independently.
 
+## Hosted updates
+
+The shortcut still opens the original local AI BOX profile. A normal launch loads the latest Studio desk. Once the [quiet update client](../README.md#quiet-updates) is loaded, an empty desk can refresh itself when a new release is confirmed. A running conversation, unsaved audio, pending approval or display connection defers the refresh. Do not reload to force an update during a session.
+
+This updates the desk and its tools. Replacing the Windows executable or the native display panel requires a separate native release. The current portable, unsigned build has no trusted installer feed. Never pass an executable or an arbitrary update URL from the hosted view into the shell.
+
 ## First use
 
 1. Open **AI BOX**. In Studio choose **Settings → Sign in** and use the owner account inside this window. The desktop uses its own persistent session. Browser cookies, audio projects and local history do not transfer. Email links may open in the default browser.
