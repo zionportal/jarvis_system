@@ -503,15 +503,17 @@ def read(home, root, provider, protect, *, saved_only=False):
     info["status"] = "unavailable"
     output = {"baseline": None, "info": info}
     output.update(rank_results(home, root, data, info, terms, protect, saved_only=saved_only))
-    # A morning question may arrive before the independent refresh. Never
-    # spend a search, call Search Console or open external files on its behalf.
-    if saved_only:
-        return output
+    # Comparisons are already in the reviewed project record. Opening a
+    # saved campaign should match the same project opened from the Cabinet.
     if "reviews" in data:
         try:
             output["reviews"] = reviewed_comparisons(data["reviews"], info, terms)
         except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
             pass
+    # A morning question may arrive before the independent refresh. Never
+    # spend a search, call Search Console or open external files on its behalf.
+    if saved_only:
+        return output
     site, alias = info["site"], data["account"]
     domain = "sc-domain:" + urlsplit(site).hostname.removeprefix("www.")
     try:

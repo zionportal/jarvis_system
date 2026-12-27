@@ -1,4 +1,5 @@
 """Exercise the isolated receiving display with synthetic snapshots and no network."""
+import os
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -101,6 +102,88 @@ with sync_playwright() as pw:
     plan['sections'][0]['subtitle']='Unscheduled'
     show(plan,'tablet')
     assert not p.locator('progress').count()
+    # Explode's saved plan. Older card shapes above keep the generic reader.
+    display = dict(kind='campaign', title='Blue Coast Report', subtitle='Winter visitors · Coastal travel guide')
+    next_item = dict(title='Next up', subtitle='2 of 6 saved items ready for review',
+                     lines=['Blog article','Draft · 2027-01-05'])
+    formats = dict(title='Content plan', lines=['Voice-over · Planned · Unscheduled',
+        'Short video · Planned · 2027-01-07', 'Thumbnail · Ready · 2027-01-01',
+        'Blog image · Ready · 2027-01-02','Pinterest pin · Planned · 2027-01-10'])
+    content = dict(display, sections=[next_item,formats])
+
+    def shot(name):
+        directory = os.getenv('SCREENS_TEST_SHOTS')
+        if directory:
+            p.screenshot(path=str(Path(directory)/('ava-tablet-'+name+'.png')), animations='disabled')
+
+    def fits():
+        assert p.locator('.sv-scroll').evaluate('s => s.clientHeight >= s.scrollHeight')
+        assert p.locator('.sv-plan-row,.sv-plan-detail,.sv-plan-id,.sv-plan-head').evaluate_all(
+            'nodes => nodes.every(e=>e.scrollWidth<=e.clientWidth)')
+
+    for width,height in [(1280,800),(800,1280),(1024,600),(600,1024),(1200,800),(360,700),(320,568)]:
+        p.set_viewport_size(dict(width=width,height=height))
+        show(content,'tablet')
+        assert p.locator('.sv-plan-project').inner_text() == display['title']
+        assert p.locator('.sv-plan-campaign').inner_text() == 'Winter visitors'
+        assert p.locator('.sv-plan-term').inner_text() == 'Coastal travel guide'
+        assert p.locator('.sv-plan-task').inner_text() == 'Blog article'
+        assert p.locator('.sv-plan-detail time').get_attribute('datetime') == '2027-01-05'
+        assert p.locator('.sv-plan-row').count() == 6 and p.locator('.sv-filled').count() == 2
+        assert p.locator('.sv-now .sv-plan-status').inner_text() == 'Draft'
+        assert 'Unscheduled' in p.locator('.sv-plan-list').inner_text()
+        assert not p.locator('nav,button,input,img,a,[contenteditable]').count()
+        assert 'Connected' not in p.locator('main').inner_text()
+        if width in (1280,800):
+            shot('landscape' if width > height else 'portrait')
+        if width >= 600:
+            fits()
+    p.set_viewport_size(dict(width=1200,height=800))
+    single = dict(display,sections=[dict(next_item,subtitle='0 of 1 saved item ready for review')])
+    show(single,'tablet')
+    assert p.locator('.sv-plan-row').count() == 1 and p.locator('.sv-filled').count() == 0
+    assert 'Voice-over' not in p.locator('main').inner_text()
+    fits()
+    shot('single')
+    some = dict(display,sections=[dict(next_item,subtitle='1 of 3 saved items ready for review'),
+                                dict(formats, lines=['Voice-over · Planned · Unscheduled','Short video · Ready · 2027-01-07'])])
+    show(some,'tablet')
+    assert p.locator('.sv-plan-row').count()==3 and p.locator('.sv-filled').count()==1
+    fits()
+    shot('partial')
+    empty = dict(display,sections=[dict(title='Content plan',lines=['No saved deliverables for this angle.',
+                                                                  'Choose a format on the laptop to plan the first item.'])])
+    show(empty,'tablet')
+    assert 'No saved deliverables' in p.locator('.sv-plan-empty').inner_text()
+    assert not p.locator('.sv-plan-row,[role=progressbar]').count()
+    shot('empty')
+    completed = dict(display,sections=[dict(title='Content plan',lines=['1 of 1 saved item ready for review']),
+        dict(title='Saved work',lines=['Blog article · Ready · Unscheduled'])])
+    show(completed,'tablet')
+    assert p.locator('.sv-filled').count()==1 and not p.locator('.sv-now').count()
+    assert p.locator('.sv-plan-task').inner_text()=='Ready for review'
+    steps = dict(display,sections=[
+        dict(title='Next up',subtitle='2 of 6 complete',lines=['Check the page title','Open · 2027-01-08']),
+        dict(title='Top 3 plan',lines=['Review the search results · Done · 2027-01-03',
+          'Verify local intent · Done · 2027-01-06','Confirm the destination · Open · 2027-01-10',
+          'Check links · Open · 2027-01-11','Compare positions · Open · 2027-01-13'])])
+    show(steps,'tablet')
+    assert p.locator('.sv-plan-title').inner_text()=='Top 3 plan'
+    assert p.locator('.sv-plan-count').inner_text()=='2 of 6 complete'
+    assert p.locator('.sv-now .sv-plan-status').inner_text()=='Open'
+    fits()
+    shot('steps')
+    for bad in [dict(next_item,subtitle='1 of 6 saved items ready for review'),
+                dict(next_item,lines=['Blog article','Draft · 2027-02-30'])]:
+        show(dict(display,sections=[bad,formats]),'tablet')
+        assert not p.locator('.sv-plan').count() and p.locator('.sv-card').count()==2
+    show(content,'tv')
+    assert not p.locator('.sv-plan,.sv-plan-project').count()
+    steps['sections'][0]['lines'][0] = 'Review ' + 'a'*93
+    for width,height in [(800,1280),(1200,800),(360,700)]:
+        p.set_viewport_size(dict(width=width,height=height))
+        show(dict(steps,title='a'*120,subtitle='b'*87+' · '+'c'*90),'tablet')
+        assert p.locator('.sv-plan-task').inner_text()==steps['sections'][0]['lines'][0]
     assert not p.evaluate('frame => view.render(host, frame, "tv")', dict(reader, sections=[dict(title='x', lines=['a'*601])]))
     assert not p.locator('main > *').count()
     show(inbox)

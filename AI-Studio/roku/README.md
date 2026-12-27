@@ -1,12 +1,20 @@
 # Ava Display on Roku
 
-Version 1.0.7 opens on **Waiting for laptop** or the words to match on your laptop. Press **OK** only if you want manual pairing. A remembered TV can reconnect to an empty session automatically. Sharing a view still requires confirmation on the laptop.
+Version 1.0.8 opens on **Waiting for laptop** or the words to match on your laptop. Press **OK** only if you want manual pairing. A remembered TV can reconnect to an empty session automatically. Sharing a view still requires confirmation on the laptop.
+
+## Expanded campaign
+
+After approval on the laptop, a complete campaign snapshot opens the native overview. Press **Right** or **Down** to read the detailed cards and **Left** or **Up** to return to the overview. **Back** disconnects. Other views and older campaign frames keep the regular card layout. The laptop retains the dock and all editing controls.
+
+The bundled `images/campaign.jpg` supplies static instrument artwork, including decorative media illustrations. The package contains no saved project readings or client files. The channel renders the approved keyword, ranking, history, competitors, next action and asset states from the snapshot. Expand again on the laptop to review and share newer readings.
 
 The waiting screen checks in at most once every 20 seconds. Each check has a 7.5-second timeout. The keypad pauses these checks and takes priority over any late reply. The TV keeps the same opaque, expiring registry ticket as 1.0.6. It never saves the pairing code, session grant or shared content.
 
 Use the native channel for TV above when the laptop should stay independent of Windows casting. Keep the laptop controller and its Jupiter connection online. No Google or Studio password belongs on this TV.
 
 ## Private updates on Jupiter
+
+Before staging 1.0.8, update the existing connector's `roku_package.py` and restart the connector. The package validator only accepts the additional background image for the new manifest. It still recognizes the previous archive for a safe upgrade.
 
 The owner approved private AVA Display updates only for the enrolled 65-inch Hisense. The local developer workstation uses Roku's [installer](https://developer.roku.com/dev/docs/developer-setup) and [developer query tools](https://developer.roku.com/dev/docs/rsg-sdk-rk-ecp). These checks run outside the TV app. No publisher account, web hook, public desktop port, scheduled job or subscription was added.
 

@@ -23,8 +23,9 @@ keywords = [dict(term=term, ranks=[dict(day='2026-12-20', position=i+6),dict(day
             for i,term in enumerate(terms)]
 campaign = dict(id='fixture', title='Winter visitors', revision=1,
                 data=dict(market='River City', keywords=keywords))
-extra, requests, errors = [], [], []
-drop = None
+extra, requests, errors, held = [], [], [], []
+drop = quiet = None
+hold_tablet = False
 
 
 def handle(r):
@@ -37,10 +38,16 @@ def handle(r):
             if data['op']=='presence':
                 for zone,viewer in env['viewers'].items():
                     row=env['broker'].rows.get(zone)
+                    if row and zone == quiet:
+                        # Past the freshness threshold, still within the live session.
+                        row['seen'] = env['broker'].clock()-30
+                        continue
                     if row and row['receipt']==row['revision']:
                         assert env['call']('listen', zone=zone, viewer=viewer, after=row['receipt'])['state']=='idle'
             if data['op'] == 'show' and data['zone'] == drop:
                 return r.fulfill(status=410, json=dict(error='Not connected.'))
+            if data['op'] == 'show' and data['zone'] == 'tablet' and hold_tablet:
+                return held.append(r)
             return env['route'](r)
         if action == 'jupiter-dictate' and mic:
             return mic.dictate(r,data)
@@ -79,6 +86,35 @@ with f['sync_playwright']() as pw:
             page.mouse.move(0,0)
             page.screenshot(path=str(Path(shots)/(name+'.png')),animations='disabled')
 
+    def full_board():
+        expect(q('body.sc-production')).to_have_count(0)
+        expect(q('.cp-board .tracking')).to_be_visible()
+        expect(q('.cp-board .plan')).to_be_visible()
+
+    def focused():
+        expect(q('body.sc-production')).to_have_count(1)
+        expect(q('.cb-focus')).to_have_accessible_name('Full board')
+        expect(q('.cp-board .studio')).to_be_visible()
+        expect(q('.cp-board .tracking')).to_be_hidden()
+        expect(q('.cp-board .plan')).to_be_hidden()
+        assert page.evaluate('StudioScreenContent.campaignSpread()') is None
+
+    def share_again(replacing=True):
+        before = len(receipts)
+        if replacing:
+            q('.cb-screens').click()
+        else:
+            ask('Ava, expand')
+        expect(prompt).to_be_visible()
+        full_board()
+        if replacing:
+            expect(q('#screens-routes')).to_contain_text('replaces current view')
+        assert len(receipts)==before
+        q('[data-sc=share]').click()
+        show_result('TV and Tablet')
+        focused()
+        assert len(receipts)==before+2 and dict(receipts[-2:])==views
+
     def connect(zone):
         env['arrive'](zone)
         page.evaluate('StudioScreenLinks.survey()')
@@ -101,8 +137,13 @@ with f['sync_playwright']() as pw:
     ask(command)
     expect(prompt).to_be_visible(timeout=12000)
     expect(prompt.locator('h2')).to_have_text(project)
+    expect(prompt.locator('p')).to_contain_text(terms[0])
     expect(q('#screens-routes li')).to_have_count(3)
+    expect(q('#screens-routes strong')).to_have_text(['Laptop','TV','Tablet'])
+    expect(q('#screens-routes li').nth(1)).to_contain_text('Rankings, history, competitors, next task and media status')
+    expect(q('#screens-routes li').nth(2)).to_contain_text('Plan and next steps')
     expect(q('.cp-board')).to_be_visible()
+    full_board()
     assert 'campaign-briefing' in requests and 'campaign-baseline' not in requests
     assert not receipts and 'cabinet-files' not in requests
     expect(q('.cp-board .files')).to_contain_text('Browse Drive')
@@ -121,36 +162,97 @@ with f['sync_playwright']() as pw:
     q('.tracking .key').first.click()
     voice(command)
     expect(prompt).to_be_visible()
+    # The optional local speech runner waits for the command to finish.
+    hold_tablet = not mic
     voice('Confirm sharing')
+    if hold_tablet:
+        page.wait_for_function("StudioScreenLinks.get('tv')?.frame?.kind==='campaign'")
+        full_board()
+        assert len(held)==len(receipts)==1 and receipts[0][0]=='tv'
+        hold_tablet = False
+        env['route'](held.pop())
     show_result('TV and Tablet')
     assert len(receipts)==2
+    focused()
     views = dict(receipts)
     tv, tablet = views['tv'], views['tablet']
     assert tv['kind']==tablet['kind']=='campaign' and tv!=tablet
-    assert '#4' in json.dumps(tv) and 'Next up' in json.dumps(tablet)
+    assert tv['title']==tablet['title']==project and tv['subtitle']==campaign['title']
+    focus,watch,history,ahead,move,media = tv['sections']
+    assert focus['title']==terms[0] and focus['subtitle']=='River City'
+    assert focus['lines'][:3]==['#4','Up 2','Manual · 2026-12-26']
+    assert watch==dict(title='Keyword watch',lines=[f'#{i+4} · {term}' for i,term in enumerate(terms)])
+    assert history==dict(title='Rank history',lines=['2026-12-20 · #6','2026-12-26 · #4'])
+    assert ahead==dict(title='Who’s ahead',lines=['No verified comparisons'])
+    assert move==dict(title='Next move',subtitle='Content plan',lines=['Blog article','Planned · 2026-12-29'])
+    assert media==dict(title='Media status',lines=['Article · Planned','Voice-over · Draft','Short video · Ready'])
+    assert tablet['subtitle']==campaign['title']+' · '+terms[0]
+    assert tablet['sections']==[
+        dict(title='Next up',subtitle='1 of 3 saved items ready for review',lines=move['lines']),
+        dict(title='Content plan',lines=['Voice-over · Draft · 2026-12-30','Short video · Ready · 2026-12-27'])]
     assert 'Private' not in json.dumps(views) and 'https:' not in json.dumps(views)
     assert not page.evaluate("document.body.classList.contains('sc-park')")
     f['fits']('[data-page=cabinet]', '.cb-screens','.cb-switch','#desktop-voice')
     expect(q('#screens-note')).to_be_hidden(timeout=8000)
+    expect(q('.cp-board .work[data-format="article"]')).to_be_visible()
+    expect(q('.cp-board .studioTopic')).to_have_text(terms[0])
     capture('campaign-laptop')
+    ask('Show me the full board')
+    full_board()
+    ask('Focus the editor')
+    focused()
+    assert len(receipts)==2
+    q('.cp-board .format[data-act="format-video"]').click()
+    expect(q('.cp-board .work[data-format="video"]')).to_be_visible()
+    focused()
+    q('.cb-focus').press('Enter')
+    full_board()
+    expect(q('.cb-focus')).to_have_accessible_name('Focus editor')
     q('.files button[data-act=showSources]').first.click()
     expect(q('.sourceList')).to_be_visible()
     assert requests.count('cabinet-files')==1
     ask('Cancel')
     expect(q('dialog.cp-dialog[open]')).to_have_count(0)
-    for width,height in [(1280,720),(1024,660)]:
+    q('.cb-focus').press('Enter')
+    focused()
+    for width,height in [(1280,720),(1229,555),(1060,541),(980,540),(1024,660)]:
         page.set_viewport_size(dict(width=width,height=height))
-        f['fits']('[data-light=laptop]','.cb-screens','.cb-switch')
+        f['fits']('[data-light=laptop]','[data-light=tv]','[data-light=tablet]','[data-light=jupiter]',
+                  '.cb-screens','.cb-switch','.cb-focus','#desktop-voice',
+                  '#direction' if q('#direction').is_visible() else '#desktop-options',
+                  '.studioTools [data-act=editScript]')
+        capture(f'campaign-laptop-{width}x{height}')
+    # A direct re-share from the focused editor must reveal the source panels
+    # before recapture, then require another real approval.
+    share_again()
+    expect(q('.cp-board .work[data-format="video"]')).to_be_visible()
+    # Losing a live signal restores local work even before a session expires.
+    quiet = 'tablet'
+    page.evaluate('StudioScreenLinks.survey()')
+    expect(q('[data-light=tablet]')).to_have_attribute('data-state','attention')
+    full_board()
+    quiet = None
+    page.evaluate('StudioScreenLinks.survey()')
+    expect(q('[data-light=tablet]')).to_have_attribute('data-state','ready')
+    assert len(receipts)==4
+    share_again()
+    ask('Gather from all screens')
+    show_result('gathered')
+    full_board()
+    assert len(receipts)==8 and dict(receipts[-2:])=={'tv':None,'tablet':None}
     # Gather must not clear another view that replaced a campaign snapshot.
+    share_again(replacing=False)
     ask('Show this on the TV')
     expect(prompt).to_be_visible()
     ask('Confirm sharing')
     show_result('Campaign on TV')
-    assert len(receipts)==3
+    assert len(receipts)==11
+    full_board()
     q('.cb-switch').click()
     show_result('gathered')
-    assert len(receipts)==4 and receipts[-1]==('tablet',None)
+    assert len(receipts)==12 and receipts[-1]==('tablet',None)
     expect(q('.cb-book')).to_be_visible()
+    expect(q('body.sc-production')).to_have_count(0)
     # One missing receipt must leave the successfully delivered side available.
     drop = 'tablet'
     ask(command)
@@ -158,23 +260,32 @@ with f['sync_playwright']() as pw:
     q('[data-sc=share]').click()
     show_result('No confirmation from Tablet')
     expect(q('.cp-board')).to_be_visible()
+    full_board()
     ask('Gather from all screens')
     show_result('gathered')
-    assert len(receipts)==6 and receipts[-1]==('tv',None)
+    full_board()
+    assert len(receipts)==14 and receipts[-1]==('tv',None)
     ask(command)
     expect(q('#screens-routes')).to_contain_text('skipped')
     ask('Cancel sharing')
-    assert len(receipts)==6 and not errors and not f['writes']
+    assert len(receipts)==14 and not errors and not f['writes']
     assert not any(a in requests for a in ['campaign-save','generate','write','cabinet-update','cabinet-add'])
     if shots:
-        # Synthetic capture only. The TV preview uses the web renderer.
-        for zone, size in [('tv',(1920,1080)),('tablet',(1200,800))]:
-            p = browser.new_page(viewport=dict(width=size[0],height=size[1]))
-            p.set_content('<style>body{margin:0}main{height:100dvh}</style><main></main>')
-            p.add_style_tag(path=f['root']/'screen-view.css')
-            p.add_script_tag(path=f['root']/'screen-view.js')
-            assert p.evaluate('([frame,z]) => StudioScreenView.render(document.querySelector("main"),frame,z)',
-                              [views[zone],zone])
+        # Keep the approved synthetic TV frame available for the native preview.
+        (Path(shots)/'campaign-tv.json').write_text(json.dumps(tv), encoding='utf-8')
+    # Verify the real web reader against the broker's approved frames.
+    for zone, size in [('tv',(1920,1080)),('tablet',(1200,800))]:
+        p = browser.new_page(viewport=dict(width=size[0],height=size[1]),offline=True)
+        p.set_content('<style>body{margin:0}main{height:100dvh}</style><main></main>')
+        p.add_style_tag(path=f['root']/'screen-view.css')
+        p.add_script_tag(path=f['root']/'screen-view.js')
+        assert p.evaluate('([frame,z]) => StudioScreenView.render(document.querySelector("main"),frame,z)',
+                          [views[zone],zone])
+        if zone=='tablet':
+            expect(p.locator('.sv-plan-task')).to_have_text(move['lines'][0])
+            expect(p.locator('.sv-plan-count')).to_have_text('1 of 3 ready')
+            expect(p.locator('.sv-plan-row .sv-plan-status')).to_have_text(['Planned','Draft','Ready'])
+        if shots:
             p.screenshot(path=str(Path(shots)/('campaign-'+zone+'.png')),animations='disabled')
     browser.close()
 print('Campaign expansion, independent receipts, scoped Gather and failure handling passed.')

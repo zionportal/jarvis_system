@@ -19,6 +19,28 @@ window.studioScreens=(()=>{
   // one with, for example, an agenda must leave that agenda out of Gather.
   const spreads=new Map();
   let sendingSpread;
+  // Only a matching pair of acknowledged snapshots frees the editor's rails.
+  // A dropped connection, replacement or Gather restores the local modules.
+  let sharedKey,editorFirst=false;
+  function syncBoard(){
+    if(sharedKey&&!zones.every(z=>{
+      const dest=links.get(z), record=spreads.get(dest);
+      return record?.key===sharedKey&&dest.frame===record.frame&&links.usable(dest);
+    }))sharedKey=null;
+    const toggle=document.querySelector('#cabinet-page .cb-focus');
+    const available=!!(toggle&&sharedKey&&window.studioCabinet?.displayKey===sharedKey);
+    const focused=available&&editorFirst;
+    document.body.classList.toggle('sc-production',focused);
+    if(toggle){
+      toggle.hidden=!available;
+      const label=focused?'Full board':'Focus editor';
+      if(toggle.ariaLabel!==label){
+        toggle.title=toggle.ariaLabel=label;
+        toggle.querySelector('span').textContent=label;
+      }
+    }
+    return available;
+  }
   const terms={ready:'Ready',available:'Pair now',elsewhere:'In use elsewhere',quiet:'Signal lost',
     offline:'No signal',unknown:'Unverified',checking:'Checking',starting:'Opening',code:'Pairing',
     verify:'Verify',approving:'Confirming',waiting:'Waiting',connecting:'Connecting'};
@@ -96,6 +118,7 @@ window.studioScreens=(()=>{
   }
   function draw(){
     for(const [dest,item] of spreads)if(links.get(dest.zone)!==dest||dest.frame!==item.frame)spreads.delete(dest);
+    syncBoard();
     const ready=paired(),any=zones.some(links.get);
     badge.hidden=!any||links.desktop&&!parked;
     badge.lastElementChild.textContent=parked?'Return from '+name[parked.zone]:
@@ -193,7 +216,7 @@ window.studioScreens=(()=>{
       append('p','Waiting for a fresh signal. Your work stays on this laptop.');
     }else{
       append('p',l.frame?'Showing '+labels[l.frame.kind]+'.':'Connected. Say or type “Move this '+(tv?'up':'right')+'”.');
-      if(links.desktop&&content.campaignSpread?.())button('Expand across screens','spread',true);
+      if(links.desktop&&(document.body.classList.contains('sc-production')||content.campaignSpread?.()))button('Expand across screens','spread',true);
       if(content.capture()||returned)button('Move current view here','move',true);
       if(l.frame){
         button('Bring back to laptop','back',true);
@@ -346,6 +369,9 @@ window.studioScreens=(()=>{
     say('');
     if(panel.open)panel.close();
     if(parked||returned||document.querySelector('dialog[open]'))return say('Return to the desk or close the open dialog first.');
+    // Review and recapture only after the source panels are on screen.
+    editorFirst=false;
+    syncBoard();
     const result=await window.studioCabinet.openSpread(intent.name,signal);
     signal.throwIfAborted();
     if(!result.ok)return say(result.message);
@@ -363,11 +389,11 @@ window.studioScreens=(()=>{
     routeRow('laptop','Dock and editor stay here');
     for(const z of zones){
       const item=entries.find(e=>e.dest.zone===z);
-      const work=z==='tv'?'Rankings and movement':'Plan and next steps';
+      const work=z==='tv'?'Rankings, history, competitors, next task and media status':'Plan and next steps';
       routeRow(z,item?work+(item.previous?' · replaces current view':''):'Unavailable · skipped',!item);
     }
     routes.hidden=false;
-    prompt.querySelector('p').textContent='These views are read-only. Say “Confirm sharing” or “Cancel sharing”.';
+    prompt.querySelector('p').textContent='Read-only snapshots for “'+board.top.sections[0].title+'”. Say “Confirm sharing” or “Cancel sharing”.';
     prompt.hidden=false;
     expiry=setTimeout(()=>{cancel();say('Sharing request expired.');},45000);
     return 'Review the campaign screens on the laptop.';
@@ -381,6 +407,8 @@ window.studioScreens=(()=>{
          JSON.stringify(frame)!==JSON.stringify(dest.zone==='tv'?board.top:board.right)))
       return say('The campaign or screens changed. Review the layout again.');
     sendingSpread=item;
+    sharedKey=null;
+    syncBoard();
     const results=await Promise.allSettled(entries.map(async({dest,frame})=>{
       await links.send(dest,'show',frame,true);
       if(links.get(dest.zone)!==dest||dest.frame!==frame||!links.usable(dest))throw Error();
@@ -391,10 +419,16 @@ window.studioScreens=(()=>{
     if(item.gather)return gatherSpread(key);
     const shown=[],missed=[];
     entries.forEach(({dest},i)=>(results[i].status==='fulfilled'?shown:missed).push(name[dest.zone]));
+    if(shown.length===zones.length){
+      sharedKey=key;
+      editorFirst=true;
+      syncBoard();
+    }
     return say((shown.length?'Campaign shared with '+shown.join(' and ')+'. ':'')+
       (missed.length?'No confirmation from '+missed.join(' and ')+'.':'Dock and editor on the laptop.'));
   }
   async function gatherSpread(key){
+    if(!key||key===sharedKey){sharedKey=null;syncBoard();}
     const targets=[];
     for(const [dest,item] of spreads){
       if((!key||key===item.key)&&links.get(dest.zone)===dest&&dest.ready&&dest.frame===item.frame)targets.push(dest);
@@ -474,6 +508,12 @@ window.studioScreens=(()=>{
         return say(name[approved.target]+' forgotten.');
       }
       if(action==='match'||action==='revoke')return say('No matching connection request.');
+      if(action==='layout'){
+        if(!syncBoard())return say('Expand the campaign to both screens first.');
+        editorFirst=intent.focus;
+        syncBoard();
+        return editorFirst?'Editor in focus.':'Full board on the laptop.';
+      }
       if(action==='spread')return await prepareSpread(intent,signal);
       if(action==='gather')return await gatherSpread(intent.key);
       if(action==='approve'&&approved?.entries)return await shareSpread(approved);
@@ -572,6 +612,7 @@ window.studioScreens=(()=>{
   badge.onclick=()=>parked?run({action:'back',kind:'current',from:parked.zone}):open();
   window.addEventListener('studio-screens',draw);
   window.addEventListener('studio-presence',()=>{
+    syncBoard();
     for(const z of zones){
       const link=links.get(z);
       if(link?.ready&&!links.usable(link)){
@@ -595,7 +636,7 @@ window.studioScreens=(()=>{
        pending?.entries?.some(e=>e.dest.zone===detail.zone))cancel();
     if(detail.message)say(detail.message);
   });
-  window.addEventListener('workspace-page',resume);
+  window.addEventListener('workspace-page',()=>{resume();syncBoard();});
   window.addEventListener('studio-board-gather',({detail})=>{
     if(!detail?.key)return;
     if(sendingSpread?.key===detail.key)sendingSpread.gather=true;
@@ -603,7 +644,7 @@ window.studioScreens=(()=>{
       run({action:'gather',key:detail.key});
   });
   window.addEventListener('studio-session',({detail})=>{
-    if(!detail.signedIn){spreads.clear();resume();panel.close();notice.hidden=true;}
+    if(!detail.signedIn){spreads.clear();syncBoard();resume();panel.close();notice.hidden=true;}
     updateLights();
   });
   updateLights();
@@ -612,5 +653,5 @@ window.studioScreens=(()=>{
     if(e.key!=='Escape'||panel.open||!el('desktop-voice-menu').hidden||window.desktopVoice.isAsking())return;
     if(pending||returned||parked){e.stopImmediatePropagation();resume();}
   },true);
-  return {open,run,connected,resume};
+  return {open,run,connected,resume,syncBoard};
 })();

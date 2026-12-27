@@ -39,7 +39,7 @@ def fetch(name):
 
 def matches(name, actual):
     expected = (STUDIO / name).read_bytes()
-    if not name.endswith(".png"):
+    if not name.endswith((".png", ".jpg")):
         expected = expected.replace(b"\r\n", b"\n")
         actual = actual.replace(b"\r\n", b"\n")
     return expected == actual

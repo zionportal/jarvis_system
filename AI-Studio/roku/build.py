@@ -28,7 +28,7 @@ def package():
             if path.is_symlink() or not path.resolve().is_relative_to(ROOT):
                 raise ValueError('Unexpected Roku source path.')
             data = path.read_bytes()
-            if path.suffix != '.png':
+            if path.suffix in ('.brs', '.xml') or name == 'manifest':
                 data = data.replace(b'\r\n', b'\n')
             entry = ZipInfo(name, (2026, 1, 1, 0, 0, 0))
             entry.create_system = 3

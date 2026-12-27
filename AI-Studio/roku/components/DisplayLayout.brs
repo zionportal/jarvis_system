@@ -64,6 +64,9 @@ sub resetView(mode as string, status as string)
     m.entryNote = invalid
     m.homeTitle = invalid
     m.homeHelp = invalid
+    m.hud = invalid
+    m.reading = invalid
+    if m.trim <> invalid then m.trim.visible = true
     m.book = invalid
     m.stops = [0]
     m.page = 0
@@ -271,6 +274,7 @@ end sub
 
 sub drawWork(frame as object, requested as integer)
     viewport = m.body.createChild("Group")
+    m.reading = viewport
     viewport.translation = [112, 170]
     m.viewHeight = 768
     viewport.clippingRect = [0, 0, 1696, m.viewHeight]
@@ -297,17 +301,329 @@ sub drawWork(frame as object, requested as integer)
         addReadingStops(y, rowHeight)
         y = y + 21 + rowHeight
     end while
+    ' The same text stays accessible on the reading pages behind the overview.
+    if frame.kind = "campaign"
+        board = campaignBoard(frame)
+        if board <> invalid then drawCampaign(frame, board)
+    end if
     goToPage(requested)
 end sub
 
 sub goToPage(requested as integer)
     pages = m.stops.count()
+    if m.hud <> invalid then pages = pages + 1
     if requested < 0 then requested = 0
     if requested >= pages then requested = pages - 1
     m.page = requested
-    m.book.translation = [0, -m.stops[requested]]
+    if m.hud <> invalid
+        m.hud.visible = (requested = 0)
+        m.reading.visible = (requested > 0)
+        m.trim.visible = (requested > 0)
+        if requested = 0 then return
+    end if
     if pages > 1
         m.hint.text = "Left / Right     Change page          Back     Disconnect"
         m.counter.text = (requested + 1).toStr() + "   /   " + pages.toStr()
     end if
+    if m.hud <> invalid then requested = requested - 1
+    m.book.translation = [0, -m.stops[requested]]
+end sub
+
+' Only the six-section rankings view has this visual contract. The transport
+' has already checked types and overall limits. Anything else remains readable.
+function boardPair(value as string) as dynamic
+    divider = " · "
+    k = instr(1, value, divider)
+    if k < 2 or k + len(divider) > len(value) then return invalid
+    return [left(value, k - 1), mid(value, k + len(divider))]
+end function
+
+function campaignBoard(frame as object) as dynamic
+    sections = frame.sections
+    if sections.count() <> 6 or frame.title = "" or frame.subtitle = invalid or frame.subtitle = "" then return invalid
+    if len(frame.subtitle) > 120 then return invalid
+    for each part in sections
+        if part.lines.count() = 0 or part.lines.count() > 12 then return invalid
+        for each lineText in part.lines
+            if lineText = "" then return invalid
+        end for
+    end for
+    headings = ["Keyword watch", "Rank history", "Who’s ahead", "Next move", "Media status"]
+    for i = 0 to 4
+        if sections[i+1].title <> headings[i] then return invalid
+    end for
+    focus = sections[0]
+    if focus.title = "" or focus.subtitle = invalid or focus.subtitle = "" then return invalid
+    if len(focus.title) > 90 or len(focus.subtitle) > 100 then return invalid
+    if focus.lines.count() < 3 or focus.lines.count() > 4 then return invalid
+    if focus.lines.count() = 4
+        if len(focus.lines[3]) > 120 then return invalid
+    end if
+    if sections[1].lines.count() > 4 or sections[3].lines.count() > 3 then return invalid
+    if sections[4].lines.count() > 2 or len(sections[4].lines[0]) > 100 or sections[5].lines.count() <> 3 then return invalid
+    if sections[4].subtitle <> "Top 3 plan" and sections[4].subtitle <> "Content plan" then return invalid
+    rankPattern = createObject("roRegex", "^#[1-9][0-9]{0,3}$", "")
+    reading = createObject("roRegex", "^(#[1-9][0-9]{0,3}|Outside first [1-9][0-9]{0,3}|No position recorded|Market mismatch)$", "")
+    change = createObject("roRegex", "^((Up|Down) [1-9][0-9]{0,3}|Unchanged|Sources disagree|No comparison)$", "")
+    day = createObject("roRegex", "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$", "")
+    mediaState = createObject("roRegex", "^(Ready|Draft|Planned|Not set)$", "")
+    if not reading.isMatch(focus.lines[0]) or not change.isMatch(focus.lines[1]) then return invalid
+    if focus.lines[2] <> "No reading"
+        source = boardPair(focus.lines[2])
+        if source = invalid then return invalid
+        if source[0] <> "SerpClean" and source[0] <> "SerpApi" and source[0] <> "Manual" then return invalid
+        if not day.isMatch(source[1]) then return invalid
+    end if
+    if sections[4].lines.count() = 2
+        stepInfo = boardPair(sections[4].lines[1])
+        if stepInfo = invalid then return invalid
+        if not mediaState.isMatch(stepInfo[0]) and stepInfo[0] <> "Open" and stepInfo[0] <> "Done" then return invalid
+        if stepInfo[1] <> "Unscheduled" and not day.isMatch(stepInfo[1]) then return invalid
+    end if
+
+    board = {watch: [], history: [], ahead: [], media: []}
+    for each value in sections[1].lines
+        item = boardPair(value)
+        if item = invalid then return invalid
+        if not rankPattern.isMatch(item[0]) and item[0] <> "—" and item[0] <> "Conflict" then return invalid
+        if len(item[1]) > 90 then return invalid
+        board.watch.push(item)
+    end for
+    expected = "—"
+    if rankPattern.isMatch(focus.lines[0]) then expected = focus.lines[0]
+    if focus.lines[1] = "Sources disagree" then expected = "Conflict"
+    if board.watch[0][0] <> expected or board.watch[0][1] <> focus.title then return invalid
+    if sections[2].lines[0] = "No comparable history"
+        if sections[2].lines.count() <> 1 then return invalid
+    else
+        if not rankPattern.isMatch(expected) then return invalid
+        previous = ""
+        for each value in sections[2].lines
+            item = boardPair(value)
+            if item = invalid then return invalid
+            if not day.isMatch(item[0]) or not rankPattern.isMatch(item[1]) or item[0] <= previous then return invalid
+            board.history.push({day: item[0], rank: int(val(mid(item[1], 2)))})
+            previous = item[0]
+        end for
+        if item[1] <> expected then return invalid
+    end if
+    for each value in sections[3].lines
+        item = boardPair(value)
+        if item = invalid
+            if sections[3].lines.count() <> 1 or len(value) > 120 or left(value, 1) = "#" then return invalid
+        else
+            if not rankPattern.isMatch(item[0]) or len(item[1]) > 100 then return invalid
+            board.ahead.push(item)
+        end if
+    end for
+    formats = ["Article", "Voice-over", "Short video"]
+    for i = 0 to 2
+        item = boardPair(sections[5].lines[i])
+        if item = invalid then return invalid
+        if item[0] <> formats[i] or not mediaState.isMatch(item[1]) then return invalid
+        board.media.push(item)
+    end for
+    return board
+end function
+
+' Match cap heights at TV distance without changing a shared system font.
+' Every field has its own fixed box. The ordinary pages retain the full strings.
+sub hudText(value as string, x, y, w, h, lineHeight, color, align = "left" as string, lines = 1 as integer, regular = false as boolean)
+    face = m.strong
+    if lineHeight > 37 then face = m.title
+    if lineHeight > 52 then face = m.display
+    if regular then face = m.normal
+    label = caption(m.hud, value, x, y, 0, 0, face, color, align)
+    label.wrap = false
+    measured = label.localBoundingRect()
+    natural = measured.height
+    if natural <= 0 then natural = 40
+    factor = lineHeight / natural
+    if measured.width <> invalid
+        ' Allow room for word breaks. Keep the watch readable rather than
+        ' shrinking a long phrase to the width of a short keyword.
+        room = w * lines
+        if lines > 1 then room = room * 0.82
+        if measured.width * factor > room
+            minimum = factor * 0.8
+            if lines > 1
+                minimum = factor * 0.86
+                if lineHeight < 32 then minimum = factor
+            end if
+            factor = room / measured.width
+            if factor < minimum then factor = minimum
+            if measured.width * factor > room + 1 and len(value) > 20
+                limit = int(len(value) * room / (measured.width * factor)) - 2
+                if limit < 3 then limit = 3
+                cut = limit
+                while cut > limit * 0.7 and mid(value, cut + 1, 1) <> " "
+                    cut = cut - 1
+                end while
+                if cut <= limit * 0.7 then cut = limit
+                label.text = left(value, cut).trim() + "…"
+            end if
+        end if
+    end if
+    label.scaleRotateCenter = [0, 0]
+    label.scale = [factor, factor]
+    label.width = int(w / factor)
+    label.height = int(h / factor)
+    label.wrap = (lines > 1)
+    label.maxLines = lines
+end sub
+
+sub drawWatch(rows as object)
+    hudText("KEYWORD WATCH", 100, 134, 380, 54, 34, m.paper)
+    for i = 0 to rows.count() - 1
+        row = rows[i]
+        y = 197 + i * 60
+        ink = m.paper
+        if i = 0
+            panel(m.hud, 93, y, 394, 57, "0x0B6279B8")
+            panel(m.hud, 93, y, 5, 57, m.ice)
+            ink = m.ice
+        else
+            panel(m.hud, 100, y, 380, 1, m.rule)
+        end if
+        scoreWidth = 80
+        if len(row[0]) > 3 then scoreWidth = 105
+        if row[0] = "Conflict" then scoreWidth = 119
+        hudText(row[1], 106, y, 364 - scoreWidth, 57, 28, m.paper, "left", 2)
+        if row[0] = "Conflict" or row[0] = "—" then ink = m.amber
+        hudText(row[0], 480 - scoreWidth, y, scoreWidth, 57, 34, ink, "right")
+    end for
+end sub
+
+sub drawRankHistory(history as object)
+    hudText("RANK HISTORY", 100, 462, 380, 54, 34, m.paper)
+    last = history.count() - 1
+    if last < 1
+        note = "No comparable history"
+        if last = 0 then note = history[0].day + " · #" + history[0].rank.toStr()
+        hudText(note, 100, 555, 380, 145, 33, m.muted, "center", 2)
+        return
+    end if
+
+    best = history[0].rank
+    worst = best
+    for each sample in history
+        if sample.rank < best then best = sample.rank
+        if sample.rank > worst then worst = sample.rank
+    end for
+    ' Equal steps denote successive comparable observations. A lower rank is higher.
+    for i = 0 to 4
+        panel(m.hud, 104, 561 + 31 * i, 372, 1, m.rule)
+    end for
+    for i = 0 to last
+        x = 114 + 352 * i / last
+        y = 623
+        if worst > best then y = 561 + 124 * (history[i].rank - best) / (worst - best)
+        if i > 0
+            dx = x - prevX
+            dy = y - prevY
+            segment = panel(m.hud, prevX, prevY - 2, sqr(dx * dx + dy * dy), 4, m.ice)
+            segment.scaleRotateCenter = [0, 2]
+            segment.rotation = -atn(dy / dx)
+        end if
+        panel(m.hud, x - 4, y - 4, 8, 8, m.paper)
+        prevX = x
+        prevY = y
+    end for
+    hudText("#" + history[0].rank.toStr(), 101, 521, 175, 36, 30, m.ice)
+    hudText("#" + history[last].rank.toStr(), 304, 521, 175, 36, 30, m.ice, "right")
+    hudText(history[0].day, 100, 696, 186, 48, 28, m.muted, "left", 1, true)
+    hudText(history[last].day, 294, 696, 186, 48, 28, m.muted, "right", 1, true)
+end sub
+
+sub drawRankFocus(frame as object)
+    focus = frame.sections[0]
+    hudText(frame.title, 320, 54, 698, 49, 46, m.paper)
+    hudText(focus.subtitle, 1040, 54, 560, 49, 38, m.paper, "left", 1, true)
+    hudText("Details  >", 1620, 54, 200, 49, 30, m.ice, "right")
+    if len(focus.title) <= 29
+        hudText(focus.title, 548, 146, 824, 75, 60, m.paper)
+    else
+        hudText(focus.title, 548, 146, 824, 75, 36, m.paper, "left", 2)
+    end if
+
+    reading = focus.lines[0]
+    movement = focus.lines[1]
+    if left(reading, 1) = "#"
+        height = 114
+        if len(reading) > 3 then height = 86
+        ink = m.paper
+        if movement = "Sources disagree" then ink = m.amber
+        hudText(reading, 634, 359, 212, 118, height, ink, "center")
+    else
+        hudText(reading, 640, 378, 200, 92, 34, m.amber, "center", 2)
+    end if
+    ink = m.muted
+    if left(movement, 3) = "Up " then ink = "0x61FFCAFF"
+    if left(movement, 5) = "Down " or movement = "Sources disagree" then ink = m.amber
+    if len(movement) <= 9
+        hudText(movement, 644, 490, 192, 51, 45, ink, "center")
+    else
+        hudText(movement, 650, 484, 180, 62, 29, ink, "center", 2)
+    end if
+
+    panel(m.hud, 930, 284, 446, 150, "0x00131FE8")
+    hudText(frame.subtitle, 946, 290, 414, 138, 33, m.paper, "left", 4)
+    if frame.sections[4].subtitle = "Top 3 plan"
+        panel(m.hud, 930, 446, 285, 67, "0x15140EF0")
+        panel(m.hud, 930, 446, 5, 67, m.amber)
+        hudText("Top 3 target", 945, 446, 255, 67, 40, m.amber, "center")
+    end if
+    hudText(focus.lines[2], 544, 641, 832, 42, 32, m.paper)
+    if focus.lines.count() = 4 then hudText(focus.lines[3], 544, 684, 832, 60, 29, m.amber, "left", 2)
+end sub
+
+sub drawRankPlan(frame as object, board as object)
+    hudText("WHO’S AHEAD", 1440, 134, 380, 54, 34, m.paper)
+    if board.ahead.count() = 0
+        hudText(frame.sections[3].lines[0], 1440, 213, 380, 200, 32, m.muted, "left", 5)
+    else
+        for i = 0 to board.ahead.count() - 1
+            row = board.ahead[i]
+            y = 197 + i * 79
+            if i > 0 then panel(m.hud, 1440, y, 380, 1, m.rule)
+            hudText(row[0], 1440, y, 84, 77, 38, m.ice)
+            hudText(row[1], 1532, y, 288, 77, 34, m.paper, "left", 2)
+        end for
+    end if
+    hudText("NEXT MOVE", 1440, 462, 380, 54, 34, m.amber)
+    nextStep = frame.sections[4].lines
+    hudText(nextStep[0], 1440, 527, 380, 152, 37, m.paper, "left", 4)
+    if nextStep.count() = 2
+        panel(m.hud, 1440, 683, 380, 1, "0x7C6238FF")
+        hudText(nextStep[1], 1440, 688, 380, 62, 30, m.amber, "left", 2)
+    end if
+
+    for i = 0 to 2
+        x = 80 + i * 594
+        item = board.media[i]
+        ink = m.muted
+        if item[1] = "Ready" then ink = "0x61FFCAFF"
+        if item[1] = "Draft" then ink = m.amber
+        if item[1] = "Planned" then ink = m.ice
+        hudText(ucase(item[0]), x + 76, 780, 218, 72, 32, m.paper)
+        hudText(item[1], x + 302, 780, 250, 72, 32, ink, "right")
+    end for
+end sub
+
+sub drawCampaign(frame as object, board as object)
+    m.hud = m.body.createChild("Group")
+    backdrop = m.hud.createChild("Poster")
+    backdrop.width = 1920
+    backdrop.height = 1080
+    backdrop.loadSync = true
+    backdrop.uri = "pkg:/images/campaign.jpg"
+    if backdrop.loadStatus = "failed"
+        m.hud.visible = false
+        m.hud = invalid
+        return
+    end if
+    drawRankFocus(frame)
+    drawWatch(board.watch)
+    drawRankHistory(board.history)
+    drawRankPlan(frame, board)
 end sub

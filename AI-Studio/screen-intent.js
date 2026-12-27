@@ -70,6 +70,9 @@
 
     // Bare Explode and Gather belong to the current project or mail view.
     const layout=request.replace(/^(?:now[, ]+)?(?:let['’]s |let us )?/i,'');
+    if(/^(?:show (?:me )?)?(?:the )?full board$/i.test(layout))return {action:'layout',focus:false};
+    if(/^focus (?:the )?editor$/i.test(layout))return {action:'layout',focus:true};
+    if(/^expand(?: across all screens)?$/i.test(layout))return {action:'spread',name:''};
     const spread=/^(?:expand|spread|explode) (.+?) (?:across|on) (?:all|both)(?: of)?(?: my| the)? (?:screens|displays)$/i.exec(layout);
     if(spread){
       const subject=spread[1];

@@ -20,6 +20,7 @@ window.studioCabinet = (() => {
     sunrise:'M2 17h20M6 21h12M7 17a5 5 0 0 1 10 0M12 3v5m-3-3 3-3 3 3M3 10l2 2m16-2-2 2',
     explode:'M9 4H4v5m0-5 6 6m5-6h5v5m0-5-6 6m-5 10H4v-5m0 5 6-6m5 6h5v-5m0 5-6-6',
     screens:'M2 4h14v11H2zM9 15v4m-4 0h8M18 9h4v11h-4z',
+    panels:'M3 4h18v16H3zM14 4v16M14 12h7',
     gather:'M4 4l5 5H4m5 0V4m11 0-5 5h5m-5 0V4M4 20l5-5H4m5 0v5m11 0-5-5h5m-5 0v5',
     link:'M14 4h6v6m0-6-9 9M9 5H4v15h15v-5', task:'M4 5h16v16H4zM8 12l3 3 6-6',
     note:'M5 3h10l4 4v14H5zM14 3v6h5M8 13h8M8 17h5', plus:'M12 5v14M5 12h14',
@@ -199,8 +200,14 @@ window.studioCabinet = (() => {
         } else ops.append(button('Campaigns','folder',()=>campaigns.run('openTracker'),'cb-btn cp-bookmark'));
       }
       if(!view.surface && view.board && campaigns?.active && !campaigns.briefing && !campaigns.discovery &&
-          !campaigns.movement && window.StudioScreenLinks?.desktop)
-        ops.append(button('All screens','screens',()=>window.studioScreens.run({action:'spread',name:''}),'cb-btn cb-screens'));
+          !campaigns.movement && window.StudioScreenLinks?.desktop) {
+        const expand=button('All screens','screens',()=>window.studioScreens.run({action:'spread',name:''}),'cb-btn cb-screens');
+        expand.title=expand.ariaLabel='All screens';
+        const focus=button('Full board','panels',()=>window.studioScreens.run({action:'layout',
+          focus:!document.body.classList.contains('sc-production')}),'cb-btn cb-focus');
+        focus.hidden=true;
+        ops.append(focus,expand);
+      }
       if(!view.surface)ops.append(button(view.board?'Gather':'Explode',view.board?'gather':'explode',()=>toggleBoard(!view.board),'cb-btn cb-switch'));
     } else if (view?.drawers) {
       ops.append(button('Back to desk','back',backToDesk,'cb-btn cb-to-desk'));
@@ -217,6 +224,7 @@ window.studioCabinet = (() => {
     const status = el('div','cb-status');
     status.setAttribute('role','status');
     root.replaceChildren(bar,content,status);
+    window.studioScreens?.syncBoard?.();
     if (view?.desk || view?.folder) {
       const mini = button('Restore Cabinet',null,restoreCabinet,'cb-mini-cabinet',true);
       mini.append(cabinetCase(),el('small','','Cabinet'));
@@ -654,7 +662,9 @@ window.studioCabinet = (() => {
         const campaigns=records[1]?.campaigns;
         if(!campaigns?.length)return fail('No saved campaign is available for this project.');
         if(!selection && campaigns.length!==1)return fail('Choose a campaign in this project first.');
-        selection=selection||{id:campaigns[0].id};
+        // A fresh expansion starts at the writing desk. Preserve an existing
+        // format, angle and keyword whenever a project is already open.
+        selection=selection||{id:campaigns[0].id,format:'article'};
         if(!selection.id||campaigns.filter(c=>c.id===selection.id).length!==1)return changed();
         window.desktopVoice.switchPage(()=>window.workspaceNavigate('cabinet',spreadEntry));
         if(!active() || view || canceled())return changed();
@@ -941,7 +951,7 @@ window.studioCabinet = (() => {
     if(value&&!view.campaign?.active&&rooms.kind(view.folder))return surface(rooms.kind(view.folder));
     if (!value && view.campaign?.briefing) return view.campaign.showNotebook();
     if(!value && view.board && view.campaign?.active){
-      const key=window.StudioScreenContent?.campaignSpread?.()?.key;
+      const key=view.campaign.displayKey;
       window.dispatchEvent(new CustomEvent('studio-board-gather',{detail:{key}}));
     }
     view.board = value;
@@ -1349,5 +1359,6 @@ window.studioCabinet = (() => {
     else if (view?.folder || view?.drawers || view?.opening) backToDesk();
     else window.workspaceNavigate('overview');
   });
-  return {open,openSpread,command,projectRead,campaignCommand,activeCampaign,preventLeave};
+  return {open,openSpread,command,projectRead,campaignCommand,activeCampaign,preventLeave,
+    get displayKey(){return active()&&!view?.surface&&view?.campaign?.displayKey;}};
 })();

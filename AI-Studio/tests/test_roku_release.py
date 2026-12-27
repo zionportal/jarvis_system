@@ -55,6 +55,22 @@ class Release(unittest.TestCase):
         self.https.assert_not_called()
         self.assertFalse(self.target.exists())
 
+    def test_upgrade_from_original_channel_and_binary_artwork(self):
+        art = b'\xff\xd8\r\n\x00\xff\xd9'
+        (self.root / 'images/campaign.jpg').write_bytes(art)
+        with patch.object(build, 'FILES', build.roku_package.LEGACY_FILES):
+            self.target.write_bytes(self.fixture(7))
+            with self.assertRaises(ValueError):
+                build.release_version(self.fixture(8))
+        with self.assertRaises(ValueError):
+            build.release_version(self.fixture(7))
+        data = self.fixture(8)
+        with build.ZipFile(io.BytesIO(data)) as archive:
+            self.assertEqual(archive.read('images/campaign.jpg'), art)
+        self.reply.read.return_value = data
+        self.assertEqual(build.stage_update(), ((1, 0, 8), True))
+        self.assertEqual(self.target.read_bytes(), data)
+
     def test_fixed_public_request_and_idempotent_stage(self):
         with contextlib.redirect_stdout(io.StringIO()):
             build.main(['--stage-update'])

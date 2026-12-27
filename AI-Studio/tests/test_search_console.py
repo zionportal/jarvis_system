@@ -225,6 +225,10 @@ class SearchConsoleTests(unittest.TestCase):
             {**first, "terms": [TERMS[0]]},
             {**second, "terms": [TERMS[1]]}])
         self.assertNotIn("unreviewed idea", json.dumps(result["reviews"]))
+        cached = sc.read(self.home, "approved_root", lambda _: self.fail("Unexpected provider call"),
+                         protect, saved_only=True)
+        self.assertEqual(cached["reviews"], result["reviews"])
+        self.assertIsNone(cached["baseline"])
         self.configure({**PROJECT, "reviews": [no_match]})
         self.assertEqual(self.read()["reviews"], [])
         six = [{**review_fixture(), "day": f"2023-02-0{day}"} for day in range(1, 7)]

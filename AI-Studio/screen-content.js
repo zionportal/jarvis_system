@@ -176,42 +176,60 @@ window.StudioScreenContent = (() => {
       section('Rankings',group(root,'.key:not(.sel)','span,b,em'))
     ]);
   }
-  // Explode sends two different reading views. Only the visible tracker and
-  // saved plan rows participate. Never fall back to the general campaign,
-  // notebook, content preview, source files or an unsaved ranking plan.
+  // Explode sends the visible tracker, its saved evidence and plan. Never
+  // fall back to a notebook, content preview, files or an unsaved plan.
   function campaignSpread() {
     if (document.hidden) return null;
     const desk=resolve('campaign')?.root, board=first(desk,'.cp-surface.cp-board');
     const info=board?.campaignDetails, tracker=first(board,'.module.tracking'), plan=first(board,'.module.plan');
     if (!info || !tracker || !plan) return null;
-    const title=clean(get(desk,'.cb-path h1'),120), name=clean(get(desk,'.cp-choose'),120);
-    const market=clean(get(tracker,'.trackSub > b'),100);
+    const field=(text,max)=>text.includes('@')?'':clean(text,max);
+    const title=field(get(desk,'.cb-path h1'),120), name=field(get(desk,'.cp-choose'),120);
+    const market=field(get(tracker,'.trackSub > b'),100);
     if (!title || !name || !market) return null;
 
     const keys=[...tracker.querySelectorAll('.keys > .key')], others=[];
     if (keys.length!==info.ranks.length) return null;
-    let focus;
+    let focus,watch;
     keys.forEach((row,i)=>{
       if (!shown(row)) return;
-      const term=clean(get(row,'span'),90), score=get(row,'b'), change=get(row,'em');
-      if (!term || !score) return;
-      const {source,day,depth,disputed}=info.ranks[i];
-      const position=score!=='—'?score:source&&depth?'Outside first '+depth:'No position recorded';
-      const reading=info.mismatch&&source?'Market mismatch':
-        join(position,disputed?'Sources disagree':change==='–'?'Unchanged':change);
-      const date=day?join(source||'Manual',day):'';
-      if (row.matches('.sel')) focus=section(term,[reading,date,info.warning],market);
-      else if (others.length<4) others.push(join(term,reading,date));
+      const term=field(get(row,'span'),90), score=get(row,'b');
+      const {selected,rank,source,day,depth,disputed}=info.ranks[i];
+      if (!term || score!==rank || !/^(?:#[1-9]\d*|—)$/.test(score) || selected!==row.matches('.sel')) return;
+      const line=join(info.mismatch?'—':disputed?'Conflict':score,term);
+      if (!selected) {
+        if (others.length<3) others.push(line);
+        return;
+      }
+      watch=line;
+      const position=info.mismatch?'Market mismatch':score!=='—'?score:
+        source&&depth?'Outside first '+depth:'No position recorded';
+      const log=info.history;
+      const delta=log.length>1?log.at(-2).position-log.at(-1).position:null;
+      const movement=disputed&&!info.mismatch?'Sources disagree':delta===null?'No comparison':
+        delta>0?'Up '+delta:delta<0?'Down '+(-delta):'Unchanged';
+      const date=day&&!info.mismatch?join(source||'Manual',day):'No reading';
+      focus=section(term,[position,movement,date,info.warning].filter(Boolean),market);
     });
     if (!focus) return null;
-    const top=bound('campaign',frame(title,name,[focus,section('Also tracked',others)]));
+    const history=info.history.map(row=>join(row.day,'#'+row.position));
+    const ahead=[];
+    for (const {rank,label} of info.rivals) {
+      if (typeof label!=='string' || !label.trim() || field(label,100)!==label.trim() || /[/\\]/.test(label)) continue;
+      ahead.push(join('#'+rank,label.trim()));
+      if (ahead.length===3) break;
+    }
+    const media=['Article','Voice-over','Short video'].map((name,i)=>{
+      const status=info.media[i];
+      return join(name,status==='ready'?'Ready':status==='draft'?'Draft':status==='planned'?'Planned':'Not set');
+    });
 
     const items=[...plan.querySelectorAll('.deliverables > .deliver')], saved=[];
     if (items.length!==info.days.length) return null;
     for (const [i,row] of items.entries()) {
       const day=info.days[i];
       if (day===null) continue; // The editor shows empty format slots as Planned.
-      const task=clean(get(row,'strong'),100);
+      const task=field(get(row,'strong'),100);
       const status=info.rankPlan?(row.matches('.rp-complete')?'Done':'Open'):get(row,'.status');
       if (!task || !status || (day&&!get(row,'.dow'))) return null;
       saved.push({task,day,status,done:status==='Done'||status==='Ready'});
@@ -224,6 +242,14 @@ window.StudioScreenContent = (() => {
       section(label,saved.length?[progress]:['No saved deliverables for this angle.','Choose a format on the laptop to plan the first item.']);
     const rest=saved.filter(item=>item!==next).map(item=>join(item.task,item.status,item.day||'Unscheduled'));
     const right=bound('campaign',frame(title,join(name,focus.title),[priority,section(next?label:'Saved work',rest)]));
+    const sections=[focus,section('Keyword watch',[watch,...others]),
+      section('Rank history',history.length?history:['No comparable history']),
+      section('Who’s ahead',ahead.length?ahead:['No verified comparisons']),
+      section('Next move',next?priority.lines:[priority.lines[0]],label),section('Media status',media)];
+    const top=bound('campaign',frame(title,name,sections));
+    // Each position has a fixed meaning to the TV. Never shift fields when
+    // sanitization or a size limit removes part of the snapshot.
+    if (top?.sections.length!==sections.length || top.sections.some((s,i)=>s.lines.length!==sections[i].lines.length)) return null;
     return top&&right?{title,key:info.key,top,right}:null;
   }
   function research(root) {

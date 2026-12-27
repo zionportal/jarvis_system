@@ -11,6 +11,12 @@ end sub
 function fakeChild(kind as string) as object
     child = fixtureGroup()
     child.kind = kind
+    child.visible = true
+    if kind = "Poster" then child.loadStatus = "ready"
+    if m.failArtwork = true
+        child.failArtwork = true
+        if kind = "Poster" then child.loadStatus = "failed"
+    end if
     m.children.push(child)
     return child
 end function
@@ -98,10 +104,104 @@ sub checkHomeProtocol()
     requireCheck(offer.count() = 1 and offer.state = "connect" and offer.access = invalid, "connect delivers no credentials")
 end sub
 
+function campaignFixture() as object
+    rows = [
+        {title: "Truck accident lawyer", subtitle: "Brunswick, GA", lines: ["#4", "Up 2", "Manual · 2026-12-26"]}
+        {title: "Keyword watch", lines: ["#4 · Truck accident lawyer", "#6 · Car accident lawyer", "#8 · Personal injury", "#11 · Motorcycle"]}
+        {title: "Rank history", lines: ["2026-12-01 · #9", "2026-12-05 · #8", "2026-12-10 · #7", "2026-12-13 · #8", "2026-12-17 · #7", "2026-12-21 · #6", "2026-12-26 · #4"]}
+        {title: "Who’s ahead", lines: ["#1 · Coastal Legal", "#2 · Harbor Law", "#3 · Oak & Bay"]}
+        {title: "Next move", subtitle: "Top 3 plan", lines: ["Build a truck crash guide", "Planned · 2026-12-30"]}
+        {title: "Media status", lines: ["Article · Draft", "Voice-over · Planned", "Short video · Ready"]}
+    ]
+    return {kind: "campaign", title: "Sample Coast Law", subtitle: "Demo campaign", sections: rows}
+end function
+
+sub checkCampaign()
+    frame = campaignFixture()
+    board = campaignBoard(frame)
+    requireCheck(validFrame(frame) and board <> invalid, "campaign fits the ordinary text protocol")
+    if board = invalid then return
+    requireCheck(board.history.count() = 7 and board.history[0].rank = 9 and board.history[6].rank = 4, "only measured observations in order")
+    requireCheck(board.watch.count() = 4 and board.ahead[1][1] = "Harbor Law" and board.media[1][1] = "Planned", "watch, comparisons and saved statuses")
+    onDelivery(packet({state: "show", revision: 5, frame: frame, page: 0}))
+    requireCheck(m.hud <> invalid and m.worker.accepted = 4, "campaign waits for a render receipt")
+    if m.hud = invalid then return
+    requireCheck(m.hud.visible and not m.trim.visible and not m.reading.visible and m.page = 0, "campaign opens on the overview")
+    posters = 0
+    for each node in m.hud.children
+        if node.kind = "Poster"
+            posters = posters + 1
+            requireCheck(node.uri = "pkg:/images/campaign.jpg", "only packaged campaign artwork")
+        end if
+    end for
+    requireCheck(posters = 1, "one campaign backdrop")
+    onSettled()
+    requireCheck(m.worker.accepted = 5, "campaign receipt after settling")
+    onKeyEvent("right", true)
+    requireCheck(m.page = 1 and m.trim.visible and m.reading.visible and not m.hud.visible and m.book.translation[1] = 0, "right opens complete original text")
+    onKeyEvent("up", true)
+    requireCheck(m.page = 0 and m.hud.visible and not m.trim.visible, "up returns to the overview")
+    onKeyEvent("down", true)
+    onKeyEvent("left", true)
+    requireCheck(m.page = 0 and m.hud.visible and not m.reading.visible, "down and left preserve overview navigation")
+    onDelivery(packet({state: "clear", revision: 6}))
+    requireCheck(not m.canvas.visible and m.hud = invalid and m.reading = invalid and m.body.getChildCount() = 0, "clear removes both campaign surfaces")
+    onSettled()
+
+    frame.sections[0].lines = ["No position recorded", "No comparison", "No reading"]
+    frame.sections[1].lines = ["— · Truck accident lawyer"]
+    frame.sections[2].lines = ["No comparable history"]
+    frame.sections[3].lines = ["No verified comparisons"]
+    frame.sections[4] = {title: "Next move", subtitle: "Content plan", lines: ["No saved deliverables"]}
+    frame.sections[5].lines = ["Article · Not set", "Voice-over · Not set", "Short video · Not set"]
+    board = campaignBoard(frame)
+    requireCheck(board <> invalid and board.history.count() = 0 and board.ahead.count() = 0, "missing history and competitors stay empty")
+    onDelivery(packet({state: "show", revision: 7, frame: frame, page: 0}))
+    requireCheck(m.hud <> invalid and m.worker.accepted = 6, "empty statistics render without a fabricated rank")
+    onDelivery(packet({state: "offline"}))
+    requireCheck(m.hud = invalid and m.reading = invalid and m.trim.visible, "offline removes the entire campaign")
+
+    frame = campaignFixture()
+    frame.sections[2].lines = ["2026-12-24 · #6", "2026-12-18 · #4"]
+    requireCheck(campaignBoard(frame) = invalid, "unordered observations do not form a trend")
+    frame.sections[2].lines = ["2026-12-18 · #6", "2026-12-26 · #3"]
+    requireCheck(campaignBoard(frame) = invalid, "last observation must match the focus rank")
+    frame.sections[0].lines[1] = "Sources disagree"
+    frame.sections[1].lines[0] = "Conflict · Truck accident lawyer"
+    requireCheck(campaignBoard(frame) = invalid, "disputed readings cannot have a trend")
+    frame.sections[2].lines = ["No comparable history"]
+    frame.sections[1].lines[1] = "#6 · Accident · Lawyer"
+    board = campaignBoard(frame)
+    requireCheck(board <> invalid and board.watch[1][1] = "Accident · Lawyer", "disputed readings retain complete watch terms")
+    frame = campaignFixture()
+    frame.sections[1].lines[0] = "#4 · Other term"
+    requireCheck(campaignBoard(frame) = invalid, "mismatched search term stays in text mode")
+    frame.sections[1].lines[0] = "#3 · Truck accident lawyer"
+    requireCheck(campaignBoard(frame) = invalid, "watch must match the focus rank")
+    frame = campaignFixture()
+    frame.sections[4].lines[1] = "Planned · 2026-13-30"
+    requireCheck(campaignBoard(frame) = invalid, "malformed due date stays in text mode")
+    frame = campaignFixture()
+    frame.sections[5].lines[0] = "Article · Unknown"
+    requireCheck(validFrame(frame) and campaignBoard(frame) = invalid, "unrecognized media status falls back to text")
+    onDelivery(packet({state: "show", revision: 8, frame: frame, page: 0}))
+    requireCheck(m.hud = invalid and m.reading.visible and m.trim.visible and m.book <> invalid, "generic campaign still opens as a reading view")
+    m.body.failArtwork = true
+    onDelivery(packet({state: "show", revision: 9, frame: campaignFixture(), page: 0}))
+    requireCheck(m.hud = invalid and m.reading.visible and m.trim.visible, "missing art preserves the full reading view")
+    m.body.failArtwork = false
+    onDelivery(packet({state: "show", revision: 10, frame: campaignFixture(), page: 1}))
+    requireCheck(m.page = 1 and m.reading.visible and not m.hud.visible, "controller paging opens details directly")
+    onKeyEvent("left", true)
+    onDelivery(packet({state: "ready", revision: 11}))
+    requireCheck(m.hud = invalid and m.reading = invalid and m.trim.visible, "fresh session never displays the last campaign")
+end sub
+
 sub main()
     m.failed = false
     checkHomeProtocol()
     m.body = fixtureGroup()
+    m.trim = fixtureGroup()
     m.canvas = {}
     m.top = {}
     m.watchdog = {duration: 29}
@@ -251,6 +351,7 @@ sub main()
     requireCheck(m.mode = "offline" and m.watchdog.duration >= 33, "backoff plus request plus two seconds of margin")
     onDelivery(packet({state: "ready", revision: 4}))
     requireCheck(m.mode = "ready" and m.watchdog.duration = 29, "recovery restores normal watchdog")
+    checkCampaign()
     m.worker = invalid
     hintAvailable()
     requireCheck(m.hintTask.control = "STOP", "no availability while connected")

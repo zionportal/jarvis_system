@@ -5,13 +5,14 @@ import re
 from zipfile import ZipFile
 
 MAX_PACKAGE = 1024 * 1024
-FILES = (
+LEGACY_FILES = (
     'manifest', 'source/main.brs',
     'components/AvaDisplay.xml', 'components/AvaDisplay.brs',
     'components/DisplayLink.xml', 'components/DisplayLink.brs',
     'components/DisplayLayout.brs', 'components/DisplayProtocol.brs',
     'images/ava-hd.png', 'images/ava-fhd.png',
 )
+FILES = LEGACY_FILES + ('images/campaign.jpg',)
 
 
 def release_version(data):
@@ -19,7 +20,8 @@ def release_version(data):
     if not 0 < len(data) <= MAX_PACKAGE:
         raise ValueError('Unexpected Roku package size.')
     with ZipFile(BytesIO(data)) as archive:
-        if (sorted(archive.namelist()) != sorted(FILES) or archive.getinfo('manifest').file_size > 8192 or
+        names = sorted(archive.namelist())
+        if (names not in (sorted(LEGACY_FILES), sorted(FILES)) or archive.getinfo('manifest').file_size > 8192 or
                 any(not 0 < item.file_size <= MAX_PACKAGE for item in archive.infolist())):
             raise ValueError('Unexpected Roku package contents.')
         fields = {}
@@ -35,7 +37,12 @@ def release_version(data):
     parts = [fields.get(key, b'') for key in (b'major_version', b'minor_version', b'build_version')]
     if not all(re.fullmatch(rb'[0-9]{1,8}', part) for part in parts):
         raise ValueError('Malformed Roku version.')
-    return tuple(map(int, parts))
+    version = tuple(map(int, parts))
+    # Verify both sides of an upgrade against their exact package contents.
+    expected = FILES if version >= (1, 0, 8) else LEGACY_FILES
+    if names != sorted(expected):
+        raise ValueError('Unexpected assets for this Roku version.')
+    return version
 
 
 def published_package():

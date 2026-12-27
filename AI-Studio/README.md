@@ -80,9 +80,13 @@ On the signed-in AI BOX laptop, open a campaign in **Explode** and click **All s
 
 | Display | What appears |
 | --- | --- |
-| Laptop | The interactive campaign board and a review of the destinations. |
-| TV above | The selected keyword, ranking, movement, available dates and sources, plus other tracked terms. |
-| Tablet right | The next unfinished saved item and progress for the selected angle, or the saved top-three plan when open. Empty format slots do not count as saved work. |
+| Laptop | The review, dock and interactive tools. After both displays acknowledge the campaign, the editor widens beside Research angles and Source files. |
+| TV above | A rank dial for the selected keyword, keyword watch, dated history, reviewed competitors ahead, next move and media status. The native dashboard needs Roku 1.0.8. Older channels show the text cards. |
+| Tablet right | The next unfinished saved item and progress for the selected angle, or the saved top-three plan when open. Empty format slots do not count as saved work. The bridge illustration is decorative. |
+
+With the campaign open, **“Ava, expand”** starts the same review. A new workspace opens on Article. Expanding an existing board preserves your selected format. Use **Full board** or **Focus editor** by button, voice or text while both receivers show the campaign. If a display drops, the full board returns on the laptop.
+
+The TV uses saved campaign evidence. A first reading has no movement until there is a comparable earlier observation. Conflicting measurements stay marked. Competitor names require a reviewed result ahead of the selected keyword. Missing evidence stays visible as a gap. No additional search or content generation runs when you expand.
 
 Check the review and say, type or click **Confirm sharing** within 45 seconds, or choose **Cancel**. Only the ready displays in the review receive snapshots. If the selection or a connection changes, review again. No sharing occurs on a later reconnect. Choose **All screens** again to refresh the snapshots. **Gather** on the campaign board returns to the folder and clears only its remaining campaign snapshots. **“Gather from all screens”** clears expanded campaign snapshots while leaving the board open. Unrelated views stay in place.
 

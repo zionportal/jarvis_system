@@ -363,23 +363,38 @@ window.studioCampaign = (() => {
       return local?{...local,source:report.organic.source==='serpclean'?'SerpClean':'SerpApi',
         day:report.organic.day}:measure(k);
     }
-    // Only metadata for the mounted tracker and plan. The screen reader still
-    // checks each visible field, and never receives the project, drafts or IDs.
+    // Only the mounted tracker, its saved evidence and plan metadata. Never
+    // pass project records, draft content, review text, addresses or IDs.
     function boardDetails(){
       if(this!==surface||!current()||!active||!project.board||discovery||locked()||drafts.size||crop!=null)return null;
       if(!boardKeys.has(campaign.id))boardKeys.set(campaign.id,'campaign-'+(++boardSerial));
       const plan=onPlan()?keyword().rankPlan:null;
       const assets=angle().assets;
       const days=plan?plan.steps.map(s=>s.day):formats.map(f=>assets[f.id]?assets[f.id].day||'':null);
-      const ranks=campaign.data.keywords.map(k=>{
-        const {log,source,day,depth,disputed}=displayRank(k);
-        return {source,day:day||log.at(-1)?.day,depth,disputed};
+      const media=['article','audio','video'].map(id=>assets[id]?.status);
+      let history=[],rivals=[];
+      const ranks=campaign.data.keywords.map((k,i)=>{
+        const {log,rank,source,day,depth,disputed}=displayRank(k);
+        if(i===termIndex&&!disputed&&!report.marketMismatch){
+          // displayRank already stops at a source change or missing position.
+          if(log.length>1)history=log.slice(-12).map(({day,position})=>({day,position}));
+          if(source&&report.reviews?.length){
+            // Restrict the shared analysis to this term. Only reviewed names
+            // matching a site actually ahead in this reading may leave here.
+            const {leaders}=window.studioCampaignAnalysis.analyze({keywords:[k]},report,{index:0});
+            rivals=leaders.filter(r=>r.label!==r.name).map(r=>({rank:r.places[0].rank,label:r.label}))
+              .sort((a,b)=>a.rank-b.rank);
+          }
+        }
+        return {selected:i===termIndex,rank,source,day:day||log.at(-1)?.day,depth,disputed};
       });
-      const organic=report.organic;
-      const stale=organic&&(organic.update?.due<=today()||Date.parse(today())-Date.parse(organic.day)>=7*86400000);
+      const reading=ranks[termIndex];
+      const stale=reading.day&&((reading.source&&report.organic.update?.due<=today())||
+        Date.parse(today())-Date.parse(reading.day)>=7*86400000);
       const warning=report.marketMismatch?'Check the campaign market.':report.error?'Refresh unavailable.':
         report.loading?'Checking rankings.':stale?'Older readings. Verify before acting.':'';
-      return {key:boardKeys.get(campaign.id),rankPlan:!!plan,days,ranks,warning,mismatch:!!report.marketMismatch};
+      return {key:boardKeys.get(campaign.id),rankPlan:!!plan,days,ranks,warning,mismatch:!!report.marketMismatch,
+        history,rivals,media};
     }
     function rankBlock(){
       const {log,rank,delta,color,source,day,disputed,depth}=displayRank(keyword());
@@ -610,6 +625,7 @@ window.studioCampaign = (() => {
       const ext=format==='video'?'WebM':['article','audio'].includes(format)?'text':'PNG';
       const saved=angle().assets[format] && crop==null;
       return '<section class="module studio">'+titleBar('clapper','Content studio',
+        '<span class="studioTopic" title="'+esc(keyword().term)+'">'+esc(keyword().term)+'</span>'+
         '<span class="studioStat '+(ready?'gain':'')+'">'+(crop!=null?'Unsaved crop':ready?'Ready for review':v.status==='draft'?'Draft':'Planned')+'</span>')+
         '<div class="formatTray" aria-label="Formats">'+formats.map(g=>button('format-'+g.id,icon(g.icon)+'<span>'+g.name+'</span>',
           'format '+(g===f?'sel':''),'Open '+g.name,selected(g===f))).join('')+'</div>'+
@@ -1387,6 +1403,9 @@ window.studioCampaign = (() => {
     }
     return {get discovery(){return !!discovery&&!discovery.movement&&!discovery.briefing;},get movement(){return !!discovery?.movement;},
       get briefing(){return !!discovery?.briefing;},get hasDrafts(){return drafts.size>0;},
+      // A local handle for Gather even when the laptop has folded the two
+      // shared modules away. Reading it never captures hidden fields.
+      get displayKey(){return active&&project.board&&!discovery?boardKeys.get(campaign.id):null;},
       get reportPending(){return !!reportRequest;},
       get rankPlan(){return !discovery&&onPlan();},get competitors(){return editor?.inquiry?.result.leaders.map(({name,label})=>({name,label}));},
       get voiceContext(){return voiceContext;},get active(){return active;},get title(){return campaign?.title;},get locked(){return locked();},
