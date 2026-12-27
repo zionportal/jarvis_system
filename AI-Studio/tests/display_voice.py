@@ -56,7 +56,10 @@ class DisplayVoice:
             page.wait_for_function("!desktopVoice.isAsking()", timeout=30000)
             assert self.heard, f"No transcript for synthetic phrase {phrase!r}"
             intended, heard = page.evaluate(
-                "phrases => phrases.map(s=>StudioScreenIntent.parse(s))", [phrase, self.heard])
+                """phrases => phrases.map(s=>StudioScreenIntent.parse(s) ||
+                    (document.querySelector('.cp-surface.cp-board') &&
+                     studioCampaignCommand(s,{active:true, project:true, board:true})))""",
+                [phrase, self.heard])
             assert intended and intended == heard, (phrase, self.heard, intended, heard)
             print("Voice matches text:", phrase, flush=True)
         finally:

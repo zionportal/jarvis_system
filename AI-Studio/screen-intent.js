@@ -73,6 +73,8 @@
     if(/^(?:show (?:me )?)?(?:the )?full board$/i.test(layout))return {action:'layout',focus:false};
     if(/^focus (?:the )?editor$/i.test(layout))return {action:'layout',focus:true};
     if(/^expand(?: across all screens)?$/i.test(layout))return {action:'spread',name:''};
+    if(/^stop (?:syncing(?: (?:this |the )?campaign)?|sharing (?:this |the )?campaign)$/i.test(layout))
+      return {action:'gather'};
     const spread=/^(?:expand|spread|explode) (.+?) (?:across|on) (?:all|both)(?: of)?(?: my| the)? (?:screens|displays)$/i.exec(layout);
     if(spread){
       const subject=spread[1];

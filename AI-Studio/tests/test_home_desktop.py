@@ -43,7 +43,7 @@ def arrive(zone, temporary=False):
     return reply
 
 
-def route(r):
+def route(r, *, approved_refresh=None):
     if r.request.url == site + 'api/workspace':
         data = r.request.post_data_json
         if data['action'] == 'jupiter-dictate' and mic:
@@ -55,7 +55,9 @@ def route(r):
             if op in ('remember', 'resume'):
                 data['host'] = secrets.token_hex(16)
             if op in ('show','clear'):
-                assert (op == 'clear' or data['reviewed']) and zone in viewers
+                assert zone in viewers
+                if op == 'show' and not data['reviewed']:
+                    assert approved_refresh and approved_refresh(zone, broker.rows[zone].get('frame'), data['frame'])
                 before = broker.rows[zone]['revision']
                 with ThreadPoolExecutor(1) as pool:
                     sender = pool.submit(call, **data)

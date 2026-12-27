@@ -277,6 +277,16 @@
       return {action:kind==='source'?(verb==='open'?'openSource':verb==='unlink'?'unlinkSource':'linkSource'):
         kind==='campaign'?'chooseCampaign':kind==='keyword'?'selectKeyword':'selectAngle',value:n-1};
     }
+    if(context.board&&!context.discovery&&!context.movement&&!context.briefing&&!/[\r\n\0]/.test(text)){
+      match=/^(?:(?:go to|select|choose) (?:the )?)?(next|previous|prior) (keyword|angle)$/.exec(lower);
+      if(match)return {action:match[2]==='keyword'?'stepKeyword':'stepAngle',value:match[1]==='next'?1:-1};
+      match=/^(?:select|choose) (?:the )?keyword (?:number )?(.{1,160})$/i.exec(phrase);
+      if(match){
+        const index=number(match[1]);
+        if(index)return {action:'selectKeyword',value:index-1};
+        if(/[\p{L}\p{N}]/u.test(match[1]))return {action:'findKeyword',value:match[1]};
+      }
+    }
     match=/^search (?:the )?sources for (.+)$/i.exec(phrase);
     if(match&&match[1].trim().length<=160)return {action:'filterSources',value:match[1].trim()};
     match=/^(?:track|add) (?:a |the )?keyword\s+(.+)$/i.exec(phrase);

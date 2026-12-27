@@ -22,6 +22,7 @@ env["reviews"].append(dict(env["reviews"][0], terms=[env["terms"][3]],
 first = g["campaign"]
 word = first["data"]["keywords"][0]
 word["angles"][0]["note"] = "Private campaign note"
+word["angles"].append(dict(question="Private alternate angle?", note="Private notes", assets={}))
 assets = word["angles"][0]["assets"]
 for kind, day, state in (("video", "2027-01-07", "planned"), ("thumb", "2027-01-01", "ready"),
                          ("article", "2027-01-05", "draft"), ("audio", "", "planned")):
@@ -52,10 +53,13 @@ with g["sync_playwright"]() as pw:
     f["page"], f["q"] = page, q
     page.route("**/*", route)
     page.on("pageerror", lambda e: env["errors"].append(str(e)))
-    ask = f["navigate"]
+    ask, speak = f["navigate"], f["speak"]
 
     def spread():
         return page.evaluate("StudioScreenContent.campaignSpread()")
+
+    def follow(key):
+        return page.evaluate("key=>StudioScreenContent.campaignSpread(key)", key)
 
     def text(value):
         return json.dumps(value, ensure_ascii=False)
@@ -85,7 +89,7 @@ with g["sync_playwright"]() as pw:
     expect(q(".cp-board")).to_be_visible()
     before = list(reads)
     board = spread()
-    assert board and set(board) == {"title", "key", "top", "right"}
+    assert board and set(board) == {"title", "key", "selection", "top", "right"}
     assert board == spread() and reads == before
     assert board["title"] == board["right"]["title"] == board["top"]["title"] == title
     for side in ("top", "right"):
@@ -114,6 +118,96 @@ with g["sync_playwright"]() as pw:
                       "https:", "campaign-fixture", "other-campaign", "Check dates", "Pinterest pin"):
         assert forbidden not in text(board)
 
+    # A focused editor can refresh only the already-approved scope. Hidden
+    # DOM text is not a source of campaign data, even with a valid key.
+    key = board["key"]
+    page.evaluate("""key=>{
+      window.changes=[];
+      window.addEventListener('studio-campaign-change', e=>changes.push({
+        scope:studioCabinet.displayKey||null, empty:e.detail===undefined,
+        board:StudioScreenContent.campaignSpread(key)
+      }));
+      document.body.classList.add('sc-production');
+      document.querySelector('.tracking .key.sel span').textContent='Private hidden keyword';
+      document.querySelector('.plan .deliver strong').textContent='Private hidden task';
+    }""", key)
+    expect(q(".tracking")).to_be_hidden()
+    assert spread() is None and follow("another-board") is None and follow(key) == board
+    page.evaluate("document.body.classList.remove('sc-production')")
+    assert follow(key) is None  # Visible tracker disagrees with saved data.
+
+    def last_change():
+        event = page.evaluate("changes.at(-1)")
+        assert event["empty"] and event["scope"] == key
+        assert event["board"] == follow(key)
+        return event["board"]
+
+    speak("Ava, next keyword.")
+    expect(q(".key.sel span")).to_have_text(env["terms"][1])
+    assert last_change()["selection"] != board["selection"]
+    ask("Select keyword coastal trail")
+    expect(q(".cb-status")).to_contain_text("full phrase")
+    assert last_change()["top"]["sections"][0]["title"] == env["terms"][1]
+    ask("Previous keyword")
+    assert last_change() == board
+    ask("Select keyword two")
+    assert last_change()["top"]["sections"][0]["title"] == env["terms"][1]
+    speak("Select keyword Coastal Trail Guide")
+    expect(q(".key.sel span")).to_have_text(env["terms"][2])
+    assert last_change()["top"]["sections"][0]["title"] == env["terms"][2]
+    ask("Select keyword one")
+    ask("Next angle")
+    alternate = last_change()
+    assert alternate["selection"] != board["selection"]
+    assert "No saved deliverables" in text(alternate["right"]) and "Private" not in text(alternate)
+    speak("Previous angle")
+    expect(q(".angle.sel strong")).to_have_text(word["angles"][0]["question"])
+    assert last_change() == board
+    q(".angle").nth(1).click()
+    assert last_change() == alternate
+    assert not reads.count("campaign-save") and reads.count("campaign-baseline") == before.count("campaign-baseline")
+
+    # Failed saves and open editors stay local. Closing a dialog and a
+    # verified save both wake the listener after the dialog is unlocked.
+    ask("Edit script")
+    ask("Set script to Private edited copy")
+    ask("Set status to ready")
+    assert page.evaluate("studioCabinet.displayKey") == key and follow(key) is None
+    g["conflict_save"] = True
+    ask("Save changes")
+    expect(q(".cp-warning")).to_contain_text("Your edits are still here")
+    assert follow(key) is None
+    g["conflict_save"] = False
+    page.evaluate("changes.length=0")
+    ask("Cancel")
+    assert last_change() == alternate
+    ask("Edit script")
+    ask("Set script to Private edited copy")
+    ask("Set status to ready")
+    ask("Save changes")
+    expect(q("dialog.cp-dialog[open]")).to_have_count(0)
+    saved = last_change()
+    assert saved["selection"] == alternate["selection"] and "Short video · Ready" in text(saved["top"])
+    assert "Private" not in text(saved) and "1 of 1 saved item" in text(saved["right"])
+    ask("Select angle one")
+    assert last_change() == board
+
+    # Background rank refresh and a read-only overlay return to the same
+    # scoped board. No editor, report object or hidden field travels in events.
+    env["report"]["update"]["due"] = "2020-01-01"
+    ask("Refresh rankings")
+    expect(q(".cp-research")).to_be_visible()
+    expect(q(".kr-name")).to_have_text(env["terms"][0])
+    assert page.evaluate("studioCabinet.displayKey") == key and follow(key) is None
+    ask("Cancel")
+    assert last_change() == board
+    rows[1]["position"] = 7
+    env["report"]["update"]["due"] = "2099-01-02"
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(q(".tracking .key b").nth(1)).to_have_text("#7")
+    assert last_change()["top"]["sections"][1]["lines"][1] == "#7 · " + env["terms"][1]
+    assert page.evaluate("changes.every(change=>change.empty)")
+
     q(".tracking .key").nth(1).evaluate("el => el.hidden = true")
     assert env["terms"][1] not in text(spread())
     for selector in (".tracking", ".tracking .key.sel", ".plan", ".cp-surface"):
@@ -121,7 +215,11 @@ with g["sync_playwright"]() as pw:
         el.evaluate("el => el.hidden = true")
         assert spread() is None
         el.evaluate("el => el.hidden = false")
-    ask("Gather")
+    assert page.evaluate("""()=>{
+      changes.length=0;
+      studioCabinet.campaignCommand('Gather');
+      return changes.some(change=>!change.scope && !change.board);
+    }""")
     assert spread() is None
     ask("Explode")
     assert spread()["key"] == board["key"]
@@ -136,6 +234,7 @@ with g["sync_playwright"]() as pw:
     expect(q(".key.sel")).to_contain_text("island map")
     other = spread()
     assert other["key"] != board["key"] and other["title"] == title
+    assert follow(key) is None
     manual = other["top"]["sections"]
     assert manual[0]["lines"][:3] == ["#6", "Up 2", "Manual · 2026-11-09"]
     assert manual[1]["lines"] == ["#6 · island map"]
@@ -160,18 +259,34 @@ with g["sync_playwright"]() as pw:
     assert all(value not in text(selected) for value in ("Links", "https:", ".org", "Private", "Both pages"))
     ask("Build a top three plan")
     expect(q(".rp-focus .studioStat")).to_have_text("Private draft")
-    assert spread() is None
+    assert spread() is None and last_change() is None
     ask("Save plan")
     expect(q(".rp-focus .studioStat")).to_have_text("Saved")
     steps = first["data"]["keywords"][3]["rankPlan"]["steps"]
     plan = spread()
+    assert plan == last_change()
     assert plan["key"] == board["key"] and "Top 3 plan" in text(plan["right"])
     assert steps[0]["title"] in text(plan["right"]["sections"][0])
     assert plan["top"]["sections"][4]["subtitle"] == "Top 3 plan"
     assert plan["top"]["sections"][4]["lines"] == plan["right"]["sections"][0]["lines"]
     assert steps[0]["detail"] not in text(plan)
     ask("Complete step one")
-    assert spread() is None
+    assert spread() is None and last_change() is None
+    ask("Edit step one")
+    ask("Set step title to Private draft step")
+    ask("Apply to draft")
+    expect(q(".rp-focus article h3")).to_have_text("Private draft step")
+    assert last_change() is None
+    # A parked private draft blocks new approvals. Existing receivers may
+    # still follow a different keyword's saved work in this campaign.
+    ask("Select keyword two")
+    assert spread() is None and not page.evaluate("studioCabinet.openSpread()")["ok"]
+    parked = last_change()
+    assert parked["top"]["sections"][0]["title"] == env["terms"][1]
+    assert "No saved deliverables" in text(parked["right"])
+    assert all(secret not in text(parked) for secret in ("Private", "parkedDrafts", steps[0]["title"], steps[0]["detail"]))
+    ask("Select keyword four")
+    assert last_change() is None
     browser.close()
     assert not env["errors"] and not g["network_attempts"]
     print("Explode snapshots passed for visible campaigns, saved actions and display isolation")

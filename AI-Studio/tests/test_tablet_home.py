@@ -219,6 +219,33 @@ with sync_playwright() as pw:
     assert page.evaluate("navigation.activation.navigationType") == "reload"
     page.context.close()
 
+    # If the laptop restarts after a release, Home can see another connection
+    # offer within one poll. Notice the new stamp while listening, but never
+    # reload an active display or carry a snapshot across the refresh.
+    page = fresh()
+    old, new = ({"X-AVA-Release": c * 24} for c in "ab")
+    hint().fulfill(json=dict(state="connect", ticket=ticket, access=grant), headers=old)
+    listen(0).fulfill(json=dict(state="ready", revision=2), headers=old)
+    listen(2).fulfill(json=dict(state="show", revision=3, frame=frame), headers=old)
+    page.wait_for_function("saved.length===1")
+    for _ in range(5):
+        held = listen(3)
+        page.clock.fast_forward(13000)
+        held.fulfill(json=dict(state="idle", revision=3), headers=new)
+        expect(page.locator("#screen")).to_contain_text("Approved view")
+    listen(3).fulfill(json=dict(state="closed", revision=0), headers=new)
+    home()
+    blank()
+    with page.expect_navigation(url=url):
+        hint(ticket=ticket).fulfill(json=dict(state="remembered", ticket=ticket), headers=new)
+    assert page.evaluate("navigation.activation.navigationType") == "reload"
+    hint(ticket=ticket).fulfill(json=dict(state="connect", ticket=ticket, access=grant), headers=new)
+    listen(0).fulfill(json=dict(state="ready", revision=2), headers=new)
+    listen(2).fulfill(json=dict(state="closed", revision=0), headers=new)
+    home()
+    blank()
+    page.context.close()
+
     for blocked in (False, True):
         getter = "return {open(){return {}}}" if blocked else "throw Error('unavailable')"
         page = fresh("Object.defineProperty(window,'indexedDB',{get(){" + getter + "}})")

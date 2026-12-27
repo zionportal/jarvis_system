@@ -9,7 +9,7 @@ Use Android **Back** in Home to end the display session and return to these choi
 
 ## Hosted updates
 
-Home uses its existing availability replies to notice a [new release](../README.md#quiet-updates) while waiting for pairing. No additional asset path, WebView bridge or storage permission is needed. A code being entered or an active connection always takes priority. Reopening Home naturally requests the latest hosted page even if Android declined a reload. External uses the full browser's independent update checks.
+Home uses existing availability replies to confirm a [new release](../README.md#quiet-updates) while waiting for pairing. A remembered session can notice the release in its normal listening replies. An active connection or a code being entered always takes priority. The receiver waits until the session ends and the idle Home screen confirms the release. No additional asset path, WebView bridge or storage permission is needed. Reopening Home requests the latest hosted page even if Android declined a reload. External uses the full browser's independent update checks.
 
 The local two-button menu and WebView permissions live in the signed APK. Continue to use the original signing identity for any new APK. This build does not request the power to install other packages.
 

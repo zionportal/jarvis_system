@@ -9,6 +9,16 @@ window.studioCabinet = (() => {
     {signal:AbortSignal.any([signal,AbortSignal.timeout(9000)])}).catch(()=>null);
   const active = () => window.workspacePage() === 'cabinet';
   let request, saving = false, view, detail, previousFocus;
+  // A save can dismiss a dialog, redraw and restore another dialog in one
+  // turn. Re-read only the settled board. Exits revoke the old scope now.
+  let campaignChangeQueued=false;
+  const notifyCampaign=()=>window.dispatchEvent(new Event('studio-campaign-change'));
+  function campaignChanged(leaving=false){
+    if(leaving)return notifyCampaign();
+    if(campaignChangeQueued)return;
+    campaignChangeQueued=true;
+    queueMicrotask(()=>{campaignChangeQueued=false;notifyCampaign();});
+  }
   const shapes = {
     growth:'M2 20h20M3 15l6-6 4 4 8-9m-7 0h7v7',
     location:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0M9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
@@ -606,7 +616,7 @@ window.studioCabinet = (() => {
         clean,message,redraw:()=>project.campaign?.active?project.campaign.showNotebook():renderPocket(),
         indexChanged:()=>{if(!project.surface)project.campaign?.filesChanged();}});
       view.campaign = window.studioCampaign({root,session,project,records:records?.campaigns,
-        render,message,board:toggleBoard,preferred:campaign,
+        render,message,board:toggleBoard,preferred:campaign,changed:campaignChanged,
         reload:target=>open(target||{id:folder.id,campaign:true}),isCurrent:()=>view===project&&session.signedIn});
       if(rooms.kind(folder)&&!view.campaign.active&&campaign!==true){
         view.surface=rooms.kind(folder);view.surfaceId=brief?.ideaId;render();
@@ -900,6 +910,7 @@ window.studioCabinet = (() => {
   }
   function render() {
     const {folder,items,board} = view;
+    if(view.campaign)campaignChanged(!board||!!view.surface||!view.campaign.active);
     if(!board || view.surface || !view.campaign?.active)view.savedBoardOnly=false;
     const content = shell(folder.title);
     if(view.surface){
@@ -1360,5 +1371,5 @@ window.studioCabinet = (() => {
     else window.workspaceNavigate('overview');
   });
   return {open,openSpread,command,projectRead,campaignCommand,activeCampaign,preventLeave,
-    get displayKey(){return active()&&!view?.surface&&view?.campaign?.displayKey;}};
+    get displayKey(){return session.signedIn&&active()&&!view?.surface&&view?.campaign?.displayKey;}};
 })();

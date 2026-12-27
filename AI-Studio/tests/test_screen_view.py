@@ -118,7 +118,7 @@ with sync_playwright() as pw:
 
     def fits():
         assert p.locator('.sv-scroll').evaluate('s => s.clientHeight >= s.scrollHeight')
-        assert p.locator('.sv-plan-row,.sv-plan-detail,.sv-plan-id,.sv-plan-head').evaluate_all(
+        assert p.locator('.sv-plan-row,.sv-plan-detail,.sv-plan-id,.sv-plan-head,.sv-plan-term').evaluate_all(
             'nodes => nodes.every(e=>e.scrollWidth<=e.clientWidth)')
 
     for width,height in [(1280,800),(800,1280),(1024,600),(600,1024),(1200,800),(360,700),(320,568)]:
@@ -138,30 +138,61 @@ with sync_playwright() as pw:
             shot('landscape' if width > height else 'portrait')
         if width >= 600:
             fits()
+    # The same open receiver follows a saved item from an empty angle to review.
+    term = 'family bike tours and accessible cycle rentals in Cedar Harbor near downtown and the beach'
+    angle = dict(display, subtitle='Cedar Harbor local search · '+term)
+    empty = dict(angle,sections=[dict(title='Content plan',lines=['No saved deliverables for this angle.',
+                                                                'Choose a format on the laptop to plan the first item.'])])
+    planned = dict(angle,sections=[dict(title='Next up',subtitle='0 of 1 saved item ready for review',
+                                       lines=['Short video','Planned · 2027-01-05'])])
+    single = dict(angle,sections=[dict(title='Next up',subtitle='0 of 1 saved item ready for review',
+                                      lines=['Short video','Draft · Unscheduled'])])
+    completed = dict(angle,sections=[dict(title='Content plan',lines=['1 of 1 saved item ready for review']),
+        dict(title='Saved work',lines=['Short video · Ready · Unscheduled'])])
+    for width,height in [(1280,800),(800,1280),(1024,600),(600,1024),(800,480)]:
+        p.set_viewport_size(dict(width=width,height=height))
+        show(empty,'tablet')
+        assert 'No saved deliverables' in p.locator('.sv-plan-empty').inner_text()
+        assert not p.locator('.sv-plan-row,[role=progressbar]').count()
+        fits()
+        if width==1280:
+            shot('empty')
+        scene = p.locator('.sv-coast').element_handle()
+        current = p.locator('.sv-stage[aria-current="step"] .sv-stage-label')
+        show(planned,'tablet')
+        assert current.inner_text()=='Planned'
+        assert p.locator('time[datetime="2027-01-05"]').count()==1
+        fits()
+        show(single,'tablet')
+        assert p.locator('.sv-plan-term').inner_text()==term
+        assert p.locator('.sv-plan-task').inner_text()=='Short video'
+        assert p.locator('.sv-stage-label').all_text_contents()==['Planned','Draft','Ready']
+        assert current.inner_text()==p.locator('.sv-plan-detail .sv-plan-status').inner_text()=='Draft'
+        assert p.locator('.sv-plan-detail .sv-plan-day').inner_text()=='Unscheduled'
+        assert p.locator('.sv-plan-count').inner_text()=='0 of 1 ready'
+        assert p.locator('.sv-plan-row').count()==1 and not p.locator('.sv-filled,.sv-card,.sv-plan-empty').count()
+        assert 'Voice-over' not in p.locator('main').inner_text()
+        assert not p.locator('.sv-plan-panels time,.sv-stages .sv-icon-check').count()
+        assert p.locator('.sv-plan-rows').evaluate('e => e.clientHeight >= e.parentElement.clientHeight * .45')
+        fits()
+        if width==1280 or height==1280:
+            shot('single' if width>height else 'single-portrait')
+        show(completed,'tablet')
+        assert p.locator('.sv-filled').count()==1 and not p.locator('.sv-now').count()
+        assert current.inner_text()=='Ready'
+        assert p.locator('.sv-plan-detail').inner_text().startswith('Short video')
+        assert p.locator('.sv-plan-task').inner_text()=='Ready for review'
+        assert p.locator('.sv-plan-count').inner_text()=='1 of 1 ready'
+        assert scene.evaluate('e => e === document.querySelector(".sv-coast")')
+        fits()
     p.set_viewport_size(dict(width=1200,height=800))
-    single = dict(display,sections=[dict(next_item,subtitle='0 of 1 saved item ready for review')])
-    show(single,'tablet')
-    assert p.locator('.sv-plan-row').count() == 1 and p.locator('.sv-filled').count() == 0
-    assert 'Voice-over' not in p.locator('main').inner_text()
-    fits()
-    shot('single')
     some = dict(display,sections=[dict(next_item,subtitle='1 of 3 saved items ready for review'),
                                 dict(formats, lines=['Voice-over · Planned · Unscheduled','Short video · Ready · 2027-01-07'])])
     show(some,'tablet')
+    assert not p.locator('.sv-stages').count()
     assert p.locator('.sv-plan-row').count()==3 and p.locator('.sv-filled').count()==1
     fits()
     shot('partial')
-    empty = dict(display,sections=[dict(title='Content plan',lines=['No saved deliverables for this angle.',
-                                                                  'Choose a format on the laptop to plan the first item.'])])
-    show(empty,'tablet')
-    assert 'No saved deliverables' in p.locator('.sv-plan-empty').inner_text()
-    assert not p.locator('.sv-plan-row,[role=progressbar]').count()
-    shot('empty')
-    completed = dict(display,sections=[dict(title='Content plan',lines=['1 of 1 saved item ready for review']),
-        dict(title='Saved work',lines=['Blog article · Ready · Unscheduled'])])
-    show(completed,'tablet')
-    assert p.locator('.sv-filled').count()==1 and not p.locator('.sv-now').count()
-    assert p.locator('.sv-plan-task').inner_text()=='Ready for review'
     steps = dict(display,sections=[
         dict(title='Next up',subtitle='2 of 6 complete',lines=['Check the page title','Open · 2027-01-08']),
         dict(title='Top 3 plan',lines=['Review the search results · Done · 2027-01-03',

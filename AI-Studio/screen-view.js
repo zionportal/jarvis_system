@@ -221,6 +221,8 @@
     pin:'M9 22l2.4-11c.6-3.1-3.5-1.9-2 2 2 5 9.6 3.2 9.6-4A7 7 0 0 0 5 9c0 2 .4 3.3 2 4.6',
     step:'M4 5h2m4 0h10M4 12h2m4 0h10M4 19h2m4 0h10',
     calendar:'M3 5h18v16H3ZM3 10h18M7 2v5m10-5v5M8 14h1m3 0h1m3 0h1m-9 3h1m3 0h1',
+    pencil:'M14.5 5.5l4 4M3 21l5-1 13-13-4-4L4 16Z',
+    review:'M2 12Q12 -3 22 12Q12 27 2 12ZM15.5 12a3.5 3.5 0 1 0 -7 0 3.5 3.5 0 1 0 7 0',
     check:'M4 12l5 5L20 6'
   };
   function planIcon(name) {
@@ -240,8 +242,23 @@
     tag.append(item.done ? planIcon('check') : element('i','dot'), item.status);
     return tag;
   }
-  function planContent(frame, plan) {
+  function productionStages(item) {
+    const stages = element('ol','stages');
+    stages.setAttribute('aria-label',item.task + ' production stages');
+    for (const [label,icon] of [['Planned','step'],['Draft','pencil'],['Ready','review']]) {
+      const stage = element('li','stage');
+      stage.append(planIcon(icon),element('b','stage-label',label));
+      if (item.status === label) {
+        stage.setAttribute('aria-current','step');
+        stage.append(element('span','stage-current','Current'));
+      }
+      stages.append(stage);
+    }
+    return stages;
+  }
+  function planContent(frame, plan, scene) {
     const {term,items,steps,done,next} = plan, total = items.length;
+    const single = !steps && total === 1 && items[0];
     const body = element('div','content');
     const heading = element('div','plan-heading');
     heading.append(element('h2','plan-title',steps ? 'Top 3 plan' : 'Campaign plan'), element('p','plan-term',term));
@@ -253,11 +270,12 @@
     const title = element('p','plan-task',task);
     if (task.length > 24) title.classList.add(task.length > 52 ? 'sv-long' : 'sv-medium');
     const picture = element('div','plan-picture');
-    picture.append(coastline());
+    picture.append(scene || coastline());
     hero.append(picture, element('div','plan-marks'), badge, title);
-    if (next) {
+    if (next || single) {
       const detail = element('div','plan-detail');
-      detail.append(planStatus(next),planIcon('calendar'),planDate(next.day));
+      detail.append(next ? planStatus(next) : element('span','plan-status',single.task),
+        planIcon('calendar'),planDate((next || single).day));
       hero.append(detail);
     }
     const board = element('article','plan-list');
@@ -275,12 +293,17 @@
       meter.setAttribute('aria-valuetext',caption);
       const list = element('ol','plan-rows');
       list.dataset.count = total;
+      if (single) list.classList.add('sv-single');
+      else if (total <= 3) list.classList.add('sv-short');
       items.forEach((item,i) => {
         meter.append(element('span',i < done ? 'filled' : 'open'));
         const row = element('li','plan-row');
-        if (item === next) row.classList.add('sv-now');
-        row.append(planIcon(steps ? 'step' : formats.get(item.task)),element('b','plan-name',item.task),
-          planDate(item.day),planStatus(item));
+        if (single) row.append(productionStages(item));
+        else {
+          if (item === next) row.classList.add('sv-now');
+          row.append(planIcon(steps ? 'step' : formats.get(item.task)),element('b','plan-name',item.task),
+            planDate(item.day),planStatus(item));
+        }
         list.append(row);
       });
       board.append(meter,list);
@@ -410,7 +433,8 @@
     const signature = JSON.stringify([zone, frame]);
     if (view.signature === signature) return true;
     const top = view.identity === identity ? scroll.scrollTop : 0;
-    const body = plan ? planContent(frame,plan) : content(frame);
+    // Live updates change the work, while the bridge illustration stays the same.
+    const body = plan ? planContent(frame,plan,scroll.querySelector('.sv-coast')) : content(frame);
     screen.classList.toggle('sv-plan',!!plan);
     view.project.replaceChildren();
     if (plan) view.project.append(element('h1','plan-project',frame.title),element('p','plan-campaign',plan.campaign));

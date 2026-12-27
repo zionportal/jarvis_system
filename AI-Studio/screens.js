@@ -15,17 +15,27 @@ window.studioScreens=(()=>{
   const paired=()=>zones.map(links.get).filter(links.usable);
   const connected=()=>paired().length>0;
   let zone='tv',pending,parked,returned,expiry,toastTimer,refresh,busy=false;
-  // Own only the exact snapshots acknowledged for this campaign. Replacing
-  // one with, for example, an agenda must leave that agenda out of Gather.
+  // A grant belongs to an open campaign and these exact links. A replacement
+  // view, even another campaign on the same receiver, is never ours to clear.
   const spreads=new Map();
-  let sendingSpread;
+  let sendingSpread,changeTimer;
+  function owns(dest,item){
+    return spreads.get(dest)===item&&links.get(dest.zone)===dest&&
+      (dest.frame===item.frame||!!item.next&&dest.frame===item.next);
+  }
+  const following=z=>spreads.get(links.get(z))?.live;
+  const frameFor=(board,dest)=>dest.zone==='tv'?board.top:board.right;
   // Only a matching pair of acknowledged snapshots frees the editor's rails.
   // A dropped connection, replacement or Gather restores the local modules.
   let sharedKey,editorFirst=false;
   function syncBoard(){
+    for(const [dest,item] of spreads){
+      if(!owns(dest,item))spreads.delete(dest);
+      else if(!links.usable(dest))item.live=false;
+    }
     if(sharedKey&&!zones.every(z=>{
       const dest=links.get(z), record=spreads.get(dest);
-      return record?.key===sharedKey&&dest.frame===record.frame&&links.usable(dest);
+      return record?.live&&record.key===sharedKey;
     }))sharedKey=null;
     const toggle=document.querySelector('#cabinet-page .cb-focus');
     const available=!!(toggle&&sharedKey&&window.studioCabinet?.displayKey===sharedKey);
@@ -62,7 +72,10 @@ window.studioScreens=(()=>{
       const state=links.status(z);
       b.dataset.state=shade(state);
       const title=z==='jupiter'?'Jupiter':z==='tv'?'TV above':'Tablet to the right';
-      b.title=b.ariaLabel=title+' · '+(z==='jupiter'&&state==='ready'?'Online':describe(z,state));
+      const live=state==='ready'&&following(z);
+      b.toggleAttribute('data-following',!!live);
+      b.title=b.ariaLabel=title+' · '+(z==='jupiter'&&state==='ready'?'Online':describe(z,state))+
+        (live?' · Following campaign':'');
     }
     if(!panel.open)return;
     tower.hidden=!enabled;
@@ -84,7 +97,7 @@ window.studioScreens=(()=>{
       const available=home?.phrase?'waiting for a word match. Say “Remember the '+name[z]+'”.':
         home?.saved?(links.isPaused(z)?'paused on this laptop':'remembered, waiting to reconnect'):'detected, ready to pair';
       const note={available,elsewhere:'in use by another window',offline:'not detected',
-        ready:'connected',verify:'waiting for verification'}[state]||terms[state].toLowerCase();
+        ready:following(z)?'following this campaign':'connected',verify:'waiting for verification'}[state]||terms[state].toLowerCase();
       lines.push(name[z]+' '+note+(note.endsWith('.')?'':'.'));
     }
     return lines.join(' ');
@@ -117,7 +130,6 @@ window.studioScreens=(()=>{
     matrix.forEach((row,y)=>[...row].forEach((bit,x)=>{if(bit==='1')ctx.fillRect(x*6,y*6,6,6);}));
   }
   function draw(){
-    for(const [dest,item] of spreads)if(links.get(dest.zone)!==dest||dest.frame!==item.frame)spreads.delete(dest);
     syncBoard();
     const ready=paired(),any=zones.some(links.get);
     badge.hidden=!any||links.desktop&&!parked;
@@ -215,7 +227,8 @@ window.studioScreens=(()=>{
     }else if(!links.usable(l)){
       append('p','Waiting for a fresh signal. Your work stays on this laptop.');
     }else{
-      append('p',l.frame?'Showing '+labels[l.frame.kind]+'.':'Connected. Say or type “Move this '+(tv?'up':'right')+'”.');
+      append('p',following(zone)?'Following the selected keyword and saved campaign changes.':
+        l.frame?'Showing '+labels[l.frame.kind]+'.':'Connected. Say or type “Move this '+(tv?'up':'right')+'”.');
       if(links.desktop&&(document.body.classList.contains('sc-production')||content.campaignSpread?.()))button('Expand across screens','spread',true);
       if(content.capture()||returned)button('Move current view here','move',true);
       if(l.frame){
@@ -246,6 +259,7 @@ window.studioScreens=(()=>{
     return 'Screen settings opened.';
   }
   function cancel(){
+    if(pending)scheduleCampaign();
     clearTimeout(expiry);pending=null;prompt.hidden=true;
     routes.hidden=true;routes.replaceChildren();
     prompt.querySelector('[data-sc=share]').textContent='Confirm sharing';
@@ -283,6 +297,7 @@ window.studioScreens=(()=>{
   }
   function closeReader(){
     returned=null;reader.hidden=true;window.StudioScreenView.clear(sheet);
+    scheduleCampaign();
   }
   function unpark(){
     parked=null;document.body.classList.remove('sc-park');
@@ -378,11 +393,10 @@ window.studioScreens=(()=>{
     if(document.hidden||!window.studioSession.signedIn)return;
     const board=content.campaignSpread();
     if(!board)return say('Open a saved campaign in Explode before sharing.');
-    const entries=paired().map(dest=>({dest,version:dest.version,previous:dest.frame,
-      frame:dest.zone==='tv'?board.top:board.right}));
+    const entries=paired().map(dest=>({dest,version:dest.version,previous:dest.frame,frame:frameFor(board,dest)}));
     if(!entries.length)return say('Campaign open on the laptop. No other screens are ready.');
     if(!entries.every(validDestination))return say('A display is changing. Please try again.');
-    pending={entries,key:board.key,until:Date.now()+45000};
+    pending={entries,key:board.key,selection:board.selection,until:Date.now()+45000};
     prompt.ariaLabel='Review campaign screens';
     prompt.querySelector('small').textContent='Campaign  /  '+(entries.length+1)+' screens';
     prompt.querySelector('h2').textContent=board.title;
@@ -393,7 +407,7 @@ window.studioScreens=(()=>{
       routeRow(z,item?work+(item.previous?' · replaces current view':''):'Unavailable · skipped',!item);
     }
     routes.hidden=false;
-    prompt.querySelector('p').textContent='Read-only snapshots for “'+board.top.sections[0].title+'”. Say “Confirm sharing” or “Cancel sharing”.';
+    prompt.querySelector('p').textContent='Start with “'+board.top.sections[0].title+'”. Screens follow keyword selections and saved changes in “'+board.top.subtitle+'” until you gather or leave. Say “Confirm sharing” or “Cancel sharing”.';
     prompt.hidden=false;
     expiry=setTimeout(()=>{cancel();say('Sharing request expired.');},45000);
     return 'Review the campaign screens on the laptop.';
@@ -403,8 +417,8 @@ window.studioScreens=(()=>{
     const board=content.campaignSpread();
     if(Date.now()>=item.until||document.hidden||!window.studioSession.signedIn||
        document.querySelector('dialog[open]')||!entries.every(validDestination)||
-       !board||board.key!==key||entries.some(({dest,frame})=>
-         JSON.stringify(frame)!==JSON.stringify(dest.zone==='tv'?board.top:board.right)))
+       !board||board.key!==key||board.selection!==item.selection||entries.some(({dest,frame})=>
+         JSON.stringify(frame)!==JSON.stringify(frameFor(board,dest))))
       return say('The campaign or screens changed. Review the layout again.');
     sendingSpread=item;
     sharedKey=null;
@@ -412,31 +426,83 @@ window.studioScreens=(()=>{
     const results=await Promise.allSettled(entries.map(async({dest,frame})=>{
       await links.send(dest,'show',frame,true);
       if(links.get(dest.zone)!==dest||dest.frame!==frame||!links.usable(dest))throw Error();
-      spreads.set(dest,{key,frame});
+      spreads.set(dest,{key,frame,live:true});
     }));
     sendingSpread=null;
     if(!window.studioSession.signedIn)return;
-    if(item.gather)return gatherSpread(key);
+    if(item.gather||window.studioCabinet.displayKey!==key)return gatherSpread(key);
     const shown=[],missed=[];
     entries.forEach(({dest},i)=>(results[i].status==='fulfilled'?shown:missed).push(name[dest.zone]));
     if(shown.length===zones.length){
       sharedKey=key;
       editorFirst=true;
-      syncBoard();
     }
-    return say((shown.length?'Campaign shared with '+shown.join(' and ')+'. ':'')+
+    syncBoard();
+    updateLights();
+    return say((shown.length?'Campaign live on '+shown.join(' and ')+'. ':'')+
       (missed.length?'No confirmation from '+missed.join(' and ')+'.':'Dock and editor on the laptop.'));
   }
-  async function gatherSpread(key){
-    if(!key||key===sharedKey){sharedKey=null;syncBoard();}
-    const targets=[];
-    for(const [dest,item] of spreads){
-      if((!key||key===item.key)&&links.get(dest.zone)===dest&&dest.ready&&dest.frame===item.frame)targets.push(dest);
-    }
+  async function gatherSpread(key,quiet=false){
+    const targets=[...spreads].filter(([dest,item])=>(!key||key===item.key)&&!item.clearing&&owns(dest,item));
     if(!targets.length)return key?undefined:say('No expanded campaign to gather.');
-    const results=await Promise.allSettled(targets.map(dest=>links.send(dest,'clear')));
-    const missed=targets.filter((_,i)=>results[i].status==='rejected').map(dest=>name[dest.zone]);
-    return say(missed.length?'Clear not confirmed on '+missed.join(' and ')+'.':'Campaign gathered on the laptop.');
+    for(const [,item] of targets){item.live=false;item.clearing=true;}
+    syncBoard();
+    updateLights();
+    const results=await Promise.allSettled(targets.map(async([dest,item])=>{
+      // Wait for this display's receipt, never for the other display's.
+      if(item.update)await item.update;
+      if(owns(dest,item))await links.send(dest,'clear');
+    }));
+    const missed=targets.filter((_,i)=>results[i].status==='rejected').map(([dest])=>name[dest.zone]);
+    if(missed.length)return say('Clear not confirmed on '+missed.join(' and ')+'.');
+    if(!quiet)return say('Campaign gathered on the laptop.');
+  }
+  // Change events carry no campaign data. Re-read only the current approved
+  // summary after the board settles. Rapid selections collapse to the last one.
+  function scheduleCampaign(){
+    clearTimeout(changeTimer);
+    if(zones.some(following))changeTimer=setTimeout(followCampaign,180);
+  }
+  function campaignChanged(){
+    const key=window.studioCabinet?.displayKey;
+    if(sendingSpread&&sendingSpread.key!==key)sendingSpread.gather=true;
+    if(pending?.entries&&pending.key!==key)cancel();
+    for(const item of spreads.values()){
+      if(!item.clearing&&item.key!==key)void gatherSpread(item.key,true);
+    }
+    scheduleCampaign();
+  }
+  function followCampaign(){
+    if(document.hidden||busy||pending||parked||returned||!window.studioSession.signedIn||
+       document.querySelector('dialog[open]'))return;
+    const key=window.studioCabinet?.displayKey;
+    const board=key&&content.campaignSpread(key);
+    if(!board||board.key!==key)return;
+    for(const [dest,item] of spreads){
+      if(!item.live||item.key!==key||!owns(dest,item)||!links.usable(dest))continue;
+      if(item.update){item.dirty=true;continue;}
+      if(dest.sending)continue;
+      const next=frameFor(board,dest);
+      if(JSON.stringify(item.frame)===JSON.stringify(next))continue;
+      // The link publishes its new frame before send resolves. Recognize
+      // either exact object during that handoff. A reset must block the push.
+      item.next=next;
+      item.update=links.send(dest,'show',next,false).then(()=>{
+        item.frame=next;
+      }).catch(()=>{
+        item.live=false;
+        if(!item.clearing&&window.studioSession.signedIn)
+          say(name[dest.zone]+' stopped following. Expand again when ready.');
+      }).finally(()=>{
+        item.next=null;
+        item.update=null;
+        syncBoard();
+        updateLights();
+        // Re-read only when the board changed while awaiting this receipt.
+        if(item.dirty&&item.live&&owns(dest,item))scheduleCampaign();
+        item.dirty=false;
+      });
+    }
   }
   async function transfer(item,reviewed=false){
     const {frame,source,dest,action,context}=item;
@@ -484,6 +550,10 @@ window.studioScreens=(()=>{
     return say(labels[frame.kind]+' back on the laptop.');
   }
   async function run(intent,signal=new AbortController().signal){
+    if(busy&&intent.action==='gather'&&sendingSpread){
+      sendingSpread.gather=true;
+      return 'Gathering the campaign.';
+    }
     if(busy)return say('Finishing the current screen request.');
     busy=true;
     const {action,target}=intent,selected=target==='all'?zones:[target];
@@ -492,6 +562,10 @@ window.studioScreens=(()=>{
     try{
       if(action==='settings')return await open(target);
       if(!await window.studioSession.ready())return say('Sign in on the laptop first.');
+      if(!['gather','disconnect','status','layout','cancel'].includes(action)){
+        const updates=[...spreads.values()].map(item=>item.update).filter(Boolean);
+        if(updates.length)await Promise.allSettled(updates);
+      }
       signal.throwIfAborted();
       if(action==='status'){
         await links.survey();
@@ -541,13 +615,13 @@ window.studioScreens=(()=>{
       if(action==='back')return await bring(intent);
       return await prepare(intent,signal);
     }catch(e){if(!signal.aborted)return say(e.message);}
-    finally{busy=false;}
+    finally{busy=false;scheduleCampaign();}
   }
   async function rotate(){
     if(document.hidden||busy||pending||panel.open)return;
     const candidates=paired().filter(l=>l.frame?.kind==='radar'&&l.context&&!l.sending);
     if(!candidates.length)return;
-    // Only the same live Radar can advance. All other selections are snapshots.
+    // Only the same live Radar can advance on a timer.
     const classList=document.body.classList;
     if(parked)classList.remove('sc-park');
     let frame,context;
@@ -636,19 +710,24 @@ window.studioScreens=(()=>{
        pending?.entries?.some(e=>e.dest.zone===detail.zone))cancel();
     if(detail.message)say(detail.message);
   });
-  window.addEventListener('workspace-page',()=>{resume();syncBoard();});
+  window.addEventListener('workspace-page',()=>{resume();syncBoard();campaignChanged();});
+  window.addEventListener('studio-campaign-change',campaignChanged);
+  document.addEventListener('visibilitychange',scheduleCampaign);
+  document.addEventListener('close',scheduleCampaign,true);
   window.addEventListener('studio-board-gather',({detail})=>{
     if(!detail?.key)return;
     if(sendingSpread?.key===detail.key)sendingSpread.gather=true;
-    else if(pending?.key===detail.key||[...spreads.values()].some(item=>item.key===detail.key))
-      run({action:'gather',key:detail.key});
+    else{
+      if(pending?.key===detail.key)cancel();
+      void gatherSpread(detail.key);
+    }
   });
   window.addEventListener('studio-session',({detail})=>{
-    if(!detail.signedIn){spreads.clear();syncBoard();resume();panel.close();notice.hidden=true;}
+    if(!detail.signedIn){clearTimeout(changeTimer);spreads.clear();syncBoard();resume();panel.close();notice.hidden=true;}
     updateLights();
   });
   updateLights();
-  window.addEventListener('pagehide',()=>{resume();panel.close();});
+  window.addEventListener('pagehide',()=>{clearTimeout(changeTimer);spreads.clear();resume();panel.close();});
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape'||panel.open||!el('desktop-voice-menu').hidden||window.desktopVoice.isAsking())return;
     if(pending||returned||parked){e.stopImmediatePropagation();resume();}

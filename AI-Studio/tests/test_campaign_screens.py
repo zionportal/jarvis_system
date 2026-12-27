@@ -28,7 +28,7 @@ drop = quiet = None
 hold_tablet = False
 
 
-def handle(r):
+def handle(r, *, approved_refresh=None):
     if r.request.url.split('?')[0] == site+'api/workspace':
         data = r.request.post_data_json
         action = data['action']
@@ -48,7 +48,7 @@ def handle(r):
                 return r.fulfill(status=410, json=dict(error='Not connected.'))
             if data['op'] == 'show' and data['zone'] == 'tablet' and hold_tablet:
                 return held.append(r)
-            return env['route'](r)
+            return env['route'](r, approved_refresh=approved_refresh)
         if action == 'jupiter-dictate' and mic:
             return mic.dictate(r,data)
         requests.append(action)
@@ -59,16 +59,34 @@ def handle(r):
     return f['handle'](r)
 
 
-with f['sync_playwright']() as pw:
+def desktop(pw, route=handle):
     browser = pw.chromium.launch(args=['--use-fake-device-for-media-stream'] if mic else [])
     page = browser.new_page(viewport=dict(width=1376,height=770), reduced_motion='reduce',
                             user_agent='Mozilla/5.0 AI-BOX/1.0.4 Electron/42.0.0')
     page.set_default_timeout(12000)
     page.on('pageerror', lambda e:errors.append(str(e)))
-    page.route('**/*', handle)
-    q, ask = page.locator, f['navigate']
-    f.update(page=page, q=q)
+    page.route('**/*', route)
+    f.update(page=page, q=page.locator)
     page.goto(site,wait_until='networkidle')
+    return browser, page
+
+
+def connect(page, zone):
+    q = page.locator
+    env['arrive'](zone)
+    page.evaluate('StudioScreenLinks.survey()')
+    q('[data-light='+zone+']').click()
+    q('[data-sc=match]').click()
+    expect(q('[data-zone='+zone+'] .sc-state')).to_have_text('Connecting')
+    assert env['arrive'](zone)['state']=='connect'
+    expect(q('[data-light='+zone+']')).to_have_attribute('data-state','ready',timeout=7000)
+    q('[data-sc=close]').click()
+
+
+def run(pw):
+    global drop, quiet, hold_tablet
+    browser, page = desktop(pw)
+    q, ask = page.locator, f['navigate']
     prompt = q('#screens-prompt')
     command = 'Ava, expand '+project+' across all of the screens'
 
@@ -115,18 +133,8 @@ with f['sync_playwright']() as pw:
         focused()
         assert len(receipts)==before+2 and dict(receipts[-2:])==views
 
-    def connect(zone):
-        env['arrive'](zone)
-        page.evaluate('StudioScreenLinks.survey()')
-        q('[data-light='+zone+']').click()
-        q('[data-sc=match]').click()
-        expect(q('[data-zone='+zone+'] .sc-state')).to_have_text('Connecting')
-        assert env['arrive'](zone)['state']=='connect'
-        expect(q('[data-light='+zone+']')).to_have_attribute('data-state','ready',timeout=7000)
-        q('[data-sc=close]').click()
-
-    connect('tv')
-    connect('tablet')
+    connect(page,'tv')
+    connect(page,'tablet')
     expect(q('[data-light=laptop] svg')).to_be_visible()
     # Ambiguity must leave the current desk alone.
     extra.append(dict(campaign,id='other'))
@@ -138,6 +146,7 @@ with f['sync_playwright']() as pw:
     expect(prompt).to_be_visible(timeout=12000)
     expect(prompt.locator('h2')).to_have_text(project)
     expect(prompt.locator('p')).to_contain_text(terms[0])
+    assert 'follow' in prompt.inner_text().lower()
     expect(q('#screens-routes li')).to_have_count(3)
     expect(q('#screens-routes strong')).to_have_text(['Laptop','TV','Tablet'])
     expect(q('#screens-routes li').nth(1)).to_contain_text('Rankings, history, competitors, next task and media status')
@@ -288,4 +297,9 @@ with f['sync_playwright']() as pw:
         if shots:
             p.screenshot(path=str(Path(shots)/('campaign-'+zone+'.png')),animations='disabled')
     browser.close()
-print('Campaign expansion, independent receipts, scoped Gather and failure handling passed.')
+
+
+if __name__ == '__main__':
+    with f['sync_playwright']() as pw:
+        run(pw)
+    print('Campaign expansion, independent receipts, scoped Gather and failure handling passed.')

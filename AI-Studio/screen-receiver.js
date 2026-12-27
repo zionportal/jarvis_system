@@ -144,19 +144,24 @@
           state==='remembered' ? 'This tablet is remembered. Keep Ava open on your laptop.' : defaultDetail;
       }
     }
-    // Only a fresh availability reply can trigger a refresh. Keep the baseline
-    // for this page, and discard confirmations across activity or failed polls.
+    // The laptop may restart after a release while Home still has the old
+    // renderer in memory. Learn the stamp while listening, but only reload
+    // when a subsequent idle availability reply confirms it between sessions.
     let baseline='', candidate='', quietSince=performance.now(), activity=0, attempted=false;
     function deferRefresh() {
       quietSince=performance.now();
       candidate='';
       activity++;
     }
-    function observeRelease(response,started) {
+    function observeRelease(response,started,listening=false) {
       const tag=response.headers.get('X-AVA-Release') || '';
       if (!/^[a-f0-9]{24}$/.test(tag)) return deferRefresh();
-      if (attempted || tv || !waiting()) return;
+      if (attempted || tv || (!listening && !waiting())) return;
       if (!baseline) baseline=tag;
+      if (listening) {
+        candidate=started===activity && tag!==baseline ? tag : '';
+        return;
+      }
       if (started!==activity || !form.hidden || code.value || form.contains(document.activeElement) ||
           el('error').textContent || el('status').textContent) return deferRefresh();
       if (tag===baseline) { candidate=''; return; }
@@ -295,13 +300,17 @@
 
     async function post(session, body) {
       const request=session.request=new AbortController();
+      const started=activity;
       const timer=setTimeout(()=>request.abort(),22000);
       try {
         const response=await fetch('/api/display',{...options(body),signal:request.signal});
         if (!response.ok) throw Object.assign(Error(),{
           expired:response.status<500, transient:response.status===503 || response.status===504
         });
-        return await response.json();
+        const reply=await response.json();
+        if (session===current && session.automatic && body.op==='listen')
+          observeRelease(response,started,true);
+        return reply;
       } finally {
         clearTimeout(timer);
         session.request=null;
@@ -317,6 +326,7 @@
           data=await post(session,{op:'listen',access:session.access,after:session.after});
         } catch (error) {
           if (session!==current) return;
+          if (session.automatic) deferRefresh();
           // One retry for an already blank Home display. Never restore a
           // visible view or accept a frame as the resynchronization reply.
           if (session.automatic && (retries || screen.hasChildNodes() ||

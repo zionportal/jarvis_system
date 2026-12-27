@@ -84,7 +84,7 @@ window.studioCampaign = (() => {
   const sketch=button('format-video','<svg viewBox="0 0 147 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m10 17 116-9 7 67-118 10-7-65 119-11" stroke-width="2.1"/><path d="m18 61 27-30 16 14 12-12 11 14m-66 20 38-5m56-5 13-1M21 71l28-3m46 0 19-2m-66 14 37 10-3-4m3 4-8 2M13 55l21-21m72-8a7 7 0 1 0-1.2.1" stroke-width="1.3"/><path d="M50 46c-5-29 37-34 40-5 4 30-39 32-40 5zm13-11 16 8-14 11z" stroke-width="2.4" fill="#fcf0d8"/></svg>','sketch','Open short video');
 
   let boardSerial=0;
-  return function create({root,session,project,records,render,message,board,preferred,reload,isCurrent}) {
+  return function create({root,session,project,records,render,message,board,preferred,reload,isCurrent,changed}) {
     const {folder,files}=project;
     const boardKeys=new Map(), savedBoard=()=>project.savedBoardOnly===true&&project.board;
     const aborter=new AbortController(),signal=aborter.signal;
@@ -366,11 +366,19 @@ window.studioCampaign = (() => {
     // Only the mounted tracker, its saved evidence and plan metadata. Never
     // pass project records, draft content, review text, addresses or IDs.
     function boardDetails(){
-      if(this!==surface||!current()||!active||!project.board||discovery||locked()||drafts.size||crop!=null)return null;
+      if(this!==surface||!current()||!active||!project.board||discovery||locked()||crop!=null)return null;
+      if(drafts.has(keyword().term))return null;
+      // This map belongs to one open project. Keep the local key across
+      // confirmed saves and selections, never across projects or reloads.
+      if(!folder.id||!campaign.id||!Number.isSafeInteger(campaign.revision)||campaign.revision<1||
+        !records.includes(campaign)||records.filter(r=>r.id===campaign.id).length!==1)return null;
       if(!boardKeys.has(campaign.id))boardKeys.set(campaign.id,'campaign-'+(++boardSerial));
       const plan=onPlan()?keyword().rankPlan:null;
       const assets=angle().assets;
-      const days=plan?plan.steps.map(s=>s.day):formats.map(f=>assets[f.id]?assets[f.id].day||'':null);
+      const tasks=plan?plan.steps.map(s=>({task:s.title,day:s.day,status:s.done?'Done':'Open'})):formats.map(f=>{
+        const item=assets[f.id];
+        return item?{task:f.plan,day:item.day||'',status:item.status==='ready'?'Ready':item.status==='draft'?'Draft':'Planned'}:null;
+      });
       const media=['article','audio','video'].map(id=>assets[id]?.status);
       let history=[],rivals=[];
       const ranks=campaign.data.keywords.map((k,i)=>{
@@ -386,14 +394,15 @@ window.studioCampaign = (() => {
               .sort((a,b)=>a.rank-b.rank);
           }
         }
-        return {selected:i===termIndex,rank,source,day:day||log.at(-1)?.day,depth,disputed};
+        return {term:k.term,selected:i===termIndex,rank,source,day:day||log.at(-1)?.day,depth,disputed};
       });
       const reading=ranks[termIndex];
       const stale=reading.day&&((reading.source&&report.organic.update?.due<=today())||
         Date.parse(today())-Date.parse(reading.day)>=7*86400000);
       const warning=report.marketMismatch?'Check the campaign market.':report.error?'Refresh unavailable.':
         report.loading?'Checking rankings.':stale?'Older readings. Verify before acting.':'';
-      return {key:boardKeys.get(campaign.id),rankPlan:!!plan,days,ranks,warning,mismatch:!!report.marketMismatch,
+      return {key:boardKeys.get(campaign.id),selection:termIndex+'-'+angleIndex,market:market(),parkedDrafts:drafts.size>0,
+        rankPlan:!!plan,tasks,ranks,warning,mismatch:!!report.marketMismatch,
         history,rivals,media};
     }
     function rankBlock(){
@@ -421,6 +430,7 @@ window.studioCampaign = (() => {
         tracking.innerHTML=tracker();
         tracking.querySelector('.keys').scrollTop=y;
         if(restore)tracking.querySelector('[data-act="'+restore+'"]')?.focus({preventScroll:true});
+        changed();
       }
       if(editor?.type==='research'||editor?.type==='seo'||editor?.type==='inquiry')editor.draw();
     }
@@ -767,6 +777,7 @@ window.studioCampaign = (() => {
       editor.inert.forEach(n=>n.inert=false);
       editor.restore?.focus({preventScroll:true});
       editor=null;
+      if(current()&&project.board)changed();
     }
     function open(type,title,html,submit,saveLabel='Save changes') {
       pause();
@@ -1196,7 +1207,7 @@ window.studioCampaign = (() => {
         message('Download prepared. No upload was made.');
       }catch{
         if(current())message(job.signal.aborted?'Export canceled.':'Couldn’t export here. Check browser media support and try again.');
-      }finally{exporter=null;}
+      }finally{exporter=null;if(current()&&project.board)changed();}
     }
     function showNotebook(){
       if(locked())return;
@@ -1210,10 +1221,12 @@ window.studioCampaign = (() => {
     function activate(record,brief=false,spoken=false) {
       dismiss();
       discovery=null;
-      if(record!==campaign){clearGoals();voiceContext={};videoCache.clear();termIndex=angleIndex=0;format='video';crop=undefined;}
+      const switched=record!==campaign;
+      if(switched){clearGoals();voiceContext={};videoCache.clear();termIndex=angleIndex=0;format='video';crop=undefined;}
       if(files?.visible)files.close();
       campaign=record;
       active=true;
+      if(switched&&project.board)changed(true);
       if(brief)return briefAction('briefOpen',spoken);
       project.board=false;
       render();
@@ -1350,6 +1363,17 @@ window.studioCampaign = (() => {
       if(act==='recordRank')return recordRank(value);
       if(act==='showAngles')return chooseAngle();
       if(act==='addAngle')return addAngle(value);
+      if(act==='stepKeyword'||act==='stepAngle'||act==='findKeyword'){
+        if(editor||!project.board)return;
+        const terms=campaign.data.keywords;
+        if(act==='findKeyword'){
+          const phrase=normal(value), matches=terms.filter(k=>normal(k.term)===phrase);
+          if(matches.length!==1)return warn('Choose a tracked keyword by its full phrase or number.');
+          value=terms.indexOf(matches[0]);
+        }else if(act==='stepKeyword')value=(termIndex+value+terms.length)%terms.length;
+        else value=(angleIndex+value+keyword().angles.length)%keyword().angles.length;
+        act=act==='stepAngle'?'selectAngle':'selectKeyword';
+      }
       if(act==='selectKeyword'||act==='selectAngle'){
         if(act==='selectKeyword'){
           if(!campaign.data.keywords[value])return warn('Choose a tracked keyword number.');
@@ -1394,6 +1418,7 @@ window.studioCampaign = (() => {
     function dispose(){
       clearGoals();
       aborter.abort();
+      if(project.board)changed(true);
       clearTimeout(reportTimer);
       reportRequest?.abort();
       exporter?.abort();
@@ -1405,7 +1430,7 @@ window.studioCampaign = (() => {
       get briefing(){return !!discovery?.briefing;},get hasDrafts(){return drafts.size>0;},
       // A local handle for Gather even when the laptop has folded the two
       // shared modules away. Reading it never captures hidden fields.
-      get displayKey(){return active&&project.board&&!discovery?boardKeys.get(campaign.id):null;},
+      get displayKey(){return current()&&active&&project.board?boardKeys.get(campaign.id):null;},
       get reportPending(){return !!reportRequest;},
       get rankPlan(){return !discovery&&onPlan();},get competitors(){return editor?.inquiry?.result.leaders.map(({name,label})=>({name,label}));},
       get voiceContext(){return voiceContext;},get active(){return active;},get title(){return campaign?.title;},get locked(){return locked();},

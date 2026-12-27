@@ -176,26 +176,33 @@ window.StudioScreenContent = (() => {
       section('Rankings',group(root,'.key:not(.sel)','span,b,em'))
     ]);
   }
-  // Explode sends the visible tracker, its saved evidence and plan. Never
-  // fall back to a notebook, content preview, files or an unsaved plan.
-  function campaignSpread() {
+  // Review requires the visible tracker and plan. After approval Focus editor
+  // folds those rails. In that layout use only the same saved summary for
+  // the exact approved board, never text from hidden controls or drafts.
+  function campaignSpread(approvedKey) {
     if (document.hidden) return null;
     const desk=resolve('campaign')?.root, board=first(desk,'.cp-surface.cp-board');
-    const info=board?.campaignDetails, tracker=first(board,'.module.tracking'), plan=first(board,'.module.plan');
-    if (!info || !tracker || !plan) return null;
+    const info=board?.campaignDetails;
+    if (!info || (approvedKey===undefined ? info.parkedDrafts :
+      approvedKey!==info.key || approvedKey!==window.studioCabinet?.displayKey)) return null;
+    const folded=approvedKey && document.body.classList.contains('sc-production') && matchMedia('(min-width:761px)').matches;
+    const tracker=board.querySelector('.module.tracking'), plan=board.querySelector('.module.plan');
+    const available=node=>folded?node&&!node.closest(skip):shown(node);
+    if (!available(tracker) || !available(plan)) return null;
     const field=(text,max)=>text.includes('@')?'':clean(text,max);
     const title=field(get(desk,'.cb-path h1'),120), name=field(get(desk,'.cp-choose'),120);
-    const market=field(get(tracker,'.trackSub > b'),100);
-    if (!title || !name || !market) return null;
+    const market=field(info.market,100);
+    if (!title || !name || !market || (!folded && market!==field(get(tracker,'.trackSub > b'),100))) return null;
 
     const keys=[...tracker.querySelectorAll('.keys > .key')], others=[];
     if (keys.length!==info.ranks.length) return null;
     let focus,watch;
     keys.forEach((row,i)=>{
-      if (!shown(row)) return;
-      const term=field(get(row,'span'),90), score=get(row,'b');
-      const {selected,rank,source,day,depth,disputed}=info.ranks[i];
-      if (!term || score!==rank || !/^(?:#[1-9]\d*|—)$/.test(score) || selected!==row.matches('.sel')) return;
+      if (!available(row)) return;
+      const {selected,rank:score,source,day,depth,disputed}=info.ranks[i];
+      const term=field(info.ranks[i].term,90);
+      if (!term || !/^(?:#[1-9]\d*|—)$/.test(score) || selected!==row.matches('.sel')) return;
+      if (!folded && (score!==get(row,'b') || term!==field(get(row,'span'),90))) return;
       const line=join(info.mismatch?'—':disputed?'Conflict':score,term);
       if (!selected) {
         if (others.length<3) others.push(line);
@@ -225,13 +232,16 @@ window.StudioScreenContent = (() => {
     });
 
     const items=[...plan.querySelectorAll('.deliverables > .deliver')], saved=[];
-    if (items.length!==info.days.length) return null;
+    if (items.length!==info.tasks.length) return null;
     for (const [i,row] of items.entries()) {
-      const day=info.days[i];
-      if (day===null) continue; // The editor shows empty format slots as Planned.
-      const task=field(get(row,'strong'),100);
-      const status=info.rankPlan?(row.matches('.rp-complete')?'Done':'Open'):get(row,'.status');
-      if (!task || !status || (day&&!get(row,'.dow'))) return null;
+      const item=info.tasks[i];
+      if (!item) continue; // The editor shows empty format slots as Planned.
+      const {day,status}=item, task=field(item.task,100);
+      if (!task || !available(row)) return null;
+      if (!folded) {
+        const label=info.rankPlan?(row.matches('.rp-complete')?'Done':'Open'):get(row,'.status');
+        if (status!==label || task!==field(get(row,'strong'),100) || (day&&!get(row,'.dow'))) return null;
+      }
       saved.push({task,day,status,done:status==='Done'||status==='Ready'});
     }
     const pending=saved.filter(item=>!item.done).sort((a,b)=>(a.day||'9999-12-31').localeCompare(b.day||'9999-12-31'));
@@ -250,7 +260,7 @@ window.StudioScreenContent = (() => {
     // Each position has a fixed meaning to the TV. Never shift fields when
     // sanitization or a size limit removes part of the snapshot.
     if (top?.sections.length!==sections.length || top.sections.some((s,i)=>s.lines.length!==sections[i].lines.length)) return null;
-    return top&&right?{title,key:info.key,top,right}:null;
+    return top&&right?{title,key:info.key,selection:info.selection,top,right}:null;
   }
   function research(root) {
     if (root.matches('.cp-research,.cp-inquiry')) {
