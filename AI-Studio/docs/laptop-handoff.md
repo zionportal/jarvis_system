@@ -1,5 +1,11 @@
 # AI BOX • Laptop handoff
 
+**Verified on the three devices · December 27, 2026, 22:47 UTC.** The owner confirmed the new layout with the rank dial on the Hisense, bridge and work plan on Samsung, and wide editor on Olympian. The only dock was on Olympian. Roku 1.0.8 installed automatically on Home. Jupiter retained the existing display records. No Windows reboot or desktop reinstall was required.
+
+**Expanded workspace · December 27, 2026.** Release `6603d4e` works with the existing Electron and Samsung apps. Open an Explode board, say or type **“Ava, expand”** or use **All screens**. To start from the desk use **“Ava, expand [project name] across all screens.”** Review the destinations and choose **Confirm sharing**. A returning receiver starts empty. Repeat the review to replace a snapshot with newer work.
+
+Roku 1.0.8 shows the selected keyword in a central dial. Right or Down opens the details. Samsung Home shows the next action and saved progress. After both acknowledge the campaign, Olympian opens the wider editor with research and sources beside it. **Full board** and **Focus editor** also work by voice or text. Losing either receipt restores the full board. Only Olympian has a dock. If a running app deferred a hosted update to protect open work, save before reopening it. Keep the existing matches.
+
 **Three-screen check passed · December 27, 2026, 21:45 UTC.** The owner confirmed the requested project on Olympian, the Hisense Roku and the Samsung at once. Only the laptop showed a dock. The existing signed-in desktop and remembered receivers worked with the hosted update. No new native builds or pairing were needed.
 
 **Olympian verified · December 27, 2026, 21:41 UTC.** The owner saw the updated Laptop icon and both Ready indicators. If the TV's screensaver intervenes, wake it with the Roku direction pad, check that AVA Display is open, wait for Ready, and choose **All screens** again. A returning display never inherits the previous approval.

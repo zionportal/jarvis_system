@@ -1,5 +1,13 @@
 # AVA | AI Studio dock and desk
 
+**Physical check passed · December 27, 2026, 22:47 UTC.** The owner confirmed all three new campaign layouts in the same expansion. The Hisense showed the rank dial, Samsung showed the campaign plan with the bridge, and Olympian showed the wider editor with the only dock. The signed read-only check saw both remembered positions connected. Existing snapshots stay unchanged until the next reviewed expansion.
+
+**Installed · December 27, 2026, 22:43:48 UTC.** The existing Hisense updater installed AVA Display 1.0.8 after two idle minutes on Home. Verified inventory, foreground app, update receipt and authenticated installer checksum on Jupiter. The saved screen bindings survived.
+
+**Live · December 27, 2026, 22:42 UTC · Expand.** Release `6603d4e` adds the native TV campaign dashboard, the tablet plan with progress, and the wider Olympian editor after both display receipts. The dock and approval controls stay on Olympian. Choose Full board or Focus editor without re-sharing. Use All screens or say or type “Ava, expand” in the open campaign to review fresh snapshots. No background project sharing.
+
+Verified 90 offline checks, 14 focused reruns, 109 native assertions, synthesized speech through local recognition, the saved 20-term report, hosted preview and production client tests with isolated content, and all 16 installed connector modules. Roku 1.0.8 was staged for the enrolled TV after the connector restart. See [Jupiter handoff](jupiter-handoff.md) for recovery and device verification.
+
 **Verified · December 27, 2026, 21:45 UTC · Campaign on three physical displays.** After the TV woke, Jupiter saw the same two remembered display connections. The owner confirmed the requested project on the laptop, Roku and tablet with a single dock on Olympian. The in-app Laptop indicator was confirmed. The optional Windows shortcut icon has been staged privately on Jupiter and has not been applied to the laptop.
 
 **Hardware · December 27, 2026.** Owner verified the Laptop indicator with both displays Ready at 21:41 UTC. At 21:43 the TV went offline during its screensaver. Both bindings stayed saved. Offline BrightScript validation passed the original suite and a second pass substituting a two-panel campaign frame received through the isolated broker.
