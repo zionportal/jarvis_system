@@ -8,6 +8,7 @@
   <link rel="manifest" href="/ava.webmanifest">
   <link rel="apple-touch-icon" href="/ava-192.png">
   <link rel="icon" type="image/png" href="/ava-192.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/screen-icon.svg">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/os.css">
   <link rel="stylesheet" href="/hud.css">
@@ -323,6 +324,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.75"/><ellipse cx="12" cy="12" rx="11.6" ry="3.5" transform="rotate(-34 12 12)"/></svg>
       <span>Jupiter</span><i></i>
     </button>
+    <button type="button" data-light="laptop" aria-haspopup="dialog" aria-controls="studio-screens">
+      <svg viewBox="0 0 28 24" aria-hidden="true"><g id="sc-laptop-mark" stroke-linejoin="round"><rect x="3.6" y="3" width="20.8" height="14.5" rx="2.2"/><path d="M1 18.3h10l1 1h4l1-1h10l-2.5 2.8h-21z"/><path fill="currentColor" stroke="none" d="M8 14 13.5 5h1L20 14h-4.4L14 11.3 12.5 14h-2l3.5-5.4 2.3 3.8h.8L14 7.2 10 14Z"/></g></svg>
+      <span>Laptop</span><i></i>
+    </button>
     <button type="button" data-light="tv" aria-haspopup="dialog" aria-controls="studio-screens">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="21" height="13.5" rx="2"/><path d="M7 21h10m-5-3.5V21"/></svg>
       <span>TV</span><i></i>
@@ -343,7 +348,7 @@
           <span class="sc-detail">↑ Above</span><span class="sc-state"></span>
         </button>
         <span class="sc-laptop">
-          <span class="sc-device"><svg viewBox="0 0 28 24" aria-hidden="true"><rect x="4" y="3" width="20" height="14" rx="2"/><path d="M2 19h24l-2 2H4z"/></svg>Laptop</span>
+          <span class="sc-device"><svg viewBox="0 0 28 24" aria-hidden="true"><use href="#sc-laptop-mark"/></svg>Laptop</span>
           <span class="sc-detail">Dock &amp; voice</span>
         </span>
         <button type="button" data-zone="tablet" aria-label="Tablet to the right" aria-pressed="false">
@@ -359,7 +364,7 @@
   </dialog>
   <div id="screens-park" aria-label="On your displays" hidden></div>
   <aside id="screens-prompt" aria-label="Review screen sharing" hidden>
-    <div role="status"><small></small><h2></h2><p></p></div>
+    <div role="status"><small></small><h2></h2><ul id="screens-routes" hidden></ul><p></p></div>
     <div><button type="button" data-sc="cancel">Cancel</button><button type="button" data-sc="share" class="sc-bright">Confirm sharing</button></div>
   </aside>
   <div id="screens-note" role="status" aria-live="polite" hidden></div>

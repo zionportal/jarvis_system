@@ -24,7 +24,7 @@ if '--local-voice' in sys.argv:
 broker = Invitations(wait=.01, ack=1)
 owner = secrets.token_hex(32)
 devices = {zone: secrets.token_hex(32) for zone in ('tv', 'tablet')}
-viewers, errors, sent = {}, [], []
+viewers, errors, sent, receipts = {}, [], [], []
 until = int(time.time()) + 600
 
 
@@ -54,17 +54,20 @@ def route(r):
                 data['owner'] = owner
             if op in ('remember', 'resume'):
                 data['host'] = secrets.token_hex(16)
-            if op == 'show':
-                assert data['reviewed'] and zone in viewers
+            if op in ('show','clear'):
+                assert (op == 'clear' or data['reviewed']) and zone in viewers
+                before = broker.rows[zone]['revision']
                 with ThreadPoolExecutor(1) as pool:
                     sender = pool.submit(call, **data)
                     with broker.changed:
-                        assert broker.changed.wait_for(lambda: broker.rows[zone]['revision'] == 3, 1)
-                    reply = call('listen', zone=zone, viewer=viewers[zone], after=2)
-                    assert reply['state'] == 'show'
-                    sent.append(reply['frame']['kind'])
-                    call('listen', zone=zone, viewer=viewers[zone], after=3)
+                        assert broker.changed.wait_for(lambda: broker.rows[zone]['revision'] == before+1, 1)
+                    reply = call('listen', zone=zone, viewer=viewers[zone], after=before)
+                    assert reply['state'] == op
+                    if op == 'show':
+                        sent.append(reply['frame']['kind'])
+                    call('listen', zone=zone, viewer=viewers[zone], after=before+1)
                     result = sender.result()
+                    receipts.append((zone, reply.get('frame')))
             else:
                 result = call(**data)
             if result.pop('state') != 'ok':

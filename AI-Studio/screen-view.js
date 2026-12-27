@@ -81,6 +81,21 @@
       if (section.subtitle) article.append(subtitle);
     }
     if (kind === 'radar' && section.title === 'Sources') article.classList.add('sv-sources');
+    // Only enhance a recognized campaign summary. The same plain text is
+    // sufficient for native displays and earlier versions of the web reader.
+    if (kind === 'campaign' && !i) {
+      const progress = /^(\d+) of (\d+) (?:saved items? ready for review|complete)$/.exec(section.subtitle);
+      if (section.title === 'Next up' && progress && +progress[2] > 0 && +progress[1] <= +progress[2]) {
+        const bar = element('progress', 'completion');
+        bar.max = +progress[2];
+        bar.value = +progress[1];
+        bar.setAttribute('aria-hidden','true');
+        article.append(bar);
+        article.classList.add('sv-focus');
+      } else if (/^#\d+(?: · |$)/.test(section.lines[0])) {
+        article.classList.add('sv-focus');
+      }
+    }
     if (!i) article.classList.add('sv-lead');
     if (details.childElementCount) article.append(details);
     return article;

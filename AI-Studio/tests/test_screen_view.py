@@ -90,6 +90,17 @@ with sync_playwright() as pw:
         touch.send('Input.dispatchTouchEvent', dict(type=event, touchPoints=[dict(x=150, y=y)] if y else []))
     p.wait_for_function('host.querySelector(".sv-scroll").scrollTop > 0', timeout=2500)
     touch.detach()
+    plan = dict(kind='campaign',title='Studio',subtitle='Winter',sections=[
+        dict(title='Next up',subtitle='1 of 3 saved items ready for review',lines=['Blog article','Draft']),
+        dict(title='Content plan',lines=['Video · Ready','Audio · Planned'])])
+    for width,height in [(1200,800),(800,1200),(360,700)]:
+        p.set_viewport_size(dict(width=width,height=height))
+        show(plan,'tablet')
+        assert p.locator('progress').evaluate('bar => bar.value===1 && bar.max===3')
+        assert not p.locator('nav,button,input,a').count()
+    plan['sections'][0]['subtitle']='Unscheduled'
+    show(plan,'tablet')
+    assert not p.locator('progress').count()
     assert not p.evaluate('frame => view.render(host, frame, "tv")', dict(reader, sections=[dict(title='x', lines=['a'*601])]))
     assert not p.locator('main > *').count()
     show(inbox)

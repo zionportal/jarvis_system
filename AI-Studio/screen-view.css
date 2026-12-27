@@ -120,6 +120,19 @@
   flex:1;align-content:stretch
 }
 .sv-screen:is([data-kind=day],[data-kind=income],[data-kind=cabinet]) .sv-lead .sv-title {color:#ffda9f}
+.sv-screen[data-kind=campaign] .sv-board:is([data-count="1"],[data-count="2"]) .sv-card {
+  justify-content:center;padding:clamp(1em,3.2vmin,1.8em);gap:.8em
+}
+.sv-screen .sv-focus .sv-title {order:-2;color:var(--sv-ice);font-size:1.05em}
+.sv-screen .sv-focus .sv-subtitle {color:var(--sv-muted);margin-top:.4em}
+.sv-screen .sv-focus .sv-details {order:-1;gap:.45em}
+.sv-screen .sv-focus .sv-line:first-child {font-weight:650;font-size:1.8em;letter-spacing:-.025em;line-height:1.14}
+.sv-screen .sv-completion {width:100%;height:.32em;border:0;border-radius:1em;overflow:hidden;accent-color:var(--sv-ice)}
+.sv-screen .sv-completion::-webkit-progress-bar {background:#254659}
+.sv-screen .sv-completion::-webkit-progress-value {background:linear-gradient(90deg,#2acabc,#8bffff)}
+.sv-screen[data-kind=campaign] .sv-board[data-count="2"] .sv-card+.sv-card .sv-line {
+  padding-block:.58em;border-top:1px solid var(--sv-line);line-height:1.5
+}
 .sv-screen:is([data-kind=day],[data-kind=income]) .sv-lead .sv-line:first-child {
   color:#fcfeff;font-size:1.24em;line-height:1.26;font-weight:590
 }

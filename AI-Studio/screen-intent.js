@@ -54,18 +54,36 @@
 
   function parse(text){
     if(typeof text!=='string'||text.length>240||/[\p{C}\p{Zl}\p{Zp}]/u.test(text))return null;
-    const words=text.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ')
-      .replace(/^(?:hey|hi|okay|ok)[,.! ]+/,'').replace(/^ava[,.! ]+/,'')
+    const phrase=text.normalize('NFKC').trim().replace(/\s+/g,' ')
+      .replace(/^(?:hey|hi|okay|ok)[,.! ]+/i,'').replace(/^ava[,.! ]+/i,'')
       .replace(/[.!]+$/,'');
+    const words=phrase.toLowerCase();
     // Never treat conversational assent or a question as permission.
     if(words==='confirm sharing')return {action:'approve'};
     if(words==='cancel sharing')return {action:'cancel'};
     if(/^(?:the )?words match$/.test(words))return {action:'match'};
     if(words==='confirm forget')return {action:'revoke'};
     if(words==='cancel connection')return {action:'cancel'};
-    const ask=words.replace(/[.?!]+$/,'').replace(/,? please$/,'')
-      .replace(/^(?:(?:can|could|would|will) you )?(?:please )?/,'')
-      .replace(/\bt(?:\.? |\.)v\b/g,'tv').replace(/\be[- ]mail(s?)\b/g,'email$1');
+    const request=phrase.replace(/[.?!]+$/,'').replace(/,? please$/i,'')
+      .replace(/^(?:(?:can|could|would|will) you )?(?:please )?/i,'');
+    const ask=request.toLowerCase().replace(/\bt(?:\.? |\.)v\b/g,'tv').replace(/\be[- ]mail(s?)\b/g,'email$1');
+
+    // Bare Explode and Gather belong to the current project or mail view.
+    const layout=request.replace(/^(?:now[, ]+)?(?:let['’]s |let us )?/i,'');
+    const spread=/^(?:expand|spread|explode) (.+?) (?:across|on) (?:all|both)(?: of)?(?: my| the)? (?:screens|displays)$/i.exec(layout);
+    if(spread){
+      const subject=spread[1];
+      if(/^(?:this|it|(?:this|the|my)(?: current| active)? (?:project|campaign|board|folder))$/i.test(subject))
+        return {action:'spread',name:''};
+      const name=subject.replace(/^(?:(?:the|my) )?(?:project|campaign|folder) /i,'')
+        .replace(/ (?:project|campaign|folder)$/i,'');
+      if(!/^[\p{L}\p{N}][\p{L}\p{N}'’&. -]{0,99}$/u.test(name) ||
+         /\b(?:e[- ]?mails?|messages?|inbox|drafts?|send|share|confirm|delete|publish|upload|post|write|then|screens?|displays?)\b/i.test(name) ||
+         Object.values(views).some(pattern=>pattern.test(name.toLowerCase().replace(/^(?:the|my|this|that) /,''))))return null;
+      return {action:'spread',name};
+    }
+    if(/^gather (?:(?:this|it|everything|(?:this|the|my) (?:project|campaign|board)) )?(?:back )?from (?:all|both)(?: of)?(?: my| the)? (?:screens|displays)$/i.test(layout))
+      return {action:'gather'};
 
     // Only the short "what's connected" can omit the screen noun. Leave
     // account, service and Connections questions to their own handlers.

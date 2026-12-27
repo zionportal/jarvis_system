@@ -83,8 +83,10 @@ window.studioCampaign = (() => {
   const sleeve='<div class="pocket"><svg viewBox="0 0 580 232" preserveAspectRatio="none"><defs><linearGradient id="cpGlass" x1=".19" x2=".27" y1="0" y2="1"><stop stop-color="#9cdfe0" stop-opacity=".96"/><stop offset=".3" stop-color="#428d9d" stop-opacity=".95"/><stop offset=".74" stop-color="#125064" stop-opacity=".95"/><stop offset="1" stop-color="#0a3346" stop-opacity=".99"/></linearGradient><linearGradient id="cpSeam"><stop stop-color="#97e4ed"/><stop offset=".2" stop-color="#caffff"/><stop offset=".7" stop-color="#67b6c0"/><stop offset="1" stop-color="#acdff0"/></linearGradient></defs><path d="M0 0C92 0 87 90 259 95L556 104Q580 104 580 129V232H0Z" fill="url(#cpGlass)"/><path d="M0 1C92 1 87 90 259 95L556 104Q580 104 580 129" stroke="url(#cpSeam)" stroke-width="3" style="filter:drop-shadow(0 1px 4px #a6f4ff98)" fill="none"/></svg></div>';
   const sketch=button('format-video','<svg viewBox="0 0 147 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m10 17 116-9 7 67-118 10-7-65 119-11" stroke-width="2.1"/><path d="m18 61 27-30 16 14 12-12 11 14m-66 20 38-5m56-5 13-1M21 71l28-3m46 0 19-2m-66 14 37 10-3-4m3 4-8 2M13 55l21-21m72-8a7 7 0 1 0-1.2.1" stroke-width="1.3"/><path d="M50 46c-5-29 37-34 40-5 4 30-39 32-40 5zm13-11 16 8-14 11z" stroke-width="2.4" fill="#fcf0d8"/></svg>','sketch','Open short video');
 
+  let boardSerial=0;
   return function create({root,session,project,records,render,message,board,preferred,reload,isCurrent}) {
     const {folder,files}=project;
+    const boardKeys=new Map(), savedBoard=()=>project.savedBoardOnly===true&&project.board;
     const aborter=new AbortController(),signal=aborter.signal;
     const current=()=>!signal.aborted && isCurrent();
     let campaign=records?.find(c=>c.id===preferred?.id)||records?.[0];
@@ -361,6 +363,24 @@ window.studioCampaign = (() => {
       return local?{...local,source:report.organic.source==='serpclean'?'SerpClean':'SerpApi',
         day:report.organic.day}:measure(k);
     }
+    // Only metadata for the mounted tracker and plan. The screen reader still
+    // checks each visible field, and never receives the project, drafts or IDs.
+    function boardDetails(){
+      if(this!==surface||!current()||!active||!project.board||discovery||locked()||drafts.size||crop!=null)return null;
+      if(!boardKeys.has(campaign.id))boardKeys.set(campaign.id,'campaign-'+(++boardSerial));
+      const plan=onPlan()?keyword().rankPlan:null;
+      const assets=angle().assets;
+      const days=plan?plan.steps.map(s=>s.day):formats.map(f=>assets[f.id]?assets[f.id].day||'':null);
+      const ranks=campaign.data.keywords.map(k=>{
+        const {log,source,day,depth,disputed}=displayRank(k);
+        return {source,day:day||log.at(-1)?.day,depth,disputed};
+      });
+      const organic=report.organic;
+      const stale=organic&&(organic.update?.due<=today()||Date.parse(today())-Date.parse(organic.day)>=7*86400000);
+      const warning=report.marketMismatch?'Check the campaign market.':report.error?'Refresh unavailable.':
+        report.loading?'Checking rankings.':stale?'Older readings. Verify before acting.':'';
+      return {key:boardKeys.get(campaign.id),rankPlan:!!plan,days,ranks,warning,mismatch:!!report.marketMismatch};
+    }
     function rankBlock(){
       const {log,rank,delta,color,source,day,disputed,depth}=displayRank(keyword());
       const date=source?shortDay(day)+(disputed?' · Verify':' · Organic'):
@@ -393,7 +413,7 @@ window.studioCampaign = (() => {
     function checkDue(){
       clearTimeout(reportTimer);
       reportTimer=null;
-      if(!current()||!active||document.hidden||reportRequest)return;
+      if(!current()||!active||document.hidden||reportRequest||savedBoard())return;
       const updates=rankUpdates();
       if(report.error||updates.some(u=>u.state==='checking'||u.due<=today()))loadReport();
       else if(updates.length)reportTimer=setTimeout(checkDue,1800000);
@@ -407,7 +427,7 @@ window.studioCampaign = (() => {
       reportRequest?.abort();
       if(reportId!==id)report={};
       reportId=id;
-      savedOnly=!!(discovery?.briefing||discovery?.movement&&savedOnly);
+      savedOnly=!!(savedBoard()||discovery?.briefing||discovery?.movement&&savedOnly);
       const job=reportRequest=new AbortController();
       report={...report,loading:true,error:''};
       if(editor?.type==='research'||editor?.type==='seo'||editor?.type==='inquiry')editor.draw();
@@ -436,6 +456,7 @@ window.studioCampaign = (() => {
     function fileSummary() {
       if(!files)return 'No Drive folder';
       if(files.failure)return 'Drive unavailable';
+      if(project.deferFiles&&!files.snapshot&&!files.loading)return 'Browse Drive';
       if(!files.snapshot)return 'Checking Drive…';
       return rows().length+(files.snapshot.partial?'+':'')+(rows().length===1?' file':' files');
     }
@@ -663,7 +684,7 @@ window.studioCampaign = (() => {
       if(editor?.type==='inquiry')editor.draw();
     }
     function mount(content) {
-      if(active&&(reportId!==campaign.id||savedOnly&&!discovery?.briefing&&!discovery?.movement)){
+      if(active&&(reportId!==campaign.id||savedOnly&&!savedBoard()&&!discovery?.briefing&&!discovery?.movement)){
         if(reportRequest){reportRequest.abort();reportRequest=null;}
         report={};
         if(files)loadReport();
@@ -672,6 +693,7 @@ window.studioCampaign = (() => {
       clock=0;
       surface=document.createElement('div');
       surface.className='cb-spread cp-surface '+(project.board?'cp-board':'cb-book');
+      if(project.board)Object.defineProperty(surface,'campaignDetails',{get:boardDetails});
       if(!project.board&&discovery){discovery=null;voiceContext={};window.studioInquiry.quiet();}
       surface.innerHTML=discovery?.briefing?briefPanel():discovery?.movement?movementPanel():discovery?discoveryUI.view(discovery,{esc,button,icon,titleBar}):
         project.board?researchView()+(onPlan()?goalPanels():studioView()+planView()):folderView();
@@ -1198,6 +1220,14 @@ window.studioCampaign = (() => {
     function run(act,value,spoken=false) {
       if(!current())return;
       if(busy)return hint();
+      // Opening a saved board on the displays doesn't need Drive. Resume
+      // the regular project index when the owner asks to work with sources.
+      if(project.savedBoardOnly&&project.deferFiles&&files&&
+          ['showSources','group','driveIdeas','researchKeywords','researchGaps','researchReview',
+           'discoverKeywords','investigate','trackKeyword','addKeyword','showSeoBaseline'].includes(act)){
+        project.deferFiles=false;
+        if(!files.snapshot)files.load();
+      }
       queued=null;
       if(editor?.briefing&&act==='chooseCampaign'){
         if(!records[value])return warn('Choose an available campaign number.');
@@ -1357,6 +1387,7 @@ window.studioCampaign = (() => {
     }
     return {get discovery(){return !!discovery&&!discovery.movement&&!discovery.briefing;},get movement(){return !!discovery?.movement;},
       get briefing(){return !!discovery?.briefing;},get hasDrafts(){return drafts.size>0;},
+      get reportPending(){return !!reportRequest;},
       get rankPlan(){return !discovery&&onPlan();},get competitors(){return editor?.inquiry?.result.leaders.map(({name,label})=>({name,label}));},
       get voiceContext(){return voiceContext;},get active(){return active;},get title(){return campaign?.title;},get locked(){return locked();},
       get editor(){return editor?.type;},get selection(){return active?{id:campaign.id,keyword:termIndex,angle:angleIndex,format}:false;},

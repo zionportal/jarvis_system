@@ -22,6 +22,12 @@ Use either the native Roku channel or Windows Extend for a given TV. Leave the c
 
 Studio fills the window without a title bar. Drag the dotted grip above the monitor icon or the **Displays** heading to move the window. Double-click either to maximize or restore it. The Displays panel contains minimize, maximize or restore, and close. **Escape** or **Hide panel** returns to the full workspace. **Alt+F4** closes the app.
 
+## Desktop icon for the existing Windows 1.0.4 installation
+
+On the laptop, run `pwsh -NoProfile -File .\Set-AiBoxIcon.ps1` from this folder to preview. Add `-Apply` to update the current user's existing **AI BOX** desktop shortcut. The tool requires a local shortcut targeting `%LOCALAPPDATA%\Programs\AI BOX\1.0.4\AI BOX.exe`. It stores a copy of the new icon alongside the version folders and verifies the shortcut's launch settings and grouping before replacement. Repeating the command with the same icon leaves the shortcut alone.
+
+This keeps the app, profile and display sessions running. Existing taskbar pins and the installed executable keep their own icons. A future native package will embed `icon.ico`. Use Node 24 and `node tools/icon.cjs` to regenerate it. The Windows check `pwsh -NoProfile -File .\test\icon.ps1` uses temporary shortcuts.
+
 ## Build and verification
 
 On Windows x64 use Node 24. Run `npm ci` in this folder, then `npm test` and `npm run smoke`. Use the npm command so the terminal waits for the GUI process. The test writes its results to `reports/smoke.txt` even if the terminal closes. Check the final line for `PASS complete` before running `npm run package`. The Electron binary is downloaded on first use. The versioned output is in `dist`. Keep the whole application folder together. Move older build output out of the target directory before packaging the same version again.

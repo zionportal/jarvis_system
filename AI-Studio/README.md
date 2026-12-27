@@ -74,6 +74,20 @@ Keep Studio open on the laptop. Use **Settings → Screens** or say or type “O
 
 For the [Samsung app](android/README.md), choose **Home** to receive views or **External** to open the full Studio web app. The [native Roku channel](roku/README.md) works independently of Windows Extend. A local build can be newer than the download in Studio.
 
+### Expand a campaign across screens
+
+On the signed-in AI BOX laptop, open a campaign in **Explode** and click **All screens**, or say or type **“Ava, expand Blue Coast Report across all of the screens.”** Substitute the name of a project in your Cabinet. With the board open, **“Spread this project across all screens”** reuses the selected campaign and keyword. The laptop icon marks the desk where the dock, editor, microphone, text input and approval controls stay.
+
+| Display | What appears |
+| --- | --- |
+| Laptop | The interactive campaign board and a review of the destinations. |
+| TV above | The selected keyword, ranking, movement, available dates and sources, plus other tracked terms. |
+| Tablet right | The next unfinished saved item and progress for the selected angle, or the saved top-three plan when open. Empty format slots do not count as saved work. |
+
+Check the review and say, type or click **Confirm sharing** within 45 seconds, or choose **Cancel**. Only the ready displays in the review receive snapshots. If the selection or a connection changes, review again. No sharing occurs on a later reconnect. Choose **All screens** again to refresh the snapshots. **Gather** on the campaign board returns to the folder and clears only its remaining campaign snapshots. **“Gather from all screens”** clears expanded campaign snapshots while leaving the board open. Unrelated views stay in place.
+
+When folder or campaign names are ambiguous, select the project and campaign first. Finish edits and close open or minimized mail before changing workspaces. Opening by name reads saved project information. **Browse Drive** loads the file index on demand. The display views exclude notebook entries, file links, editor fields and draft text. The standalone web app keeps its single-screen workflow.
+
 ### Remember a home screen
 
 1. Sign in to AI BOX on the laptop. Open AVA Display on the Roku or **Home** on the Samsung. Stay on your configured home network. Leave the receiver on the waiting screen. On older Roku 1.0.6, leave the keypad empty.
