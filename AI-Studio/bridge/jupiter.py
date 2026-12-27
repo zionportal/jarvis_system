@@ -682,8 +682,35 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(502 if "error" in data else 200, **data)
 
 
+class JupiterServer(ThreadingHTTPServer):
+    """Use the existing listener's maintenance hook, even with the browser closed."""
+    next_rank_check = 0
+
+    def rank_project(self, root, data):
+        alias = data.get("account")
+        if alias not in GROUPS or alias not in self.config:
+            return False
+        drive = project_account("local", root, self.config)
+        current = json.loads((HOME / "accounts.json").read_bytes())
+        return alias in current and drive == project_account("local", root, current)
+
+    def service_actions(self):
+        super().service_actions()
+        now = time.monotonic()
+        if now < self.next_rank_check:
+            return
+        self.next_rank_check = now + 30 * 60
+        try:
+            # Reads local metadata only. Network work is dispatched off-thread
+            # by the same guarded cache used for signed campaign requests.
+            search_console.maintain_ranks(HOME, self.rank_project, account_store.protect)
+        except Exception:
+            # Invalid local configuration must never take down voice or mail.
+            self.next_rank_check = now + 5 * 60
+
+
 if __name__ == "__main__":
-    with ThreadingHTTPServer(ADDRESS, Handler) as server:
+    with JupiterServer(ADDRESS, Handler) as server:
         server.key = account_store.protect((HOME / "bridge.dpapi").read_bytes(), decrypt=True)
         server.config = json.loads((HOME / "accounts.json").read_bytes())
         try:

@@ -8,6 +8,17 @@
     const n=/^\d+$/.test(s)?Number(s):numbers.indexOf(s);
     return Number.isSafeInteger(n) && n>=1 && n<=1000?n:null;
   }
+  function movementCommand(phrase) {
+    const ask=phrase.replace(/[,.!? ]+/g,' ').trim().replace(/ please$/,'');
+    if(/^what should (?:we|i) (?:tackle|work on|focus on) next$/.test(ask))return {action:'movementNext'};
+    if(/^show(?: me)? (?:the |our )?gains$/.test(ask))return {action:'movementUp'};
+    if(/^show(?: me)? (?:the |our )?(?:drops|losses)$/.test(ask))return {action:'movementDown'};
+    if(/^show(?: me)? all(?: changes)?$/.test(ask))return {action:'movementAll'};
+    if(/^(?:(?:go )?back to (?:the )?campaign|close (?:keyword |rank )?movement)$/.test(ask))return {action:'movementClose'};
+    if(/^(?:read (?:that|this|it|the answer)(?: back| aloud)?|read back|speak)$/.test(ask))return {action:'movementRead'};
+    if(/^(?:stop|stop speaking|stop reading|quiet)$/.test(ask))return {action:'movementStop'};
+    return null;
+  }
   function discoveryCommand(phrase) {
     const ask=phrase.replace(/[,.!? ]+/g,' ').trim().replace(/ please$/,'').replace(/’/g,"'");
     if(/^(?:what (?:do|would) you recommend|which ones? should we go after first)$/.test(ask))return {action:'discoveryRecommend'};
@@ -49,7 +60,13 @@
     const phrase=input.replace(/[.!?]+$/,'').trim(), lower=phrase.toLowerCase();
     // Compound instructions must be handled separately, never partially executed.
     if(/\b(?:and then|(?:and|then) (?:send|publish|post|delete|upload|share|buy|spend))\b/i.test(phrase))return null;
-    if(context.active===true&&context.discovery===true&&(!context.editor||['discovery','research','inquiry','seo'].includes(context.editor))){
+    if(context.active===true&&context.movement===true&&(!context.editor||['movement','discovery','research','inquiry','seo'].includes(context.editor))){
+      if(/[\r\n\0]/.test(text))return null;
+      const control=movementCommand(lower);
+      if(control)return control;
+    }
+    if(context.editor==='movement')return null;
+    if(context.active===true&&context.discovery===true&&context.movement!==true&&(!context.editor||['discovery','research','inquiry','seo'].includes(context.editor))){
       if(/[\r\n\0]/.test(text))return null;
       const control=discoveryCommand(lower);
       if(control)return control;

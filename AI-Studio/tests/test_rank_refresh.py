@@ -101,6 +101,7 @@ class RankRefreshTests(unittest.TestCase):
         expected = dict(engine='google', device='desktop', google_domain='google.com',
                         gl='us', hl='en', location=MARKET, q=params['q'])
         self.assertEqual(params, expected)
+        hosts = TOP if params['q'] in TERMS.values() else [TOP[0], 'example.com', *TOP[2:]]
         return dict(search_metadata={'status': 'Success', 'created_at': '2026-12-26 12:00:00 UTC'},
                     search_parameters={**expected, 'location_used': MARKET},
                     related_searches=[
@@ -108,13 +109,13 @@ class RankRefreshTests(unittest.TestCase):
                         {'query': 'Coastal trail access'}, {'query': 'name@example.org'}, {'query': '<script>'},
                         {'query': 'https://example.org'}, {'query': None}, {}, 'malformed'],
                     organic_results=[dict(position=i, link='https://' + host + '/', title='Result')
-                                     for i, host in enumerate(TOP, 1)])
+                                     for i, host in enumerate(hosts, 1)])
 
     def latest(self, current=None):
         return rr.latest(self.home, 'synthetic_root', current or self.seed, self.info, TERMS, protect, sc.organic)
 
     def cache(self):
-        path, = self.home.glob('*.dpapi')
+        path, = self.home.glob('organic-*.dpapi')
         raw = path.read_bytes()
         self.assertTrue(raw.startswith(b'protected:'))
         self.assertNotIn(b'coastal guide', raw)
@@ -197,6 +198,140 @@ class RankRefreshTests(unittest.TestCase):
         self.assertEqual(result['update']['state'], 'unavailable')
         self.assertFalse(self.requests)
         self.assertFalse(DeferredThread.pending)
+
+    def project(self):
+        item = dict(term='City trail in River City, GA', position=1, url=SITE+'old/',
+                    depth=8, top=[TOP[1], TOP[0], *TOP[2:]], monthly=0)
+        item['local'] = dict(term='City trail', position=None, url='', depth=7,
+                             top=CROSS_TOP, monthly=15)
+        review = dict(source='serpapi', site=SITE, market=MARKET, device='desktop',
+                      day='2026-12-19', rows=[item],
+                      volume=dict(source='google-ads', provider='itseo', months=12,
+                                  market=MARKET, checkedAt='2026-12-17'))
+        return dict(account='workspace', site=SITE, checkedAt='2026-12-03',
+                    start='2026-11-01', end='2026-11-28', pages=[],
+                    matches=[dict(term=t, url='') for t in TERMS.values()],
+                    organic=self.seed, opportunityReview=review,
+                    refreshOrganic=True, refreshOpportunities=True, backgroundRanks=True)
+
+    def configure(self, **projects):
+        (self.home / 'search-projects.json').write_text(json.dumps(projects))
+
+    def maintain(self):
+        sc.maintain_ranks(self.home, lambda root, data: root.startswith('ok_'), protect)
+
+    def status(self):
+        return json.loads(protect((self.home / 'rank-status.dpapi').read_bytes(), decrypt=True))['projects']
+
+    def observe(self):
+        def offline(_):
+            raise PermissionError()
+        return sc.read(self.home, 'ok_one', offline, protect)
+
+    def test_unattended_comparison_coalesces_with_live_read_and_preserves_volume(self):
+        project = self.project()
+        both = project['organic']['rows']
+        both[1]['crossCheck'] = dict(both[0]['crossCheck'], position=3, depth=9,
+                                     top=[TOP[0], TOP[2], TOP[1], *TOP[3:]])
+        self.configure(ok_one=project)
+        self.maintain()
+        self.maintain()
+        self.assertEqual(self.observe()['opportunityReview']['update']['state'], 'checking')
+        self.assertEqual(len(DeferredThread.pending), 2)
+        self.assertEqual(len(self.requests), 0)
+        DeferredThread.run_one()
+        DeferredThread.run_one()
+        after = self.observe()
+        tracked = after['organic']
+        self.assertEqual(tracked['source'], 'serpapi')
+        self.assertEqual(tracked['rows'][1]['history'][-1],
+                         dict(day='2026-12-19', position=3, depth=9, source='serpapi'))
+        self.assertIsNone(tracked['rows'][0]['history'][-1]['position'])
+        new = after['opportunityReview']
+        self.assertEqual(new['volume'], project['opportunityReview']['volume'])
+        self.assertEqual(new['day'], DAY.isoformat())
+        self.assertEqual(new['update'], dict(state='current', due='2027-01-02'))
+        phrase = new['rows'][0]
+        self.assertEqual(phrase['history'][0]['position'], 1)
+        self.assertEqual(phrase['position'], 2)
+        self.assertEqual(phrase['url'], SITE)
+        self.assertEqual(phrase['monthly'], 0)
+        self.assertEqual(phrase['local']['monthly'], 15)
+        self.assertIsNone(phrase['local']['history'][0]['position'])
+        self.assertEqual(phrase['local']['history'][0]['depth'], 7)
+        self.assertEqual([p['q'] for k, p in self.requests if k == 'search'],
+                         [*TERMS.values(), phrase['term'], phrase['local']['term']])
+        self.requests.clear()
+        self.maintain()
+        self.assertFalse(self.requests or DeferredThread.pending)
+        status, = self.status().values()
+        self.assertEqual(status['opportunityReview']['count'], 2)
+        self.assertEqual(status['organic']['due'], '2027-01-02')
+        project['opportunityReview']['rows'][0]['local']['monthly'] = 25
+        self.configure(ok_one=project)
+        refreshed = self.observe()['opportunityReview']['rows'][0]['local']
+        self.assertEqual(refreshed['monthly'], 25)
+        self.assertEqual(refreshed['position'], 2)
+
+    def test_opt_in_is_per_project_and_rechecked_before_use(self):
+        project = self.project()
+        self.configure(ok_disabled=dict(project, backgroundRanks=False), denied=project,
+                       ok_bad={'backgroundRanks': True, 'refreshOrganic': True},
+                       ok_one=dict(project, refreshOpportunities=False))
+        self.maintain()
+        self.assertEqual(len(self.status()), 3)
+        self.assertEqual(len(DeferredThread.pending), 1)
+        self.configure(ok_one=dict(project, backgroundRanks=False))
+        DeferredThread.run_one()
+        self.assertEqual(self.requests, [])
+        self.maintain()
+        self.assertFalse(DeferredThread.pending)
+
+    def test_shared_meter_lag_cannot_spend_the_reserve(self):
+        self.account.update(plan_searches_left=53, total_searches_left=53,
+                            plan_renewal_date='2027-01-05')
+        first = dict(self.project(), refreshOpportunities=False)
+        self.configure(ok_one=first, ok_two=first)
+        self.maintain()
+        DeferredThread.run_one()
+        DeferredThread.run_one()
+        self.maintain()
+        self.assertEqual(sum(k == 'search' for k, _ in self.requests), 2)
+        self.assertEqual({s['organic']['state'] for s in self.status().values()}, {'limited', 'current'})
+        self.assertFalse(DeferredThread.pending)
+
+    def test_bad_result_never_partially_replaces_a_pair(self):
+        project = dict(self.project(), refreshOrganic=False)
+        self.configure(ok_one=project)
+        def wrong(key, operation, **params):
+            value = self.provider(key, operation, **params)
+            if params.get('q') == 'City trail':
+                value['organic_results'][1]['link'] = SITE+'private/?token=fixture'
+            return value
+        with mock.patch.object(rr, '_get', side_effect=wrong):
+            self.maintain()
+            DeferredThread.run_one()
+        previous = self.observe()['opportunityReview']
+        self.assertEqual(previous['rows'], project['opportunityReview']['rows'])
+        self.assertEqual(previous['update'], dict(state='unavailable', due='2027-01-02'))
+        self.assertFalse(DeferredThread.pending)
+        for path in self.home.glob('*.dpapi'):
+            self.assertNotIn(b'token=fixture', protect(path.read_bytes(), decrypt=True))
+
+    def test_invalid_history_and_duplicate_tracked_phrase_do_not_queue(self):
+        project = dict(self.project(), refreshOrganic=False)
+        item = project['opportunityReview']['rows'][0]
+        item['history'] = [dict(source='serpapi', day='2026-12-01', position=22, depth=8)]
+        self.configure(ok_one=project)
+        self.maintain()
+        self.assertNotIn('opportunityReview', self.observe())
+        del item['history']
+        item['term'] = 'Beach photos in River City, GA'
+        item['local']['term'] = 'Beach photos'
+        self.configure(ok_one=project)
+        self.maintain()
+        self.assertEqual(self.observe()['opportunityReview']['update']['state'], 'paused')
+        self.assertFalse(DeferredThread.pending or self.requests)
 
 
 if __name__ == '__main__':

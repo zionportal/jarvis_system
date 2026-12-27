@@ -1,10 +1,11 @@
-"""On-view refresh of an approved project's city desktop results on Jupiter.
+"""Refresh approved city desktop results inside the existing Jupiter connector.
 
 The browser cannot supply a query, site, location, credential, or force flag.
 Use only the active free allowance. Never spend extra searches or publish a
 partial comparison. The adapter is the sole process that owns the cache.
 """
 import datetime as dt
+import copy
 import hashlib
 import json
 import re
@@ -20,6 +21,8 @@ WEEK = dt.timedelta(days=7)
 MAX_TERMS = 20
 RESERVE = 50
 _LOCK = threading.Lock()
+# One allowance is shared by every project and both types of rank check.
+_PROVIDER = threading.Lock()
 _RUNNING = set()
 
 
@@ -44,7 +47,9 @@ def _get(key, operation, **parameters):
         raise ValueError('Unsupported request')
     query = urlencode(dict(parameters, api_key=key))
     url = 'https://serpapi.com/' + operation + '.json?' + query
-    with build_opener(_NoRedirect()).open(url, timeout=32) as response:
+    # A slow live query can be charged even on timeout. Allow one longer
+    # request, with no automatic retries for an uncertain result.
+    with build_opener(_NoRedirect()).open(url, timeout=85 if operation == 'search' else 32) as response:
         data = response.read(2_000_001)
     if len(data) > 2_000_000:
         raise ValueError('Oversized response')
@@ -86,27 +91,59 @@ def _related(payload, term):
     return found
 
 
-def _collect(key, previous, day):
+def _observe(key, previous, term, day, allowed):
+    if not allowed() or day != dt.date.today():
+        raise PermissionError()
+    payload = _get(key, 'search', engine='google', device='desktop',
+                   google_domain='google.com', gl='us', hl='en',
+                   location=previous['market'], q=term)
+    row = rank_provider.parse(payload, term, previous['market'], previous['site'])
+    observed = dt.datetime.strptime(payload['search_metadata']['created_at'],
+                                    '%Y-%m-%d %H:%M:%S UTC').replace(tzinfo=dt.timezone.utc)
+    age = (dt.datetime.now(dt.timezone.utc) - observed).total_seconds()
+    if not -300 <= age <= 3900 or observed.astimezone().date() != day:
+        raise ValueError('Unexpected observation period')
+    return row, payload
+
+
+def _collect(key, previous, day, allowed):
     rows, related = [], []
+    # A complete independent baseline lets us compare like with like when
+    # changing providers. Same-day disagreements are never a trend.
+    matched = all('crossCheck' in r for r in previous['rows'])
     for last in previous['rows']:
         term = last['term']
-        payload = _get(key, 'search', engine='google', device='desktop',
-                       google_domain='google.com', gl='us', hl='en',
-                       location=previous['market'], q=term)
-        row = rank_provider.parse(payload, term, previous['market'], previous['site'])
-        observed = dt.datetime.strptime(payload['search_metadata']['created_at'],
-                                        '%Y-%m-%d %H:%M:%S UTC').replace(tzinfo=dt.timezone.utc)
-        age = (dt.datetime.now(dt.timezone.utc) - observed).total_seconds()
-        if not -300 <= age <= 3900 or observed.astimezone().date() != day:
-            raise ValueError('Unexpected observation period')
-        row['history'] = (last['history'] + [dict(day=previous['day'], position=last['position'],
-                                                depth=last['depth'], source=previous['source'])])[-7:]
+        row, payload = _observe(key, previous, term, day, allowed)
+        prior = last['crossCheck'] if matched else last
+        row['history'] = (last['history'] + [dict(day=previous['day'], position=prior['position'],
+                         depth=prior['depth'], source='serpapi' if matched else previous['source'])])[-7:]
         rows.append(row)
         queries = _related(payload, term)
         if queries:
             related.append(dict(term=term, queries=queries))
     return (dict(source='serpapi', site=previous['site'], market=previous['market'],
                  device='desktop', day=day.isoformat(), rows=rows), related)
+
+
+def _phrases(review):
+    for row in review['rows']:
+        yield row
+        if 'local' in row:
+            yield row['local']
+
+
+def _collect_pairs(key, previous, day, allowed):
+    # Monthly estimates are independent measurements. Leave their original
+    # values and date untouched when replacing the live Google positions.
+    report = copy.deepcopy(previous)
+    report['day'] = day.isoformat()
+    for item in _phrases(report):
+        row, payload = _observe(key, previous, item['term'], day, allowed)
+        prior = dict(source='serpapi', day=previous['day'], position=item['position'], depth=item['depth'])
+        pos = row['position']
+        url = payload['organic_results'][pos - 1]['link'] if pos is not None else ''
+        item.update(position=pos, url=url, depth=row['depth'], top=row['top'], history=[prior])
+    return report, []
 
 
 def _save(path, protect, data):
@@ -120,27 +157,50 @@ def _save(path, protect, data):
         tmp.unlink(missing_ok=True)
 
 
+def _reserve(home, protect, account, count, day):
+    """Bound consecutive project checks even when the account meter lags."""
+    state = _allowance(account, count)
+    if state != 'current':
+        return state
+    path = home / 'rank-budget.dpapi'
+    renewal = account.get('plan_renewal_date')
+    # Never store a provider response, account identifier or credential.
+    period = dt.date.fromisoformat(renewal[:10]) if renewal else day
+    remaining = account['plan_searches_left']
+    if path.exists():
+        ledger = json.loads(protect(path.read_bytes(), decrypt=True))
+        if ledger['period'] == period.isoformat():
+            remaining = min(remaining, ledger['remaining'])
+    if remaining < count + RESERVE:
+        return 'limited'
+    _save(path, protect, dict(period=period.isoformat(), remaining=remaining - count))
+    return state
+
+
 def _cache_path(home, root, seed):
     signature = [root, seed['site'], seed['market'], seed['device'],
                  sorted(row['term'] for row in seed['rows'])]
     return home / ('organic-' + hashlib.sha256(json.dumps(signature).encode()).hexdigest() + '.dpapi')
 
 
-def _refresh(path, prior, day, validate, protect, related):
+def _refresh(path, prior, day, validate, protect, related, count, collect, allowed):
     # A failure before the first search can be rechecked the next day. Once a
     # batch starts, reserve its whole week durably, including across restarts.
     retry = day + dt.timedelta(days=1)
     state, report = 'unavailable', prior
     try:
-        key = _key()
-        state = _allowance(_get(key, 'account'), len(prior['rows']))
-        if state == 'current':
-            state, retry = 'unavailable', day + WEEK
-            _save(path, protect, dict(report=prior, state=state, due=retry.isoformat(), related=related))
-            batch, fresh = _collect(key, prior, day)
-            report = validate(batch)
-            related = fresh
-            state = 'current'
+        with _PROVIDER:
+            if not allowed() or day != dt.date.today():
+                raise PermissionError()
+            key = _key()
+            state = _reserve(path.parent, protect, _get(key, 'account'), count, day)
+            if state == 'current':
+                state, retry = 'unavailable', day + WEEK
+                _save(path, protect, dict(report=prior, state=state, due=retry.isoformat(), related=related))
+                batch, fresh = collect(key, prior, day, allowed)
+                report = validate(batch)
+                related = fresh
+                state = 'current'
     except (PermissionError, FileNotFoundError):
         state = 'paused'
     except Exception:
@@ -155,7 +215,7 @@ def _refresh(path, prior, day, validate, protect, related):
             _RUNNING.discard(path)
 
 
-def latest(home, root, seed, info, terms, protect, organic):
+def latest(home, root, seed, info, terms, protect, organic, allowed=lambda: True):
     """Return the last complete snapshot immediately, coalescing concurrent readers."""
     def validate(data):
         clean = organic(data, info, terms)
@@ -164,7 +224,35 @@ def latest(home, root, seed, info, terms, protect, organic):
             raise ValueError('Different comparison group')
         return clean
 
-    path = _cache_path(home, root, seed)
+    count = len(seed['rows']) if len(terms) == len(seed['rows']) else 0
+    return _latest(_cache_path(home, root, seed), seed, protect, validate, count, _collect, allowed)
+
+
+def latest_opportunities(home, root, seed, tracked, protect, review, allowed):
+    pairs = sorted((row['term'], row.get('local', {}).get('term', '')) for row in seed['rows'])
+    scope = [root, seed['site'], seed['market'], seed['device'], pairs]
+    path = home / ('opportunities-' + hashlib.sha256(json.dumps(scope).encode()).hexdigest() + '.dpapi')
+    counts = {r['term']: r['monthly'] for r in _phrases(seed)}
+
+    def validate(data):
+        checked = review(data)
+        if sorted((r['term'], r.get('local', {}).get('term', '')) for r in checked['rows']) != pairs:
+            raise ValueError('Different comparison group')
+        # A newer reviewed volume sheet must win over cached demand.
+        result = copy.deepcopy(checked)
+        result.pop('update', None)
+        result.pop('volume', None)
+        if 'volume' in seed:
+            result['volume'] = seed['volume']
+        for item in _phrases(result):
+            item['monthly'] = counts[item['term']]
+        return review(result)
+
+    count = 0 if any(t.lower() in tracked for t in counts) else len(counts)
+    return _latest(path, seed, protect, validate, count, _collect_pairs, allowed)
+
+
+def _latest(path, seed, protect, validate, count, collect, allowed):
     today = dt.date.today()
     report, state, related = seed, 'current', []
     due = dt.date.fromisoformat(seed['day']) + WEEK
@@ -184,12 +272,17 @@ def latest(home, root, seed, info, terms, protect, organic):
                 return dict(seed, update=dict(state='unavailable', due=due.isoformat()))
         if path in _RUNNING:
             state = 'checking'
-        elif not 1 <= len(report['rows']) <= MAX_TERMS or len(report['rows']) != len(terms):
+        elif not 1 <= count <= MAX_TERMS or report['day'] > today.isoformat():
+            state = 'paused'
+        elif today >= due and len(_RUNNING) >= 4:
+            # Defer excess work to the next connector pass rather than
+            # starting a thread per folder in a large Cabinet.
             state = 'paused'
         elif today >= due:
             _RUNNING.add(path)
             try:
-                threading.Thread(target=_refresh, args=(path, report, today, validate, protect, related),
+                threading.Thread(target=_refresh, args=(path, report, today, validate, protect, related,
+                                                       count, collect, allowed),
                                  name='studio-organic', daemon=True).start()
                 state = 'checking'
             except RuntimeError:

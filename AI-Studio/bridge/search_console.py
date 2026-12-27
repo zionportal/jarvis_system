@@ -159,6 +159,12 @@ def iso_day(value):
     return parsed
 
 
+def checked_update(update):
+    check(isinstance(update, dict) and set(update) == {"state", "due"}
+          and update.get("state") in {"current", "checking", "paused", "unavailable", "limited"})
+    return {"state": update["state"], "due": iso_day(update.get("due")).isoformat()}
+
+
 def public_review_url(value):
     check(isinstance(value, str) and 1 <= len(value) <= 512 and value.isascii()
           and value.isprintable() and not re.search(r"[%\\\s]", value))
@@ -333,26 +339,24 @@ def organic(data, info, terms):
     result = {"source": data["source"], "market": data["market"], "device": "desktop",
               "day": day.isoformat(), "site": site, "rows": safe_rows}
     if "update" in data:
-        update = data["update"]
-        check(isinstance(update, dict) and set(update) == {"state", "due"}
-              and update.get("state") in {"current", "checking", "paused", "unavailable", "limited"})
-        due = iso_day(update.get("due"))
-        result["update"] = {"state": update["state"], "due": due.isoformat()}
+        result["update"] = checked_update(data["update"])
     check(len(json.dumps(result, ensure_ascii=True, separators=(",", ":")).encode("ascii")) <= 131072)
     return result
 
 
 def opportunity_review(review, info, comparison):
-    """A private, dated sample. This list is never passed to a search provider."""
+    """Validate dated observations independently of the optional rank refresh."""
     check(isinstance(review, dict))
     fields = {"site", "source", "device", "day", "market", "rows"}
-    check(set(review) in (fields, fields | {"volume"}))
+    check(set(review) - {"volume", "update"} == fields)
+    if "update" in review:
+        checked_update(review["update"])
     check(review["site"] == comparison["site"] == info["site"]
           and review["source"] == "serpapi" and review["device"] == "desktop"
           and review["market"] == comparison["market"]
           and re.fullmatch(r"[^,]+,[^,]+,\s*United States", review["market"])
           and iso_day(review["day"]) <= dt.date.today())
-    check(len(json.dumps(review, separators=(",", ":")).encode()) <= 18_000)
+    check(len(json.dumps(review, separators=(",", ":")).encode()) <= 20_000)
     host = urlsplit(info["site"]).hostname
     check(public_hostname(host))
     if "volume" in review:
@@ -363,12 +367,22 @@ def opportunity_review(review, info, comparison):
               and volume["market"] == review["market"] and volume["months"] == 12
               and iso_day(volume["checkedAt"]) <= dt.date.today())
     check(isinstance(review["rows"], list) and 1 <= len(review["rows"]) <= 10)
-    seen = set()
+    seen, dates = set(), set()
 
     def measurement(row, parent=None):
         fields = {"term", "position", "depth", "url", "monthly", "top"}
-        check(isinstance(row, dict) and (set(row) == fields or
-              (parent is None and set(row) == fields | {"local"})))
+        check(isinstance(row, dict) and set(row) - {"history"} in
+              (fields, fields | ({"local"} if parent is None else set())))
+        history = row.get("history", [])
+        check(isinstance(history, list) and len(history) <= 1)
+        for old in history:
+            check(isinstance(old, dict) and set(old) == {"day", "position", "source", "depth"}
+                  and old["source"] == "serpapi" and iso_day(old["day"]) < iso_day(review["day"])
+                  and type(old["depth"]) is int and 5 <= old["depth"] <= 20
+                  and (old["position"] is None or type(old["position"]) is int
+                       and 1 <= old["position"] <= old["depth"]))
+            dates.add(old["day"])
+            check(len(dates) == 1)
         term, pos, depth, monthly = (row[k] for k in ("term", "position", "depth", "monthly"))
         check(isinstance(term, str) and 1 <= len(term) <= 160 and term.isprintable()
               and term == term.strip() and term.lower() not in seen)
@@ -386,12 +400,89 @@ def opportunity_review(review, info, comparison):
             # The API also resolves the state abbreviation against its canonical list.
             suffix = r" +(?:in +)?" + re.escape(city) + r"[, ]+(?:" + re.escape(state) + r"|[a-z]\.? *[a-z]\.?)"
             check(re.fullmatch(re.escape(term) + suffix, parent, re.I))
+        base = {k: row[k] for k in fields}
         if "local" in row:
-            measurement(row["local"], term)
+            base["local"] = measurement(row["local"], term)
+        return base
 
-    for row in review["rows"]:
-        measurement(row)
+    base = {k: v for k, v in review.items() if k != "update"}
+    base["rows"] = [measurement(row) for row in review["rows"]]
+    check(len(json.dumps(base, separators=(",", ":")).encode()) <= 18_000)
     return review
+
+
+def rank_results(home, root, data, info, terms, protect, background=None):
+    """Shared on-view and unattended rank reads. No Drive or Search Console calls."""
+    output = {}
+    def permitted():
+        # A removed opt-in or edited project stops queued and in-flight batches.
+        current = json.loads((home / "search-projects.json").read_bytes()).get(root)
+        return current == data and (background is None or background(root, data))
+
+    if "organic" in data:
+        try:
+            output["organic"] = organic(data["organic"], info, terms)
+        except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
+            pass
+    if output.get("organic") is not None and data.get("refreshOrganic") is True:
+        try:
+            from rank_refresh import latest
+            refreshed = latest(home, root, output["organic"], info, terms, protect, organic, permitted)
+            related = refreshed.pop("relatedSearches", None)
+            output["organic"] = organic(refreshed, info, terms)
+            if related and output["organic"]["source"] == "serpapi":
+                output["relatedSearches"] = related
+        except Exception:
+            # A failed optional refresh must not discard a valid reviewed snapshot.
+            pass
+    if "opportunityReview" in data and "organic" in output:
+        try:
+            def review(value):
+                return opportunity_review(value, info, output["organic"])
+            sample = output["opportunityReview"] = review(data["opportunityReview"])
+            if data.get("refreshOpportunities") is True:
+                from rank_refresh import latest_opportunities
+                refreshed = latest_opportunities(home, root, sample, terms, protect, review, permitted)
+                output["opportunityReview"] = review(refreshed)
+        except Exception:
+            # Keep the approved sample and the independent organic tracker.
+            pass
+    return output
+
+
+def maintain_ranks(home, approved, protect):
+    """Run only the existing local rank checks for explicitly enabled projects."""
+    from rank_refresh import _save
+    path = home / "search-projects.json"
+    if not path.is_file():
+        return
+    checks = {}
+    for root, data in json.loads(path.read_bytes()).items():
+        if not isinstance(data, dict) or data.get("backgroundRanks") is not True:
+            continue
+        if data.get("refreshOrganic") is not True and data.get("refreshOpportunities") is not True:
+            continue
+        ref = hashlib.sha256(root.encode()).hexdigest()
+        try:
+            check(approved(root, data))
+            info, terms = project(data)
+            results = rank_results(home, root, data, info, terms, protect, approved)
+            status = {}
+            for flag, name in (("refreshOrganic", "organic"), ("refreshOpportunities", "opportunityReview")):
+                if data.get(flag) is not True:
+                    continue
+                sample = results.get(name, {})
+                count = sum(1 + int("local" in row) for row in sample.get("rows", []))
+                status[name] = dict(sample.get("update", {"state": "unavailable"}),
+                                    day=sample.get("day"), count=count)
+            checks[ref] = status
+        except Exception:
+            # One invalid mapping cannot stop the other projects or reveal private data.
+            checks[ref] = {"state": "blocked"}
+    if checks:
+        _save(home / "rank-status.dpapi", protect,
+              dict(checkedAt=dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                   projects=checks))
 
 
 def read(home, root, provider, protect):
@@ -403,30 +494,10 @@ def read(home, root, provider, protect):
     info, terms = project(data)
     info["status"] = "unavailable"
     output = {"baseline": None, "info": info}
-    if "organic" in data:
-        try:
-            output["organic"] = organic(data["organic"], info, terms)
-        except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
-            pass
+    output.update(rank_results(home, root, data, info, terms, protect))
     if "reviews" in data:
         try:
             output["reviews"] = reviewed_comparisons(data["reviews"], info, terms)
-        except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
-            pass
-    if output.get("organic") is not None and data.get("refreshOrganic") is True:
-        try:
-            from rank_refresh import latest
-            refreshed = latest(home, root, output["organic"], info, terms, protect, organic)
-            related = refreshed.pop("relatedSearches", None)
-            output["organic"] = organic(refreshed, info, terms)
-            if related and output["organic"]["source"] == "serpapi":
-                output["relatedSearches"] = related
-        except Exception:
-            # A failed optional refresh must not discard a valid reviewed snapshot.
-            pass
-    if "opportunityReview" in data and "organic" in output:
-        try:
-            output["opportunityReview"] = opportunity_review(data["opportunityReview"], info, output["organic"])
         except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
             pass
     site, alias = info["site"], data["account"]

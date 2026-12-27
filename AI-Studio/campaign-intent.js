@@ -7,9 +7,19 @@
   'use strict';
   const channels={video:'video',videos:'video',youtube:'youtube',pinterest:'pinterest',bluesky:'bluesky',
     reddit:'reddit',twitch:'twitch',etsy:'etsy',website:'website'};
+  function movementIntent(ask){
+    if(/^(?:show|open|check|review|view)(?: me)? (?:our |the |my )?(?:keyword (?:ranking )?|rank(?:ing)? )(?:movement|changes)(?: and what should we tackle next)?$/.test(ask))
+      return 'movementAll';
+    if(/^(?:(?:tell|show) me )?(?:which|what) (?:our |the )?(?:keywords?|search terms?) should (?:we|i) (?:tackle|work on|focus on) next$/.test(ask))
+      return 'movementNext';
+    const move=/^(?:(?:tell|show) me )?(?:which|what) (?:of our |our |the )?(?:keywords?|search terms?) (?:have |has )?(?:moved|went|are moving)(?: (up or down|up and down|down or up|up|down))?(?: and what (?:should we|we should) tackle next)?$/.exec(ask);
+    if(move)return move[1]==='up'?'movementUp':move[1]==='down'?'movementDown':'movementAll';
+    return null;
+  }
   function parse(phrase,context){
-    if(!context || context.active!==true || !['','research','inquiry','performance','seo','discovery',undefined,null].includes(context.editor) ||
-      (context.editor==='discovery'&&context.discovery!==true) ||
+    if(!context || context.active!==true || !['','research','inquiry','performance','seo','discovery','movement',undefined,null].includes(context.editor) ||
+      (context.editor==='discovery'&&context.discovery!==true&&context.movement!==true) ||
+      (context.editor==='movement'&&context.movement!==true) ||
       typeof phrase!=='string' || !phrase.trim() || phrase.length>1200 || /[\r\n\0]/.test(phrase))return null;
     let text=phrase.trim().replace(/\s+/g,' ').replace(/[’]/g,"'");
     const assistant=typeof context.assistantName==='string'?context.assistantName.trim():'Ava';
@@ -27,6 +37,9 @@
     const place=/[,.!? ]+(?:in|for|around|near)[,.!? ]+(.+)$/i.exec(request);
     const ask=(place?request.slice(0,place.index):request).toLowerCase().replace(/[,.!? ]+/g,' ').trim()
       .replace(/^(?:please |so )+/,'').replace(/\bkey word(s?)\b/g,'keyword$1');
+    // A movement view compares only the open campaign. Never discard an explicit scope.
+    const movement=movementIntent(ask);
+    if(movement)return place||context.editor==='performance'?null:{action:movement};
     const question=/^(?:(?:tell|show) me )?(?:what|which) (?:local )?(?:keywords?|search terms?) (.+)$/.exec(ask);
     const priorities=/^(?:which keyword opportunities should we go after first|prioriti[sz]e (?:our |the )?keyword opportunities)$/.test(ask) ||
       /^show(?: me)? (?:our |the )?keyword (?:priorities|demand and rankings)$/.test(ask) ||
@@ -43,7 +56,7 @@
       return {action:'discoverKeywords',value};
     }
     // Discovery controls use the exact command grammar. The inquiry classifier cannot override them.
-    if(context.discovery===true||context.editor==='seo'||(question&&/\b(?:missing|tracking)\b/.test(question[1])))return null;
+    if(context.movement===true||context.discovery===true||context.editor==='seo'||(question&&/\b(?:missing|tracking)\b/.test(question[1])))return null;
     text=text.replace(/\b(blue sky|you tube)\b/gi,s=>s.replace(' ',''));
     const lower=text.toLowerCase();
     if(/^(?:show|open|view|check) (?:the |my )?(?:rankings|opportunities|sources|links)[.!?]*$/i.test(lower))return null;

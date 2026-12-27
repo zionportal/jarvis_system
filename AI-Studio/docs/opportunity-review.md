@@ -79,3 +79,23 @@ After an authorized check, put the following optional object under `opportunityR
 - The volume field records the trailing 12-month average from Google Ads. Supported providers are `keyword-planner` and `itseo`. Supply an integer for each reported number, including zero. Use `null` for unavailable measurements. Omit the volume object if no measurements exist.
 - Verify the project, city, approved keywords, URL and dates. Keep the weekly comparison and Search Console lists unchanged. Preserve a protected rollback copy. Confirm the matching campaign shows the correct position, URL, month unit and date. Confirm a nonmatching campaign exposes none of the review.
 - Open **Show keyword priorities** by voice or text. Choose an opportunity and ask **Where do we rank?** or **What is the search volume?**. A tracker save is a separate action. No search runs from the review itself.
+
+## Weekly movement
+
+For each new project, choose one platform, audience, location, device, metric and success measure. Record who authorized the checks, their limit and the review interval. Keep the site's identity, reviewed terms, snapshots and permissions in that project's private record. Reuse the following settings only after reviewing each group. An example for two approved groups follows.
+
+```json
+{
+  "refreshOrganic": true,
+  "refreshOpportunities": true,
+  "backgroundRanks": true
+}
+```
+
+1. Add these flags beside `organic` and `opportunityReview` in Jupiter's private `search-projects.json` entry for the approved Drive root. Leave unused groups off. Match the organic snapshot to the reviewed matches exactly. Keep opportunity phrases unique and separate from the tracked group. The provider list changes only through a reviewed mapping change.
+2. Plan the shared allowance before enrolling. Twenty tracked phrases and ten opportunities with two wordings use up to 40 free searches a week. Five runs can consume 200 searches. Every project draws from the same allowance. The adapter verifies the free plan before each group, serializes collection and protects the last 50 searches. A later group may have to wait for renewal.
+3. Verify that the existing connector is running under the Windows account that owns the data. Check the protected `rank-status.dpapi` receipt for a recent check, expected group counts, snapshot days and due dates. Verify the same dates in **Show keyword movement**. Opening several tabs must not schedule extra lookups. A startup check with fresh data should consume no searches.
+4. At the next comparison, verify a sample against both dated results. Moving from 7 to 4 is a gain of three positions. Moving from 4 to outside eight has an unknown size. Two sources on the same day establish agreement or a conflict. Only two dated numeric observations of the same wording, provider, site, market and device support a change. Monthly estimates keep the date of the original volume study.
+5. Review declines, source conflicts and opportunities close to a useful threshold. Record the page, one proposed change, its owner and the outcome to measure. Obtain approval before publishing. For platforms without an adapter, follow the same review using the platform's own measures. Keep the refresh flags off.
+
+**Recovery.** Preserve the previous private mapping before edits. Keep `rank-budget.dpapi` and the encrypted snapshots in place between releases. If a group pauses, check the free allowance, project approval, scope and provider availability. A failed group retains the last complete result. Disable `backgroundRanks` to return to checks on use. Turn off the two refresh flags to pause all requests. See [Jupiter setup](../README.md#keyword-research) for timing and rollback.

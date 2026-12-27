@@ -323,5 +323,116 @@
         (alert?'<p class="kd-alert">'+esc(alert)+'</p>':'')+'</div></section>';
     return '<div class="campaign-discovery">'+list+focus+evidence+'</div>';
   }
-  return {collect,topic,sameMarket,summary,view,note};
+  const providers={serpapi:'SerpApi',serpclean:'SerpClean'};
+  const movements={all:'All searches',up:'Up',down:'Down',next:'What to tackle'};
+  function movement(data,report={},filter='all'){
+    if(!Object.hasOwn(movements,filter))filter='all';
+    const market=data.market,site=report.info?.site,all=[],feeds=[];
+    const today=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Chicago'});
+    const tracked=new Set(data.keywords.map(k=>k.term.trim().toLowerCase()));
+    const ranked=r=>Number.isInteger(r?.position)&&r.position>0&&(!r.depth||r.position<=r.depth);
+    const rank=r=>ranked(r)?'#'+r.position:r?.position===null&&r.depth?'Outside first '+r.depth:'Unknown';
+    function addFeed(source,review){
+      if(!source||!site||source.site!==site||report.marketMismatch||!sameMarket(source.market,market)||
+         source.device!=='desktop'||!Object.hasOwn(providers,source.source))return;
+      const {day,update,volume}=source,provider=providers[source.source];
+      const stale=!!report.error||update?.due<=today||Date.parse(today)-Date.parse(day)>=7*86400000;
+      const status=report.error?'Update unavailable':report.loading?'Checking':
+        {checking:'Checking',limited:'Free allowance limited',paused:'Paused',unavailable:'Update unavailable',
+          current:stale?'Refresh due':'Current'}[update?.state]||'Snapshot';
+      const measured=review&&volume?.source==='google-ads'&&sameMarket(volume.market,market);
+      const title=review?'Opportunities':'Tracked keywords';
+      feeds.push({title,provider,day,stale,status,due:update?.due,volumeDay:measured?volume.checkedAt:''});
+      function add(row,kind,cityRow){
+        // Only the immediately preceding observation for this exact search can establish movement.
+        const prior=row.history?.at(-1),check=row.crossCheck?.day===day?row.crossCheck:null;
+        const conflict=!!check&&check.position!==row.position;
+        const comparable=prior&&prior.day<day&&prior.source===source.source&&!conflict&&ranked(prior)&&ranked(row);
+        const delta=comparable?prior.position-row.position:null;
+        const direction=delta===null?'unknown':delta>0?'up':delta<0?'down':'same';
+        const change=conflict?'Sources disagree':!prior?'No history':prior.day>=day?'No earlier date':
+          prior.source!==source.source?'Provider changed':delta===null?'No comparison':
+          delta===0?'Unchanged':movements[direction]+' '+Math.abs(delta);
+        const monthly=measured&&Number.isInteger(row.monthly)&&row.monthly>=0?row.monthly:null;
+        const demand=monthly===null?'Demand unknown':monthly===0?'0 reported':monthly.toLocaleString('en-US')+' est. / mo';
+        const pos=ranked(row)?row.position:null;
+        const leader=row.top?.[0];
+        const compare=leader&&pos!==1?' Compare your page with '+leader+'.':'';
+        const action=conflict?'The providers disagree. Check the next reading before editing the page.':
+          delta<0?'Review recent changes to the ranking page.'+compare:
+          pos===null?'Check whether the intended page appears deeper in the results.'+compare:
+          pos===2&&monthly>0?'Compare the inquiry path with the leading page before testing one improvement.':
+          pos<=3?'Protect the ranking page and check qualified visits before making changes.':
+          pos<=10&&monthly>0?'Test one improvement and recheck.'+compare:
+          pos<=10?'Verify local demand before targeting the top three.':'Check intent and the leading pages before planning new content.';
+        // On baseline day, surface verified demand before same-day disagreements.
+        const priority=delta<0?0:!conflict&&monthly>0&&pos!==1?(pos>3&&pos<=10?1:pos===null?2:3):
+          conflict?4:pos>3&&pos<=10?5:pos===null||pos>10?6:7;
+        all.push({term:row.term,kind,provider,day,position:pos,rank:rank(row),prior:prior?rank(prior):'—',
+          priorDay:prior?.day,priorSource:providers[prior?.source]||'',delta,change,direction,conflict,
+          cross:check?'Same day · '+providers[check.source]+' '+rank(check):'',monthly,demand,priority,
+          cityTarget:ranked(cityRow)&&cityRow.position===4,
+          action:stale?'Verify the latest reading first. '+action:action});
+      }
+      for(const row of source.rows){
+        if(!review&&!tracked.has(row.term.trim().toLowerCase()))continue;
+        add(row,review?'Opportunity':'Tracked');
+        if(review&&row.local)add(row.local,'Local wording',row);
+      }
+    }
+    addFeed(report.organic,false);
+    addFeed(report.opportunityReview,true);
+    const order=(a,b)=>a.priority-b.priority||(a.priority===0?a.delta-b.delta:0)||
+      (b.monthly||0)-(a.monthly||0)||Number(b.cityTarget)-Number(a.cityTarget)||
+      Number(a.position===null)-Number(b.position===null)||a.position-b.position;
+    const changes=key=>all.filter(r=>r.direction===key).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+    const suggestions=all.slice().sort(order).slice(0,3);
+    const groups={all,up:changes('up'),down:changes('down'),next:suggestions};
+    const counts={all:all.length,up:groups.up.length,down:groups.down.length,next:suggestions.length,
+      same:changes('same').length,unknown:changes('unknown').length};
+    const rows=groups[filter],tip=filter==='all'?suggestions[0]:rows[0];
+    const empty=report.loading?'Checking the latest results…':report.marketMismatch?'Check the campaign city and state.':
+      !all.length?'No matching desktop search results are available.':
+      'No confirmed '+(filter==='up'?'gains':'losses')+' in the latest comparisons.';
+    const comparable=counts.all-counts.unknown;
+    const due=feeds.filter(f=>f.status==='Current'&&f.due).map(f=>f.due).sort()[0];
+    const readable=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'});
+    const overview=!comparable?'No comparable rank history yet.'+(due?' Next check due '+readable(due)+'.':''):
+      counts.up+' up, '+counts.down+' down and '+counts.same+' unchanged. '+comparable+' of '+counts.all+' searches have comparable readings.';
+    const highlight=r=>r.term+' moved from '+r.prior+' to '+r.rank+'. ';
+    const examples=filter==='all'?[groups.up[0],groups.down[0]].filter(r=>r&&r!==tip).map(highlight).join(''):'';
+    const detail=tip&&(tip.delta?highlight(tip):tip.term+' on '+readable(tip.day)+', '+
+      (tip.position?'position '+tip.position:tip.rank)+'. '+(!tip.conflict&&tip.priorDay?tip.change+'. ':''));
+    const spoken=(report.error?'Refresh unavailable. ':feeds.some(f=>f.stale)?'Showing earlier readings. ':'')+
+      (!tip?empty:(filter==='all'?overview+' '+examples+'Start with ':filter==='next'?'Tackle this first. ':'')+
+      detail+(tip.monthly>0?'About '+tip.monthly+' searches a month. ':'')+tip.action);
+    return {filter,market,loading:!!report.loading,feeds,rows,suggestions,counts,tip,overview,empty,spoken};
+  }
+  function movementView(state,{esc,button,icon,titleBar}){
+    const {filter,market,feeds,rows,counts,tip,overview}=state;
+    const head=titleBar('graph','Rank movement',button('movementRead',icon('wave'),'icoBtn','Read that back')+
+      button('movementClose',icon('return')+'Back to campaign','kd-back'));
+    const tabs=Object.entries(movements).map(([key,label])=>button('movement'+key[0].toUpperCase()+key.slice(1),
+      label+' <b>'+esc(counts[key])+'</b>','kd-move-filter',label,'aria-pressed="'+(filter===key)+'"')).join('');
+    const results=!rows.length?'<p role="status">'+esc(state.empty)+'</p>':
+      '<table aria-label="Google desktop organic rank comparisons"><thead><tr><th>Search</th><th>Previous</th><th>Latest</th><th>Change</th></tr></thead><tbody>'+
+      rows.map(r=>'<tr class="kd-move-row" data-direction="'+esc(r.direction)+'"><th scope="row">'+esc(r.term)+
+        '<small>'+esc(r.kind+' · '+r.provider+' · '+r.demand)+'</small>'+
+        (filter==='next'?'<p>'+esc(r.action)+'</p>':'')+'</th><td>'+esc(r.prior)+
+        '<small>'+esc(r.priorDay||'')+(r.priorSource&&r.priorSource!==r.provider?' · '+esc(r.priorSource):'')+'</small></td>'+
+        '<td>'+esc(r.rank)+'<small>'+esc(r.day)+'</small></td><td>'+esc(r.change)+
+        (r.cross?'<small>'+esc(r.cross)+'</small>':'')+'</td></tr>').join('')+'</tbody></table>';
+    const focus='<section class="module kd-focus">'+head+'<div class="kd-meta">'+icon('location')+esc(market||'This campaign')+
+      '<span>Google desktop</span></div><div class="kd-move-tabs" role="group" aria-label="Rank filters">'+tabs+
+      '</div><div class="kd-scroll" tabindex="0">'+results+'</div></section>';
+    const status=feeds.map(f=>'<article class="kd-move-source"><small>'+esc(f.title)+'</small><time>'+
+      esc(f.provider+' · '+f.day)+'</time><p>'+esc((f.stale?'Stale · ':'')+f.status+(f.due?' · Next due '+f.due:''))+'</p>'+
+      (f.volumeDay?'<time>Google Ads · 12-month average · '+esc(f.volumeDay)+'</time>':'')+'</article>').join('');
+    const side='<section class="module kd-evidence">'+titleBar('target','Next step')+
+      '<div class="kd-scroll" tabindex="0" aria-live="polite">'+(tip?'<div class="kd-move-tip"><strong>'+esc(tip.term)+
+        '</strong><small>'+esc(tip.rank+' · '+tip.change+' · '+tip.day)+'</small><p>'+esc(tip.action)+'</p></div>':'')+'<p>'+esc(overview)+'</p>'+status+
+      '<p class="kd-caveat">Only numeric ranks from the same provider count as movement. A reported zero can reflect rounded demand.</p></div></section>';
+    return '<div class="campaign-discovery kd-movement">'+focus+side+'</div>';
+  }
+  return {collect,topic,sameMarket,summary,view,note,movement,movementView};
 });

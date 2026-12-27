@@ -220,6 +220,42 @@ window.studioCampaign = (() => {
       render();
       if(spoken&&!discovery.loading)window.studioInquiry.speak(discoveryUI.summary(discovery),warn);
     }
+    function movementAction(act,spoken){
+      window.studioInquiry.quiet();
+      if(act==='movementStop'){
+        if(discovery?.movement)discovery.spoken=false;
+        return;
+      }
+      if(act==='movementClose'||act==='cancel'){
+        discovery=null;voiceContext={};render();return;
+      }
+      const filter=act==='movementRead'?discovery?.filter:act.slice('movement'.length).toLowerCase();
+      if(!['all','up','down','next'].includes(filter))return;
+      const requested=spoken||act==='movementRead';
+      const opening=!discovery?.movement;
+      if(opening){dismiss();voiceContext={};project.board=true;}
+      discovery={movement:true,filter,spoken:requested&&!!report.loading};
+      if(opening)render();
+      else if(act!=='movementRead')drawMovement(false);
+      if(requested&&!report.loading)
+        window.studioInquiry.speak(discoveryUI.movement(campaign.data,report,filter).spoken,warn);
+    }
+    function movementPanel(){
+      const state=discoveryUI.movement(campaign.data,report,discovery.filter);
+      return discoveryUI.movementView(state,{esc,button,icon,titleBar});
+    }
+    function drawMovement(keepScroll){
+      if(!surface?.isConnected||!discovery?.movement)return;
+      const y=surface.querySelector('.kd-focus .kd-scroll')?.scrollTop||0;
+      const focus=surface.contains(document.activeElement)?document.activeElement.dataset.act:'';
+      surface.innerHTML=movementPanel();
+      if(keepScroll)surface.querySelector('.kd-focus .kd-scroll').scrollTop=y;
+      if(focus)surface.querySelector('[data-act="'+focus+'"]')?.focus({preventScroll:true});
+      if(discovery.spoken&&!report.loading){
+        discovery.spoken=false;
+        window.studioInquiry.speak(discoveryUI.movement(campaign.data,report,discovery.filter).spoken,warn);
+      }
+    }
     // Keep opportunity numbers stable while a person is deciding. A new
     // question rebuilds the shortlist from the most recent complete evidence.
     function finishDiscovery(){
@@ -282,6 +318,7 @@ window.studioCampaign = (() => {
         (log.length>1?trend(log):source&&!log.length?'<small>Outside '+depth+'</small>':'');
     }
     function updateRanks(){
+      if(discovery?.movement)return drawMovement(true);
       const card=surface?.querySelector('.rankBlock'),tracking=surface?.querySelector('.module.tracking');
       if(card)card.innerHTML=rankBlock();
       if(tracking){
@@ -293,13 +330,14 @@ window.studioCampaign = (() => {
       }
       if(editor?.type==='research'||editor?.type==='seo'||editor?.type==='inquiry')editor.draw();
     }
+    const rankUpdates=()=>[report.organic?.update,report.opportunityReview?.update].filter(Boolean);
     function checkDue(){
       clearTimeout(reportTimer);
       reportTimer=null;
       if(!current()||!active||document.hidden||reportRequest)return;
-      const update=report.organic?.update;
-      if(report.error||update&&(update.state==='checking'||update.due<=today()))loadReport();
-      else if(update)reportTimer=setTimeout(checkDue,1800000);
+      const updates=rankUpdates();
+      if(report.error||updates.some(u=>u.state==='checking'||u.due<=today()))loadReport();
+      else if(updates.length)reportTimer=setTimeout(checkDue,1800000);
     }
     document.addEventListener('visibilitychange',checkDue,{signal});
     async function loadReport(){
@@ -331,8 +369,9 @@ window.studioCampaign = (() => {
         if(active&&pending.context===voiceContext&&pending.panel===editor&&pending.surface===surface)
           openGoal(pending.query,pending.spoken);
       }
-      const update=report.organic?.update;
-      if(update||report.error)reportTimer=setTimeout(checkDue,report.error?300000:update.state==='checking'?30000:1800000);
+      const updates=rankUpdates();
+      if(updates.length||report.error)reportTimer=setTimeout(checkDue,report.error?300000:
+        updates.some(u=>u.state==='checking')?30000:1800000);
     }
     function fileSummary() {
       if(!files)return 'No Drive folder';
@@ -391,7 +430,8 @@ window.studioCampaign = (() => {
         'Outside first '+depth+' · Research':researchUI.summary(report.organic)),'cp-explore','Research keywords'):'';
       return titleBar('graph','Keyword tracker',action('discoverKeywords','light','Discover missing keywords')+
         action('investigate','target','Investigate this campaign')+action('researchKeywords','search','Research and track keywords'))+
-        '<div class="trackSub">'+icon('location')+'<b>'+esc(market())+'</b><span>'+terms.length+' tracked</span>'+seoButton()+'</div>'+
+        '<div class="trackSub">'+icon('location')+'<b>'+esc(market())+'</b><span>'+terms.length+' tracked</span>'+
+        action('movementAll','graph','Show keyword movement')+seoButton()+'</div>'+
         '<div class="rankScore"><strong>'+rank+'</strong><span class="'+color+'">'+delta+'</span>'+
         (source?'<small>'+esc(caption)+'</small>':'')+
         button('recordRank',icon('edit')+(source?'Manual':' Record rank'),'link cp-rank','Record a manual search position')+'</div>'+
@@ -566,13 +606,13 @@ window.studioCampaign = (() => {
       if(reportId!==campaign.id){
         report={};
         if(files)loadReport();
-      }else if(!reportTimer&&report.organic?.update)checkDue();
+      }else if(!reportTimer&&rankUpdates().length)checkDue();
       pause();
       clock=0;
       surface=document.createElement('div');
       surface.className='cb-spread cp-surface '+(project.board?'cp-board':'cb-book');
       if(!project.board&&discovery){discovery=null;voiceContext={};window.studioInquiry.quiet();}
-      surface.innerHTML=discovery?discoveryUI.view(discovery,{esc,button,icon,titleBar}):
+      surface.innerHTML=discovery?.movement?movementPanel():discovery?discoveryUI.view(discovery,{esc,button,icon,titleBar}):
         project.board?researchView()+(onPlan()?goalPanels():studioView()+planView()):folderView();
       content.replaceChildren(surface);
       surface.addEventListener('click',click);
@@ -1099,10 +1139,13 @@ window.studioCampaign = (() => {
       queued=null;
       if(act==='discoverKeywords'&&active&&!exporter&&(!editor||['research','inquiry','seo'].includes(editor.type)))
         return openDiscovery(value,spoken);
+      if(active&&!exporter&&(!editor||['research','inquiry','seo'].includes(editor.type))&&
+        (act.startsWith('movement')||act==='cancel'&&discovery?.movement))return movementAction(act,spoken);
       if(discovery&&!editor){
-        if(act.startsWith('discovery')||act==='cancel')return discoveryAction(act,value,spoken);
+        if(!discovery.movement&&(act.startsWith('discovery')||act==='cancel'))return discoveryAction(act,value,spoken);
         if(!['gather','showCampaigns','closeCampaign','showSeoBaseline','researchKeywords','researchGaps','selectKeyword','driveIdeas'].includes(act))
-          return warn('Try “Show opportunity two”, “Track this keyword” or “Back to campaign”.');
+          return warn(discovery.movement?'Try “Show gains”, “Show drops” or “Back to campaign”.':
+            'Try “Show opportunity two”, “Track this keyword” or “Back to campaign”.');
         discovery=null;voiceContext={};window.studioInquiry.quiet();render();
       }
       if(act==='cancel'){if(exporter)exporter.abort();else leaveEditor();return;}
@@ -1234,7 +1277,8 @@ window.studioCampaign = (() => {
       videoCache.clear();
       surface=null;
     }
-    return {get discovery(){return !!discovery;},get rankPlan(){return !discovery&&onPlan();},get competitors(){return editor?.inquiry?.result.leaders.map(({name,label})=>({name,label}));},
+    return {get discovery(){return !!discovery&&!discovery.movement;},get movement(){return !!discovery?.movement;},
+      get rankPlan(){return !discovery&&onPlan();},get competitors(){return editor?.inquiry?.result.leaders.map(({name,label})=>({name,label}));},
       get voiceContext(){return voiceContext;},get active(){return active;},get title(){return campaign?.title;},get locked(){return locked();},
       get editor(){return editor?.type;},get selection(){return active?{id:campaign.id,keyword:termIndex,angle:angleIndex,format}:false;},
       mount,filesChanged,run,showNotebook,dispose,hint};

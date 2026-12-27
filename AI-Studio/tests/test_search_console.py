@@ -295,7 +295,8 @@ class SearchConsoleTests(unittest.TestCase):
         config["refreshOrganic"] = True
         self.configure(config)
         self.sites = []  # Organic refresh is independent of Search Console permission.
-        def latest(home, root, snapshot, info, terms, protect_fn, validate):
+        def latest(home, root, snapshot, info, terms, protect_fn, validate, allowed):
+            self.assertTrue(allowed())
             updated = copy.deepcopy(snapshot)
             updated["update"] = {"state": "checking", "due": "2023-02-04"}
             return validate(updated, info, terms)

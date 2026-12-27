@@ -755,6 +755,7 @@ window.studioCabinet = (() => {
       project:!!controller, active:!!controller?.active, board:!!view?.board, editor:controller?.editor||'',
       folderName:view?.folder?.title,assistantName:window.desktopVoice?.assistantName||'Ava',
       competitors:controller?.competitors,rankPlan:controller?.rankPlan,discovery:controller?.discovery===true,
+      movement:controller?.movement===true,
       inquiry:controller?.editor==='inquiry'||controller?.editor==='research'||!!(controller?.active&&view?.board)
     };
     const intent=window.studioInquiryIntent?.(text,context)||window.studioCampaignCommand(text,context);
@@ -877,6 +878,7 @@ window.studioCabinet = (() => {
   document.addEventListener('keydown',event=>{
     if (!active() || event.key!=='Escape' || event.defaultPrevented) return;
     if (view?.campaign?.locked) {event.preventDefault();view.campaign.run('cancel');return;}
+    if (view?.campaign?.movement) {event.preventDefault();view.campaign.run('movementClose');return;}
     if (view?.campaign?.discovery) {event.preventDefault();view.campaign.run('discoveryClose');return;}
     if (
         document.querySelector('dialog[open]:not(.cb-editor),#vibe-page:not([hidden])')) return;

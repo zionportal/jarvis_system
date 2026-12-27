@@ -237,6 +237,31 @@ const report={property:'https://example.test/',source:'search-console',start:'20
   const pairs=Array.from({length:10},(_,i)=>({...pair,term:'Guide '+i+' River City GA',
     local:{...local,term:'guide '+i,monthly:null}}));
   assert.deepEqual(snapshot({volume,rows:pairs}).opportunityReview.rows,pairs);
+  // The same prior batch can have different depths and positions for each wording.
+  const prior={source:'serpapi',day:'2026-11-26',depth:20,position:20};
+  const priorLocal={...prior,depth:5,position:null};
+  const update={state:'current',due:'2026-12-10'};
+  const refreshed=pairs.map(row=>({...row,history:[prior],local:{...row.local,history:[priorLocal]}}));
+  for(const state of ['current','checking','paused','unavailable','limited']){
+    const sample={...opportunityReview,volume,rows:refreshed,update:{...update,state}};
+    assert.deepEqual(snapshot(sample).opportunityReview,sample);
+  }
+  const partial=[{...found,history:[]},absent,{...pair,local:{...local,history:[priorLocal]}}];
+  assert.deepEqual(snapshot({volume,rows:partial}).opportunityReview.rows,partial);
+  assert.deepEqual(snapshot({update}).opportunityReview,{...opportunityReview,update});
+  for(const bad of [null,{state:'wrong',due:update.due},{state:'paused'},{...update,due:'2026-02-29'},
+    {...update,extra:'private'}])assert.deepEqual(snapshot({update:bad}),scope());
+  for(const history of [null,{},[null],[prior,prior],
+    ...[{day:opportunityReview.day},{day:'2026-12-04'},{day:'2026-02-29'},{day:'2026-11-25'},
+      {source:'serpclean'},{source:undefined},{depth:4},{depth:21},{depth:7.5,position:null},
+      {position:0},{position:21},{position:1.5},{position:'1'},{position:undefined},{extra:'private'}
+    ].map(change=>[{...prior,...change}])]){
+    const seed={...found,history:[prior]};
+    for(const invalid of [{...pair,history},{...pair,local:{...local,history}}])
+      assert.deepEqual(snapshot({volume,update,rows:[seed,invalid]}),scope());
+  }
+  const mixed={...pair,history:[prior],local:{...local,history:[{...priorLocal,day:'2026-11-25'}]}};
+  assert.deepEqual(snapshot({volume,rows:[mixed]}),scope());
   const unmeasured={...pair,monthly:null,local:{...local,monthly:null}};
   assert.deepEqual(snapshot({rows:[unmeasured]}).opportunityReview.rows,[unmeasured]);
   assert.deepEqual(snapshot({rows:[{...pair,monthly:null}]}),scope());
@@ -266,6 +291,15 @@ const report={property:'https://example.test/',source:'search-console',start:'20
   const bulky=ten.map(row=>({...row,url:info.site+'p'.repeat(480)+'/',top:Array(5).fill(longHost)}));
   assert(Buffer.byteLength(JSON.stringify(bulky))>18000);
   assert.equal(snapshot({rows:bulky.slice(0,8)}).opportunityReview.rows.length,8);
+  const nearLimit=bulky.slice(0,9);
+  nearLimit[0]={...nearLimit[0],url:info.site+'p'.repeat(240)+'/'};
+  const withHistory={...opportunityReview,update,rows:nearLimit.map(row=>({...row,history:[prior]}))};
+  assert(Buffer.byteLength(JSON.stringify({...opportunityReview,rows:nearLimit}))<=18000);
+  assert(Buffer.byteLength(JSON.stringify(withHistory))>18000);
+  assert.deepEqual(snapshot(withHistory).opportunityReview,withHistory);
+  const tooLarge=[...nearLimit,{...found,url:bulky[0].url}];
+  assert(Buffer.byteLength(JSON.stringify({...opportunityReview,rows:tooLarge}))>18000);
+  assert.deepEqual(snapshot({rows:tooLarge,update}),scope());
   const base=scope();
   for(const bad of [
     null,{},'x'.repeat(50000),...[

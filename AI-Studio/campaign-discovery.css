@@ -111,3 +111,47 @@
   #cabinet-page .cp-board .campaign-discovery .kd-body {padding-block:.15em}
   #cabinet-page .cp-board .campaign-discovery .kd-action {padding:.75em;margin-top:.7em}
 }
+/* Each literal search keeps its own dates, ranks and demand. */
+#cabinet-page .cp-board .campaign-discovery.kd-movement {
+  grid-template-columns:minmax(0,2.45fr) minmax(252px,1fr);grid-template-rows:minmax(0,1fr);
+  & .kd-scroll {flex:1;padding-block:0}
+  & .kd-move-tabs {display:flex;gap:.45em;flex-wrap:wrap}
+  & .kd-move-filter {
+    display:flex;align-items:center;justify-content:center;gap:.64em;flex:auto;padding:.58em .72em;
+    border:1px solid #37667b;border-radius:.7em;background:#0e324450;font-size:.96em;color:#c6e2f1
+  }
+  & .kd-move-filter[aria-pressed=true],& .kd-move-filter:hover {background:#15556b99;border-color:#76d7ea;color:#ecffff}
+  & .kd-move-filter b {font:600 1em var(--cp-mono);color:var(--cp-ice)}
+  & :is([data-direction=up] td:last-child,[data-act=movementUp] b) {color:var(--cp-mint)}
+  & :is([data-direction=down] td:last-child,[data-act=movementDown] b) {color:var(--cp-amber)}
+  & table {border-collapse:collapse;width:100%;table-layout:fixed;text-align:left;color:#deeff6;font-size:clamp(13px,1.92cqw,16px)}
+  & thead {position:sticky;top:0;background:#0e2a3b;color:#a6cadc;z-index:1}
+  & th,& td {width:19%;vertical-align:top;padding:.78em .4em;border-bottom:1px solid #315c7270;font-weight:550}
+  & th:first-child {width:43%}
+  & td {font-variant-numeric:tabular-nums}
+  & td:nth-child(3) {color:var(--cp-ice)}
+  & table small {display:block;margin-top:.24em;color:var(--cp-muted);font-size:.88em;font-weight:430}
+  & table p {margin-top:.44em;font-weight:430;font-size:.94em}
+  & .kd-move-tip {background:linear-gradient(115deg,#214c638f,#15354661);padding:.95em;border-radius:.86em;margin-bottom:1em}
+  & .kd-move-tip strong {display:block;color:#cbfaff;margin-bottom:.44em;font-size:1.12em;line-height:1.26}
+  & .kd-move-tip small {display:block;margin-bottom:.45em;color:var(--cp-ice);font:500 .86em var(--cp-mono)}
+  & .kd-move-source {margin-top:.35em}
+}
+@container (max-width:540px) {
+  #cabinet-page .cp-board .campaign-discovery.kd-movement {
+    & .kd-move-filter {flex:1 0 44%;font-size:.91em;padding:.6em .25em;gap:.4em}
+    & .kd-move-row {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid #396579;padding:.72em 0}
+    & table,& tbody {display:block}
+    & thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    & .kd-move-row :is(th,td) {width:auto;border:none;padding:.25em;min-width:0}
+    & .kd-move-row th {grid-column:1/-1;font-size:1.08em}
+    & td::before {display:block;color:var(--cp-muted);font-size:.86em;font-weight:440}
+    & td:nth-child(2)::before {content:'Previous'}
+    & td:nth-child(3)::before {content:'Latest'}
+    & td:nth-child(4)::before {content:'Change'}
+  }
+}
+@media(max-width:760px){
+  #cabinet-page .cp-board .campaign-discovery.kd-movement .kd-focus .kd-scroll {flex:auto;max-height:52dvh}
+  #cabinet-page .cp-board .campaign-discovery.kd-movement .kd-evidence .kd-scroll {flex:auto}
+}

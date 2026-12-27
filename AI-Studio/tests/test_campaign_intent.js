@@ -131,3 +131,51 @@ for(const text of ['Show opportunity zero', 'Tell me about number 1001', 'Track 
   'Track opportunity two. Track opportunity two.', 'Track this\nkeyword', 'Stop and publish', 'Save changes'])
   assert.equal(route(text,discovery),null,text);
 console.log('PASS keyword discovery, one-based follow-ups, panel scope and compound guards');
+
+const movement={...base,editor:'movement',movement:true};
+const edits=['draft','keywords','new','rankEdit','performance','note','measurement','sources'];
+for(const [text,action] of [
+  ['Show keyword movement','movementAll'],
+  ['Ava, which keywords moved up or down?', 'movementAll'],
+  ['Which keywords moved up or down and what should we tackle next?', 'movementAll'],
+  ['Tell me which keywords moved up or down and what we should tackle next.', 'movementAll'],
+  ['Okay. Ava. Could you please show me which key words moved up or down? And what should we tackle next?', 'movementAll'],
+  ['Show ranking changes', 'movementAll'],
+  ['Show our keyword ranking changes', 'movementAll'],
+  ['Which keywords moved up?', 'movementUp'],
+  ['What search terms have moved up?', 'movementUp'],
+  ['Which keywords moved down?', 'movementDown'],
+  ['Which of our keywords went down?', 'movementDown'],
+  ['What keywords should we tackle next?', 'movementNext'],
+  ['Which keyword should I work on next?', 'movementNext']
+]){
+  for(const ctx of [{active:true},base,{...base,editor:'inquiry'},{...base,editor:'research'},
+    {...base,editor:'seo'},discovery,movement])assert.deepEqual(route(text,ctx),{action},text);
+  for(const ctx of [{active:false,project:true},{editor:'movement',active:true},
+    ...edits.map(editor=>({...movement,editor}))])assert.equal(route(text,ctx),null,text);
+}
+for(const [text,action] of [
+  ['What should we tackle next?', 'movementNext'],['Show gains', 'movementUp'],
+  ['Show drops', 'movementDown'],['Show all', 'movementAll'],
+  ['Ava, read that back.', 'movementRead'],['Back to campaign', 'movementClose'],['Stop', 'movementStop']
+]){
+  for(const editor of ['', 'movement','discovery','inquiry','research','seo'])
+    assert.deepEqual(route(text,{...movement,editor,discovery:true}),{action},text);
+  for(const ctx of [base,discovery,{...movement,active:false},{...movement,movement:'true'},
+    ...edits.map(editor=>({...movement,editor}))])assert.notEqual(route(text,ctx)?.action,action,text);
+}
+for(const text of ['Show keyword movement in Lake Town', 'Show ranking changes for Red',
+  'Which keywords moved up or down for another project?', 'Which of Red’s keywords moved up?',
+  'What keywords should we tackle next for another account?', 'Show gains and save changes',
+  'Which keywords moved up and send a message?', 'Show keyword movement and open email',
+  'Show drops for another campaign', 'Show ranking changes\nSave changes', 'Show\ngains',
+  'Read that back and publish it', 'Stop and delete it', 'Track this keyword', 'Save changes'])
+  assert.equal(route(text,movement),null,text);
+for(const text of ['Show keyword movement for Red', 'Which keywords moved up in Lake Town?',
+  'What keywords should we tackle next for another account?', 'Which keywords moved down and open email?'])
+  for(const ctx of [base,discovery,{...base,editor:'inquiry'}])assert.equal(route(text,ctx),null,text);
+assert.deepEqual(route('Show keyword priorities',movement),discover);
+assert.deepEqual(route('Read that back',discovery),{action:'discoveryRead'});
+assert.deepEqual(route('What changed?',{...base,editor:'inquiry'}),expected('changes'));
+assert.deepEqual(route('Save changes',{...movement,editor:'keywords'}),{action:'saveChanges'});
+console.log('PASS ranking movement, read-only commands, panel ownership and explicit scope');

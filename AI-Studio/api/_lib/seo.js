@@ -27,6 +27,10 @@ function hostname(value){
   ensure(new URL('https://'+value+'/').hostname===value);
   return value;
 }
+function refreshUpdate(value){
+  ensure(exact(value,['state','due'])&&['current','checking','paused','unavailable','limited'].includes(value.state));
+  return {state:value.state,due:day(value.due)};
+}
 function organicReport(value,site,terms){
   ensure(exact(value,['source','market','device','day','site','rows',...(Object.hasOwn(value||{},'update')?['update']:[])])&&
     ['serpclean','serpapi'].includes(value.source)&&value.device==='desktop'&&value.site===site&&
@@ -78,10 +82,7 @@ function organicReport(value,site,terms){
       second:row.second,top,history,depth,...(crossCheck?{crossCheck}:{})});
   }
   const result={source:value.source,market:value.market,device:value.device,day:value.day,site:value.site,rows};
-  if(Object.hasOwn(value,'update')){
-    ensure(exact(value.update,['state','due'])&&['current','checking','paused','unavailable','limited'].includes(value.update.state));
-    day(value.update.due);result.update={state:value.update.state,due:value.update.due};
-  }
+  if(Object.hasOwn(value,'update'))result.update=refreshUpdate(value.update);
   return result;
 }
 function publicReviewUrl(value){
@@ -136,15 +137,21 @@ function localVariant(term,local,market){
 // Opportunity checks are a separate, finite snapshot, never a rank query
 // or an expansion of the approved Search Console terms.
 function opportunityReport(value,site,market,organic){
-  const measured=Object.hasOwn(value||{},'volume');
-  ensure(Buffer.byteLength(JSON.stringify(value))<=18000&&
-    exact(value,['source','day','site','market','device','rows',...(measured?['volume']:[])])&&
+  const measured=Object.hasOwn(value||{},'volume'),updating=Object.hasOwn(value||{},'update');
+  // Preserve the original snapshot limit. Only the status and up to twenty
+  // single prior observations can use the extra 2 KB.
+  const size=Buffer.byteLength(JSON.stringify(value));
+  ensure(size<=20000);
+  const plain=Buffer.byteLength(JSON.stringify(value,(k,v)=>k==='history'||k==='update'?undefined:v));
+  ensure(plain<=18000&&size-plain<=2000&&
+    exact(value,['source','day','site','market','device','rows',...(measured?['volume']:[]),...(updating?['update']:[])])&&
     value.source==='serpapi'&&value.device==='desktop'&&value.site===site&&
     reviewText(value.market,100)&&/^[^,]+,[^,]+,\s*United States$/.test(value.market)&&
     value.market.split(',').every(part=>part.trim())&&sameMarket(market,value.market)&&
     organic&&sameMarket(organic.market,value.market)&&
     Array.isArray(value.rows)&&value.rows.length>=1&&value.rows.length<=10);
   const result={source:value.source,day:day(value.day),site,market:value.market,device:value.device,rows:[]};
+  if(updating)result.update=refreshUpdate(value.update);
   if(measured){
     const v=value.volume;
     ensure(exact(v,['source','provider','market','checkedAt','months'])&&v.source==='google-ads'&&
@@ -154,9 +161,10 @@ function opportunityReport(value,site,market,organic){
   const target=new URL(site),own=hostname(target.hostname).replace(/^www\./,''),seen=new Set();
   ensure(!target.port);
   const fields=['term','position','depth','top','url','monthly'];
+  let priorDay;
   function checkedRow(row,parent){
-    const paired=!parent&&Object.hasOwn(row||{},'local');
-    ensure(exact(row,paired?[...fields,'local']:fields));
+    const paired=!parent&&Object.hasOwn(row||{},'local'),history=Object.hasOwn(row||{},'history');
+    ensure(exact(row,[...fields,...(paired?['local']:[]),...(history?['history']:[])]));
     const {term,position,depth,url,monthly}=row;
     ensure(reviewText(term,160)&&term&&term.trim()===term&&
       Number.isInteger(depth)&&depth>=5&&depth<=20&&
@@ -173,6 +181,17 @@ function opportunityReport(value,site,market,organic){
     else ensure(pageUrl(url,target.origin)===url&&url.startsWith(site)&&
       !/[%\\?#]/.test(url)&&!url.slice(site.length-1).includes('//'));
     const checked={term,position,depth,top,url,monthly};
+    if(history){
+      ensure(Array.isArray(row.history)&&row.history.length<=1);
+      checked.history=row.history.map(entry=>{
+        ensure(exact(entry,['source','day','depth','position'])&&entry.source==='serpapi'&&
+          day(entry.day)<value.day&&(!priorDay||priorDay===entry.day)&&
+          Number.isInteger(entry.depth)&&entry.depth>=5&&entry.depth<=20&&
+          (entry.position===null||Number.isInteger(entry.position)&&entry.position>=1&&entry.position<=entry.depth));
+        priorDay=entry.day;
+        return {source:entry.source,day:priorDay,depth:entry.depth,position:entry.position};
+      });
+    }
     if(paired)checked.local=checkedRow(row.local,term);
     return checked;
   }

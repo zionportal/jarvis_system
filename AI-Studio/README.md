@@ -109,11 +109,13 @@ Select **Research** in the folder or open the magnifying glass in the keyword tr
 
 **Optional city updates on Jupiter**
 
-1. Install `bridge/rank_provider.py` and `bridge/rank_refresh.py` with the search adapter. In the existing local project entry only, set `organic` to a reviewed snapshot. Supply its `site`, `market` (city, state, United States), `device` (desktop), `source` (serpclean or serpapi), ISO `day` and `rows`. Use the fixtures in [the validator tests](tests/test_search_console.py) for the data format. Include only reviewed terms. Keep this mapping private.
-2. To opt in, set `refreshOrganic` to true on that entry. Keep the term set identical to the reviewed matches, with at most 20 terms. Only the adapter reads the existing local DOT `SERPAPI_KEY` setting. It checks the [account allowance](https://serpapi.com/account-api) before requesting one US English Google desktop page per phrase. A paid, unknown or insufficient plan pauses the batch. The adapter reserves 50 free searches for other work. It never requests paid overages or paginates.
-3. The first authorized campaign read at least seven local calendar days after the snapshot starts a refresh on Jupiter. The visible campaign checks due dates every 30 minutes and checks a running batch every 30 seconds. “Refresh rankings” rereads the snapshot and respects the same limits. Closing the app before a check becomes due defers it until the next open. No scheduled job is installed.
-4. Only a complete valid batch replaces the previous one. The adapter checks the exact phrase, city, device, date and contiguous organic positions. Ads and map listings are excluded. The Windows-protected cache holds up to seven earlier observations per term and reserves the week before the first search. An interrupted search batch preserves the prior report until the next eligible week. A failed account preflight can retry the next day. Trends require two consecutive positions from the same provider. Manual entries and Search Console averages remain separate.
-5. To pause new requests, remove `refreshOrganic` or set it to false. Keep the protected cache intact for recovery. Restore the previous project mapping, web release and adapter together for a full rollback. No campaign rows or Google files need to change.
+1. Update the existing connector with `bridge/jupiter.py`, `search_console.py`, `rank_provider.py` and `rank_refresh.py`. In the existing private project entry, supply a reviewed `organic` snapshot with `site`, `market` (city, state, United States), `device` (desktop), `source` (serpclean or serpapi), ISO `day` and `rows`. See the [validator tests](tests/test_search_console.py) and [per-project template](docs/opportunity-review.md#weekly-movement).
+2. Enable `refreshOrganic` for the exact reviewed matches (up to 20). Separately, `refreshOpportunities` enables up to ten reviewed opportunities and their optional shorter wordings. Each wording costs one lookup. The adapter uses Jupiter's existing `SERPAPI_KEY` and checks the [free allowance](https://serpapi.com/account-api) before each group. Groups share a reserve of 50 searches across projects. Paid, unknown or insufficient plans pause collection.
+3. With `backgroundRanks` enabled, the existing Jupiter connector checks at startup and every 30 minutes while running, even with the browser closed. A group becomes due after seven local calendar days. If Jupiter is offline, it can catch up on the next eligible check. Without this opt-in only authorized campaign reads can start a due refresh. The visible campaign checks every 30 minutes and polls an active batch every 30 seconds. “Refresh rankings” observes the same safeguards. No new scheduled task is required.
+4. Only a complete valid group replaces its previous snapshot. The adapter checks phrase, city, device, date and contiguous organic positions on the first US English Google results page. Ads and Maps are excluded. An interrupted search preserves the previous report and defers the group for a week. A failed account preflight can retry the next day. Search volume retains its own source and measurement date.
+5. Disable `backgroundRanks` to stop unattended checks. Disable both refresh flags to stop all new lookups. Preserve the Windows-protected cache and allowance ledger. For full rollback restore the protected project mapping, web release and adapter together. No campaign rows or Google files need to change.
+
+**Read the changes.** In a campaign, say or type “Which keywords moved up or down and what should we tackle next?” or select **Show keyword movement** in Explode. Use “Show gains”, “Show drops”, “What should we tackle next?”, “Read that back” and “Back to campaign”. Only consecutive numeric positions for the same query and provider contribute to movement. First observations, same-day conflicts and searches outside the results checked stay separate. Search Console averages and manual entries remain independent.
 
 ### Keyword discovery
 
@@ -135,7 +137,7 @@ Release `campaign-market.js` with both the web UI and the SEO function. Update `
 
 Say or type “Show keyword priorities” or “Which keyword opportunities should we go after first?” in a campaign. Explode shows a dated review when the project, market and wording match. Ask “Where do we rank?” or “What is the search volume?” about the selection. The evidence includes the ranking URL, domains ahead and the source of the demand estimate. “0 reported” may reflect low or suppressed activity. “Unknown” means no usable measurement.
 
-For paired local searches, compare both wordings from the same city. Focus on the wording with the higher reported demand. When both estimates match, use the shorter phrase. Each row keeps its own rank, page and estimate. Protect first-place results. Among remaining opportunities, prioritize positive demand, then positions 4–10, larger or unresolved gaps and existing top-three positions. Shared leaders can suggest related work. The order is a research recommendation. This one-time review never changes the weekly list or starts paid work. See the [reusable decision sheet and private format](docs/opportunity-review.md).
+For paired local searches, compare both wordings from the same city. Focus on the wording with the higher reported demand. When both estimates match, use the shorter phrase. Each row keeps its own rank, page and estimate. Protect first-place results. Among remaining opportunities, prioritize positive demand, then positions 4–10, larger or unresolved gaps and existing top-three positions. Shared leaders can suggest related work. The order is a research recommendation. Weekly rank checks for the review require a separate opt-in. See the [reusable decision sheet and private format](docs/opportunity-review.md).
 
 ### Top three plans
 
@@ -417,6 +419,7 @@ python tests/test_campaign_research.py
 python tests/test_campaign_inquiry.py
 python tests/test_campaign_discovery.py
 python tests/test_campaign_priority.py
+python tests/test_campaign_movement.py
 python tests/test_campaign_plan.py
 python tests/test_campaign_videos.py
 python tests/test_campaign_voice_ui.py
