@@ -1,6 +1,7 @@
 """Synthetic end-to-end host, a real extended window and one stand-in tablet."""
 from pathlib import Path
 import os
+import sys
 
 test = Path(__file__).with_name('test_radar_ui.py')
 g = {'__file__': str(test)}
@@ -9,12 +10,18 @@ fixture = g['f']
 site, expect = g['site'], g['expect']
 frames, commands, errors = [], [], []
 approved = joined = fail_move = False
+mic = None
+if "--local-voice" in sys.argv:
+    from display_voice import DisplayVoice
+    mic = DisplayVoice(site)
 
 
 def route(r):
     global approved
     if r.request.url == site+'api/workspace':
         body = r.request.post_data_json
+        if mic and body['action'] == 'jupiter-dictate':
+            return mic.dictate(r, body)
         if body['action'] == 'screen-pair':
             assert body['zone'] == 'tablet'
             op = body['op']
@@ -36,12 +43,26 @@ def route(r):
 
 
 with fixture['sync_playwright']() as p:
-    browser = p.chromium.launch()
+    browser = p.chromium.launch(args=['--use-fake-device-for-media-stream'] if mic else [])
     context = browser.new_context(viewport={'width': 1366, 'height': 738}, reduced_motion='reduce')
     context.route('**/*', route)
     page = context.new_page()
     page.set_default_timeout(9000)
-    q, ask, speak = page.locator, fixture['navigate'], fixture['speak']
+    q, ask = page.locator, fixture['navigate']
+
+    def speak(phrase):
+        if mic:
+            mic.say(page, phrase)
+        else:
+            fixture['speak'](phrase)
+
+    def expect_review(target):
+        expect(q('#screens-prompt')).to_be_visible()
+        expect(q('#screens-prompt small')).to_have_text('Laptop → ' + target)
+        expect(q('#screens-prompt h2')).to_have_text('Move Market Radar?')
+        assert not frames
+        expect(tv.locator('.sv-screen')).to_have_count(0)
+
     fixture.update(page=page, q=q)
     page.on('pageerror', lambda exc: errors.append(str(exc)))
     page.goto(site, wait_until='networkidle')
@@ -74,11 +95,17 @@ with fixture['sync_playwright']() as p:
     q('[data-sc=close]').click()
     q('[data-radar]').click()
     expect(q('.mr-signal h4')).to_have_text('Winter travel')
-    speak('Okay Ava, move this up')
-    expect(q('#screens-prompt')).to_be_visible()
-    expect(tv.locator('.sv-screen')).to_have_count(0)
-    ask('Cancel sharing')
-    expect(q('#screens-prompt')).to_be_hidden()
+    for direction, target in [('right', 'Tablet'), ('up', 'TV')]:
+        command = 'Move this ' + direction
+        ask(command)
+        expect_review(target)
+        ask('Cancel sharing')
+        expect(q('#screens-prompt')).to_be_hidden()
+        speak('Okay Ava, move this up' if not mic and direction == 'up' else command)
+        expect_review(target)
+        cancel = speak if direction == 'right' else ask
+        cancel('Cancel sharing')
+        expect(q('#screens-prompt')).to_be_hidden()
     ask('Move the radar up')
     speak('Confirm sharing')
     expect(tv.locator('.sv-screen')).to_contain_text('Winter travel')

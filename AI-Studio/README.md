@@ -455,6 +455,10 @@ The [local evaluation guide](tests/local_models/README.md) covers fitting small 
 
 Use Node.js and Python with Playwright, Chromium and the bridge requirements. Run these checks from this directory.
 
+For a display handoff, `python -B tests/check_laptop.py` checks the source offline. On the tower, add `--jupiter` to compare installed connector modules without starting the service. Use `--live` to compare the public web files and Roku ZIP. A mismatched channel fails the check and lists changed files. This does not inspect the installed TV app.
+
+On Jupiter, `python -B -X utf8 tests/test_screens.py --local-voice` also exercises the regular microphone button with synthetic audio. It needs the Windows David desktop voice, the existing ZeusASR runtime and the cached English speech model. The browser uses a test origin and simulated displays. No live mic, credentials, downloads or paid inference are needed. Run the default test below on other machines.
+
 ```sh
 node tests/test_vibe_workspace.js
 node tests/test_screen_intent.js
@@ -464,6 +468,7 @@ python tests/test_screen_content.py
 python tests/test_screen_view.py
 python tests/test_screen_receiver.py
 python tests/test_screens.py
+python tests/test_display_release.py
 python tests/test_screen_contacts.py
 python -B -X utf8 tests/test_tablet_roundtrip.py
 python -B -X utf8 tests/test_tablet_external.py

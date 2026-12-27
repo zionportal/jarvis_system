@@ -50,7 +50,7 @@ From a phone, select the connected Jupiter computer and its project in [Codex Re
 4. Check the local source from the repo root. Use Python 3.9+ and Node.js 24 for these offline checks. They do not send content or start the connector.
 
    ```powershell
-   python -B AI-Studio/tests/check_laptop.py
+   python -B AI-Studio/tests/check_laptop.py --jupiter
    Push-Location -LiteralPath .\AI-Studio
    try {
        node tests/test_screen_intent.js
@@ -62,11 +62,19 @@ From a phone, select the connected Jupiter computer and its project in [Codex Re
    }
    ```
 
-   Review failures individually. For deeper checks see the [desktop fixture](../electron/README.md#build-and-verification), [Android and touch tests](../android/README.md#verify-without-a-tablet) and [Roku checks](../roku/README.md#checks). The signed Android update requires the original private signing identity. Do not replace it or uninstall a working app.
+   The `--jupiter` option compares the checkout's Python modules with their installed files on disk. It does not inspect accounts, test connectivity or restart anything. Omit it away from the tower. Review differences individually. For deeper checks see the [desktop fixture](../electron/README.md#build-and-verification), [Android and touch tests](../android/README.md#verify-without-a-tablet) and [Roku checks](../roku/README.md#checks). The signed Android update requires the original private signing identity. Do not replace it or uninstall a working app.
+
+## Jupiter verification · December 27, 2026 UTC
+
+The tower checkout fast-forwarded from `de576bf` to `9705973`. One existing Startup connector was running. All 14 installed Python modules matched the checkout. Read-only checks succeeded across the three configured profiles and shared image storage. The running outbound relay returned the expected tablet command for synthesized “Move this right”. No screen received content during that probe. The connector, sign-ins, grants, installed apps and original DOT stayed in place.
+
+For a repeatable offline check from `AI-Studio`, run `python -B -X utf8 tests/test_screens.py --local-voice` with the [test prerequisites](../README.md#checks). This feeds Windows speech through the regular microphone button and Jupiter's cached recognizer. The test compares both typed and spoken destination reviews, checks that approval comes before display, cancels a review and exercises confirm, return and clear. It uses simulated screens and cannot certify the laptop's physical microphone.
 
 ## Version check before any release
 
-On December 27 all 16 public web files matched the checkout. The hosted `ava-roku.zip` still matched [the older checkpoint](https://github.com/zionportal/jarvis_system/commit/de576bf4c5690fa38d6741540a46e63113d6de98) at **1.0.1**. The installed channel and source are **1.0.3**. The strict `python -B AI-Studio/tests/check_laptop.py --live` comparison therefore detects a mismatch in the channel manifest. Inspect new differences individually. Avoid using the older download to replace a working channel.
+On December 27 the existing Vercel production alias was ready at `6fbb022`, with no Git link. All 16 public web files matched the checkout. The hosted `ava-roku.zip` still matched [the older checkpoint](https://github.com/zionportal/jarvis_system/commit/de576bf4c5690fa38d6741540a46e63113d6de98) at **1.0.1**. The last verified TV install and source are **1.0.3**. The strict `python -B AI-Studio/tests/check_laptop.py --live` comparison correctly fails on `manifest`, `components/AvaDisplay.brs` and `components/DisplayLayout.brs`. This check compares downloads and source only. Avoid using the older download to replace a working channel.
+
+Jupiter's ignored local ZIP was refreshed to **1.0.3** after verifying the previous bytes could be reproduced from `de576bf`. No release was published.
 
 Git carries source, build recipes and tests. Installers, APKs, ZIPs, credentials, account state and display grants stay outside the repository. For a separately approved web release, build the channel with `python -B roku/build.py` from `AI-Studio` and verify its contents before including it. The tested 1.0.3 package had ten files and 199,921 bytes. Its SHA-256 was `426c509789f15df842c552cade3fc2250fb4dae699e37e46a3b27cfea67f3f7b`. Publishing Git changes does not require changing the hosted app or restarting the connector.
 

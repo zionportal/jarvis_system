@@ -1,6 +1,6 @@
 # AVA | AI Studio dock and desk
 
-**AI BOX checkpoint · 2026-12-27 UTC.** Start on the [Jupiter tower](jupiter-handoff.md) or the [laptop](laptop-handoff.md). The desktop controller and both independent displays passed a simultaneous physical check. See the paired screens entry below.
+**AI BOX checkpoint · 2026-12-27 UTC.** Development is back on [Jupiter](jupiter-handoff.md). The [laptop](laptop-handoff.md) controls the dock, microphone and approvals. The owner already verified both independent displays together. The next physical check is a short spoken direction from the laptop.
 
 **Resume here.** The dock is where I pick a tool. The Cabinet is where I find everything that belongs together. If I open Audio from a project, work on a recording and close it, I should land back in that same open folder with the recording updated and everything else where I left it.
 
@@ -103,9 +103,15 @@ Open the scanner by voice, text or the radar icon. Review one source, check the 
 - **Windows.** The frameless controller has a drag grip and **Ctrl+Shift+D** for display and window controls. The two device buttons open Studio settings. An overlap with the return button was reproduced and corrected. Seven policy checks and the isolated Electron integration test passed, including five window sizes and preserving a pending review.
 - **Android.** Version 1.2 offers **Home** for the receiver and **External** for the full web app. The owner saw both choices. The local APK passed signing and alignment checks. Ten simulated Android tests and both offline touch tests passed. The installed version and a real External sign-in were not independently verified.
 - **Roku.** The native channel adds standby status on **OK**, keypad correction and a reconnect timeout fix. The ten-file package matched a local rebuild. BrighterScript validation, 27 simulated checks, physical remote input, pairing and display receipts passed. Extension through Windows remains optional.
-- **Next on Jupiter.** Read the [tower handoff](jupiter-handoff.md). Preserve the laptop controller and the existing connector. Check the hosted channel version separately from Git. A real microphone check remains open. No cloud deployment, connector change or paid model call was needed for the display handoff.
+- **Next on the laptop.** Keep both receivers in their working modes. On a paused public Market Radar item, compare “Move this right” by voice and text. Check the tablet destination before approval. Only send the chosen item with permission, then check receipt and return. The tablet's External mode uses a separate browser session. Switching out of Home can interrupt the receiver.
 
 **GitHub handoff checks · 2026-12-27, 09:08 Central (UTC−06:00).** Prepared source, build instructions and tests for Jupiter. A clean copy passed the display routing, API, pairing, tablet touch and Electron checks. Its desktop runtime matched the installed app and the Roku rebuild matched the verified ZIP. A detached Windows test exposed a broken output pipe. The test now logs directly to its report and passed when run to completion. The desktop shortcut remained in place. All 16 hosted web files matched. The hosted Roku ZIP was 1.0.1. Preserve the installed 1.0.3 channel.
+
+**Jupiter takeover · 2026-12-27 UTC.** Fast-forwarded the clean checkout from `de576bf` to `9705973`. The one running connector matched all 14 source modules. Read-only checks passed for the permitted integrations on all three profiles and for shared image storage. The outbound relay recognized a synthetic direction without moving live content. No restarts, permission changes, installations, deployments or paid inference.
+
+- **Display checks.** All 76 local suites and source checks passed, plus 27 simulated Roku checks. The [offline voice test](../tests/test_screens.py) passed six synthetic phrases through the main mic button and cached recognizer. Typed and spoken reviews showed the same item and correct destination before any transfer. The simulated flow covered cancellation, confirmation, return, clearing and a lost receipt. Physical laptop mic access remains unverified from the tower.
+- **Connector check.** From the repository root, `python -B AI-Studio/tests/check_laptop.py --jupiter` compares installed modules offline. A test with a changed module and a missing module reported both without writing to the installation.
+- **Release check.** The [source and release checker](../tests/check_laptop.py) now distinguishes the download from the checkout and reports changed channel files. All 16 web files matched. The hosted Roku ZIP is still 1.0.1. Jupiter's local package matches the verified 1.0.3 build. Keep the installed channel in place. See the [release notes](jupiter-handoff.md#version-check-before-any-release) before a separate web release.
 
 ### Bible Study and Research Desk — Existing
 
