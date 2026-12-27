@@ -62,13 +62,15 @@ with g["sync_playwright"]() as pw:
     assert not spread("Blue Coast Report")["ok"] and not reads
     q("#mail-restore").evaluate("node=>node.hidden=true")
     assert not spread("Missing Folder")["ok"]
+    for partial in ("Blue", "Blue Coast", "River Blue Coast Report", "Blue's Coast Report"):
+        assert not spread(partial)["ok"] and "cabinet-open" not in reads
     f["ambiguous"] = True
     assert not spread("Blue Coast Report")["ok"] and "cabinet-open" not in reads
     f["ambiguous"] = False
     other = deepcopy(g["campaign"])
     other.update(id="second", title="Another Campaign")
     g["additional"].append(other)
-    assert not spread("Blue Coast")["ok"]
+    assert not spread("Blue Coast Report")["ok"] and "campaign-list" in reads
     expect(q("#cabinet-page")).to_be_hidden()
     g["additional"].clear()
     reads.clear()
@@ -91,6 +93,12 @@ with g["sync_playwright"]() as pw:
     page.wait_for_function("opened.length===3")
     assert page.evaluate("opened[2]") == {"name": "", "result": {"ok": True}}
     assert not reads
+    # The shorter text and speech routes select exactly the same saved board.
+    for index, submit in enumerate((f["navigate"], f["speak"]), 4):
+        submit("Ava, expand Blue Coast Report")
+        page.wait_for_function("n=>opened.length===n", arg=index)
+        assert page.evaluate("opened.at(-1)") == {"name": "Blue Coast Report", "result": {"ok": True}}
+        assert page.evaluate("studioCabinet.displayKey") == key and not reads
     f["speak"]("Gather")
     expect(q(".cp-surface.cb-book")).to_be_visible()
     assert page.evaluate("gathered") == [key]

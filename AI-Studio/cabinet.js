@@ -660,7 +660,11 @@ window.studioCabinet = (() => {
     try {
       const folders=view?.folders || (await session.request('cabinet-list',{},{signal})).folders;
       if(moved())return changed();
-      const choices=name?match(folders,name):[view.folder];
+      // Named expansion can immediately share a saved campaign. Unlike
+      // local Cabinet search, a partial title or cabinet alias cannot pick it.
+      const canonical=s=>s.normalize('NFKC').toLowerCase().replace(/[‘’]/g,"'").replace(/\s+/g,' ').trim();
+      const title=canonical(name);
+      const choices=name?folders.filter(f=>canonical(f.title)===title):[view.folder];
       if(choices.length!==1)return fail(choices.length?'Choose a single project in Cabinet first.':'No matching project. Try the full folder name.');
       const folder=choices[0];
       let selection=view?.folder?.id===folder.id && view.campaign?.selection;
@@ -1371,5 +1375,6 @@ window.studioCabinet = (() => {
     else window.workspaceNavigate('overview');
   });
   return {open,openSpread,command,projectRead,campaignCommand,activeCampaign,preventLeave,
+    get studyActive(){return active()&&view?.room?.mode==='study';},
     get displayKey(){return session.signedIn&&active()&&!view?.surface&&view?.campaign?.displayKey;}};
 })();

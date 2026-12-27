@@ -72,18 +72,32 @@
     const layout=request.replace(/^(?:now[, ]+)?(?:let['’]s |let us )?/i,'');
     if(/^(?:show (?:me )?)?(?:the )?full board$/i.test(layout))return {action:'layout',focus:false};
     if(/^focus (?:the )?editor$/i.test(layout))return {action:'layout',focus:true};
+    // A bare or named Expand is a direct instruction. Keep questions out,
+    // including a recognizer's "can you" without the final question mark.
+    const spread=/^(?:expand|spread|explode) (.+?) (?:across|on) (?:all|both)(?: of)?(?: my| the)? (?:screens|displays)$/i.exec(layout);
+    const questionForm=phrase.includes('?') || /^(?:can|could|would|will) you /i.test(phrase);
+    if(questionForm && /^(?:expand|spread|explode)(?: |$)/i.test(layout) &&
+       !(spread && /\bplease\b/i.test(phrase)))return null;
     if(/^expand(?: across all screens)?$/i.test(layout))return {action:'spread',name:''};
     if(/^stop (?:syncing(?: (?:this |the )?campaign)?|sharing (?:this |the )?campaign)$/i.test(layout))
       return {action:'gather'};
-    const spread=/^(?:expand|spread|explode) (.+?) (?:across|on) (?:all|both)(?: of)?(?: my| the)? (?:screens|displays)$/i.exec(layout);
-    if(spread){
-      const subject=spread[1];
-      if(/^(?:this|it|(?:this|the|my)(?: current| active)? (?:project|campaign|board|folder))$/i.test(subject))
+    // "Expand Kings" opens a subject in Study. The explicit all-screen
+    // wording still selects a project from that workspace.
+    const named=!spread && !scope?.studioCabinet?.studyActive && /^expand (.+)$/i.exec(layout);
+    if(spread || named){
+      const subject=(spread||named)[1];
+      if(spread && /^(?:this|it|(?:this|the|my)(?: current| active)? (?:project|campaign|board|folder))$/i.test(subject))
         return {action:'spread',name:''};
-      const name=subject.replace(/^(?:(?:the|my) )?(?:project|campaign|folder) /i,'')
-        .replace(/ (?:project|campaign|folder)$/i,'');
+      // Leave local navigation, view names and single-display requests to
+      // their own handlers. Preserve words such as Project in a real title.
+      if(named && (/^(?:this|that|it|my|our|your|on|upon|across|what|why|how|which|when|where)\b/i.test(subject) ||
+         /^(?:the )?(?:(?:active|current|selected) )?(?:folder|project|board|editor|settings|notebook|selection|file|plan|task|note|article|script|keyword|angle|idea|avenue|option|subject|topic|card|item|source|number)$/i.test(subject) ||
+         /^(?:the )?(?:(?:folder|project|file|task|note|keyword|angle|idea|avenue|option|subject|topic|card|item|source) )?(?:number )?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/i.test(subject) ||
+         device(subject.toLowerCase()) || /\b(?:on|onto|to|across) (?:my |the )?(?:tv|television|roku|tablet|laptop|right|left|all|both)\b/i.test(subject)))return null;
+      const name=subject;
       if(!/^[\p{L}\p{N}][\p{L}\p{N}'’&. -]{0,99}$/u.test(name) ||
          /\b(?:e[- ]?mails?|messages?|inbox|drafts?|send|share|confirm|delete|publish|upload|post|write|then|screens?|displays?)\b/i.test(name) ||
+         /\b(?:and|or) (?:open|show|move|expand|copy|clear|gather|disconnect|cancel|select|close)\b/i.test(name) ||
          Object.values(views).some(pattern=>pattern.test(name.toLowerCase().replace(/^(?:the|my|this|that) /,''))))return null;
       return {action:'spread',name};
     }

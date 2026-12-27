@@ -21,6 +21,12 @@ for(const [text,expected] of [
   ['Pair a new screen',{action:'settings'}],
   ['Manage displays',{action:'settings'}],
   ['Ava, expand.',{action:'spread',name:''}],
+  ['Ava, expand Blue Coast Report',{action:'spread',name:'Blue Coast Report'}],
+  ['Expand Blue Coast Report.',{action:'spread',name:'Blue Coast Report'}],
+  ["Okay, Ava. Please expand O'Connell & Day.",{action:'spread',name:"O'Connell & Day"}],
+  ['Expand Project Atlas',{action:'spread',name:'Project Atlas'}],
+  ['Expand Blue Coast Project',{action:'spread',name:'Blue Coast Project'}],
+  ['Expand Blue Coast Project across all screens',{action:'spread',name:'Blue Coast Project'}],
   ['Expand across all screens',{action:'spread',name:''}],
   ['Show me the full board',{action:'layout',focus:false}],
   ['Focus the editor',{action:'layout',focus:true}],
@@ -30,6 +36,7 @@ for(const [text,expected] of [
   ['Hey Ava, could you spread Blue Coast Report across both of my displays, please?',{action:'spread',name:'Blue Coast Report'}],
   ['Spread this project across all screens',{action:'spread',name:''}],
   ['Expand the active campaign on both screens',{action:'spread',name:''}],
+  ['Could you please expand Blue Coast Report on both displays?',{action:'spread',name:'Blue Coast Report'}],
   ['Gather from all screens',{action:'gather'}],
   ['Ava, stop syncing.',{action:'gather'}],
   ['Stop sharing this campaign',{action:'gather'}],
@@ -88,12 +95,23 @@ for(const [label,kind] of [
   const expected={action:'copy',target:'tv',kind};
   assert.deepEqual(parse('show '+label+' on tv'),expected,label);
   assert.deepEqual(parse('Okay, Ava. Show '+label+' on my Roku TV, please.'),expected,label);
+  assert.equal(parse('Expand '+label),null,label);
 }
 
 for(const input of [
   null,undefined,{},[],true,42,'','   ','move this to the TV'+' '.repeat(240),
   'Ava,\nmove this to the TV','Move this to the \u202eTV','"Move this to the TV"',
   'Explode','Gather','Gather the board','Expand this project','Spread my inbox on all screens',
+  'Expand?', 'Expand Blue Coast Report?', 'Can you expand Blue Coast Report?',
+  'Ava, could you expand Blue Coast Report', 'What if we expand Blue Coast Report?',
+  'Expand Blue Coast Report across all screens?', 'Expand on that', 'Expand this folder',
+  'Expand it','Expand the campaign','Expand the current project','Expand the editor',
+  'Expand two','Expand idea number two','Expand the subject 3','Expand the notebook',
+  'Expand my tablet','Expand TV','Expand Blue Coast Report on TV','Expand Blue Coast Report to the right',
+  'Expand Blue Coast Report and send email','Expand Blue Coast Report and open calendar',
+  'Expand Blue Coast Report then gather','Expand Blue Coast Report and disconnect the tablet',
+  'Expand the message from Ava','Expand blue@example.test','Expand https://example.test',
+  'Explode Blue Coast Report','Spread Blue Coast Report',
   'Expand this email across all displays','Explode my day on both screens','Spread it across one screen',
   'Ask Ava to expand Blue Coast Report across all screens','Spread the draft on both screens',
   'Spread this project across all screens and confirm sharing','Spread this then delete it across all screens',
@@ -120,4 +138,7 @@ for(const input of [
   'Blank my screen','Scroll the laptop down','Scroll down on both screens','Bring the draft back'
 ])assert.equal(parse(input),null,String(input));
 
+window.studioCabinet={studyActive:true};
+assert.equal(parse('Expand Kings'),null);
+assert.deepEqual(parse('Expand Blue Coast Report on both displays'),{action:'spread',name:'Blue Coast Report'});
 console.log('Screen routing and confirmation checks passed.');

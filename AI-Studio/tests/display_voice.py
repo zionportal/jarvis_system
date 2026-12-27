@@ -30,7 +30,7 @@ class DisplayVoice:
         self.heard = result.stdout.decode("utf-8").strip()
         route.fulfill(json={"text": self.heard})
 
-    def say(self, page, phrase):
+    def say(self, page, phrase, *, editor=''):
         self.heard = None
         speech = self.render(json.dumps({"voice": "David", "text": phrase, "speed": 1}))
         if "audio" not in speech:
@@ -56,10 +56,10 @@ class DisplayVoice:
             page.wait_for_function("!desktopVoice.isAsking()", timeout=30000)
             assert self.heard, f"No transcript for synthetic phrase {phrase!r}"
             intended, heard = page.evaluate(
-                """phrases => phrases.map(s=>StudioScreenIntent.parse(s) ||
+                """([phrases, editor]) => phrases.map(s=>StudioScreenIntent.parse(s) ||
                     (document.querySelector('.cp-surface.cp-board') &&
-                     studioCampaignCommand(s,{active:true, project:true, board:true})))""",
-                [phrase, self.heard])
+                     studioCampaignCommand(s,{active:true, project:true, board:true, editor})))""",
+                [[phrase, self.heard], editor])
             assert intended and intended == heard, (phrase, self.heard, intended, heard)
             print("Voice matches text:", phrase, flush=True)
         finally:

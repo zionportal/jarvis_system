@@ -124,11 +124,12 @@ with f['sync_playwright']() as p:
     assert not sent
     q('[data-radar]').click()
     expect(q('.mr-signal h4')).to_have_text('Winter travel')
-    ask('Move this up')
-    expect(q('#screens-prompt')).to_be_visible()
+    ask("What's connected?")
     assert not sent
-    ask('Confirm sharing')
+    # A remembered display starts blank. A deliberate Move is its own approval.
+    ask('Move this up')
     expect(q('#screens-park')).to_be_visible()
+    expect(q('#screens-prompt')).to_be_hidden()
     assert sent == ['radar']
     ask('Disconnect the TV')
     expect(q('#screens-park')).to_be_hidden()
@@ -169,9 +170,24 @@ with f['sync_playwright']() as p:
     ask('Forget the TV')
     ask('Confirm forget')
     assert set(broker.saved) == set(broker.rows) == {'tablet'}
-    assert arrive('tv')['state'] == 'match'
+    assert arrive('tv', temporary=True)['state'] == 'match'
     refresh()
     assert 'tv' not in broker.rows and sent == ['radar']
+    # A one-visit Home connection is Ready but has no remembered grant.
+    q('[data-light=tv]').click()
+    expect(q('[data-sc=match]')).to_contain_text('Connect once')
+    q('[data-sc=match]').click()
+    expect(q('[data-zone=tv] .sc-state')).to_have_text('Connecting')
+    assert arrive('tv', temporary=True)['state'] == 'connect'
+    ready('tv')
+    q('[data-sc=close]').click()
+    q('[data-radar]').click()
+    expect(q('.mr-signal h4')).to_have_text('Winter travel')
+    ask('Show this on the TV')
+    expect(q('#screens-prompt')).to_be_visible()
+    ask('Cancel sharing')
+    expect(q('#screens-prompt')).to_be_hidden()
+    assert 'tv' not in broker.saved and 'frame' not in broker.rows['tv'] and sent == ['radar']
     assert not errors
     ctx.close()
     browser.close()

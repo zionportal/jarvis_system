@@ -117,21 +117,26 @@ def run(pw):
         expect(q('.cp-board .plan')).to_be_hidden()
         assert page.evaluate('StudioScreenContent.campaignSpread()') is None
 
-    def share_again(replacing=True):
+    def share_again(replacing=True, manual=False):
         before = len(receipts)
+        if manual:
+            page.evaluate("StudioScreenLinks.get('tv').home=false")
         if replacing:
             q('.cb-screens').click()
         else:
             ask('Ava, expand')
-        expect(prompt).to_be_visible()
-        full_board()
-        if replacing:
+        if manual:
+            expect(prompt).to_be_visible()
+            full_board()
             expect(q('#screens-routes')).to_contain_text('replaces current view')
-        assert len(receipts)==before
-        q('[data-sc=share]').click()
+            assert len(receipts)==before
+            q('[data-sc=share]').click()
         show_result('TV and Tablet')
+        expect(prompt).to_be_hidden()
         focused()
         assert len(receipts)==before+2 and dict(receipts[-2:])==views
+        if manual:
+            page.evaluate("StudioScreenLinks.get('tv').home=true")
 
     connect(page,'tv')
     connect(page,'tablet')
@@ -141,7 +146,10 @@ def run(pw):
     ask(command)
     show_result('Choose a campaign')
     expect(prompt).to_be_hidden()
+    assert not receipts
     extra.clear()
+    # Simulate one manual link. A mixed review cannot partially send to Home.
+    page.evaluate("StudioScreenLinks.get('tv').home=false")
     ask(command)
     expect(prompt).to_be_visible(timeout=12000)
     expect(prompt.locator('h2')).to_have_text(project)
@@ -169,11 +177,11 @@ def run(pw):
     show_result('changed')
     assert not receipts
     q('.tracking .key').first.click()
-    voice(command)
-    expect(prompt).to_be_visible()
+    page.evaluate("StudioScreenLinks.get('tv').home=true")
+    # The explicit voice command approves the two remembered Home displays.
     # The optional local speech runner waits for the command to finish.
     hold_tablet = not mic
-    voice('Confirm sharing')
+    voice(command)
     if hold_tablet:
         page.wait_for_function("StudioScreenLinks.get('tv')?.frame?.kind==='campaign'")
         full_board()
@@ -181,6 +189,7 @@ def run(pw):
         hold_tablet = False
         env['route'](held.pop())
     show_result('TV and Tablet')
+    expect(prompt).to_be_hidden()
     assert len(receipts)==2
     focused()
     views = dict(receipts)
@@ -231,8 +240,7 @@ def run(pw):
                   '#direction' if q('#direction').is_visible() else '#desktop-options',
                   '.studioTools [data-act=editScript]')
         capture(f'campaign-laptop-{width}x{height}')
-    # A direct re-share from the focused editor must reveal the source panels
-    # before recapture, then require another real approval.
+    # The All screens button is also a deliberate command on a Home pair.
     share_again()
     expect(q('.cp-board .work[data-format="video"]')).to_be_visible()
     # Losing a live signal restores local work even before a session expires.
@@ -244,7 +252,7 @@ def run(pw):
     page.evaluate('StudioScreenLinks.survey()')
     expect(q('[data-light=tablet]')).to_have_attribute('data-state','ready')
     assert len(receipts)==4
-    share_again()
+    share_again(manual=True)
     ask('Gather from all screens')
     show_result('gathered')
     full_board()
@@ -252,9 +260,8 @@ def run(pw):
     # Gather must not clear another view that replaced a campaign snapshot.
     share_again(replacing=False)
     ask('Show this on the TV')
-    expect(prompt).to_be_visible()
-    ask('Confirm sharing')
     show_result('Campaign on TV')
+    expect(prompt).to_be_hidden()
     assert len(receipts)==11
     full_board()
     q('.cb-switch').click()
@@ -265,18 +272,20 @@ def run(pw):
     # One missing receipt must leave the successfully delivered side available.
     drop = 'tablet'
     ask(command)
-    expect(prompt).to_be_visible()
-    q('[data-sc=share]').click()
     show_result('No confirmation from Tablet')
+    expect(prompt).to_be_hidden()
     expect(q('.cp-board')).to_be_visible()
     full_board()
     ask('Gather from all screens')
     show_result('gathered')
     full_board()
     assert len(receipts)==14 and receipts[-1]==('tv',None)
+    page.evaluate("StudioScreenLinks.get('tv').home=false")
     ask(command)
+    expect(prompt).to_be_visible()
     expect(q('#screens-routes')).to_contain_text('skipped')
     ask('Cancel sharing')
+    page.evaluate("StudioScreenLinks.get('tv').home=true")
     assert len(receipts)==14 and not errors and not f['writes']
     assert not any(a in requests for a in ['campaign-save','generate','write','cabinet-update','cabinet-add'])
     if shots:

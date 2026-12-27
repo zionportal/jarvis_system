@@ -13,12 +13,18 @@ window.studioScreens=(()=>{
     calendar:'Calendar',cabinet:'Cabinet',campaign:'Campaign',income:'Income',study:'Bible Study',
     research:'Research',audio:'Audio library'};
   const paired=()=>zones.map(links.get).filter(links.usable);
+  const remembered=dest=>!!(links.desktop&&dest.home&&links.home(dest.zone)?.saved);
+  // Bind an explicit instruction before opening a project or fetching a view.
+  // A late arrival, replacement or reloaded reader waits for another command.
+  const recipients=()=>paired().map(dest=>({dest,resetAt:dest.resetAt,direct:remembered(dest)}));
+  const currentRecipient=entry=>entry&&links.get(entry.dest.zone)===entry.dest&&
+    entry.resetAt===entry.dest.resetAt&&links.usable(entry.dest);
   const connected=()=>paired().length>0;
   let zone='tv',pending,parked,returned,expiry,toastTimer,refresh,busy=false;
   // A grant belongs to an open campaign and these exact links. A replacement
   // view, even another campaign on the same receiver, is never ours to clear.
   const spreads=new Map();
-  let sendingSpread,changeTimer;
+  let openingSpread,sendingSpread,changeTimer;
   function owns(dest,item){
     return spreads.get(dest)===item&&links.get(dest.zone)===dest&&
       (dest.frame===item.frame||!!item.next&&dest.frame===item.next);
@@ -173,7 +179,7 @@ window.studioScreens=(()=>{
         append('p','Compare these three words with your '+name[zone]+'. No code needed.');
         append('strong',home.phrase,'sc-phrase');
         append('p',home.temporary?'This screen can connect for this visit only.':
-          'This screen will reconnect at home. You choose what to share each time.');
+          'This screen reconnects blank. Expand, Show and Move share directly when it is ready.');
         const match=button(home.temporary?'Words match · Connect once':'Words match · Remember '+name[zone],'match',true);
         match.offer=home;
         button('Use a code instead','pair').classList.add('sc-subtle');
@@ -228,7 +234,9 @@ window.studioScreens=(()=>{
       append('p','Waiting for a fresh signal. Your work stays on this laptop.');
     }else{
       append('p',following(zone)?'Following the selected keyword and saved campaign changes.':
-        l.frame?'Showing '+labels[l.frame.kind]+'.':'Connected. Say or type “Move this '+(tv?'up':'right')+'”.');
+        l.frame?'Showing '+labels[l.frame.kind]+'.':remembered(l)?
+          'Ready. Say “Expand” on a campaign or “Move this '+(tv?'up':'right')+'” to share directly.':
+          'Connected. Say or type “Move this '+(tv?'up':'right')+'”.');
       if(links.desktop&&(document.body.classList.contains('sc-production')||content.campaignSpread?.()))button('Expand across screens','spread',true);
       if(content.capture()||returned)button('Move current view here','move',true);
       if(l.frame){
@@ -340,10 +348,12 @@ window.studioScreens=(()=>{
     }while(Date.now()<until&&!document.hidden);
     return null;
   }
-  async function prepare(intent,signal){
+  async function prepare(intent,signal,requested){
     const {kind,from,target,action}=intent;
     const dest=links.get(target);
     if(!links.usable(dest)){await open(target);return say('Connect the '+name[target]+' first.');}
+    const entry=requested.find(e=>e.dest===dest);
+    if(!currentRecipient(entry))return say('The display changed. Ask again.');
     if(panel.open)panel.close();
     let source,frame;
     if(!from||from==='laptop')frame=activeFrame(kind);
@@ -352,9 +362,13 @@ window.studioScreens=(()=>{
       frame=source?.frame;
     }
     if(!frame&&!from&&!parked)frame=await reveal(kind,signal);
+    signal.throwIfAborted();
+    if(document.hidden||!window.studioSession.signedIn||!currentRecipient(entry))
+      return say('The display changed. Ask again.');
     if(!frame)return say('Open '+(labels[kind]||'the view')+' first. Only reading views can be shared.');
     const item={frame,source,dest,action,context:source?.context||content.context(frame.kind),
       returned:!source&&frame===returned};
+    if(entry.direct&&remembered(dest))return transfer(item,true);
     if(dest.allow&&!dest.home)return transfer(item);
     pending=item;
     prompt.querySelector('small').textContent=(source?name[source.zone]:'Laptop')+'  →  '+name[target];
@@ -379,24 +393,31 @@ window.studioScreens=(()=>{
     if(off)row.className='sc-skip';
     routes.append(row);
   }
-  async function prepareSpread(intent,signal){
+  async function prepareSpread(intent,signal,request){
     if(!links.desktop)return say('Use AI BOX on the laptop at home to expand across screens.');
     say('');
     if(panel.open)panel.close();
     if(parked||returned||document.querySelector('dialog[open]'))return say('Return to the desk or close the open dialog first.');
-    // Review and recapture only after the source panels are on screen.
+    // Validate the saved summary only after the source panels are on screen.
     editorFirst=false;
     syncBoard();
     const result=await window.studioCabinet.openSpread(intent.name,signal);
     signal.throwIfAborted();
+    if(request.stopped)return say('Sharing stopped.');
     if(!result.ok)return say(result.message);
     if(document.hidden||!window.studioSession.signedIn)return;
     const board=content.campaignSpread();
     if(!board)return say('Open a saved campaign in Explode before sharing.');
-    const entries=paired().map(dest=>({dest,version:dest.version,previous:dest.frame,frame:frameFor(board,dest)}));
-    if(!entries.length)return say('Campaign open on the laptop. No other screens are ready.');
+    const entries=request.targets.filter(currentRecipient).map(({dest,direct})=>
+      ({dest,direct,version:dest.version,previous:dest.frame,frame:frameFor(board,dest)}));
+    if(!entries.length)return say(connected()?'The displays changed. Say “Expand” again.':
+      'Campaign open on the laptop. No other screens are ready.');
     if(!entries.every(validDestination))return say('A display is changing. Please try again.');
-    pending={entries,key:board.key,selection:board.selection,until:Date.now()+45000};
+    const item={entries,key:board.key,selection:board.selection,until:Date.now()+45000};
+    // An explicit Expand is the owner's approval on remembered Home screens.
+    // Manual and one-visit links keep their destination review.
+    if(entries.every(e=>e.direct&&remembered(e.dest)))return shareSpread(item);
+    pending=item;
     prompt.ariaLabel='Review campaign screens';
     prompt.querySelector('small').textContent='Campaign  /  '+(entries.length+1)+' screens';
     prompt.querySelector('h2').textContent=board.title;
@@ -554,9 +575,16 @@ window.studioScreens=(()=>{
       sendingSpread.gather=true;
       return 'Gathering the campaign.';
     }
+    if(busy&&intent.action==='gather'&&openingSpread){
+      openingSpread.stopped=true;
+      await gatherSpread(undefined,true);
+      return say('Sharing stopped.');
+    }
     if(busy)return say('Finishing the current screen request.');
     busy=true;
     const {action,target}=intent,selected=target==='all'?zones:[target];
+    const requested=['spread','copy','move'].includes(action)?recipients():[];
+    if(action==='spread')openingSpread={targets:requested};
     const approved=pending;
     if(action!=='status')cancel();
     try{
@@ -588,7 +616,8 @@ window.studioScreens=(()=>{
         syncBoard();
         return editorFirst?'Editor in focus.':'Full board on the laptop.';
       }
-      if(action==='spread')return await prepareSpread(intent,signal);
+      if(action==='spread')return openingSpread.stopped?say('Sharing stopped.'):
+        await prepareSpread(intent,signal,openingSpread);
       if(action==='gather')return await gatherSpread(intent.key);
       if(action==='approve'&&approved?.entries)return await shareSpread(approved);
       if(action==='approve')return approved?.dest?await transfer(approved,true):say('No view is waiting for approval.');
@@ -613,9 +642,9 @@ window.studioScreens=(()=>{
         return 'Reading position updated.';
       }
       if(action==='back')return await bring(intent);
-      return await prepare(intent,signal);
+      return await prepare(intent,signal,requested);
     }catch(e){if(!signal.aborted)return say(e.message);}
-    finally{busy=false;scheduleCampaign();}
+    finally{openingSpread=null;busy=false;scheduleCampaign();}
   }
   async function rotate(){
     if(document.hidden||busy||pending||panel.open)return;

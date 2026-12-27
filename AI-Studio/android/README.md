@@ -2,7 +2,7 @@
 
 Version 1.2 opens a two-button menu. The menu works offline. Both connections need internet access. The app supports Android 8 or newer and can coexist with the older Ava companion.
 
-- **Home** turns the tablet into Jupiter’s extra display. The laptop controls sharing. The viewer runs in an isolated full-screen Android WebView. Keep Android System WebView up to date, the laptop open and the Jupiter connector online.
+- **Home** turns the tablet into Jupiter’s extra display. Once a remembered Home link says Ready on the laptop, Expand, Show and Move send directly. Reconnecting starts blank until the next explicit request. The viewer runs in an isolated full-screen Android WebView. Keep Android System WebView up to date, the laptop open and the Jupiter connector online.
 - **External** opens the [full AI Studio web app](https://jupiter-voice-studio.vercel.app/) through Android’s browser or installed web app. Use the normal Studio sign-in if prompted. No display code or account data goes into the link. Return to Ava Display to choose again. The browser keeps its own session, so sign out of Studio separately on a shared tablet.
 
 Use Android **Back** in Home to end the display session and return to these choices. If the keyboard is open, dismiss it first. Swiping in from an edge reveals hidden navigation controls. Returning from External leaves the menu open. The app never guesses a mode from the network.

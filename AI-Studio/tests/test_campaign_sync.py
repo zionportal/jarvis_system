@@ -1,4 +1,4 @@
-"""One reviewed campaign, a real in-process broker and two synthetic receivers."""
+"""One explicit expansion, a real in-process broker and two synthetic receivers."""
 from copy import deepcopy
 import json
 
@@ -8,7 +8,8 @@ f, expect, campaign, terms = desk.f, desk.expect, desk.campaign, desk.terms
 other = dict(f['folder'], id='second', title='Mountain Report')
 second = deepcopy(campaign)
 second['data']['keywords'][1]['term'] = 'Private mountain keyword'
-shows, saves, approved = [], [], {}
+shows, saves, approved, reports = [], [], {}, []
+hold_report = True
 
 
 def same_campaign(zone, previous, frame):
@@ -34,6 +35,8 @@ def route(r):
             shows.append((zone, data['reviewed'], frame))
         if action == 'cabinet-list':
             return r.fulfill(json=dict(folders=[f['folder'], other]))
+        if action == 'campaign-briefing' and hold_report:
+            return reports.append(r)
         if data.get('folderId') == other['id']:
             if action == 'cabinet-open':
                 return r.fulfill(json=dict(items=[]))
@@ -61,19 +64,23 @@ with f['sync_playwright']() as pw:
     for zone in ('tv', 'tablet'):
         desk.connect(page, zone)
 
-    def voice(text):
+    def voice(text, *, editor=''):
         if desk.mic:
-            desk.mic.say(page, text)
+            desk.mic.say(page, text, editor=editor)
         else:
             f['speak'](text)
+
+    def submit(text):
+        # Start the command without waiting for a held response.
+        q('#desktop-options').click()
+        q('#desktop-question').fill(text)
+        q('#desktop-question').press('Enter')
 
     def expand():
         before = len(shows)
         ask('Ava, expand '+desk.project+' across all screens')
-        expect(prompt).to_be_visible()
-        assert len(shows) == before
-        ask('Confirm sharing')
         expect(note).to_contain_text('TV and Tablet')
+        expect(prompt).to_be_hidden()
         expect(q('body.sc-production')).to_have_count(1)
         expect(following).to_have_count(2)
         assert len(shows) == before+2 and all(reviewed for _, reviewed, _ in shows[before:])
@@ -94,6 +101,30 @@ with f['sync_playwright']() as pw:
         assert tv['sections'][4]['lines'] == tablet['sections'][0]['lines']
         assert tablet['sections'][0]['subtitle'].startswith(('2' if ready else '1')+' of 3 ')
 
+    # Both were Ready when asked. A new link in the same TV position while
+    # the project loads cannot inherit the old link's approval.
+    with page.expect_request(lambda r: r.url == desk.site+'api/workspace' and
+                             r.post_data_json['action'] == 'campaign-briefing'):
+        submit('Ava, expand '+desk.project+' across all screens')
+    expect(q('.cp-board')).to_be_visible()
+    with page.expect_response(lambda r: r.url == desk.site+'api/workspace' and
+                              r.request.post_data_json.get('op') == 'stop'):
+        page.evaluate("StudioScreenLinks.disconnect('tv')")
+    assert desk.env['arrive']('tv')['state'] == 'remembered'
+    page.evaluate('StudioScreenLinks.survey()')
+    page.evaluate("StudioScreenLinks.reconnect('tv')")
+    assert desk.env['arrive']('tv')['state'] == 'connect'
+    expect(q('[data-light=tv]')).to_have_attribute('data-state','ready', timeout=7000)
+    assert len(reports) == 1 and not shows and not desk.receipts
+    hold_report = False
+    reports.pop().fulfill(json=dict(baseline=None, info=None))
+    expect(q('[data-light=tablet][data-following]')).to_have_count(1)
+    expect(prompt).to_be_hidden()
+    assert [(z, reviewed) for z, reviewed, _ in shows] == [('tablet', True)]
+    assert 'frame' not in desk.env['broker'].rows['tv']
+    ask('Gather from all screens')
+    expect(note).to_contain_text('gathered')
+    assert desk.receipts[-1] == ('tablet', None)
     expand()
     for send, command, index in [(voice, 'Next keyword', 1), (ask, 'Next keyword', 2),
                                  (voice, 'Select keyword two', 1), (ask, 'Next keyword', 2),
@@ -107,12 +138,13 @@ with f['sync_playwright']() as pw:
     ask('Edit script')
     ask('Set headline to Private headline')
     ask('Set script to Private editorial copy')
-    ask('Set status to ready')
+    voice('Set status to ready', editor='draft')
+    expect(q('dialog.cp-dialog[open] select[name=status]')).to_have_value('ready')
     ask('Save changes')
     expect(q('dialog.cp-dialog[open]')).to_contain_text('verify this save')
     page.wait_for_timeout(600)
     assert len(saves) == 1 and len(shows) == before
-    ask('Save changes')
+    voice('Save changes', editor='draft')
     updated(1, before, ready=True)
     assert len(saves) == 2 and campaign['revision'] == 2
     assert dict(desk.receipts[-2:])['tablet']['sections'][0]['lines'][0] == 'Voice-over'
@@ -149,10 +181,7 @@ with f['sync_playwright']() as pw:
     ask('Select keyword one')
     tv_received(0)
     before, count = len(shows), len(desk.receipts)
-    # Submit without blocking on the pending acknowledgement.
-    q('#desktop-options').click()
-    q('#desktop-question').fill('Gather from all screens')
-    q('#desktop-question').press('Enter')
+    submit('Gather from all screens')
     expect(following).to_have_count(0)
     page.wait_for_function("!StudioScreenLinks.get('tv').frame")
     assert desk.held and desk.receipts[-1] == ('tv', None)
@@ -169,6 +198,20 @@ with f['sync_playwright']() as pw:
     ask('Disconnect the TV')
     expect(q('body.sc-production')).to_have_count(0)
     expect(q('[data-light=tv][data-following]')).to_have_count(0)
+    ask('Gather from all screens')
+    expect(note).to_contain_text('gathered')
+    expect(following).to_have_count(0)
+    # Only the remembered tablet is Ready. Its grant cannot include a later TV.
+    before = len(shows)
+    ask('Ava, expand')
+    expect(prompt).to_be_hidden()
+    expect(q('[data-light=tablet][data-following]')).to_have_count(1)
+    expect(q('body.sc-production')).to_have_count(0)
+    ask('Next keyword')
+    expect(topic).to_have_text(terms[2])
+    page.wait_for_function("term => StudioScreenLinks.get('tablet').frame?.subtitle.endsWith(' · '+term)",
+                           arg=terms[2])
+    assert [(z, reviewed) for z, reviewed, _ in shows[before:]] == [('tablet', True), ('tablet', False)]
     assert desk.env['arrive']('tv')['state'] == 'remembered'
     page.evaluate('StudioScreenLinks.survey()')
     q('[data-light=tv]').click()
@@ -178,12 +221,11 @@ with f['sync_playwright']() as pw:
     expect(q('[data-light=tv]')).to_have_attribute('data-state','ready', timeout=7000)
     q('[data-sc=close]').click()
     expect(q('[data-light=tv][data-following]')).to_have_count(0)
-    before = len(shows)
     ask('Next keyword')
-    expect(topic).to_have_text(terms[2])
+    expect(topic).to_have_text(terms[3])
     page.wait_for_function("term => StudioScreenLinks.get('tablet').frame?.subtitle.endsWith(' · '+term)",
-                           arg=terms[2])
-    assert [z for z, _, _ in shows[before:]] == ['tablet']
+                           arg=terms[3])
+    assert [z for z, _, _ in shows[before:]] == ['tablet']*3
     assert 'frame' not in desk.env['broker'].rows['tv']
     ask('Ava, stop syncing')
     expect(note).to_contain_text('gathered')
@@ -195,9 +237,8 @@ with f['sync_playwright']() as pw:
     for forbidden in ('Private', 'https:', 'Lighthouse.pdf', 'Where should the journey begin?', other['title']):
         assert forbidden not in json.dumps(shows), forbidden
     ask('Show this on the TV')
-    expect(prompt).to_be_visible()
-    ask('Confirm sharing')
     expect(note).to_contain_text('Campaign on TV')
+    expect(prompt).to_be_hidden()
     expect(q('[data-light=tv][data-following]')).to_have_count(0)
     replacement = desk.receipts[-1]
     assert replacement[0] == 'tv' and replacement[1]
@@ -213,6 +254,25 @@ with f['sync_playwright']() as pw:
     page.wait_for_timeout(600)
     assert len(shows) == before and desk.receipts[count:] == [('tablet',None)]
     assert desk.env['broker'].rows['tv']['frame'] == replacement[1]
+
+    # A separate command may stop an expansion before the project finishes
+    # opening. Releasing its delayed report must not send or clear a view.
+    hold_report = True
+    count = len(desk.receipts)
+    with page.expect_request(lambda r: r.url == desk.site+'api/workspace' and
+                             r.post_data_json['action'] == 'campaign-briefing'):
+        page.evaluate("""text => {
+            window.pendingExpansion = studioScreens.run(StudioScreenIntent.parse(text));
+        }""", 'Ava, expand '+desk.project+' across all screens')
+    expect(q('.cb-path h1')).to_have_text(desk.project)
+    ask('Ava, stop syncing')
+    expect(note).to_contain_text('stopped')
+    assert len(reports) == 1
+    reports.pop().fulfill(json=dict(baseline=None, info=None))
+    page.evaluate('window.pendingExpansion')
+    expect(prompt).to_be_hidden()
+    expect(following).to_have_count(0)
+    assert len(shows) == before and len(desk.receipts) == count
     assert not desk.errors and not f['writes'] and not f['other'], (desk.errors, f['other'])
     browser.close()
 print('Live campaign updates, verified saves, coalescing, in-flight Gather and approval boundaries passed.')

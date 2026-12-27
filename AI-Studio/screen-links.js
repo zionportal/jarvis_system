@@ -131,6 +131,9 @@ window.StudioScreenLinks=(()=>{
     return l;
   }
   function resetView(l){
+    // A browser reload can replace the reader without replacing its host link.
+    // Invalidate requests that started before this blank connection.
+    l.resetAt=++l.version;
     l.frame=l.context=null;l.page=0;l.allow=false;
     const message=names[l.zone]+' reconnected. Choose a view to share again.';
     window.dispatchEvent(new CustomEvent('studio-screen-ended',{detail:{zone:l.zone,message}}));
