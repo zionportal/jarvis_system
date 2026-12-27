@@ -98,7 +98,9 @@ Use the book for Bible Study. A separate general Research Desk takes investigati
 
 The Opportunities drawer brings together shops, freelance services, channels, affiliate offers, small sites, utilities and streaming. Keep the personal gaming experience distinct from testing streaming revenue. Start with one buyer and a dated demand signal. Record paid sales, gross and costs, then test for repeat demand and review capacity before scaling. Today combines these with project tasks, saved rank movement, Central-time overnight activity, optional recorded overnight receipts and public weather and headlines. See [how to use the boards](../README.md#drawers-income-and-research).
 
-Automatic marketplace and payment imports, unattended prospecting and publishing, games selected from a self-reported mood, and cross-device layouts remain future work. Reconcile read-only receipts against stable provider transaction IDs before mixing them with manual totals. Confirm applicable accounts and scope before any new connection. Keep messages, external posts and spend behind explicit approval.
+The Upwork folder reads recent sightings from Jupiter’s existing index. Review a lead and confirm before saving it as an idea. The day view also opens a headline as an unchecked source draft in Research Desk. “What should we play?” offers game suggestions from the preference you give, separate from streaming plans. It stores no mood history.
+
+Other marketplace and payment imports, automatic publishing and cross-device layouts remain future work. Reconcile read-only receipts against stable provider transaction IDs before mixing them with manual totals. Confirm applicable accounts and scope before any new connection. Keep messages, proposals, external posts and spend behind explicit approval.
 
 ### Research — Campaign drill-down available
 

@@ -13,10 +13,17 @@ window.studioRooms=(()=>{
   }
   function target(text){
     const words=key(text);
+    if(/^(?:what (?:game )?should (?:we|i) play(?: today)?|suggest (?:a )?game|let s (?:take a break|play (?:a game|something)))$/.test(words))
+      return {day:{mode:'play'}};
+    if(/^(?:i feel like |i want |let s play |suggest )(?:a quick game|a quick match|something competitive)$/.test(words))
+      return {day:{mode:'match'}};
+    if(/^(?:i feel like |i want |let s play |suggest )(?:exploring|a quiet game|something relaxing)$/.test(words))
+      return {day:{mode:'roam'}};
     if(/^(?:(?:how much|what) did (?:we|i) (?:make|earn)(?: overnight| last night)?|(?:show|check)(?: me)?(?: my| our)? overnight (?:receipts|income|earnings))$/.test(words))
       return {day:{mode:'income'}};
     const query=words.replace(/^(?:(?:let s |lets )?(?:open|explore|go to|show(?: me)?|bring up|look at|take me to|check out)(?: my| our| the)? )/,'');
     if(query===words)return null;
+    if(/^(?:up ?work(?: (?:leads|listings|opportunities|jobs))?|(?:leads|jobs) on up ?work)$/.test(query))return {name:'Upwork'};
     if(/^etse(?: open etse)?$/.test(query))return {name:'Etsy'};
     if(/^(?:the )?(?:study|bible studies|bible study|bible study board)$/.test(query))return {name:'Bible Study'};
     if(/^(?:research|research desk|research board)$/.test(query))return {name:'Research Desk'};
@@ -45,7 +52,7 @@ window.studioRooms=(()=>{
       return {id:item.id,kind:'note',title:idea.title,body:engine.encode({type:'subject',text}),virtual:true};
     });
     if(mode==='income'){
-      const desk=window.studioIncome.mount({stage,items:project.items,save,close,message,explore});
+      const desk=window.studioIncome.mount({stage,items:project.items,save,close,message,explore,leads:project.leads});
       if(initial)desk.select(initial);
       return {mode,back:desk.back,get selectedId(){return desk.selectedId;},get dirty(){return desk.dirty||desk.saving;},command(raw){
         const pick=/^(?:(?:let s |lets )?(?:do|try|expand|explore|choose|select|go with|open|show) )(?:(?:idea |number )?)(\w+)$/.exec(key(raw));
@@ -70,13 +77,18 @@ window.studioRooms=(()=>{
       else close();
       return true;
     }
-    function onAction(action,id,type,titleText=''){
+    function onAction(action,id,type,titleText='',clip){
       if(action==='open')return show(id);
       if(action==='back')return back();
       if(draft)return;
       const items=visible(),item=action==='edit'?items.find(i=>i.id===id):null;
       if(action==='edit'&&(item?.kind!=='note'||item.virtual))return message('Choose a saved note to edit.');
       const editor=engine.fields({items,item,parent:id,type,bible});
+      if(clip){
+        const fill=(key,value)=>{editor.element.querySelector('[data-study-field="'+key+'"]').value=value;};
+        fill('url',clip.url);fill('reference',clip.source+' · '+clip.at);
+        fill('text',clip.title+'\n\nWhich parts can be confirmed independently?');
+      }
       const dialog=el('dialog','cb-editor cb-study-edit'),form=el('form');
       dialog.setAttribute('aria-label',(item?'Edit ':'Add ')+type);
       const heading=el('h2','',(item?'Edit ':'Add ')+type);
@@ -180,7 +192,12 @@ window.studioRooms=(()=>{
       return false;
     }
     show(focus);
-    return {mode,command,back,get dirty(){return !!draft;}};
+    function investigate(clip){
+      const existing=visible().find(item=>engine.decode(item)?.url===clip.url);
+      if(existing){show(existing.id);message('Already in the Research Desk.');return;}
+      onAction('add','','source',clip.title.slice(0,160),clip);
+    }
+    return {mode,command,back,investigate,get dirty(){return !!draft;}};
   }
   return {kind,target,description,mount,number};
 })();

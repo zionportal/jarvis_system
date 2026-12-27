@@ -30,6 +30,10 @@
   & .inc-empty strong {font-size:1.5em;letter-spacing:-.025em}
   & .inc-empty p {margin:.8em 0 1.35em;color:var(--inc-muted)}
   & .inc-list {display:flex;flex-direction:column;gap:.6em}
+  & .inc-leads {display:flex;flex-direction:column;gap:.55em;padding-top:.7em;border-top:1px solid var(--inc-line)}
+  & .inc-leads>.inc-tag {font-size:.74em;letter-spacing:.04em}
+  & .inc-original {color:var(--ice);font-size:.94em;text-underline-offset:.25em}
+  & .inc-lead .inc-no {color:#ffd094}
   & .inc-choice {
     display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:.25em .85em;
     flex:none;text-align:left;padding:.95em 1.1em;border-radius:.86em;border:1px solid var(--inc-line);

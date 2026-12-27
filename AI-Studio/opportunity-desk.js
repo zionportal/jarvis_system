@@ -148,8 +148,9 @@
     const month='january february march april may june july august september october november december'.split(' ').indexOf(date[1])+1;
     return [date[3],String(month).padStart(2,'0'),date[2].padStart(2,'0')].join('-');
   }
-  function mount({stage,items,save,close,message,explore}){
+  function mount({stage,items,save,close,message,explore,leads}){
     let rows,selected,draft,saving=false;
+    let snapshot,leadList;
     function el(tag,cls='',text=''){
       const node=document.createElement(tag);
       node.className=cls;node.textContent=text;return node;
@@ -161,6 +162,37 @@
     panel.setAttribute('aria-label','Income experiments');
     stage.replaceChildren(panel);
     const dollars=n=>n===null?'—':(n/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+    const stamp=at=>new Date(at*1000).toLocaleString('en-US',{timeZone:'America/Chicago',
+      month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})+' CT';
+    const listing=/^https:\/\/www\.upwork\.com\/freelance-jobs\/apply\/[A-Za-z0-9_-]{1,240}_~[0-9]{10,30}\/?$/;
+    function original(url){
+      const a=el('a','inc-original','View listing ↗');
+      a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;
+    }
+    function inspect(index){
+      const row=snapshot?.rows?.[index-1];
+      if(!row||!listing.test(row.url)){
+        message(snapshot===undefined?'Checking the local index…':'Choose one of the visible leads.');return;
+      }
+      const key=row.url.split('~').pop().replace(/\/$/,'');
+      const saved=rows.find(r=>r.data.evidence.split('\n').some(s=>listing.test(s)&&s.replace(/\/$/,'').endsWith('_~'+key)));
+      if(saved){select(saved.item.id);message('Already in this folder.');return;}
+      edit(null,row.title.slice(0,limits.title),row);
+    }
+    function showLeads(){
+      if(!leadList||draft)return;
+      const list=snapshot?.rows;
+      const label=list?.length?'Recent leads · Check availability':list?'No recent listings':
+        snapshot===undefined?'Checking Jupiter…':'Local index unavailable';
+      leadList.replaceChildren(el('small','inc-tag',label));
+      list?.forEach(({title,at},i)=>{
+        const b=button('',()=>inspect(i+1),'inc-choice inc-lead');
+        b.append(el('span','inc-no','L'+(i+1)),el('strong','',title),el('small','','Seen '+stamp(at)));
+        b.setAttribute('aria-label','Review lead '+(i+1)+' · '+title);
+        leadList.append(b);
+      });
+    }
+    leads?.then(result=>{snapshot=result;showLeads();});
     function draw(id=selected?.item.id){
       draft=null;
       rows=ranked(items,today());
@@ -174,7 +206,7 @@
       panel.replaceChildren(head);
       const damaged=items.filter(i=>i?.kind==='note'&&typeof i.title==='string'&&i.title.startsWith(prefix)).length-rows.length;
       if(damaged)head.append(el('small','inc-warning','Check unrecognized Income notes in the notebook.'));
-      if(!rows.length){
+      if(!rows.length&&!leads){
         const intro=el('div','inc-empty');
         intro.append(el('strong','','What would someone pay for?'),
           el('p','','Save one offer, the evidence behind it and a small test. Record actual sales when they happen.'),
@@ -190,9 +222,20 @@
           el('small',r.due?'inc-warning':'',r.stage+(r.due?' · Due '+r.review:'')));
         list.append(b);
       });
+      if(leads){
+        leadList=el('div','inc-leads');leadList.setAttribute('aria-live','polite');list.append(leadList);
+        showLeads();
+      }
+      if(!selected){
+        card.append(el('p','','Review a lead or create your first idea. No proposal will be sent.'));
+        body.append(list,card);panel.append(body);return;
+      }
       const r=selected,top=el('div','inc-head'),title=el('div');
       title.append(el('span','inc-tag',r.stage),el('h3','',r.title));
-      top.append(title,button('Edit idea',()=>edit(r)));
+      top.append(title);
+      const url=leads&&r.data.evidence.split('\n').find(line=>listing.test(line));
+      if(url)top.append(original(url));
+      top.append(button('Edit idea',()=>edit(r)));
       const step=el('div','inc-step');
       step.append(el('span','inc-tag',r.active?'Next step':'On hold'),el('p','',r.active?r.next:r.hint),
         el('small',r.due?'inc-warning':'',r.review?(r.due?'Review due ':'Review ')+r.review+' CT':'No review date'));
@@ -228,14 +271,19 @@
       title.scrollIntoView({block:'nearest'});
       return true;
     }
-    function edit(row,name=''){
-      const values=row?.data||{title:name,status:'active'};
+    function edit(row,name='',lead){
+      const values=row?.data||{title:name,status:'active',...(lead?{
+        evidence:'Observed in the Upwork index '+stamp(lead.at)+'. Availability and terms unverified.\n'+lead.url,
+        next:'Confirm the listing is open. Check scope, budget, time and Connects before considering a proposal.'
+      }:{})};
       const form=el('form','inc-edit'),grid=el('div','inc-grid'),head=el('div','inc-head');
       const inputs={},report=el('div','inc-warning');
       report.setAttribute('role','alert');
       form.autocomplete='off';
       const submit=el('button','cb-btn inc-primary','Save idea');submit.type='submit';
-      head.append(el('h2','',row?'Edit experiment':'New experiment'),button('Cancel',back),submit);
+      head.append(el('h2','',row?'Edit experiment':lead?'Review lead':'New experiment'));
+      if(lead)head.append(original(lead.url));
+      head.append(button('Cancel',back),submit);
       const hints={title:'Name this idea',offer:'Who would pay, and for what? Label any estimates.',
         evidence:'What did you observe? Include the source and date.',next:'What will you try or check next?'};
       for(const key of Object.keys(fields)){
@@ -299,6 +347,11 @@
       const text=String(raw||'').trim().replace(/^(?:hey )?ava[ ,]+/i,'').replace(/^(?:(?:can|could|would) you )?(?:please )?/i,'').replace(/[.?!]+$/,'');
       const words=text.toLowerCase();
       if(saving){message('Saving this experiment…');return true;}
+      if(leads&&/^(?:open|view) (?:the |original )?(?:listing|listing link)$/.test(words)){
+        const link=panel.querySelector('.inc-original');
+        if(link)link.click();else message('Choose a lead first.');
+        return true;
+      }
       if(/^(?:go )?back$|^cancel(?: (?:idea|experiment|edit))?$/.test(words))return back();
       if(draft){
         if(/^save(?: (?:this |the )?(?:idea|experiment|changes))?$/.test(words)){
@@ -334,6 +387,14 @@
         message('Finish or cancel this idea first.');return true;
       }
       if(/^(?:(?:go )?back to (?:the )?notebook|close (?:the )?(?:income desk|income experiments))$/.test(words))return back();
+      if(leads&&/^read (?:the |my )?(?:upwork )?(?:leads|listings)(?: aloud)?$/.test(words)){
+        const text=snapshot?.rows.map((row,i)=>'Lead '+(i+1)+'. '+row.title+'.').join(' ');
+        if(text)window.studioInquiry.speak('Unverified listings. '+text,message);
+        else message(snapshot===undefined?'Checking the local index…':'No recent leads available.');
+        return true;
+      }
+      const lead=/^(?:review|open|show|choose|select|inspect|explore) (?:the )?(?:upwork )?(?:lead|listing|job) (?:number )?(\w+)$/.exec(words);
+      if(lead&&leads){inspect(Number(digits(lead[1])));return true;}
       const add=/^(?:new|add|create|start)(?: an?)? (?:income )?(?:idea|experiment)(?: (?:called )?(.+))?$/i.exec(text);
       if(add){edit(null,add[1]);return true;}
       const pick=/^(open|show|edit|update) (?:me )?(?:(?:the|this) )?(?:income )?(?:idea|experiment)(?: (?:number )?(.+))?$/.exec(words);

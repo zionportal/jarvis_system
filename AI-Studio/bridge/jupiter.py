@@ -42,6 +42,7 @@ ALLOWED["cabinet-index"] = ("local",)
 ALLOWED["campaign-seo"] = ("local",)
 ALLOWED["campaign-briefing"] = ("local",)
 ALLOWED["campaign-videos"] = ("workspace",)
+ALLOWED["opportunity-leads"] = ("local",)
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
 consent = google_consent.Consent()
 lock = threading.Lock()
@@ -68,6 +69,9 @@ def authorize(body, key):
         local_speech.params(query)
     elif service == "campaign-videos":
         video_ids(query)
+    elif service == "opportunity-leads":
+        if query != "upwork":
+            raise ValueError()
     elif service == "cabinet-index":
         parts = query.split("/")
         if len(parts) > 2 or not all(cabinet_files.valid_root(key) for key in parts):
@@ -571,8 +575,41 @@ def campaign_videos(account, query, config):
     return {"videos": found}
 
 
+def opportunity_leads(path, now):
+    """Project recent public observations from the existing local index. Never run the scout."""
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 1_000_000:
+        raise ValueError()
+    data = json.loads(path.read_bytes())
+    checked = dt.datetime.fromisoformat(data["checked"])
+    if not dt.timedelta(0) <= now - checked < dt.timedelta(hours=24):
+        raise ValueError()
+    found = {}
+    for row in data["agenda"]:
+        if not isinstance(row, dict) or row.get("source") != "upwork" or row.get("next_action") != "verify live listing and bid terms":
+            continue
+        try:
+            observed = dt.datetime.fromisoformat(row["observed"])
+            if observed > checked or now - observed >= dt.timedelta(hours=48):
+                continue
+            url = row["source_ref"]
+            match = re.fullmatch(r"https://www\.upwork\.com/freelance-jobs/apply/[A-Za-z0-9_-]{1,240}_~([0-9]{10,30})/?", url)
+            title = " ".join(row["title"].split())
+            if not match or not 1 <= len(title) <= 250 or re.search(r"[@<>]|\d{10}|https?://", title, re.I):
+                continue
+            key = match[1]
+            if key not in found or observed.timestamp() > found[key]["at"]:
+                found[key] = dict(title=title, url=url, at=int(observed.timestamp()))
+        except (KeyError, ValueError, TypeError, AttributeError):
+            continue
+    rows = sorted(found.values(), key=lambda r: (-r["at"], r["title"]))
+    return dict(checked=int(checked.timestamp()), rows=rows[:4])
+
+
 def dispatch(service, account, query, config):
     try:
+        if service == "opportunity-leads" and account == "local" and query == "upwork":
+            path = HOME.parent / "DOT" / "Brain" / "opportunities" / "latest.json"
+            return opportunity_leads(path, dt.datetime.now(dt.timezone.utc))
         if service == "campaign-videos":
             return campaign_videos(account, query, config)
         if service == "cabinet-index":

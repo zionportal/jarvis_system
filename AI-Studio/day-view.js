@@ -2,7 +2,7 @@
 'use strict';
 window.studioDayView=function(state,{esc,icon}){
   const {projects,changes,dateLabel,windowLabel,summary,notice}=state;
-  const mode=['changes','next','income','outlook'].includes(state.mode)?state.mode:'all';
+  const mode=['changes','next','income','outlook','play','match','roam'].includes(state.mode)?state.mode:'all';
   const text=value=>esc(String(value??''));
   const glyph=key=>{const mark=icon(key);return mark?.outerHTML||mark||'';};
   const field=(tag,cls,value)=>value?'<'+tag+' class="'+cls+'">'+text(value)+'</'+tag+'>':'';
@@ -52,9 +52,11 @@ window.studioDayView=function(state,{esc,icon}){
   const tile=(action,key,label,detail)=>'<button class="day-tile" type="button" data-day-action="'+action+
     '" aria-pressed="'+(mode===action)+'">'+glyph(key)+'<span><strong>'+text(label)+'</strong><small>'+text(detail)+'</small></span></button>';
   const ideas=opportunities.reduce((sum,p)=>sum+p.income.count,0);
+  const recent=state.leads?.rows?.length||0;
+  const leads=recent?recent+' recent Upwork '+(recent===1?'lead':'leads'):'';
   const overnightMoney=state.overnightGross==null?'':money(state.overnightGross).replace('all dates','overnight');
   const strip=!state.portfolio?'':'<div class="day-strip">'+
-    tile('income','growth','Income · '+ideas+' ideas',overnightMoney||money(state.gross))+
+    tile('income','growth','Income · '+ideas+' ideas'+(recent?' · '+recent+(recent===1?' lead':' leads'):''),overnightMoney||money(state.gross))+
     tile('outlook','sunrise',info?.weather?.title||'Weather',info?.weather?.detail||(info?'Forecast unavailable':'Checking forecast…'))+
     tile('outlook','location','Local news',info?.local[0]?.title||(info?'No current stories':'Checking headlines…'))+
     tile('outlook','globe','World news',info?.world[0]?.title||(info?'No current stories':'Checking headlines…'))+'</div>';
@@ -66,7 +68,10 @@ window.studioDayView=function(state,{esc,icon}){
       (stories.map((row,i)=>'<a class="day-story" data-source="'+key+'" data-story="'+(i+1)+'" target="_blank" '+
         'rel="noopener noreferrer" referrerpolicy="no-referrer" href="'+text(row.url)+'">'+
         field('small','day-status',stamp(row))+field('strong','',row.title)+field('p','day-detail',row.detail)+
-        '<span>'+text(source)+glyph('link')+'</span></a>').join('')||
+        '<span>'+text(source)+glyph('link')+'</span></a>'+
+        (key==='sunrise'?'':'<button type="button" class="day-investigate" data-day-action="research-'+
+           (key==='location'?'local':'world')+'" data-index="'+(i+1)+'">'+glyph('book')+'Investigate '+
+           (key==='location'?'local':'world')+' story '+(i+1)+'</button>')).join('')||
         field('p','day-quiet',info?'No current report. Try refreshing later.':'Checking sources…'))+'</div></section>';
   }
   function income(){
@@ -75,16 +80,28 @@ window.studioDayView=function(state,{esc,icon}){
       '<div class="day-scroll" tabindex="0">'+field('h3','',money(state.gross))+
       field('p','day-detail',overnightMoney||'No overnight breakdown recorded.')+
       field('p','day-detail','Manual receipts only. Estimates and projected sales are excluded.')+
+      field('p','day-detail',leads&&leads+' · Check availability and terms in Upwork.')+
       field('p','day-stages',totals('firstSale')+' with a sale · '+totals('repeat')+' with repeat sales')+
       field('p','day-detail','Choose an idea to review the evidence, set a test or record a result.')+'</div></section>'+
       '<section class="day-avenues">'+head('folder','Avenues',opportunities.length)+'<ol class="day-scroll">'+
       opportunities.map((p,i)=>'<li>'+select(p.index,'day-change','Explore '+p.project,
         '<span class="day-stamp">'+(i+1)+' · '+text(p.project)+field('span','day-time',p.income.top?.stage||'Paused')+'</span>'+
-        field('strong','',p.income.top?.title||'Review saved work')+field('span','day-detail',p.income.top?.next))+'</li>').join('')+
+        field('strong','',p.project==='Upwork'&&recent?leads:p.income.top?.title||'Review saved work')+
+        field('span','day-detail',p.project==='Upwork'&&recent?state.leads.rows[0].title:p.income.top?.next))+'</li>').join('')+
       (!ideas?'<li class="day-quiet">No experiments recorded.</li>':'')+'</ol></section>';
   }
-  const compact=projects.length===1&&entries.length<=1&&mode!=='outlook'&&mode!=='income';
-  const panels=mode==='income'?income():mode==='outlook'?
+  const game=window.studioDay?.games?.[mode];
+  function play(){
+    const pick=(key,label)=>'<button type="button" class="day-choice" data-day-action="'+key+'" aria-pressed="'+
+      (key===mode)+'">'+text(label)+'</button>';
+    return '<section class="day-hero">'+head('sunrise','Take a break')+
+      '<div class="day-scroll day-focus" tabindex="0">'+field('h3','',game.title)+
+      field('p','day-reason',game.detail)+field('p','day-warning',first?.urgent?'Due in '+first.project+' · '+first.priority:'')+
+      '<div class="day-play">'+pick('match','Quick match')+pick('roam','Explore')+pick('next','Back to priorities')+
+      '</div></div></section>'+list;
+  }
+  const compact=projects.length===1&&entries.length<=1&&mode!=='outlook'&&mode!=='income'&&!game;
+  const panels=game?play():mode==='income'?income():mode==='outlook'?
     feed('sunrise','Forecast',info?.weather?[info.weather]:[],'National Weather Service')+
     feed('location','Local news',info?.local,'Google News')+feed('globe','World news',info?.world,'BBC News'):
     (mode==='changes'?overnight+hero:hero+overnight)+list;

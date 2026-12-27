@@ -4,6 +4,9 @@ window.studioCabinet = (() => {
   const root = document.getElementById('cabinet-page');
   const session = window.studioSession;
   const rooms=window.studioRooms;
+  const hasScout=f=>f.title==='Upwork'&&rooms.kind(f)==='income';
+  const fetchLeads=signal=>session.request('opportunity-leads',{},
+    {signal:AbortSignal.any([signal,AbortSignal.timeout(9000)])}).catch(()=>null);
   const active = () => window.workspacePage() === 'cabinet';
   let request, saving = false, view, detail, previousFocus;
   const shapes = {
@@ -400,10 +403,19 @@ window.studioCabinet = (() => {
     if (action==='refresh')return open({day:{spoken}});
     if (action==='read')spoken=true;
     day.spoken=spoken;
-    if (['all','changes','next','income','outlook'].includes(action)) day.mode=action;
+    if (['all','changes','next','income','outlook','play','match','roam'].includes(action)) day.mode=action;
     if (!day.state) {
       day.spoken=spoken;
       return message('Checking saved project work…');
+    }
+    if(action==='research-local'||action==='research-world'){
+      const feed=action==='research-local'?'local':'world',story=day.outlook?.[feed]?.[index-1];
+      if(!story)return message('Choose an available headline number.');
+      const desks=view.folders.filter(f=>f.cabinet==='Research'&&f.title==='Research Desk');
+      if(desks.length!==1)return message('A single Research Desk is required.');
+      return loadFolder(desks[0],false,view.folders,false,{fromDay:true,clip:{
+        title:story.title,url:story.url,at:story.at,source:feed==='local'?'Google News':'BBC News'
+      }});
     }
     if (action==='entry') {
       const row=(queue?day.state.upNext:day.state.changes)[index-1];
@@ -445,12 +457,12 @@ window.studioCabinet = (() => {
       return;
     }
     if(portfolio){
-      session.request('day-context',{},{signal}).catch(()=>({weather:null,local:[],world:[]})).then(info=>{
+      const update=(key,value,mode)=>{
         if(signal.aborted||!session.signedIn||!active()||view?.day!==day)return;
-        day.outlook=info;
+        day[key]=value;
         if(!day.state)return;
-        day.state.outlook=info;
-        if(day.mode==='outlook'){
+        day.state[key]=value;
+        if(day.mode===mode){
           drawDay();
           if(day.spoken)dayAction({action:'read'});
         }else{
@@ -459,12 +471,16 @@ window.studioCabinet = (() => {
           host.innerHTML=window.studioDayView(day.state,{esc:escapeDay,icon:glyph});
           strip.replaceWith(host.querySelector('.day-strip'));
         }
-      });
+      };
+      if(folders.some(hasScout))fetchLeads(signal).then(leads=>update('leads',leads,'income'));
+      session.request('day-context',{},{signal}).catch(()=>({weather:null,local:[],world:[]}))
+        .then(info=>update('outlook',info,'outlook'));
     }
     const state=await window.studioDay.load(folders,session,signal,portfolio);
     if (signal.aborted||!session.signedIn||!active()||day!==view?.day)return;
     state.portfolio=portfolio;
     state.outlook=day.outlook;
+    state.leads=day.leads;
     day.state=state;
     state.mode=day.mode;
     drawDay();
@@ -521,6 +537,7 @@ window.studioCabinet = (() => {
   }
   async function loadFolder(folder, board=false, folders=view.folders, campaign, brief) {
     const covers=view?.covers||folders;
+    const leads=view?.day?.leads;
     if(view?.day)window.studioInquiry.quiet();
     view?.campaign?.dispose();
     view?.files?.dispose();
@@ -549,6 +566,8 @@ window.studioCabinet = (() => {
       view = {folder,items,board,folders,fromDay:brief?.fromDay,dayFocus:brief?.focus,
         dayNotebook:brief?.fromDay&&!campaign?.id};
       const project=view;
+      if(hasScout(folder))project.leads=leads&&Date.now()/1000-leads.checked<86400?
+        Promise.resolve(leads):fetchLeads(signal);
       view.files = window.studioProjectFiles({folderId:folder.id,items,session,el,glyph,button,
         clean,message,redraw:()=>project.campaign?.active?project.campaign.showNotebook():renderPocket(),
         indexChanged:()=>{if(!project.surface)project.campaign?.filesChanged();}});
@@ -556,7 +575,9 @@ window.studioCabinet = (() => {
         render,message,board:toggleBoard,preferred:campaign,
         reload:target=>open(target||{id:folder.id,campaign:true}),isCurrent:()=>view===project&&session.signedIn});
       if(rooms.kind(folder)&&!view.campaign.active&&campaign!==true){
-        view.surface=rooms.kind(folder);view.surfaceId=brief?.ideaId;render();return;
+        view.surface=rooms.kind(folder);view.surfaceId=brief?.ideaId;render();
+        if(brief?.clip)view.room.investigate(brief.clip);
+        return;
       }
       // Enter a selected campaign in saved-only mode before its first mount.
       if (!brief||!view.campaign.active)render();
@@ -991,6 +1012,10 @@ window.studioCabinet = (() => {
     const briefing=window.studioBriefingIntent;
     const inDay=!!(active()&&view?.day);
     const raw=direction(text),words=clean(raw);
+    if(inDay&&window.studioDay.games[view.day.mode]){
+      if(/^(?:a )?(?:quick match|halo|competitive|option one)$/.test(words)){dayAction({action:'match'},spoken);return true;}
+      if(/^(?:explore|roam|something relaxing|elder scrolls online|option two)$/.test(words)){dayAction({action:'roam'},spoken);return true;}
+    }
     if(inDay&&view.day.state?.mode==='income'){
       const pick=/^(?:let(?: ?s| us)? )?(?:do|try|choose|show|open|explore|select|expand|go with) (?:(?:avenue|number|option) )?(\w+)$/.exec(words);
       if(pick&&rooms.number(pick[1])>0){
@@ -1001,6 +1026,10 @@ window.studioCabinet = (() => {
       }
     }
     if(inDay&&view.day.state?.mode==='outlook'){
+      const investigate=/^(?:investigate|study|research|look into) (?:the )?(local|world)(?: news)? (?:story|headline)(?: (?:number )?(\w+))?$/.exec(words);
+      if(investigate){
+        dayAction({action:'research-'+investigate[1],index:rooms.number(investigate[2]||'one')});return true;
+      }
       const pick=/^open (local|world|weather|forecast)(?: news)?(?: story| headline)?(?: (?:number )?(\w+))?$/.exec(words);
       if(pick){
         const source=({local:'location',world:'globe'})[pick[1]]||'sunrise';

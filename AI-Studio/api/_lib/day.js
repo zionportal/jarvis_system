@@ -74,9 +74,21 @@ async function portfolio(user,read){
 }
 async function handle(action,body,user,res,read){
   if(!user?.token||!user.id)return res.status(401).json({error:'Please sign in.'});
-  if(body?.action!==action||Object.keys(body).length!==1||!['cabinet-day','day-context'].includes(action))
+  if(body?.action!==action||Object.keys(body).length!==1||!['cabinet-day','day-context','opportunity-leads'].includes(action))
     return res.status(400).json({error:'Invalid overview request.'});
-  try{return res.status(200).json(await (action==='day-context'?context(user):portfolio(user,read)));}
+  try{
+    if(action==='opportunity-leads'){
+      const {checked,rows}=await read(),now=Math.floor(Date.now()/1000);
+      if(!Number.isInteger(checked)||checked>now+60||now-checked>=86400||!Array.isArray(rows)||rows.length>4)
+        throw Error('Stale market index');
+      return res.status(200).json({checked,rows:rows.filter(({at,title,url})=>
+        Number.isInteger(at)&&at<=checked&&now-at<172800&&typeof title==='string'&&title.trim()&&title.length<=250&&
+        !/[@<>\p{C}]|\d{10}|https?:\/\//iu.test(title)&&typeof url==='string'&&
+        /^https:\/\/www\.upwork\.com\/freelance-jobs\/apply\/[A-Za-z0-9_-]{1,240}_~[0-9]{10,30}\/?$/.test(url))
+        .map(({at,title,url})=>({at,title,url}))});
+    }
+    return res.status(200).json(await (action==='day-context'?context(user):portfolio(user,read)));
+  }
   catch{return res.status(503).json({error:'Day overview unavailable. Try again shortly.'});}
 }
 module.exports={handle};

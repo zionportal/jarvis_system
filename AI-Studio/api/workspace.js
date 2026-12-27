@@ -125,6 +125,9 @@ module.exports = async function(req,res) {
     if (['password-login','restore','link-session','logout'].includes(action))return await authenticate(req,res);
     const user = await identity(req);
     if (!user) return fail(res,401,'Please sign in to use your account.');
+    if (action==='opportunity-leads')
+      return await require('./_lib/day').handle(action,req.body,user,res,
+        ()=>relay.call(signTicket('opportunity-leads','local','upwork')));
     if (action==='cabinet-day'||action==='day-context')
       return await require('./_lib/day').handle(action,req.body,user,res,
         root=>relay.call(signTicket('campaign-briefing','local',root)));

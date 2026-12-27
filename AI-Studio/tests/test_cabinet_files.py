@@ -1,6 +1,8 @@
 """Synthetic unit tests; no provider, credentials, or network access."""
 import json
 import os
+import datetime as dt
+import tempfile
 from unittest.mock import patch
 from types import SimpleNamespace
 from pathlib import Path
@@ -26,11 +28,36 @@ def root_row():
 
 
 class CabinetFilesTests(unittest.TestCase):
-    def test_only_owned_direct_branches_while_reading(self):
+    def adapter(self):
         stubs = {name: SimpleNamespace() for name in ("account_store", "cloud_storage", "google_consent", "local_speech")}
         stubs["google_consent"].Consent = SimpleNamespace
         with patch.dict(os.environ, LOCALAPPDATA="."), patch.dict(sys.modules, stubs):
             import jupiter
+            return jupiter
+
+    def test_listing_allowlist_and_recency(self):
+        api = self.adapter()
+        now = dt.datetime.now(dt.timezone.utc)
+        checked = now.isoformat()
+        stale = (now - dt.timedelta(hours=48)).isoformat()
+        row = dict(source="upwork", title="Research brief", observed=checked, private="not sent",
+                   next_action="verify live listing and bid terms",
+                   source_ref="https://www.upwork.com/freelance-jobs/apply/Example_~123456789000/")
+        junk = [dict(row, source="internal"), dict(row, title="mail@example.org"), dict(row, title="<tag>"),
+                dict(row, observed=stale), dict(row, observed=None), dict(row, next_action="review outcome"),
+                dict(row, source_ref=row["source_ref"]+"?private=1"), dict(row, title=None)]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.json"
+            path.write_text(json.dumps(dict(checked=checked, agenda=junk)), encoding="utf-8")
+            self.assertEqual(api.opportunity_leads(path, now)["rows"], [])
+            path.write_text(json.dumps(dict(checked=checked, agenda=junk+[row, row])), encoding="utf-8")
+            result = api.opportunity_leads(path, now)
+            self.assertEqual(result["rows"], [dict(at=int(now.timestamp()), title=row["title"], url=row["source_ref"])])
+            with self.assertRaises(ValueError):
+                api.opportunity_leads(path, now+dt.timedelta(days=1))
+
+    def test_only_owned_direct_branches_while_reading(self):
+        jupiter = self.adapter()
         config = {"stacks": {"cabinetRoots": [ROOT]}}
         request = lambda: jupiter.cabinet_index("local", ROOT + "/" + SUB, config)
         valid = row(SUB, "Branch", cf.FOLDER)

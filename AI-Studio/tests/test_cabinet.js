@@ -145,6 +145,19 @@ async function testCabinetFiles(){
     items.pop();
     relayResult=files;
 
+    const leads={action:'opportunity-leads'},checked=Math.floor(Date.now()/1000);
+    assert.equal((await post(leads,'')).statusCode,401);
+    assert.equal((await post({...leads,query:'other'})).statusCode,400);
+    const listing={title:'Research brief',at:checked,url:'https://www.upwork.com/freelance-jobs/apply/Demo_~123456789123/'};
+    relayResult={checked,internal:true,rows:[{...listing,private:'hidden'},{...listing,at:checked-172800},
+      {...listing,url:'https://www.upwork.com.example.org/path'},{...listing,title:'<tag>'}]};
+    assert.deepEqual((await post(leads)).value,{checked,rows:[listing]});
+    const scout=JSON.parse(tickets.at(-1).payload);
+    assert.equal(scout.service,'opportunity-leads');
+    assert.equal(scout.query,'upwork');
+    relayResult={checked:checked-86400,rows:[]};
+    assert.equal((await post(leads)).statusCode,503);
+    relayResult=files;
     const count=tickets.length;
     for(const api of ['jupiter-read','jupiter-remote']) {
       const denied=await post({action:api,service:'cabinet-index',account:'local',query:rootId});

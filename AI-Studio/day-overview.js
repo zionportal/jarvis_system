@@ -172,14 +172,24 @@
     return {mode:'all',projects,changes,opportunities,gross,overnightGross,upNext:queue.slice(1,6),notice,summary,
       windowLabel:window.windowLabel,dateLabel:dayName(window.today,true)};
   }
+  // Only a user-selected preference, held for this view. No mood tracking or game launch.
+  const games=Object.freeze({
+    play:{title:'What sounds good?',detail:'Choose a quick match in Halo or a quiet quest in The Elder Scrolls Online.'},
+    match:{title:'Halo',detail:'Pick a familiar playlist for one match. See how you feel before queuing for another.'},
+    roam:{title:'The Elder Scrolls Online',detail:'Pick a zone you enjoy. Follow a side quest or wander for a while.'}
+  });
   function spoken(state){
     const {mode,changes,projects,notice}=state,first=projects[0];
+    if(Object.hasOwn(games,mode))return [first?.urgent?'You have a due item in '+first.project+'.':'',
+      games[mode].title+'.',games[mode].detail].filter(Boolean).join(' ');
     if(mode==='income'){
       const amounts=state.gross==null?'No receipts recorded.':
         (state.gross/100).toFixed(2)+' dollars in recorded gross receipts across all dates.';
       const overnight=state.overnightGross==null?'No overnight breakdown recorded.':
         (state.overnightGross/100).toFixed(2)+' dollars in gross receipts recorded overnight.';
-      return [overnight,amounts,...state.opportunities.filter(p=>p.income.top).slice(0,3)
+      const count=state.leads?.rows?.length;
+      const leads=count?counted(count,'recent Upwork lead')+'. Verify availability before bidding.':'';
+      return [overnight,amounts,leads,...state.opportunities.filter(p=>p.income.top).slice(0,3)
         .map(p=>p.project+'. '+p.income.top.title+'. '+p.income.top.next)].join(' ');
     }
     if(mode==='outlook'){
@@ -240,5 +250,5 @@
     if(portfolio)result.notice='Partial overview. Refresh for income and full project details. '+result.notice;
     return result;
   }
-  return {load,build,spoken,period};
+  return {load,build,spoken,period,games};
 });
