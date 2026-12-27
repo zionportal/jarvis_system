@@ -2,15 +2,17 @@
 
 ## AI BOX
 
-[Open Ava](https://jupiter-voice-studio.vercel.app/) · [Resume on a laptop](AI-Studio/docs/laptop-handoff.md) · [Task log](AI-Studio/docs/tasklog.md)
+[Open Ava](https://jupiter-voice-studio.vercel.app/) · [Resume on Jupiter](AI-Studio/docs/jupiter-handoff.md) · [Laptop controls](AI-Studio/docs/laptop-handoff.md) · [Task log](AI-Studio/docs/tasklog.md)
 
-In a new Codex session on the laptop, use this prompt.
+The [frameless Electron app](AI-Studio/electron/README.md) stays on the laptop. Jupiter runs the existing connector. The [Samsung tablet](AI-Studio/android/README.md) and [native Roku channel](AI-Studio/roku/README.md) can show different views simultaneously.
 
-> Resume AI BOX on this laptop using https://github.com/zionportal/jarvis_system. Read AI-Studio/docs/laptop-handoff.md and the current task log. Check the existing setup first, then verify the tablet to the right and TV above by text and voice. Keep the dock on the laptop and the connector on Jupiter.
+To continue in a new session on the tower, use this prompt.
+
+> Resume AI BOX on Jupiter from https://github.com/zionportal/jarvis_system. Read AI-Studio/docs/jupiter-handoff.md and AI-Studio/docs/tasklog.md. Verify the checkout and running connector first. Keep the laptop's Electron app and both display sessions intact. Use local tests and avoid paid calls. Report any differences before changing the live system.
 
 ## Applications
 
 - [AI Studio](AI-Studio/README.md) contains the web app, display receivers, Jupiter connector source, deployment notes and tests.
 - [DOT](https://github.com/zionportal/jarvis_system/tree/main/DOT) is the original desktop application. It has its own runtime and remains separate.
 
-Follow the [laptop handoff](AI-Studio/docs/laptop-handoff.md) for a checkout limited to AI Studio. Keep secrets, pairing codes, private account records and device settings out of this repository.
+The [tower handoff](AI-Studio/docs/jupiter-handoff.md) includes a checkout limited to AI Studio. Keep secrets, pairing codes, private account records and device settings out of this repository.

@@ -54,6 +54,7 @@ sub pairNow()
     m.pinText = ""
     resetView("joining", "PAIRING")
     drawStandby("Checking the code", "Keep the laptop open while AVA connects.", "")
+    m.watchdog.duration = 29
     m.watchdog.control = "start"
     m.worker.control = "RUN"
 end sub
@@ -71,6 +72,10 @@ sub onDelivery(event as object)
         openKeypad(data.reason)
         return
     end if
+    ' On an interrupted link the Task waits up to 4s before its next 27s request.
+    ' Keep the ordinary timer while a view is visible. Only extend it on the offline screen.
+    m.watchdog.duration = 29
+    if data.state = "offline" then m.watchdog.duration = 33
     m.watchdog.control = "start"
     if data.state = "idle" then return
     if data.state = "offline"
@@ -86,7 +91,7 @@ sub onDelivery(event as object)
     else if data.state = "ready"
         if m.mode <> "ready"
             resetView("ready", "CONNECTED")
-            drawStandby("TV connected", "Choose what to show here from the laptop.", "")
+            showIdleStatus()
         end if
     else if data.state = "clear"
         resetView("clear", "")
@@ -139,7 +144,15 @@ end sub
 
 sub editPin(erase as boolean)
     if erase
-        if len(m.pinText) > 0 then m.pinText = left(m.pinText, len(m.pinText) - 1)
+        if len(m.pinText) > 0
+            ' Pair was selected automatically at eight digits. Move focus back
+            ' to the erased digit without keeping a second copy of the PIN.
+            if m.keyIndex = 11
+                m.keyIndex = int(val(right(m.pinText, 1))) - 1
+                if m.keyIndex < 0 then m.keyIndex = 10
+            end if
+            m.pinText = left(m.pinText, len(m.pinText) - 1)
+        end if
     else if len(m.pinText) < 8
         m.pinText = m.pinText + m.keys[m.keyIndex].text
         if len(m.pinText) = 8 then m.keyIndex = 11
@@ -151,6 +164,10 @@ end sub
 function onKeyEvent(key as string, pressed as boolean) as boolean
     if not pressed then return false
     if m.mode = "leaving" then return true
+    if key = "OK" and (m.mode = "ready" or m.mode = "clear")
+        toggleIdleStatus()
+        return true
+    end if
     if key = "back"
         if m.mode = "entry" and len(m.pinText) > 0
             editPin(true)

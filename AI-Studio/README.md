@@ -1,6 +1,6 @@
 # AI Studio
 
-**Continuing AI BOX on another computer?** Start with the [laptop handoff](docs/laptop-handoff.md) for the verified release, read-only checks and first physical display test.
+**Continuing AI BOX?** Start with the [Jupiter handoff](docs/jupiter-handoff.md) to resume development on the tower. The [laptop guide](docs/laptop-handoff.md) covers operating the displays and reconnecting.
 
 The existing AI Studio web app, packaged alongside—but separate from—the original desktop DOT application in this repository. The current production site is <https://jupiter-voice-studio.vercel.app/>.
 
@@ -11,6 +11,7 @@ Audio opens to Library, with **Narration | Podcast | Story** in the same window.
 - `index.html`, `style.css`, `os.css` and `hud.css` provide the desktop interface.
 - `app.js` and `audio-studio.css` provide the shared Audio window. Include `audio-library.js`, `audio-scripts.js` and `audio-engine.js` before `app.js` on every deployment. `audio-scripts.js` defines the three editors, scene data, examples, text import and validation.
 - [The dock and desk task log](docs/tasklog.md) keeps the design decisions and open questions together. `cabinet.js`, `cabinet.css`, `notebook.css` and `api/_lib/cabinet.js` implement the private folders.
+- [Windows](electron/README.md), [Android](android/README.md) and [Roku](roku/README.md) each have their own build instructions. Installed clients run independently of the Git checkout.
 - `cabinet-files.js`, `cabinet-files.css` and `bridge/cabinet_files.py` provide the project brief and file index.
 - The [interface field guide](docs/interface-references.md) maps the 37 design references to AVA and separates proposed work from existing features.
 - `api/`: Vercel serverless endpoints for Gemini and the owner workspace.
@@ -47,10 +48,12 @@ The old app kept only a short-lived access grant. A valid old tab can migrate un
 
 ## Screens
 
-Keep Studio open on the laptop. Use **Settings → Screens** or say or type “Open screens.” The laptop keeps the dock, microphone, keyboard and original editors. Install Ava in a standalone window using the browser's install option when available.
+Keep Studio open on the laptop. Use **Settings → Screens** or say or type “Open screens.” The laptop keeps the dock, microphone, keyboard and original editors. In [AI BOX for Windows](electron/README.md), press **Ctrl+Shift+D** and click the device to open its controls. The browser and desktop use separate sign-ins and pairings.
+
+For the [Samsung app](android/README.md), choose **Home** to receive views or **External** to open the full Studio web app. The [native Roku channel](roku/README.md) works independently of Windows Extend. A local build can be newer than the download in Studio.
 
 - **Tablet to the right.** Choose **Pair tablet**. Scan the QR code with the tablet camera or open [Ava Display](https://jupiter-voice-studio.vercel.app/screen.html) in Chrome on the tablet and enter the eight digits. The tablet can add this page to its home screen. It does not need a Google or Studio login.
-- **TV above.** Open Ava Display on the Roku and choose **Pair Roku TV** on the laptop. Enter the eight digits using the remote. For first-time setup follow [Roku's installer guide](https://developer.roku.com/dev/docs/developer-setup) and use **Download Roku app** in Screens. Upload the ZIP intact. Keep the device password private. Avoid replacing a different developer app.
+- **TV above.** Open Ava Display on the Roku and choose **Pair Roku TV** on the laptop. Enter the eight digits using the remote. For first-time setup follow [Roku's installer guide](https://developer.roku.com/dev/docs/developer-setup) and the [channel guide](roku/README.md). Check the ZIP manifest before uploading. The hosted download can lag the local build. Keep the device password private and preserve any unrelated developer app.
 - **Extended Windows TV.** As an alternative to the Roku channel, connect with Windows + K, select Extend in Windows + P, then **Open Windows TV window** in Screens. Move the empty window onto the TV or allow window placement. Confirm only when the TV shows the separate “TV above” window. Double-click for full screen. Duplicate shows everything on the laptop.
 
 For both standalone displays, compare the four digits on each device with the laptop before pressing **Numbers match**. Codes last three minutes and work once. Keep displays visible. Leaving the viewer, refreshing the laptop, signing out or losing the connection can end the session. Pair again after a disconnect. The laptop and Jupiter must be online for independent displays.
@@ -462,6 +465,8 @@ python tests/test_screen_view.py
 python tests/test_screen_receiver.py
 python tests/test_screens.py
 python tests/test_screen_contacts.py
+python -B -X utf8 tests/test_tablet_roundtrip.py
+python -B -X utf8 tests/test_tablet_external.py
 python tests/test_ava_install.py
 node tests/test_tickets.js
 node tests/test_prepared_inbox.js

@@ -1,6 +1,6 @@
 # AVA | AI Studio dock and desk
 
-**AI BOX checkpoint · 2026-12-27 UTC.** The [laptop handoff](laptop-handoff.md) covers the live display release and setup. Next, verify a real tablet transfer and return from the laptop. Then check the TV and both displays together. Keep the screen status below up to date after physical testing.
+**AI BOX checkpoint · 2026-12-27 UTC.** Start on the [Jupiter tower](jupiter-handoff.md) or the [laptop](laptop-handoff.md). The desktop controller and both independent displays passed a simultaneous physical check. See the paired screens entry below.
 
 **Resume here.** The dock is where I pick a tool. The Cabinet is where I find everything that belongs together. If I open Audio from a project, work on a recording and close it, I should land back in that same open folder with the recording updated and everything else where I left it.
 
@@ -97,6 +97,15 @@ Next, compare equivalent periods from the same source and request page-level evi
 Open the scanner by voice, text or the radar icon. Review one source, check the date and choose a signal to investigate. Match up to eight topics in each source locally. Each publisher has its own refresh time on Jupiter. The current US trend list carries observed search activity. Keep publisher stories, manual observations, demand estimates and confirmed sales separate. X reviews and Amazon bestseller positions need a manual check. Investigate brings an unchecked source into Research Desk for confirmation.
 
 **Paired screens.** Settings → Screens maps TV above and tablet right. The laptop keeps the only dock, voice and text. The owner selects a view, checks the destination and confirms sharing. Standalone displays use a short pairing code, number matching and a separate read-only grant. Windows Extend can also provide the TV window. Verify the actual Roku installation and tablet connection separately from browser tests. Never save pairing codes, display grants or the Roku password in this log.
+
+**Laptop and Jupiter handoff · 2026-12-27, 08:47 Central (UTC−06:00).** The owner confirmed two different public Market Radar items on the tablet and TV at the same time. This worked first with a Windows extended display, then with [AI BOX 1.0.4](../electron/README.md) controlling the independent [Roku 1.0.3](../roku/README.md) and [Android](../android/README.md) receivers through Jupiter. The desktop showed both receipts and separate return controls. Sharing review stayed enabled. A separate native TV test verified cancel, send, return and a blank standby screen with the connection intact.
+
+- **Windows.** The frameless controller has a drag grip and **Ctrl+Shift+D** for display and window controls. The two device buttons open Studio settings. An overlap with the return button was reproduced and corrected. Seven policy checks and the isolated Electron integration test passed, including five window sizes and preserving a pending review.
+- **Android.** Version 1.2 offers **Home** for the receiver and **External** for the full web app. The owner saw both choices. The local APK passed signing and alignment checks. Ten simulated Android tests and both offline touch tests passed. The installed version and a real External sign-in were not independently verified.
+- **Roku.** The native channel adds standby status on **OK**, keypad correction and a reconnect timeout fix. The ten-file package matched a local rebuild. BrighterScript validation, 27 simulated checks, physical remote input, pairing and display receipts passed. Extension through Windows remains optional.
+- **Next on Jupiter.** Read the [tower handoff](jupiter-handoff.md). Preserve the laptop controller and the existing connector. Check the hosted channel version separately from Git. A real microphone check remains open. No cloud deployment, connector change or paid model call was needed for the display handoff.
+
+**GitHub handoff checks · 2026-12-27, 09:08 Central (UTC−06:00).** Prepared source, build instructions and tests for Jupiter. A clean copy passed the display routing, API, pairing, tablet touch and Electron checks. Its desktop runtime matched the installed app and the Roku rebuild matched the verified ZIP. A detached Windows test exposed a broken output pipe. The test now logs directly to its report and passed when run to completion. The desktop shortcut remained in place. All 16 hosted web files matched. The hosted Roku ZIP was 1.0.1. Preserve the installed 1.0.3 channel.
 
 ### Bible Study and Research Desk — Existing
 

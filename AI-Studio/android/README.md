@@ -1,0 +1,38 @@
+# Ava Display for Android
+
+Version 1.2 opens a two-button menu. The menu works offline. Both connections need internet access. The app supports Android 8 or newer and can coexist with the older Ava companion.
+
+- **Home** turns the tablet into Jupiter’s extra display. The laptop controls sharing. The viewer runs in an isolated full-screen Android WebView. Keep Android System WebView up to date, the laptop open and the Jupiter connector online.
+- **External** opens the [full AI Studio web app](https://jupiter-voice-studio.vercel.app/) through Android’s browser or installed web app. Use the normal Studio sign-in if prompted. No display code or account data goes into the link. Return to Ava Display to choose again. The browser keeps its own session, so sign out of Studio separately on a shared tablet.
+
+Use Android **Back** in Home to end the display session and return to these choices. If the keyboard is open, dismiss it first. Swiping in from an edge reveals hidden navigation controls. Returning from External leaves the menu open. The app never guesses a mode from the network.
+
+## Pair in Home
+
+1. Open **Ava Display** on the tablet and tap **Home**. Leave the app visible. Only Home keeps the screen awake.
+2. On the laptop open **Settings → Screens → Tablet to the right → Pair tablet**.
+3. Enter the eight digits in the app within three minutes and tap the arrow. Using the camera to scan the laptop QR opens the browser viewer instead.
+4. Compare the four digits privately. Select **Numbers match** on the laptop only when they agree. Keep sharing review enabled.
+5. Try a public Market Radar view. Pause rotation, type **Move this right** on the laptop, review the destination and confirm. Check the tablet and use **Bring back to laptop** to clear the tablet and restore the view.
+
+After approval or **Bring back to laptop**, an empty screen is normal. Tap the empty display to see **Connected · waiting for a view** or **Reconnecting…** for about three seconds. Tapping also reveals Disconnect. If startup stalls for 25 seconds, the app offers **Try again**. Switching apps, locking the tablet, losing connectivity or refreshing Studio may end the session. Open the viewer again and request a fresh code. Home never needs an account password.
+
+## Build locally
+
+Use Python 3.9+, JDK 17, Android platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK. Set `AVA_DISPLAY_STORE` to a private PKCS12 file outside the checkout with alias `ava-display`. Supply its password through `AVA_DISPLAY_PASS` for the build process only. Run `python -B android/build.py` from AI-Studio. The script uses the local SDK, checks alignment and signature and reports the manifest for `android/build/Ava-Display.apk`.
+
+For an update, retain the original signing identity and increment the manifest version. Confirm the Samsung model and package `app.aibox.display` before installation. Never uninstall an existing package to work around a signature mismatch. Do not commit keys, passwords, generated APKs or pairing details.
+
+## Verify without a tablet
+
+From AI-Studio, use JDK 17, Gradle 8.10.2 and the SDK above. The verification project compiles the same activity, manifest and resources. Its Android plugin, Robolectric and JUnit dependencies are only used by tests. The first run needs internet access to download them.
+
+```
+gradle -p android/verification --no-daemon --max-workers=1 testDebugUnitTest
+python -B -X utf8 tests/test_tablet_roundtrip.py
+python -B -X utf8 tests/test_tablet_external.py
+```
+
+The first command runs the Android activity with a simulated WebView on API 35. Open `android/verification/build/reports/tests/testDebugUnitTest/index.html` for results. The same reports folder contains the rendered `chooser-1280.png` and `chooser-800.png`. Tests cover both choices, the outgoing browser intent, returning to the menu, and fresh viewer sessions.
+
+The two Python tests use Python 3.9+ with Playwright and Chromium installed. Home exercises the viewer, status check, link code and in-memory broker through pairing, both orientations, receipts, clearing, a dropped reply, reconnecting, resending and disconnecting. External checks touch navigation in Market Radar and Screens in both orientations. Both use synthetic sessions and intercepted requests. Verify the installed version, physical display and real browser sign-in separately on the Samsung.

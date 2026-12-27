@@ -1,0 +1,20 @@
+{
+  "name": "ai-box-desktop",
+  "productName": "AI BOX",
+  "description": "Ava desktop controller for Studio and extended displays",
+  "version": "1.0.4",
+  "private": true,
+  "author": "AI BOX",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "smoke": "electron test/smoke.cjs",
+    "package": "node package.cjs"
+  },
+  "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2"
+  }
+}

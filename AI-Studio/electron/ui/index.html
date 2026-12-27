@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AI BOX</title>
+  <link rel="stylesheet" href="shell.css">
+  <script defer src="shell.js"></script>
+</head>
+<body>
+  <main id="backdrop">
+    <div id="loading"><div class="orbit" aria-hidden="true"></div>Opening Studio…</div>
+    <section id="offline" hidden>
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" stroke-dasharray="2 5"/><path d="M13 24a30 30 0 0 1 38 0M20 32a19 19 0 0 1 24 0m-17 8a8 8 0 0 1 10 0M32 48v.1M14 13l36 38"/></svg>
+      <h1>Studio is unavailable</h1>
+      <p>Check your internet connection, then try again.</p>
+      <button type="button" id="retry">Try again</button>
+    </section>
+  </main>
+  <div id="dock">
+    <div class="grip" title="Drag to move AI BOX" aria-hidden="true"></div>
+    <button type="button" id="toggle" aria-label="Displays and window controls" aria-controls="panel"
+        aria-keyshortcuts="Control+Shift+D" title="Displays and window controls (Ctrl+Shift+D)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="15" height="12" rx="2"/><path d="M6 20h7m-3.5-4v4"/><rect x="14" y="10" width="8" height="11" rx="1.5" class="inset"/></svg>
+    </button>
+  </div>
+  <aside id="panel" aria-labelledby="panel-title" hidden>
+    <div class="heading">
+      <h2 id="panel-title" title="Drag to move AI BOX">Displays</h2>
+      <button id="minimize" type="button" aria-label="Minimize AI BOX" title="Minimize AI BOX">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19"/></svg>
+      </button>
+      <button id="maximize" type="button" aria-label="Maximize AI BOX" title="Maximize AI BOX">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5H19V19H5Z"/></svg>
+      </button>
+      <button id="quit" type="button" aria-label="Close AI BOX" title="Close AI BOX">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="status">
+      <span id="availability" role="status">Loading Studio</span>
+      <button type="button" id="dismiss" aria-label="Close displays panel">
+        Hide panel <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6L15 12L9 18"/></svg>
+      </button>
+    </div>
+    <div class="scroll">
+      <section>
+        <h3>Studio screens</h3>
+        <p>Choose a display to open its controls in Studio.</p>
+        <button type="button" class="pair" id="tablet" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M11 19h2"/></svg>
+          <span><strong>Samsung tablet</strong><small>Right · Choose Home in Ava Display, then enter the eight digits.</small></span>
+        </button>
+        <button type="button" class="pair" id="tv" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="m7 18-2 3m12-3 2 3"/></svg>
+          <span><strong>Roku TV</strong><small>Above · Enter the code with your remote in Ava Display.</small></span>
+        </button>
+        <p class="note">Approve on the laptop only if the numbers match.</p>
+      </section>
+      <section>
+        <h3>Windows TV window</h3>
+        <p id="hint">Select a display below. In Studio’s TV controls, choose <b>Open Windows TV window</b>.</p>
+        <div id="monitors" role="group" aria-label="TV window display"></div>
+        <div id="tv-controls" hidden>
+          <button id="focus" type="button">Show TV window</button>
+          <button id="close" type="button">Close window</button>
+        </div>
+        <button id="settings" type="button">Windows display settings
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg>
+        </button>
+      </section>
+      <footer id="version"></footer>
+    </div>
+  </aside>
+  <div role="alert" id="notice" hidden></div>
+</body>
+</html>

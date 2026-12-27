@@ -1,8 +1,19 @@
 # AI BOX • Laptop handoff
 
-Open [Ava](https://jupiter-voice-studio.vercel.app/) on the laptop. Keep the existing Jupiter connector online. The next job is to verify a real laptop → tablet transfer, then bring in the TV. The laptop is the only place for the dock, mic, text input and approvals.
+**Working on the tower?** Use the [Jupiter handoff](jupiter-handoff.md). The desktop shortcut opens the installed controller independently of this checkout.
 
-## Where we stopped
+Keep the existing Jupiter connector online. On the laptop use [AI BOX for Windows](../electron/README.md) or the [Studio web app](https://jupiter-voice-studio.vercel.app/). Pair on the controller you plan to leave open. Sessions belong to that window. Switching controllers needs a fresh pairing. The laptop keeps the dock, mic, text input and approvals.
+
+**Verified on the laptop, December 27.** Frameless AI BOX 1.0.4 controlled two different public views at once. The owner confirmed both on the Samsung and the Hisense running native [AVA Display 1.0.3](../roku/README.md). Windows Extend is optional. The [Android app](../android/README.md) offers Home for a paired display and External for the full web app. The owner saw both buttons. The verified local APK is 1.2. No ADB version readback was available. See the [task log](tasklog.md) for the full verification record.
+
+## Use the current setup
+
+1. Leave a working session alone. In AI BOX, **Ctrl+Shift+D** opens **Displays**. Choose **Roku TV** or **Samsung tablet** to inspect its connection. The Windows monitor list is separate.
+2. If disconnected, open **AVA Display** on the Hisense or **Ava Display → Home** on the Samsung. Pair from the corresponding AI BOX controls, enter the eight digits on that device and compare the four digits privately before approval. The camera QR opens a browser session.
+3. Pause one Market Radar item. Use **Move this right** or **Move this up** and review the destination. Reopen Market Radar before choosing a different item for the other screen. Each return card brings back just its own view.
+4. After a return, a black screen is normal. Use **OK** on the idle Roku or tap the empty tablet to check the link. If the session has expired, pair the affected device again. The connector limits sessions to eight hours and drops lost connections sooner.
+
+## Original GitHub and Vercel checkpoint
 
 The last verified [display release](https://github.com/zionportal/jarvis_system/commit/6fbb022d7c3673ae54333b4b926838f133e7b4e3) went live on the existing Vercel project on 2026-12-27 UTC. The previous web release was `7d9b611`. Later documentation commits can be ahead of the live app. Check for newer releases before acting.
 
@@ -10,7 +21,7 @@ The last verified [display release](https://github.com/zionportal/jarvis_system/
 | --- | --- |
 | Code and browser tests | 70 suites passed, plus the Contacts dialog test. Nine synthesized commands passed local speech recognition. |
 | Production | Two simulated receivers exchanged separate test views through the deployed display endpoint and Jupiter. Both acknowledged, paged and cleared. |
-| Hardware | Windows Extend was reported working. Roku developer mode was verified. The native app installation, actual tablet pairing, real microphone and simultaneous physical transfers still need confirmation. |
+| Hardware | The subsequent laptop run verified the tablet, Windows Extend and the native Roku channel. A physical microphone check remains open. |
 
 Git carries the implementation, tests and this checkpoint. Sessions, credentials, browser-local audio history, client data and installed connector state remain on their original systems. A fresh checkout requires no replacement project, database migration or local connector.
 
@@ -32,15 +43,15 @@ Git carries the implementation, tests and this checkpoint. Sessions, credentials
    python -B AI-Studio/tests/check_laptop.py --live
    ```
 
-5. Use the existing signed-in browser profile on the laptop. If needed, let the owner sign in privately. **Settings → Install Ava** is optional. Pairing works in the browser. No Google credentials are needed on a display. Do not copy Jupiter's credentials or expose codes in screenshots, chat or logs.
+5. On December 27 the web files matched the checkout. The hosted ZIP was 1.0.1 and the installed Roku channel was 1.0.3, so the strict live comparison detects a difference. Preserve the installed channel. Prefer the **AI BOX** desktop shortcut. For the browser fallback, use the existing signed-in browser profile. Let the owner sign in privately if needed. Keep credentials and pairing codes out of screenshots, chat and logs.
 
-## Verify one display at a time
+## Repeatable checks for a new controller
 
 Use a public Market Radar item or a harmless sample. Leave sharing confirmation on. Treat each quoted command as both a text and voice test using the primary mic. Basic display directions are routed locally without a paid chat call. Use the owner to speak if microphone input is unavailable.
 
 - [ ] **Right.** On the laptop say or type “Open screens.” Select **Tablet → Pair tablet**. Scan the QR code on the tablet or enter the eight digits at [Ava Display](https://jupiter-voice-studio.vercel.app/screen.html). Compare the four digits privately on both devices before choosing **Numbers match**. Keep the tablet viewer visible. Windows Extend is unnecessary for this path.
 - [ ] **Confirm and return.** Open Market Radar. Try “Move this right” and “Cancel sharing.” Verify no content moved. Repeat and say “Confirm sharing.” Check that the tablet alone shows the selected view and the laptop retains its dock. Try “Bring it back from the tablet.” Verify the source and destination before continuing.
-- [ ] **Above.** Use the existing Windows extended TV window first if available. Position the display above the laptop in Windows Display settings. In Screens select **TV → Open Windows TV window** and verify the empty window is on the TV before confirming. For the independent Roku option use the [Roku instructions](../README.md#screens) and the [live channel ZIP](https://jupiter-voice-studio.vercel.app/ava-roku.zip). Keep the installer password private and preserve any unrelated developer app. Use one TV connection at a time.
+- [ ] **Above.** Use the installed [Roku channel](../roku/README.md) and choose **Pair Roku TV**. If using Windows Extend instead, position the TV above the laptop, select **TV → Open Windows TV window** and verify the empty window is on the TV before confirming. Use one TV connection at a time.
 - [ ] **Both.** With both paired, try “Move this up,” “Move this from the TV to the tablet,” and “Bring it back from the tablet.” Confirm each transfer. Check the receiving screen before counting a move as successful. Verify different views can stay on each screen. Try “Clear both screens.” Disconnect test sessions when finished, leaving the owner's existing sessions intact.
 
 If a check fails, record the first failing step and a redacted error. Verify the site, signed-in session, Jupiter availability and whether the display is visible. A code lasts three minutes. Reopen Screens and generate a fresh one if necessary. Only selected Ava reading views transfer. General Windows apps need an extended display.

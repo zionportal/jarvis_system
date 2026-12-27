@@ -48,7 +48,7 @@ sub drawTrim()
     panel(m.trim, 134, 108, 15, 5, m.ice)
     caption(m.trim, "A V A", 190, 67, 155, 68, m.title, m.paper)
     panel(m.trim, 350, 82, 2, 37, m.rule)
-    caption(m.trim, "AI STUDIO", 390, 67, 400, 68, m.meta, m.ice)
+    caption(m.trim, "AI BOX    /    TV", 390, 67, 510, 68, m.meta, m.ice)
     m.status = caption(m.trim, "", 935, 66, 873, 68, m.meta, m.ice, "right")
     m.hint = caption(m.trim, "", 112, 965, 1300, 56, m.meta, m.muted)
     m.counter = caption(m.trim, "", 1430, 965, 378, 56, m.meta, m.ice, "right")
@@ -80,8 +80,8 @@ end sub
 sub drawKeypad()
     m.hint.text = "Arrows     Choose a key          OK     Select          Back     Delete or exit"
     caption(m.body, "Connect this TV", 164, 240, 875, 104, m.display, m.paper)
-    paragraph(m.body, "Enter the eight-digit code from AVA on your laptop.", 166, 370, 755, m.normal, m.muted)
-    caption(m.body, "PAIRING CODE", 166, 525, 720, 60, m.meta, m.ice)
+    paragraph(m.body, "On the laptop, open Settings > Screens. Choose TV above, then Pair Roku TV.", 166, 354, 815, m.normal, m.muted)
+    caption(m.body, "8 DIGITS   /   VALID FOR 3 MINUTES", 166, 525, 790, 60, m.meta, m.ice)
     for i = 0 to 7
         x = 166 + 88 * i + 30 * int(i / 4)
         panel(m.body, x, 603, 78, 102, "0x0A3045FF")
@@ -101,6 +101,28 @@ sub drawKeypad()
         label = caption(m.body, symbols[i], x, y, 194, 130, face, m.paper, "center")
         m.keys.push({edge: edge, tile: tile, label: label, text: symbols[i]})
     end for
+end sub
+
+' OK can surface connection status on a cleared TV without restoring past content.
+' Keep the transport revision and any in-flight render acknowledgment intact.
+sub showIdleStatus()
+    if m.mode <> "ready" and m.mode <> "clear" then return
+    if m.body.getChildCount() > 0 then m.body.removeChildrenIndex(m.body.getChildCount(), 0)
+    m.canvas.visible = true
+    m.top.backgroundColor = "0x041424FF"
+    m.status.text = "CONNECTED    /    TV ABOVE"
+    m.hint.text = "OK     Dark screen          Back     Disconnect"
+    m.counter.text = ""
+    drawStandby("TV connected", "On the laptop, open a view and say or type “Move this up”. Confirm sharing there.", "")
+end sub
+
+sub toggleIdleStatus()
+    if m.canvas.visible
+        m.canvas.visible = false
+        m.top.backgroundColor = "0x000000FF"
+    else
+        showIdleStatus()
+    end if
 end sub
 
 sub updateKeypad()
