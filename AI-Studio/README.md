@@ -1,5 +1,7 @@
 # AI Studio
 
+**Continuing AI BOX on another computer?** Start with the [laptop handoff](docs/laptop-handoff.md) for the verified release, read-only checks and first physical display test.
+
 The existing AI Studio web app, packaged alongside—but separate from—the original desktop DOT application in this repository. The current production site is <https://jupiter-voice-studio.vercel.app/>.
 
 Audio opens to Library, with **Narration | Podcast | Story** in the same window. The desktop also keeps the existing DOT conversation, Live voice, owner settings, inbox and calendar. Saved conversations stay in Supabase. The audio index is local to the browser.

@@ -1,5 +1,7 @@
 # AVA | AI Studio dock and desk
 
+**AI BOX checkpoint · 2026-12-27 UTC.** The [laptop handoff](laptop-handoff.md) covers the live display release and setup. Next, verify a real tablet transfer and return from the laptop. Then check the TV and both displays together. Keep the screen status below up to date after physical testing.
+
 **Resume here.** The dock is where I pick a tool. The Cabinet is where I find everything that belongs together. If I open Audio from a project, work on a recording and close it, I should land back in that same open folder with the recording updated and everything else where I left it.
 
 This is the working record of the idea. Update each entry here as decisions change. Keep the examples even when the implementation changes. The [README](../README.md) covers the current app and the [interface field guide](interface-references.md) holds the design references.
