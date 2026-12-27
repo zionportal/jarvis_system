@@ -193,9 +193,40 @@ sub checkCampaign()
     onDelivery(packet({state: "show", revision: 10, frame: campaignFixture(), page: 1}))
     requireCheck(m.page = 1 and m.reading.visible and not m.hud.visible, "controller paging opens details directly")
     onKeyEvent("left", true)
-    onDelivery(packet({state: "ready", revision: 11}))
+    onSettled()
+
+    ' A new selection and a subsequent save share the same campaign identity.
+    ' No intervening clear, new connection or second expand is required.
+    nextFrame = campaignFixture()
+    nextFrame.sections[0].title = "Car accident lawyer"
+    nextFrame.sections[0].lines = ["#6", "No comparison", "Manual · 2026-12-26"]
+    nextFrame.sections[1].lines = ["#6 · Car accident lawyer", "#4 · Truck accident lawyer"]
+    nextFrame.sections[2].lines = ["No comparable history"]
+    onDelivery(packet({state: "show", revision: 11, frame: nextFrame, page: 0}))
+    requireCheck(m.worker.accepted = 10 and m.hud <> invalid, "new keyword waits for its own render")
+    if m.hud = invalid then return
+    requireCheck(hasHudLabel("Car accident lawyer") and hasHudLabel("#6") and hasHudLabel("Draft"), "rank and heading follow the laptop selection")
+    onSettled()
+    requireCheck(m.worker.accepted = 11, "new keyword acknowledged after rendering")
+    saved = parseJson(formatJson(nextFrame))
+    saved.sections[5].lines[0] = "Article · Ready"
+    onDelivery(packet({state: "show", revision: 12, frame: saved, page: 0}))
+    requireCheck(m.worker.accepted = 11 and m.hud <> invalid, "same-keyword update waits for a new render")
+    if m.hud = invalid then return
+    requireCheck(hasHudLabel("Car accident lawyer") and hasHudLabel("Ready", 2) and not hasHudLabel("Draft"), "saved media status replaces the previous draft")
+    onSettled()
+    requireCheck(m.worker.accepted = 12, "saved status acknowledged after rendering")
+    onDelivery(packet({state: "ready", revision: 13}))
     requireCheck(m.hud = invalid and m.reading = invalid and m.trim.visible, "fresh session never displays the last campaign")
 end sub
+
+function hasHudLabel(value as string, minimum = 1 as integer) as boolean
+    matches = 0
+    for each node in m.hud.children
+        if node.kind = "Label" and node.text = value then matches = matches + 1
+    end for
+    return matches >= minimum
+end function
 
 sub main()
     m.failed = false

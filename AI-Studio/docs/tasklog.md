@@ -1,5 +1,7 @@
 # AVA | AI Studio dock and desk
 
+**Native TV sync check · December 27, 2026, 23:54 UTC.** The offline BrightScript suite passed all 115 checks with the existing 1.0.8 channel. Consecutive deliveries drew a different keyword and rank, then a new saved media status for that keyword. Each acknowledgment followed rendering. Reconnecting cleared the view. The live TV was playing another app, so this checked the native code using simulated hardware. The installed channel and hosted application were unchanged.
+
 **Direct Home sharing · December 27, 2026, 23:42 UTC.** In `c53d671`, the owner’s explicit **Expand**, **Show** or **Move** command authorizes the transfer to the specified remembered Home displays that are Ready when the request starts. These screens start blank after reconnecting. A new or changed link waits for a fresh instruction. First trust still requires a private word match. Temporary and mixed connections retain review. Manual sessions keep their existing controls.
 
 Release `22e6589` added live campaign summaries. Keyword and angle selections, verified saves and new saved rankings update the affected displays. Draft text and failed saves stay local. **Stop syncing** clears the expanded views while keeping the board open. The only dock is on the laptop.
