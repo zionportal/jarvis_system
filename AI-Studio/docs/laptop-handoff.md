@@ -1,5 +1,7 @@
 # AI BOX • Laptop handoff
 
+**Live web update · December 27, 2026.** The [home display release](jupiter-handoff.md#home-display-status) is `9c26cb5`. Keep AI BOX 1.0.4 installed. If the top lights are missing, reopen the app when idle and signed in. Jupiter's connector restarted for this update, so reconnect any displays that were paired before the restart. Leave subsequent working sessions alone. Check **What's connected?** by keyboard and microphone. A change of home internet address may suppress amber discovery. Manual pairing remains available.
+
 **Home screen lights.** The hosted desktop displays Jupiter, TV and Tablet at the top once signed in. Say or type “What's connected?” or click a light. Amber means the device needs attention. Cyan means Jupiter responded or this controller has an approved connection. Home on the Samsung uses the hosted display page. External stays standalone. Roku 1.0.3 needs pairing before it can be detected. The 1.0.5 package adds an optional waiting signal from the keypad. Publishing a ZIP does not update the TV. Keep other developer channels intact.
 
 **Working on the tower?** Use the [Jupiter handoff](jupiter-handoff.md). The desktop shortcut opens the installed controller independently of this checkout.
@@ -17,7 +19,7 @@ Keep the existing Jupiter connector online. On the laptop use [AI BOX for Window
 
 ## Original GitHub and Vercel checkpoint
 
-The last verified [display release](https://github.com/zionportal/jarvis_system/commit/6fbb022d7c3673ae54333b4b926838f133e7b4e3) went live on the existing Vercel project on 2026-12-27 UTC. The previous web release was `7d9b611`. Later documentation commits can be ahead of the live app. Check for newer releases before acting.
+The earlier [display release](https://github.com/zionportal/jarvis_system/commit/6fbb022d7c3673ae54333b4b926838f133e7b4e3) went live on the existing Vercel project on 2026-12-27 UTC. Its predecessor was `7d9b611`. The table records verification before the home display update.
 
 | Evidence | Status at handoff |
 | --- | --- |

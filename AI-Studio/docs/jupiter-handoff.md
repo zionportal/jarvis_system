@@ -2,6 +2,14 @@
 
 ## Home display status
 
+**Live · December 27, 2026 UTC.** The existing standalone Studio project served `9c26cb5` after preview and production checks. Jupiter's original connector was updated and restarted once. All 14 installed Python modules matched the checkout. The public web assets and hosted Roku 1.0.5 package passed `python -B AI-Studio/tests/check_laptop.py --jupiter --live` from the repository root. Later documentation commits do not change the deployed build.
+
+**Live signal check.** Two temporary zone signals sent from Jupiter through the deployed display endpoint appeared in an authenticated status read and expired. In a separate test, opening the hosted tablet Home page in an empty browser profile lit only Tablet in a desktop test window reading the live relay. Closing the page cleared the hint automatically. No test paired a physical display or sent a view. The physical laptop screenshot request could not reach the existing laptop chat from Jupiter. The desktop test images demonstrate those checks only.
+
+**Next hardware check.** When idle, reopen AI BOX on Olympian and check Jupiter, TV and Tablet. Use Home on the Samsung. Expect amber before pairing and cyan after verifying. The installed Roku 1.0.3 supports manual pairing. Its keypad needs a separately approved 1.0.5 update for amber discovery. Prior pairings ended with the connector restart. Keep any new session intact.
+
+**Rollback.** The preceding standalone web deployment was `6fbb022`. The previous connector source was `d07bf68`. Keep the saved connector copy, previous deployment reference and working TV package outside Git. A rollback restores the preceding web deployment and connector together and requires another restart. Do not replace the installed TV channel with the older web download.
+
 The desktop reads both zones from the existing in-memory Jupiter connector. The original pairing and sharing checks remain mandatory for new sessions. The encrypted relay carries the zone and state. A controller cannot adopt a session from another window. A status read does not extend either heartbeat. The optional [home network tag](../README.md#screens) filters pre-pair hints only. Refresh it privately after a public address change. No polling by a web-only session, service installation, LAN scan or new inbound port is needed.
 
 For local verification run `python -B -X utf8 tests/test_screen_presence.py --local-voice` from AI-Studio with the existing offline speech runtime. Leave `STUDIO_TEST_SITE` unset. The test uses a local broker and simulated receivers. Optional `SCREENS_TEST_SHOTS` outputs code-free previews outside Git.
@@ -86,9 +94,9 @@ These are browser previews. They cannot verify the physical laptop or native TV 
 
 ## Previous web and device baseline
 
-On December 27 the existing Vercel production alias was ready at `6fbb022`, with no Git link. All 16 public web files matched the checkout. The hosted `ava-roku.zip` still matched [the older checkpoint](https://github.com/zionportal/jarvis_system/commit/de576bf4c5690fa38d6741540a46e63113d6de98) at **1.0.1**. The last verified TV install and source are **1.0.3**. The strict `python -B AI-Studio/tests/check_laptop.py --live` comparison correctly fails on `manifest`, `components/AvaDisplay.brs` and `components/DisplayLayout.brs`. This check compares downloads and source only. Avoid using the older download to replace a working channel.
+Before the home status release, the existing Vercel production alias served `6fbb022`, with no Git link. All 16 public web files matched that checkout. The hosted `ava-roku.zip` still matched [the older checkpoint](https://github.com/zionportal/jarvis_system/commit/de576bf4c5690fa38d6741540a46e63113d6de98) at **1.0.1**. The TV and local source were **1.0.3**. The strict live comparison caught the differences in `manifest`, `components/AvaDisplay.brs` and `components/DisplayLayout.brs`. This check compares downloads and source only.
 
-Jupiter's ignored local ZIP was refreshed to **1.0.3** after verifying the previous bytes could be reproduced from `de576bf`. No release was published.
+Jupiter's ignored local ZIP was refreshed to **1.0.3** after verifying the previous bytes could be reproduced from `de576bf`. That local rebuild preceded the **1.0.5** web release.
 
 Git carries source, build recipes and tests. Installers, APKs, ZIPs, credentials, account state and display grants stay outside the repository. For a separately approved web release, build the channel with `python -B roku/build.py` from `AI-Studio` and verify its contents before including it. The tested 1.0.3 package had ten files and 199,921 bytes. Its SHA-256 was `426c509789f15df842c552cade3fc2250fb4dae699e37e46a3b27cfea67f3f7b`. Publishing Git changes does not require changing the hosted app or restarting the connector.
 
@@ -98,4 +106,4 @@ The **1.0.5** channel build contains ten files and 200,256 bytes. Its SHA-256 is
 
 Keep the laptop as the controller. A restart clears Jupiter's in-memory display sessions. The connector allows up to eight hours per session, with earlier expiry on a lost heartbeat. If a receiver drops, use **Ctrl+Shift+D** on the laptop, select only that device and follow the [pairing instructions](laptop-handoff.md#use-the-current-setup). Never paste verification digits into a log.
 
-The remaining physical check is a short microphone command on the laptop. When the owner is ready, use the regular microphone and a public test view. Compare **Move this up** or **Move this right** with the typed route, review the destination and confirm only the chosen item. Keep sharing prompts enabled. The text route and both displays have already passed. Live voice, paid inference and a new deployment are unnecessary for these checks.
+On the laptop, compare **What's connected?** by microphone and keyboard with the lights. For a separate transfer test, use a public test view. Compare **Move this up** or **Move this right** with the typed route, review the destination and confirm only the chosen item. Keep sharing prompts enabled. The owner verified the text route and both displays on the earlier build. These checks can run with local speech and the existing deployment.
