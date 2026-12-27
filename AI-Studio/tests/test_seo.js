@@ -47,6 +47,7 @@ global.fetch=async(url,init={})=>{
 };
 const makeRes=()=>({headers:{},setHeader(k,v){this.headers[k]=v},status(n){this.statusCode=n;return this},json(v){this.value=v;return this}});
 const req={action:'campaign-baseline',folderId:folder,id};
+const brief={...req,action:'campaign-briefing'};
 let baselineResult={baseline:null,info:null}, offline=false;
 async function readBaseline(arg){roots.push(arg);if(offline)throw Error('offline');return structuredClone(baselineResult);}
 async function run(body=req){const res=makeRes();await campaigns.handle(body.action,body,user,res,readBaseline);return res;}
@@ -61,8 +62,10 @@ const report={property:'https://example.test/',source:'search-console',start:'20
   rows:[{term:'coastal guide',clicks:0,impressions:8,position:2.3,ctr:0}]};
 (async()=>{
   assert.equal((await post(req,'')).statusCode,401);
+  assert.equal((await post(brief,'')).statusCode,401);
   identity={...identity,id:other,email:'other@example.test'};
   assert.equal((await post(req)).statusCode,401);
+  assert.equal((await post(brief)).statusCode,401);
   identity={...identity,id:owner,email:'owner@example.test',app_metadata:{ai_studio_role:'member'}};
   assert.equal((await post(req)).statusCode,401);
   identity={...identity,app_metadata:{ai_studio_role:'super_admin'}};
@@ -75,10 +78,12 @@ const report={property:'https://example.test/',source:'search-console',start:'20
   assert.equal(roots.length,0);
 
   campaignFound=false;
+  assert.equal((await run(brief)).statusCode,404);
   assert.notEqual((await run()).statusCode,200);
   assert.equal(roots.length,0);
   campaignFound=true;
   folderFound=false;
+  assert.equal((await run(brief)).statusCode,404);
   assert.notEqual((await run()).statusCode,200);
   assert.equal(roots.length,0);
   folderFound=true;
@@ -99,6 +104,9 @@ const report={property:'https://example.test/',source:'search-console',start:'20
   assert.equal(roots.length,0);
 
   links=[link()];calls.length=0;
+  for(const extra of [{query:root},{root},{service:'campaign-seo'},{owner_id:other}])
+    assert.equal((await post({...brief,...extra})).statusCode,400);
+  assert.equal(roots.length,0);
   let r=await run();assert.equal(r.statusCode,200);
   assert.deepEqual(r.value,{baseline:null,info:null});
   assert.deepEqual(roots,[root]);
@@ -112,18 +120,24 @@ const report={property:'https://example.test/',source:'search-console',start:'20
   const key=randomBytes(32),original=relay.call;
   process.env.AI_STUDIO_BRIDGE_KEY=key.toString('base64');
   let callsToJupiter=0;
+  let expectedService='campaign-seo';
   relay.call=async({payload,signature})=>{
     callsToJupiter++;
     assert.equal(signature,createHmac('sha256',key).update(payload).digest('hex'));
     const {expires,nonce,...request}=JSON.parse(payload);
     assert(nonce&&expires>Date.now()/1000);
-    assert.deepEqual(request,{service:'campaign-seo',account:'local',query:root});
+    assert.deepEqual(request,{service:expectedService,account:'local',query:root});
     return structuredClone(baselineResult);
   };
   const signed=await post(req);
   assert.equal(signed.statusCode,200);
   assert.deepEqual(signed.value,baselineResult);
   assert.equal(callsToJupiter,1);
+  expectedService='campaign-briefing';
+  const morning=await post(brief);
+  assert.equal(morning.statusCode,200);
+  assert.deepEqual(morning.value,baselineResult);
+  assert.equal(callsToJupiter,2);
   relay.call=original;
   const review={day:'2026-11-30',terms:['COASTAL GUIDE','unselected phrase'],
     ownUrl:'https://example.test/coast/',otherUrl:'https://research.example.org/guides/coast/',

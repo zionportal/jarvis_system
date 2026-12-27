@@ -92,7 +92,7 @@ async function handle(action,body,user,res,readBaseline){
         return result(res,200,{videos:data.videos});
       }catch{return result(res,503,{error:'Video statistics unavailable. Check Jupiter and try again.'});}
     }
-    if(action==='campaign-baseline'){
+    if(action==='campaign-baseline'||action==='campaign-briefing'){
       if(!user?.token||!uuid(user.id))return result(res,401,{error:'Please sign in.'});
       if(!exact(body,['action','folderId','id'])||body.action!==action||!uuid(body.folderId)||!uuid(body.id))return invalid(res);
       const query=new URLSearchParams({id:'eq.'+body.id,folder_id:'eq.'+body.folderId,owner_id:'eq.'+user.id,select:FIELDS});

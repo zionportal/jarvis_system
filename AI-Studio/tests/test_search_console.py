@@ -295,7 +295,8 @@ class SearchConsoleTests(unittest.TestCase):
         config["refreshOrganic"] = True
         self.configure(config)
         self.sites = []  # Organic refresh is independent of Search Console permission.
-        def latest(home, root, snapshot, info, terms, protect_fn, validate, allowed):
+        def latest(home, root, snapshot, info, terms, protect_fn, validate, allowed, *, saved_only):
+            self.assertFalse(saved_only)
             self.assertTrue(allowed())
             updated = copy.deepcopy(snapshot)
             updated["update"] = {"state": "checking", "due": "2023-02-04"}
@@ -303,7 +304,7 @@ class SearchConsoleTests(unittest.TestCase):
         with patch.dict(sys.modules, {"rank_refresh": SimpleNamespace(latest=latest)}):
             result = self.read()
         self.assertEqual(result["organic"]["update"], {"state": "checking", "due": "2023-02-04"})
-        def failed(*_args):
+        def failed(*_args, **kwargs):
             raise RuntimeError("private updater error")
         with patch.dict(sys.modules, {"rank_refresh": SimpleNamespace(latest=failed)}):
             fallback = self.read()

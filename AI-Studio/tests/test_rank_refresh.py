@@ -228,6 +228,30 @@ class RankRefreshTests(unittest.TestCase):
             raise PermissionError()
         return sc.read(self.home, 'ok_one', offline, protect)
 
+    def test_briefing_reads_due_and_updated_groups_without_provider_or_queue(self):
+        self.configure(ok_one=self.project())
+        def brief():
+            return sc.read(self.home, 'ok_one', lambda _: self.fail('Unexpected Google request'),
+                           protect, saved_only=True)
+        initial = brief()
+        self.assertEqual(initial['organic']['day'], '2026-12-19')
+        self.assertEqual(initial['opportunityReview']['day'], '2026-12-19')
+        self.assertFalse(self.requests)
+        self.assertFalse(DeferredThread.pending)
+        self.assertFalse((self.home / 'rank-budget.dpapi').exists())
+        self.maintain()
+        self.assertEqual(brief()['organic']['update']['state'], 'checking')
+        self.assertEqual(len(DeferredThread.pending), 2)
+        DeferredThread.run_one()
+        DeferredThread.run_one()
+        self.requests.clear()
+        updated = brief()
+        for group in ('organic', 'opportunityReview'):
+            self.assertEqual(updated[group]['day'], DAY.isoformat())
+            self.assertEqual(updated[group]['rows'][0]['history'][-1]['day'], '2026-12-19')
+        self.assertFalse(self.requests)
+        self.assertFalse(DeferredThread.pending)
+
     def test_unattended_comparison_coalesces_with_live_read_and_preserves_volume(self):
         project = self.project()
         both = project['organic']['rows']

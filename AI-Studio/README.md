@@ -117,6 +117,16 @@ Select **Research** in the folder or open the magnifying glass in the keyword tr
 
 **Read the changes.** In a campaign, say or type “Which keywords moved up or down and what should we tackle next?” or select **Show keyword movement** in Explode. Use “Show gains”, “Show drops”, “What should we tackle next?”, “Read that back” and “Back to campaign”. Only consecutive numeric positions for the same query and provider contribute to movement. First observations, same-day conflicts and searches outside the results checked stay separate. Search Console averages and manual entries remain independent.
 
+### Project morning briefing
+
+From the desktop, say or type **“Ava, how’s [project name] doing?”**. A unique word from a folder title also works. “Give me a morning briefing for [project name]” works for projects named after a channel or platform. In an open project, select the sunrise button or say **“Show my morning briefing”**. The full question, voice recording and keyboard use the same signed-in route. Voice requests read the summary using a local English browser voice when one is available. Typed requests stay quiet until “Read that back”.
+
+- A unique title selects one authorized folder. If several titles fit, choose the folder by name or number. A direct launch with multiple campaigns asks which campaign to open. Within an active campaign, the briefing follows that selection. A project with no campaign can show open and completed tasks from its notebook.
+- On the first reading, check coverage, conflicts, the next eligible date and one priority. After two comparable dates, the panel highlights the largest confirmed gain and drop. A difference between a phrase and its shorter version is a separate clue. The progress panel counts saved assets, saved plan steps, open tasks and comparable link measurements.
+- Ask **“What changed?”**, **“Show gains”**, **“Show drops”** or **“What should we tackle next?”** to inspect the evidence. “Stop” ends readback. “Back to campaign” or Escape returns to the board. On a notebook briefing use “Back to notebook”. The briefing saves, publishes and sends nothing.
+
+The owner-only `campaign-briefing` request resolves a folder and campaign on the server and signs a saved-only read for Jupiter. It cannot choose a provider, site, query list or Drive root. It never queues a search, reads Search Console live or enumerates Drive files. The existing project connector handles approved weekly work separately. Opening a full campaign restores its usual data access. See the [reusable project checklist](docs/opportunity-review.md#project-briefing-template).
+
 ### Keyword discovery
 
 Open a campaign. Use the lightbulb in **Keyword tracker** or say or type “What keywords are we missing?” from the folder, Explode, Research or an investigation. A named location must match the campaign market, including the state when one is configured. The same question rechecks available evidence. Use “Show opportunities” in Research to see **tracked** terms outside the top three, and “Show missing keywords” inside SEO for exact Search Console rows missing from the report.
@@ -420,6 +430,9 @@ python tests/test_campaign_inquiry.py
 python tests/test_campaign_discovery.py
 python tests/test_campaign_priority.py
 python tests/test_campaign_movement.py
+node tests/test_briefing_intent.js
+node tests/test_campaign_briefing.js
+python tests/test_project_briefing.py
 python tests/test_campaign_plan.py
 python tests/test_campaign_videos.py
 python tests/test_campaign_voice_ui.py

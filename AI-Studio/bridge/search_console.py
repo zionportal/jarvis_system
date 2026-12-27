@@ -411,7 +411,7 @@ def opportunity_review(review, info, comparison):
     return review
 
 
-def rank_results(home, root, data, info, terms, protect, background=None):
+def rank_results(home, root, data, info, terms, protect, background=None, *, saved_only=False):
     """Shared on-view and unattended rank reads. No Drive or Search Console calls."""
     output = {}
     def permitted():
@@ -427,7 +427,8 @@ def rank_results(home, root, data, info, terms, protect, background=None):
     if output.get("organic") is not None and data.get("refreshOrganic") is True:
         try:
             from rank_refresh import latest
-            refreshed = latest(home, root, output["organic"], info, terms, protect, organic, permitted)
+            refreshed = latest(home, root, output["organic"], info, terms, protect, organic, permitted,
+                               saved_only=saved_only)
             related = refreshed.pop("relatedSearches", None)
             output["organic"] = organic(refreshed, info, terms)
             if related and output["organic"]["source"] == "serpapi":
@@ -442,7 +443,8 @@ def rank_results(home, root, data, info, terms, protect, background=None):
             sample = output["opportunityReview"] = review(data["opportunityReview"])
             if data.get("refreshOpportunities") is True:
                 from rank_refresh import latest_opportunities
-                refreshed = latest_opportunities(home, root, sample, terms, protect, review, permitted)
+                refreshed = latest_opportunities(home, root, sample, terms, protect, review, permitted,
+                                                 saved_only=saved_only)
                 output["opportunityReview"] = review(refreshed)
         except Exception:
             # Keep the approved sample and the independent organic tracker.
@@ -485,7 +487,7 @@ def maintain_ranks(home, approved, protect):
                    projects=checks))
 
 
-def read(home, root, provider, protect):
+def read(home, root, provider, protect, *, saved_only=False):
     """The signed request provides only a Drive root. No remote site, terms or dates."""
     path = home / "search-projects.json"
     data = json.loads(path.read_bytes()).get(root) if path.is_file() else None
@@ -494,7 +496,11 @@ def read(home, root, provider, protect):
     info, terms = project(data)
     info["status"] = "unavailable"
     output = {"baseline": None, "info": info}
-    output.update(rank_results(home, root, data, info, terms, protect))
+    output.update(rank_results(home, root, data, info, terms, protect, saved_only=saved_only))
+    # A morning question may arrive before the independent refresh. Never
+    # spend a search, call Search Console or open external files on its behalf.
+    if saved_only:
+        return output
     if "reviews" in data:
         try:
             output["reviews"] = reviewed_comparisons(data["reviews"], info, terms)

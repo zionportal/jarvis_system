@@ -118,7 +118,9 @@ Build briefs, articles, social posts and campaign plans from the project's resea
 
 **Weekly movement.** “Which keywords moved up or down and what should we tackle next?” opens the same comparison by voice and text. Show dates and coverage for each group. Compare consecutive numeric positions from the same source. Keep differing wordings, same-day disagreements, missing ranks and monthly demand estimates separate. Review recommendations before acting. Verify the first real comparison against its source observations after each new project enrolls.
 
-**Morning overview and project handoff — proposed sequence**
+**Project briefing — implemented.** “How’s [project name] doing?” from Overview and “Show my morning briefing” in a folder share a read-only path for text and voice. The [template](opportunity-review.md#project-briefing-template) works with existing tasks, saved campaigns and dated measurements. Require an unambiguous folder and campaign. Use local readback, protect edits, and defer provider lookups and Drive indexing during a direct briefing. A missing comparison stays unknown. Use “What changed?” and “What should we tackle next?” to drill into ranking evidence.
+
+**Cross-project morning overview and handoff — proposed sequence**
 
 1. **Prepare.** On Jupiter, reuse each approved read once per freshness window. Keep a dated result per folder with the source, account, market, suggested action, evidence, uncertainty, effort and next check. Retain failures and the last reliable result. Local organic rankings can refresh unattended. Other sources need their own approved triggers and verified runs.
 2. **Brief.** “Give me an overview of the day” should begin with urgent mail, calendar conflicts and decisions due. Include authorized local weather and relevant news. Summarize overnight work under finished, blocked and awaiting approval. Show up to five recommendations across projects and a count of the rest. Favor deadlines, useful evidence, strategic value and low effort. Suppress repeats until something changes. Only show private panels on approved displays.

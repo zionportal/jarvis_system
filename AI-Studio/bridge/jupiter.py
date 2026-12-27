@@ -40,6 +40,7 @@ ALLOWED = {"profiles": ("local",), "speech": ("local",), "dictate": ("local",), 
            "unread-list": ("workspace",), "unread-header": ("workspace",), "mail-focus": ("workspace",)}
 ALLOWED["cabinet-index"] = ("local",)
 ALLOWED["campaign-seo"] = ("local",)
+ALLOWED["campaign-briefing"] = ("local",)
 ALLOWED["campaign-videos"] = ("workspace",)
 ALLOWED.update({k: GROUPS for k in ("verify", "oauth-start", "oauth-status", "oauth-cancel")})
 consent = google_consent.Consent()
@@ -67,7 +68,7 @@ def authorize(body, key):
         local_speech.params(query)
     elif service == "campaign-videos":
         video_ids(query)
-    elif service in ("cabinet-index", "campaign-seo"):
+    elif service in ("cabinet-index", "campaign-seo", "campaign-briefing"):
         if not cabinet_files.valid_root(query):
             raise ValueError()
     elif service == "contacts":
@@ -551,7 +552,7 @@ def dispatch(service, account, query, config):
             return campaign_videos(account, query, config)
         if service == "cabinet-index":
             return cabinet_index(account, query, config)
-        if service == "campaign-seo":
+        if service in ("campaign-seo", "campaign-briefing"):
             project_account(account, query, config)
 
             def provider(alias):
@@ -559,7 +560,8 @@ def dispatch(service, account, query, config):
                     raise PermissionError()
                 return google(alias, "search-console", config[alias])
 
-            return search_console.read(HOME, query, provider, account_store.protect)
+            return search_console.read(HOME, query, provider, account_store.protect,
+                                       saved_only=service == "campaign-briefing")
         if service == "dictate":
             return dictate(query)
         if service == "speech":

@@ -1,0 +1,82 @@
+/* Work within the existing Explode surface, keeping the controls in view. */
+#cabinet-page .cb-spread.cp-board.cp-surface:has(.campaign-briefing) {
+  display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)
+}
+#cabinet-page .cp-board .campaign-briefing {
+  display:grid;grid-template:minmax(0,1fr)/minmax(0,1.68fr) minmax(270px,1fr);gap:clamp(10px,1.2vw,23px);
+  min-width:0;min-height:0;overflow-wrap:anywhere;font:400 clamp(14px,1.04vw,17px)/1.44 var(--cp-ui);
+  & .module {container-type:inline-size;gap:.8em}
+  & .mb-main {
+    border-color:#6ec5d8;background:radial-gradient(ellipse at 94% 4%,#27738b59,transparent 52%),linear-gradient(145deg,#0d2c40fa,#031422fc);
+    box-shadow:inset 0 1px #c5f6ff78,inset 0 0 2em #6de7ff12,0 0 1.2em #4cf9ff0b
+  }
+  & .panelTitle h2 {font-size:clamp(17px,4.25cqw,23px)}
+  & .mb-scroll {overflow:auto;min-height:0;flex:1;padding:.12em .44em .25em .12em;scrollbar-width:thin;scrollbar-color:#39697a transparent}
+  & :is(.mb-back,.mb-next,.mb-open,.mb-actions,.mb-priority strong) {display:flex;align-items:center;justify-content:center;gap:.48em}
+  & .mb-back {font-size:clamp(12px,3cqw,14px);color:var(--cp-ice)}
+  & .mb-project {color:#d8f7ff;font-weight:600;font-size:1.08em}
+  & .mb-meta,& small {display:block;color:#abcbdc;font-size:.9em;margin-top:.23em}
+  & .mb-counts {
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:1em 0 .85em;padding:.7em 0;
+    border-block:1px solid #45809c69;background:linear-gradient(90deg,transparent,#20638838,transparent)
+  }
+  & .mb-counts span {color:#bedae9;font-size:clamp(12px,2.5cqw,15px);text-align:center;text-transform:capitalize}
+  & .mb-counts span+span {border-left:1px solid #38637d98}
+  & .mb-counts b {display:block;margin-bottom:.14em;font:550 clamp(21px,5.2cqw,36px)/1.1 var(--cp-mono);color:#edfaff}
+  & .mb-counts span:first-child b {color:var(--cp-mint)}
+  & .mb-counts span:nth-child(2) b,& .mb-warning {color:var(--cp-amber)}
+  & .mb-baseline span:first-child b {color:var(--cp-ice)}
+  & .mb-baseline span:nth-child(2) b,.mb-up strong {color:var(--cp-mint)}
+  & .mb-down strong {color:var(--cp-amber)}
+  & .mb-change {display:grid;grid-template-columns:4.8em minmax(0,1fr) auto;align-items:baseline;gap:.4em;margin-top:.36em;font-size:.92em}
+  & .mb-change b {font:500 .96em var(--cp-mono);color:#caf6ff}
+  & .mb-change strong {font-weight:600}
+  &.mb-notebook .mb-counts {grid-template-columns:repeat(2,1fr)}
+  &.mb-notebook .mb-counts span:first-child b {color:var(--cp-ice)}
+  &.mb-notebook .mb-counts span:nth-child(2) b {color:var(--cp-mint)}
+  & .mb-work ul {list-style:none;padding:0}
+  & .mb-work li {border-bottom:1px solid #45809c69;padding:.72em .15em}
+  & p {margin:.32em 0 0;color:#d2e5ef}
+  & .mb-warning {font-size:.92em}
+  & .mb-priority {margin-top:1em}
+  & .mb-priority strong {justify-content:flex-start;color:var(--cp-ice);font:600 .85em var(--cp-mono);text-transform:uppercase;letter-spacing:.08em}
+  & .mb-priority strong::after {content:'';height:1px;flex:1;background:linear-gradient(90deg,#5795a582,transparent)}
+  & .mb-priority h3 {color:#f3fdff;font:620 clamp(21px,4.7cqw,34px)/1.14 var(--cp-ui);letter-spacing:-.03em;margin:.32em 0;text-wrap:balance}
+  & .mb-priority small {color:#aeecf8;margin-bottom:.58em;font-variant-numeric:tabular-nums}
+  & .mb-actions {flex-wrap:wrap;border-top:1px solid #45809c69;padding-top:.8em;justify-content:space-between}
+  & .mb-actions button {border-radius:.76em;border:1px solid #5397ad;padding:.55em .85em;min-height:2.7em;font-weight:600;font-size:clamp(13px,3cqw,16px)}
+  & .mb-next {background:linear-gradient(135deg,#69dae9,#b5faff);color:#062737}
+  & .mb-open {color:#b7edff;background:#143e5466}
+  & button:hover {filter:brightness(1.17)}
+  & article+article {border-top:1px solid #45809c69;margin-top:1em;padding-top:1em}
+  & article h3 {margin:0;color:var(--cp-ice);font-size:1em;font-weight:600}
+  & article progress {display:block;width:100%;height:.65em;margin:.42em 0;accent-color:var(--cp-mint)}
+  & .mb-coverage small {margin-top:.6em}
+}
+@container (max-width:395px) {
+  #cabinet-page .campaign-briefing .mb-main {
+    & .panelTitle {flex-wrap:wrap}
+    & .mb-actions button {flex:1 0 100%}
+    & .mb-counts {grid-template-columns:repeat(2,1fr);row-gap:.65em}
+    & .mb-counts span:nth-child(3) {border:none}
+  }
+}
+@media(max-height:740px) and (min-width:761px) {
+  #cabinet-page .cp-board .campaign-briefing {
+    & .module {gap:.42em;padding-block:.7em}
+    & .mb-counts {margin:.52em 0;padding:.42em 0}
+    & .mb-counts b {font-size:1.6em}
+    & .mb-priority {margin-top:.64em}
+    & .mb-priority h3 {font-size:clamp(19px,3.7cqw,26px);margin:.22em 0}
+    & .mb-priority small {margin-bottom:.2em}
+    & .mb-actions {padding-top:.45em}
+    & article+article {padding-top:.63em;margin-top:.63em}
+  }
+}
+@media(max-width:760px){
+  #cabinet-page .cb-spread.cp-board.cp-surface:has(.campaign-briefing) {grid-template-rows:max-content;padding-bottom:4em}
+  #cabinet-page .cp-board .campaign-briefing {
+    display:flex;flex-direction:column;
+    & .module,& .mb-scroll {flex:none}
+  }
+}

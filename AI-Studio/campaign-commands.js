@@ -60,6 +60,17 @@
     const phrase=input.replace(/[.!?]+$/,'').trim(), lower=phrase.toLowerCase();
     // Compound instructions must be handled separately, never partially executed.
     if(/\b(?:and then|(?:and|then) (?:send|publish|post|delete|upload|share|buy|spend))\b/i.test(phrase))return null;
+    if(context.briefing===true&&!context.editor){
+      if(/[\r\n\0]/.test(text))return null;
+      if(/^(?:back to (?:the )?notebook|close (?:the )?(?:morning )?briefing|go back|cancel)$/.test(lower))return {action:'briefClose'};
+      if(/^(?:refresh|update|reload) (?:the |my )?(?:morning )?briefing$/.test(lower))return {action:'briefRefresh'};
+      if(/^(?:what(?:'s| has)? changed|show (?:me )?(?:the )?changes)$/.test(lower))return {action:context.active?'movementAll':'briefRead'};
+      const command=movementCommand(lower);
+      if(command){
+        const mapped={movementStop:'briefStop',movementClose:'briefClose',movementRead:'briefRead'};
+        return {action:mapped[command.action]||(context.active?command.action:'briefRead')};
+      }
+    }
     if(context.active===true&&context.movement===true&&(!context.editor||['movement','discovery','research','inquiry','seo'].includes(context.editor))){
       if(/[\r\n\0]/.test(text))return null;
       const control=movementCommand(lower);

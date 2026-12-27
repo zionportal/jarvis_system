@@ -128,8 +128,9 @@ module.exports = async function(req,res) {
     // The browser cannot choose a Drive root, Search Console property or arbitrary queries.
     if (action==='campaign-videos') return await campaigns.handle(action,req.body,user,res,
       ids=>relay.call(signTicket('campaign-videos','workspace',ids)));
-    if (action==='campaign-baseline') return await campaigns.handle(action,req.body,user,res,
-      root=>relay.call(signTicket('campaign-seo','local',root)));
+    if (action==='campaign-baseline' || action==='campaign-briefing')
+      return await campaigns.handle(action,req.body,user,res,
+        root=>relay.call(signTicket(action==='campaign-briefing'?'campaign-briefing':'campaign-seo','local',root)));
     if (['campaign-list','campaign-save'].includes(action)) return await campaigns.handle(action,req.body,user,res);
     if (['cabinet-list','cabinet-open','cabinet-files','cabinet-add','cabinet-update'].includes(action))
       return await cabinet.handle(action,req.body,user,res,

@@ -10,6 +10,7 @@ window.studioCabinet = (() => {
     folder:'M2 7V4h7l3 3h10v13H2zM2 10h20',
     back:'M20 12H4m7-7-7 7 7 7', close:'M5 5l14 14M5 19 19 5',
     reload:'M20 6v5h-5M4 18v-5h5M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3',
+    sunrise:'M2 17h20M6 21h12M7 17a5 5 0 0 1 10 0M12 3v5m-3-3 3-3 3 3M3 10l2 2m16-2-2 2',
     explode:'M9 4H4v5m0-5 6 6m5-6h5v5m0-5-6 6m-5 10H4v-5m0 5 6-6m5 6h5v-5m0 5-6-6',
     gather:'M4 4l5 5H4m5 0V4m11 0-5 5h5m-5 0V4M4 20l5-5H4m5 0v5m11 0-5-5h5m-5 0v5',
     link:'M14 4h6v6m0-6-9 9M9 5H4v15h15v-5', task:'M4 5h16v16H4zM8 12l3 3 6-6',
@@ -162,6 +163,7 @@ window.studioCabinet = (() => {
         el('span','cb-cabinet-name',view.folder.cabinet),glyph('next'));
       const campaigns=view.campaign;
       if (campaigns) {
+        if (!campaigns.briefing) ops.append(button('Morning briefing','sunrise',()=>campaigns.run('briefOpen'),'cb-plain',true));
         if (campaigns.active) {
           ops.append(button('Notebook','folder',()=>campaigns.showNotebook(),'cb-btn cp-bookmark'));
           const selector=button(campaigns.title,'next',()=>campaigns.run('showCampaigns'),'cb-btn cp-choose');
@@ -197,7 +199,7 @@ window.studioCabinet = (() => {
     shell('Cabinet').append(block);
   }
   function closedFolder(folder, index) {
-    const b = button('Open '+folder.title+' — '+folder.cabinet,null,()=>loadFolder(folder),'cb-file',true);
+    const b = button('Open '+folder.title+' — '+folder.cabinet,null,()=>openCover(folder),'cb-file',true);
     const folio = el('span','cb-folio'), cover = el('span','cb-cover'), info = el('span','cb-cover-info');
     info.append(el('span','cb-index','File '+String(index+1).padStart(2,'0')),
       el('strong','cb-filetab',folder.title),el('small','cb-owner',folder.cabinet));
@@ -316,6 +318,25 @@ window.studioCabinet = (() => {
     request = new AbortController();
     return request.signal;
   }
+  function openCover(folder,spoken=false) {
+    if (view?.opening) return;
+    if (view?.briefChoices?.includes(folder))
+      return loadFolder(folder,false,view.folders,false,{spoken});
+    return loadFolder(folder);
+  }
+  function chooseBriefing(folders,brief,id) {
+    const matches=id?folders.filter(f=>f.id===id):
+      brief.query?window.studioBriefingIntent.resolve(folders,brief.query):folders;
+    if (matches.length===1) return loadFolder(matches[0],false,folders,false,brief);
+    const notice=!folders.length?'No project folders yet.':matches.length?
+      'Choose a folder for your briefing. Say its name or folder number.':'No matching folder. Try the full project name.';
+    showDesk(folders,notice,false);
+    if (view?.desk) view.briefChoices=matches.length?matches:folders;
+    if (brief.spoken) {
+      const examples=matches.slice(0,3).map(f=>(folders.indexOf(f)+1)+', '+f.title).join('. ');
+      window.studioInquiry.speak([notice,examples].filter(Boolean).join(' '),message);
+    }
+  }
   function reset() {
     view?.campaign?.dispose();
     view?.files?.dispose();
@@ -343,6 +364,7 @@ window.studioCabinet = (() => {
       }
       const {folders} = await session.request('cabinet-list',{}, {signal});
       if (signal.aborted) return;
+      if (target?.brief) return chooseBriefing(folders,target.brief,target.id);
       if (target?.drawers && folders.length) return showDrawers(folders);
       if (target?.campaign===true && !target.id && !target.name && folders.length===1)
         return loadFolder(folders[0],false,folders,true);
@@ -355,7 +377,7 @@ window.studioCabinet = (() => {
       if (!signal.aborted) blank('Cabinet could not load your folders.',()=>open(target),'Try again');
     }
   }
-  async function loadFolder(folder, board=false, folders=view.folders, campaign) {
+  async function loadFolder(folder, board=false, folders=view.folders, campaign, brief) {
     view?.campaign?.dispose();
     view?.files?.dispose();
     const signal = beginRequest();
@@ -382,8 +404,14 @@ window.studioCabinet = (() => {
         indexChanged:()=>project.campaign?.filesChanged()});
       view.campaign = window.studioCampaign({root,session,project,records:records?.campaigns,
         render,message,board:toggleBoard,preferred:campaign,
-        reload:()=>open({id:folder.id,campaign:true}),isCurrent:()=>view===project&&session.signedIn});
+        reload:target=>open(target||{id:folder.id,campaign:true}),isCurrent:()=>view===project&&session.signedIn});
       render();
+      if (brief) {
+        // The briefing needs only the saved campaign and notebook. Load
+        // the Drive index when the user actually returns to project work.
+        project.deferFiles=true;
+        return view.campaign.run('briefOpen',null,brief.spoken);
+      }
       if (!records) message('Campaigns unavailable. Your notebook is still available.');
       else if (campaign===true && !view.campaign.active) view.campaign.run('openTracker');
       if (!board && origin?.width) unfold(cover,origin);
@@ -427,6 +455,7 @@ window.studioCabinet = (() => {
   function reload() {
     if (view?.campaign?.locked) return;
     if (saving || detail) return message('Finish or cancel the open item before refreshing.');
+    if (view?.campaign?.briefing) return view.campaign.run('briefRefresh');
     return open(view?.folder ? {id:view.folder.id,board:view.board,campaign:view.campaign?.selection} : {drawers:view?.drawers,refresh:true});
   }
   function block(label,count) {
@@ -576,7 +605,11 @@ window.studioCabinet = (() => {
   function render() {
     const {folder,items,board} = view;
     const content = shell(folder.title);
-    if (view.campaign?.active) {
+    if (view.deferFiles && !view.campaign?.briefing && !view.campaign?.movement) {
+      view.deferFiles=false;
+      view.files.load();
+    }
+    if (view.campaign?.active || view.campaign?.briefing) {
       view.campaign.mount(content);
       return;
     }
@@ -607,6 +640,7 @@ window.studioCabinet = (() => {
     if (view?.campaign?.locked) return;
     if (detail || saving) return message('Finish or cancel this item first.');
     if (!view?.folder) return message('Open a folder first.');
+    if (!value && view.campaign?.briefing) return view.campaign.showNotebook();
     view.board = value;
     render();
     root.querySelector('.cb-switch').focus({preventScroll:true});
@@ -750,15 +784,43 @@ window.studioCabinet = (() => {
   function campaignCommand(text,spoken=false) {
     if (!session.signedIn || saving || detail || !window.studioCampaignCommand) return false;
     const controller=active()&&view?.campaign;
+    const briefing=window.studioBriefingIntent;
+    const ask=briefing?.parse(text,{fromDesk:!controller});
+    if (active() && view?.briefChoices?.length && !ask) {
+      const value=direction(text);
+      const pick=/^(?:(?:choose|select|open) )?folder (?:number )?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/i.exec(value);
+      const index=pick && (Number(pick[1])||'zero one two three four five six seven eight nine ten'.split(' ').indexOf(pick[1].toLowerCase()));
+      const matches=pick?[view.folders[index-1]].filter(Boolean):briefing.resolve(view.briefChoices,value);
+      if (matches.length===1 && view.briefChoices.includes(matches[0])) {openCover(matches[0],spoken);return true;}
+      if (pick) {message('Choose a matching folder number.');return true;}
+    }
+    if (ask) {
+      if (controller?.locked) {controller.hint();return true;}
+      if (controller) {
+        const choices=ask.query?briefing.resolve(view.folders,ask.query):[view.folder];
+        if (choices.length===1 && choices[0]===view.folder) {
+          controller.run('briefOpen',null,spoken);
+          return true;
+        }
+        if (controller.hasDrafts) {message('Save or finish the open plan before changing projects.');return true;}
+      }
+      const brief={...ask,spoken:spoken===true};
+      if (active() && view?.folders && !view.opening) chooseBriefing(view.folders,brief);
+      else window.workspaceNavigate('cabinet',{brief});
+      return true;
+    }
     const context={
       home:window.workspacePage()==='overview' || active(),
       project:!!controller, active:!!controller?.active, board:!!view?.board, editor:controller?.editor||'',
       folderName:view?.folder?.title,assistantName:window.desktopVoice?.assistantName||'Ava',
       competitors:controller?.competitors,rankPlan:controller?.rankPlan,discovery:controller?.discovery===true,
       movement:controller?.movement===true,
+      briefing:controller?.briefing===true,
       inquiry:controller?.editor==='inquiry'||controller?.editor==='research'||!!(controller?.active&&view?.board)
     };
-    const intent=window.studioInquiryIntent?.(text,context)||window.studioCampaignCommand(text,context);
+    const intent=context.briefing?
+      window.studioCampaignCommand(text,context)||window.studioInquiryIntent?.(text,context):
+      window.studioInquiryIntent?.(text,context)||window.studioCampaignCommand(text,context);
     if (intent?.action==='openProject') {
       window.workspaceNavigate('cabinet',{name:intent.value,campaign:true});
       return true;
@@ -878,6 +940,7 @@ window.studioCabinet = (() => {
   document.addEventListener('keydown',event=>{
     if (!active() || event.key!=='Escape' || event.defaultPrevented) return;
     if (view?.campaign?.locked) {event.preventDefault();view.campaign.run('cancel');return;}
+    if (view?.campaign?.briefing) {event.preventDefault();view.campaign.run('briefClose');return;}
     if (view?.campaign?.movement) {event.preventDefault();view.campaign.run('movementClose');return;}
     if (view?.campaign?.discovery) {event.preventDefault();view.campaign.run('discoveryClose');return;}
     if (

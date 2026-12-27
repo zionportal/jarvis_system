@@ -215,7 +215,7 @@ def _refresh(path, prior, day, validate, protect, related, count, collect, allow
             _RUNNING.discard(path)
 
 
-def latest(home, root, seed, info, terms, protect, organic, allowed=lambda: True):
+def latest(home, root, seed, info, terms, protect, organic, allowed=lambda: True, *, saved_only=False):
     """Return the last complete snapshot immediately, coalescing concurrent readers."""
     def validate(data):
         clean = organic(data, info, terms)
@@ -225,10 +225,10 @@ def latest(home, root, seed, info, terms, protect, organic, allowed=lambda: True
         return clean
 
     count = len(seed['rows']) if len(terms) == len(seed['rows']) else 0
-    return _latest(_cache_path(home, root, seed), seed, protect, validate, count, _collect, allowed)
+    return _latest(_cache_path(home, root, seed), seed, protect, validate, count, _collect, allowed, saved_only)
 
 
-def latest_opportunities(home, root, seed, tracked, protect, review, allowed):
+def latest_opportunities(home, root, seed, tracked, protect, review, allowed, *, saved_only=False):
     pairs = sorted((row['term'], row.get('local', {}).get('term', '')) for row in seed['rows'])
     scope = [root, seed['site'], seed['market'], seed['device'], pairs]
     path = home / ('opportunities-' + hashlib.sha256(json.dumps(scope).encode()).hexdigest() + '.dpapi')
@@ -249,10 +249,10 @@ def latest_opportunities(home, root, seed, tracked, protect, review, allowed):
         return review(result)
 
     count = 0 if any(t.lower() in tracked for t in counts) else len(counts)
-    return _latest(path, seed, protect, validate, count, _collect_pairs, allowed)
+    return _latest(path, seed, protect, validate, count, _collect_pairs, allowed, saved_only)
 
 
-def _latest(path, seed, protect, validate, count, collect, allowed):
+def _latest(path, seed, protect, validate, count, collect, allowed, saved_only=False):
     today = dt.date.today()
     report, state, related = seed, 'current', []
     due = dt.date.fromisoformat(seed['day']) + WEEK
@@ -274,6 +274,9 @@ def _latest(path, seed, protect, validate, count, collect, allowed):
             state = 'checking'
         elif not 1 <= count <= MAX_TERMS or report['day'] > today.isoformat():
             state = 'paused'
+        elif saved_only:
+            # Preserve the actual due date and last result, even when overdue.
+            pass
         elif today >= due and len(_RUNNING) >= 4:
             # Defer excess work to the next connector pass rather than
             # starting a thread per folder in a large Cabinet.

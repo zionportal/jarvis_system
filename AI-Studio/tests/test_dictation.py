@@ -86,6 +86,19 @@ class Dictation(unittest.TestCase):
             connect("workspace")
             google.assert_called_once_with("workspace", "search-console", cfg["workspace"])
 
+    def test_briefing_requires_approved_root_and_enforces_saved_mode(self):
+        root = "synthetic_root_01"
+        args = jupiter.authorize(self.ticket(service="campaign-briefing", query=root), self.key)
+        with self.assertRaises(ValueError):
+            jupiter.authorize(self.ticket(service="campaign-briefing", query=root, account="workspace"), self.key)
+        with patch.object(jupiter.search_console, "read") as read, patch.object(jupiter, "google") as google:
+            self.assertIn("error", jupiter.dispatch(*args, {}))
+            read.assert_not_called()
+            jupiter.dispatch(*args, {"stacks": {"cabinetRoots": [root]}})
+            self.assertEqual(read.call_args.args[1], root)
+            self.assertEqual(read.call_args.kwargs, {"saved_only": True})
+            google.assert_not_called()
+
     def test_google_report_body_only_on_search_analytics(self):
         client = {"client_id": "test", "client_secret": "test"}
         identity = {"email": "owner@example.test"}

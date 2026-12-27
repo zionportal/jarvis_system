@@ -80,6 +80,22 @@ After an authorized check, put the following optional object under `opportunityR
 - Verify the project, city, approved keywords, URL and dates. Keep the weekly comparison and Search Console lists unchanged. Preserve a protected rollback copy. Confirm the matching campaign shows the correct position, URL, month unit and date. Confirm a nonmatching campaign exposes none of the review.
 - Open **Show keyword priorities** by voice or text. Choose an opportunity and ask **Where do we rank?** or **What is the search volume?**. A tracker save is a separate action. No search runs from the review itself.
 
+## Project briefing template
+
+Each project uses the same briefing. Use its existing Cabinet folder, campaign and notebook. The checklist below describes the information to keep there. It is safe to start with tasks alone.
+
+| Input | What belongs in the project | What Ava can report |
+| --- | --- | --- |
+| Identity | A distinctive Cabinet folder title and a recognizable name for each campaign | Which project and campaign the answer covers |
+| Work | Open tasks in priority order, saved steps with target dates, saved drafts and ready assets | First open task in a notebook, plan progress, earliest unfinished step and saved content counts |
+| Results | A tracked link and at least two dated readings of the same measure on that link | A comparison for the most recently measured comparable link. Responses take precedence over clicks, then views |
+| Search, when relevant | An approved site, consistent market and reviewed search groups on Jupiter | Dated coverage, source disagreements, confirmed gains and losses, one suggested next check |
+| Decision | A proposed change, responsible person, success measure and review date recorded in a task or plan | A next action to review with the owner. The briefing itself cannot execute that action |
+
+For a shop, track comparable listing or campaign responses. For a video channel, use the same video and metric on both dates. For a utility site, use the same page and measurement period. Keep the interpretation platform-specific. A view is not an order, and a search estimate does not count people. These examples use saved measurements. New integrations require their own approved data sources.
+
+**Verify a new project.** From Overview ask “How is [folder name] doing?” by voice and keyboard. Confirm the folder and selected campaign. Compare any highlighted changes with the underlying dated evidence. An empty project should show an empty notebook. A missing feed should leave work visible. If names overlap, verify the chooser before any campaign data loads. Use “Read that back”, then return to the project. Record a decision only after review.
+
 ## Weekly movement
 
 For each new project, choose one platform, audience, location, device, metric and success measure. Record who authorized the checks, their limit and the review interval. Keep the site's identity, reviewed terms, snapshots and permissions in that project's private record. Reuse the following settings only after reviewing each group. An example for two approved groups follows.

@@ -104,7 +104,7 @@ window.studioCampaign = (() => {
     // Scope all private reads to the active campaign. Changing the selection never
     // refreshes the provider or interrupts a draft, audio or video playback.
     const researchUI=window.studioKeywordResearch;
-    let report={},reportId,reportRequest,reportTimer;
+    let report={},reportId,reportRequest,reportTimer,savedOnly=false;
     let voiceContext={};
     const videoCache=new Map();
     // A preview never enters another save. Only "Save plan" attaches it to this keyword.
@@ -220,6 +220,53 @@ window.studioCampaign = (() => {
       render();
       if(spoken&&!discovery.loading)window.studioInquiry.speak(discoveryUI.summary(discovery),warn);
     }
+    // Project, campaign and report always come from this one authenticated
+    // folder. A notebook without a campaign can still give a task briefing.
+    function briefState(){
+      return window.studioBriefing.build({
+        project:folder.title,campaign:active?campaign:null,report,unavailable:!records,
+        tasks:project.items.filter(item=>item.kind==='task'),
+        movement:active?discoveryUI.movement(campaign.data,report,'all'):null
+      });
+    }
+    function briefPanel(){
+      return window.studioBriefing.view(briefState(),{esc,button,icon,titleBar});
+    }
+    function readBrief(){
+      if(!discovery?.briefing||!discovery.spoken||active&&report.loading)return;
+      discovery.spoken=false;
+      if(current()&&window.workspacePage()==='cabinet'&&!document.hidden)
+        window.studioInquiry.speak(briefState().spoken,warn);
+    }
+    function briefAction(act,spoken){
+      window.studioInquiry.quiet();
+      if(act==='briefStop'){if(discovery?.briefing)discovery.spoken=false;return;}
+      if(act==='briefClose'||act==='cancel'){
+        if(!active)return showNotebook();
+        discovery=null;voiceContext={};render();return;
+      }
+      if(act==='briefRead'){
+        if(discovery?.briefing){discovery.spoken=true;readBrief();}
+        return;
+      }
+      if(!active&&records?.length>1){
+        campaigns();
+        editor.briefing=true;
+        const note='Choose a campaign for your briefing.';
+        warn(note);
+        if(spoken)window.studioInquiry.speak(note,warn);
+        return;
+      }
+      dismiss();
+      if(files?.visible)files.close();
+      active=!!campaign;
+      voiceContext={};
+      project.board=true;
+      discovery={briefing:true,spoken};
+      if(active&&(act==='briefRefresh'||report.error))loadReport();
+      render();
+      readBrief();
+    }
     function movementAction(act,spoken){
       window.studioInquiry.quiet();
       if(act==='movementStop'){
@@ -318,6 +365,14 @@ window.studioCampaign = (() => {
         (log.length>1?trend(log):source&&!log.length?'<small>Outside '+depth+'</small>':'');
     }
     function updateRanks(){
+      if(discovery?.briefing){
+        if(!surface?.isConnected)return;
+        const focus=surface.contains(document.activeElement)?document.activeElement.dataset.act:'';
+        surface.innerHTML=briefPanel();
+        if(focus)surface.querySelector('[data-act="'+focus+'"]')?.focus({preventScroll:true});
+        readBrief();
+        return;
+      }
       if(discovery?.movement)return drawMovement(true);
       const card=surface?.querySelector('.rankBlock'),tracking=surface?.querySelector('.module.tracking');
       if(card)card.innerHTML=rankBlock();
@@ -348,11 +403,12 @@ window.studioCampaign = (() => {
       reportRequest?.abort();
       if(reportId!==id)report={};
       reportId=id;
+      savedOnly=!!(discovery?.briefing||discovery?.movement&&savedOnly);
       const job=reportRequest=new AbortController();
       report={...report,loading:true,error:''};
       if(editor?.type==='research'||editor?.type==='seo'||editor?.type==='inquiry')editor.draw();
       try{
-        const data=await session.request('campaign-baseline',{folderId:folder.id,id},{signal:job.signal});
+        const data=await session.request(savedOnly?'campaign-briefing':'campaign-baseline',{folderId:folder.id,id},{signal:job.signal});
         if(!current()||campaign?.id!==id||reportRequest!==job)return;
         report={baseline:data.baseline,info:data.info,organic:data.organic,marketMismatch:data.marketMismatch,
           reviews:data.reviews||[],relatedSearches:data.relatedSearches||[],opportunityReview:data.opportunityReview};
@@ -603,16 +659,17 @@ window.studioCampaign = (() => {
       if(editor?.type==='inquiry')editor.draw();
     }
     function mount(content) {
-      if(reportId!==campaign.id){
+      if(active&&(reportId!==campaign.id||savedOnly&&!discovery?.briefing&&!discovery?.movement)){
+        if(reportRequest){reportRequest.abort();reportRequest=null;}
         report={};
         if(files)loadReport();
-      }else if(!reportTimer&&rankUpdates().length)checkDue();
+      }else if(active&&!reportTimer&&rankUpdates().length)checkDue();
       pause();
       clock=0;
       surface=document.createElement('div');
       surface.className='cb-spread cp-surface '+(project.board?'cp-board':'cb-book');
       if(!project.board&&discovery){discovery=null;voiceContext={};window.studioInquiry.quiet();}
-      surface.innerHTML=discovery?.movement?movementPanel():discovery?discoveryUI.view(discovery,{esc,button,icon,titleBar}):
+      surface.innerHTML=discovery?.briefing?briefPanel():discovery?.movement?movementPanel():discovery?discoveryUI.view(discovery,{esc,button,icon,titleBar}):
         project.board?researchView()+(onPlan()?goalPanels():studioView()+planView()):folderView();
       content.replaceChildren(surface);
       surface.addEventListener('click',click);
@@ -1108,13 +1165,14 @@ window.studioCampaign = (() => {
       voiceContext={};videoCache.clear();
       render();
     }
-    function activate(record) {
+    function activate(record,brief=false,spoken=false) {
       dismiss();
       discovery=null;
       if(record!==campaign){clearGoals();voiceContext={};videoCache.clear();termIndex=angleIndex=0;format='video';crop=undefined;}
       if(files?.visible)files.close();
       campaign=record;
       active=true;
+      if(brief)return briefAction('briefOpen',spoken);
       project.board=false;
       render();
     }
@@ -1137,6 +1195,22 @@ window.studioCampaign = (() => {
       if(!current())return;
       if(busy)return hint();
       queued=null;
+      if(editor?.briefing&&act==='chooseCampaign'){
+        if(!records[value])return warn('Choose an available campaign number.');
+        return activate(records[value],true,spoken);
+      }
+      if(editor?.briefing&&act==='cancel'){
+        window.studioInquiry.quiet();
+        dismiss();render();return;
+      }
+      if(discovery?.briefing&&act==='briefRefresh'&&!editor&&!exporter&&!active)
+        return reload({brief:{spoken},id:folder.id});
+      if(!editor&&!exporter&&(act==='briefOpen'||discovery?.briefing&&(act.startsWith('brief')||act==='cancel')))
+        return briefAction(act,spoken);
+      if(discovery?.briefing&&!editor&&!act.startsWith('movement')){
+        if(!active)showNotebook();
+        else {discovery=null;voiceContext={};window.studioInquiry.quiet();render();}
+      }
       if(act==='discoverKeywords'&&active&&!exporter&&(!editor||['research','inquiry','seo'].includes(editor.type)))
         return openDiscovery(value,spoken);
       if(active&&!exporter&&(!editor||['research','inquiry','seo'].includes(editor.type))&&
@@ -1277,7 +1351,8 @@ window.studioCampaign = (() => {
       videoCache.clear();
       surface=null;
     }
-    return {get discovery(){return !!discovery&&!discovery.movement;},get movement(){return !!discovery?.movement;},
+    return {get discovery(){return !!discovery&&!discovery.movement&&!discovery.briefing;},get movement(){return !!discovery?.movement;},
+      get briefing(){return !!discovery?.briefing;},get hasDrafts(){return drafts.size>0;},
       get rankPlan(){return !discovery&&onPlan();},get competitors(){return editor?.inquiry?.result.leaders.map(({name,label})=>({name,label}));},
       get voiceContext(){return voiceContext;},get active(){return active;},get title(){return campaign?.title;},get locked(){return locked();},
       get editor(){return editor?.type;},get selection(){return active?{id:campaign.id,keyword:termIndex,angle:angleIndex,format}:false;},
