@@ -70,6 +70,12 @@ The tower checkout fast-forwarded from `de576bf` to `9705973`. One existing Star
 
 For a repeatable offline check from `AI-Studio`, run `python -B -X utf8 tests/test_screens.py --local-voice` with the [test prerequisites](../README.md#checks). This feeds Windows speech through the regular microphone button and Jupiter's cached recognizer. The test compares both typed and spoken destination reviews, checks that approval comes before display, cancels a review and exercises confirm, return and clear. It uses simulated screens and cannot certify the laptop's physical microphone.
 
+### Laptop and TV preview
+
+From `AI-Studio`, run `python -B -X utf8 tests/test_screens.py --tv-only` to test the controller with just the extended TV receiver. Add `--local-voice` for synthetic speech. Leave `STUDIO_TEST_SITE` unset. Set `SCREENS_TEST_SHOTS` to a local output directory outside Git for the laptop, review prompt, extended TV, return control and restored laptop PNGs. This test uses sample Market Radar data, blocks standalone pairing and verifies the laptop keeps the view when a TV receipt goes missing.
+
+These are browser previews. They cannot verify the physical laptop or native TV channel. Do not infer Roku layout from the Windows extended view. Keep the tablet and installed receivers untouched during this work.
+
 ## Version check before any release
 
 On December 27 the existing Vercel production alias was ready at `6fbb022`, with no Git link. All 16 public web files matched the checkout. The hosted `ava-roku.zip` still matched [the older checkpoint](https://github.com/zionportal/jarvis_system/commit/de576bf4c5690fa38d6741540a46e63113d6de98) at **1.0.1**. The last verified TV install and source are **1.0.3**. The strict `python -B AI-Studio/tests/check_laptop.py --live` comparison correctly fails on `manifest`, `components/AvaDisplay.brs` and `components/DisplayLayout.brs`. This check compares downloads and source only. Avoid using the older download to replace a working channel.
