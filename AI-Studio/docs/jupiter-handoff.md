@@ -2,6 +2,8 @@
 
 ## Home display status
 
+**Verify keyword changes from Olympian.** Follow the [laptop check](laptop-handoff.md). The local console reports connection and occupancy. It never reports the displayed keyword. An empty desktop link can say **ready** and a desktop with a shared view can say **busy**. Verify the actual headings on both receivers. Avoid **identify** and **show** during this check. The current Jupiter 1.1.0 console for Olympian supports window and Market Radar commands. Use the signed-in laptop for the campaign command.
+
 **Jupiter Home displays · December 28, 2026, 02:18 UTC.** Studio release `f864c86` and Jupiter connector `d11ec43` let a remembered Roku and Samsung join independently while AI BOX is closed. Open **AVA Display** on the TV and **Ava Display → Home** on the tablet. Both need the Home network, an unexpired match, the running Jupiter connector and the existing internet relay. Each starts empty. The laptop retains the only dock and editor.
 
 In the installed connector directory, use `.\.venv\Scripts\python.exe -B tablet.py status --tv` for Roku and omit `--tv` for Samsung. A fresh **ready** with controller **jupiter** verifies that screen can receive a view while the laptop is closed. **desktop** identifies an attached desk. Status checks do not refresh the connection. See [local projection](../README.md#project-from-jupiter-with-the-laptop-closed) for the 15-second identification card and explicit, time-limited views. The console uses the existing protected credentials and loopback listener. Never overwrite a busy screen. Leave the receiving app to disconnect.

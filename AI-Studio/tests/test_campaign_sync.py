@@ -98,6 +98,8 @@ with f['sync_playwright']() as pw:
         tv, tablet = latest['tv'], latest['tablet']
         assert tv['sections'][0]['title'] == terms[index] and tablet['subtitle'].endswith(' · '+terms[index])
         assert tv['sections'][0]['lines'][0] == '#'+str(index+4)
+        # The native dashboard validates the selected phrase against the first watch row.
+        assert tv['sections'][1]['lines'][0] == f'#{index+4} · {terms[index]}'
         assert tv['sections'][4]['lines'] == tablet['sections'][0]['lines']
         assert tablet['sections'][0]['subtitle'].startswith(('2' if ready else '1')+' of 3 ')
 
@@ -126,7 +128,9 @@ with f['sync_playwright']() as pw:
     expect(note).to_contain_text('gathered')
     assert desk.receipts[-1] == ('tablet', None)
     expand()
-    for send, command, index in [(voice, 'Next keyword', 1), (ask, 'Next keyword', 2),
+    for send, command, index in [(voice, 'Next keyword', 1), (ask, 'Previous keyword', 0),
+                                 (voice, 'Previous keyword', 3), (ask, 'Next keyword', 0),
+                                 (ask, 'Next keyword', 1), (ask, 'Next keyword', 2),
                                  (voice, 'Select keyword two', 1), (ask, 'Next keyword', 2),
                                  (ask, 'Select keyword two', 1)]:
         before = len(shows)

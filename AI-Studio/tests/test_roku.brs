@@ -216,7 +216,18 @@ sub checkCampaign()
     requireCheck(hasHudLabel("Car accident lawyer") and hasHudLabel("Ready", 2) and not hasHudLabel("Draft"), "saved media status replaces the previous draft")
     onSettled()
     requireCheck(m.worker.accepted = 12, "saved status acknowledged after rendering")
-    onDelivery(packet({state: "ready", revision: 13}))
+    ' Two keywords can share every reading. The first watch row follows the focus.
+    tied = parseJson(formatJson(saved))
+    tied.sections[0].title = "Pedestrian injury lawyer"
+    tied.sections[1].lines[0] = "#6 · Pedestrian injury lawyer"
+    onDelivery(packet({state: "show", revision: 13, frame: tied, page: 0}))
+    requireCheck(m.worker.accepted = 12 and m.hud <> invalid, "equal-rank selection waits for redraw")
+    if m.hud = invalid then return
+    requireCheck(hasHudLabel("Pedestrian injury lawyer") and hasHudLabel("#6"), "equal rank still updates the focus heading")
+    requireCheck(not hasHudLabel("Car accident lawyer"), "equal rank clears the previous heading")
+    onSettled()
+    requireCheck(m.worker.accepted = 13, "equal-rank selection acknowledged after rendering")
+    onDelivery(packet({state: "ready", revision: 14}))
     requireCheck(m.hud = invalid and m.reading = invalid and m.trim.visible, "fresh session never displays the last campaign")
 end sub
 
