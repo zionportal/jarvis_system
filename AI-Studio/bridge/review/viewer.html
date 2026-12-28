@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>AVA · Events review</title>
+<style>
+:root{color-scheme:dark;--cyan:#89f3ff;--gold:#ffcf87;--ink:#ecfaff;--soft:#9ab6c9;--hair:#254557;font:16px/1.45 'Segoe UI',system-ui,sans-serif;color:var(--ink);background:#030912}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;padding:2.1rem 3vw;background:radial-gradient(75% 80% at 34% -35%,#0b3c50,transparent),linear-gradient(90deg,#539eca08 1px,transparent 1px),linear-gradient(0deg,#539eca08 1px,transparent 1px);background-size:auto,54px 54px,54px 54px}
+header,section,footer,.brand,.top,nav,.meta{display:flex;align-items:center;gap:1em}
+header,section,footer,.top,.meta{justify-content:space-between}
+header{border-bottom:1px solid var(--hair);padding-bottom:1.1rem}
+.brand{font-size:1.22rem;letter-spacing:.23em;font-weight:700}
+.brand svg{width:32px;color:var(--cyan)}
+.brand span{font:600 .79rem Consolas,monospace;letter-spacing:.16em;color:var(--soft);border-left:1px solid var(--hair);padding-left:1.6em}
+.small,time,.type,.variant{font:600 .84rem/1.4 Consolas,monospace;color:var(--cyan);letter-spacing:.065em;text-transform:uppercase}
+section{margin:1.5rem 0 1.4rem}
+h1,h2,p{margin:0}h1{font-weight:550;font-size:2.05rem;letter-spacing:-.032em}h2{font-size:1.19rem;font-weight:600}
+p,footer{color:var(--soft);font-size:.95rem}nav{gap:.46rem;flex-wrap:wrap}
+button{font:600 .96rem 'Segoe UI',system-ui,sans-serif;cursor:pointer;border:1px solid #375f73;border-radius:9px;background:#0b1a28;padding:.73em 1.14em;color:#c6dfef}
+button:hover,button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button:disabled{opacity:.7;cursor:wait}
+button[aria-pressed=true]{background:#a0f4fb;border-color:var(--cyan);color:#062131}
+#read{margin-right:.4rem}#read[aria-pressed=true]{color:var(--cyan);border-color:#70e5f4;background:#103846}
+main{display:grid;gap:1.05rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+article{border:1px solid #305163;border-radius:15px;background:linear-gradient(145deg,#0e2232e8,#06121fe6);padding:1rem;min-width:0;display:flex;gap:.89em;flex-direction:column}
+.top{padding-inline:.2em}.top h2{display:flex;align-items:center;gap:.64em}
+.type{color:#b9d9e9;font-size:.79rem}
+.variant{letter-spacing:.04em;background:#1b4555;padding:.2em .58em;border-radius:6px}
+.frame{padding:0;display:flex;align-items:center;justify-content:center;width:100%;background:#020912;border-color:#1e4257;overflow:hidden;flex:1;cursor:zoom-in}
+.frame img{max-width:100%;max-height:65vh;display:block;width:auto;height:auto}
+.meta{padding-inline:.25em;font-size:.9rem;color:#b7d1dd;flex-wrap:wrap}
+.meta span:first-child{color:var(--cyan);font-family:Consolas,monospace}.meta .drift{color:var(--gold)}
+main.full{grid-template-columns:1.5fr 1fr;align-items:center}
+.full #tv{grid-row:span 2}.full article:not(#tv) .frame img{max-height:32vh}
+main.solo{grid-template-columns:minmax(0,1fr);max-width:1180px;margin:auto}
+#tv.empty{grid-column:1/-1;grid-row:2}.empty{flex-flow:row wrap;align-items:center;justify-content:space-between;min-height:70px}.empty h2{font-size:1rem}
+footer{margin-top:1.35rem;border-top:1px solid var(--hair);padding-top:1.1em}#phase{color:var(--gold)}
+dialog{border:1px solid #76dbe9;background:#04121e;color:var(--ink);padding:1em;border-radius:14px;max-width:98vw;max-height:98vh}
+dialog img{display:block;max-width:94vw;max-height:84vh;object-fit:contain}dialog .top{padding-bottom:.6em}
+dialog::backdrop{background:#000c}
+[hidden]{display:none!important}
+@media(max-width:1050px){section{align-items:flex-start;flex-direction:column}main,main.full{grid-template-columns:minmax(0,1fr)}.full article:not(#tv) .frame img{max-height:65vh}.brand span{display:none}.full #tv{grid-row:auto}#tv.empty{grid-row:auto}footer{align-items:start;flex-direction:column}}
+</style>
+<header>
+<div class="brand"><svg viewBox="0 0 34 28" aria-hidden="true"><path fill="currentColor" d="M0 27 17 0 34 27H28L17 9 6 27ZM9 27 17 14 25 27H20L17 22 14 27Z"/></svg>AVA <span>JUPITER &nbsp; / &nbsp; DISPLAY REVIEW</span></div>
+<time></time>
+</header>
+<section>
+<div><h1>Events</h1><p id="mode"></p></div>
+<nav aria-label="Choose a snapshot or simulate a layout">
+<button id="read" data-choice="read">Check displays</button>
+<button data-choice="A">A · Focus</button><button data-choice="B">B · Agenda</button>
+<button data-choice="C">C · Wide</button><button data-choice="D">D · Columns</button>
+</nav>
+</section>
+<main></main>
+<footer><span id="phase"></span><span>Sample data only · Select an image to enlarge it</span></footer>
+<dialog><div class="top"><h2></h2><button onclick="this.closest('dialog').close()">Close</button></div><img alt="Enlarged Events preview"></dialog>
+<script>
+const $=s=>document.querySelector(s),main=$('main'),titles={tv:'Hisense Roku',tablet:'Samsung',laptop:'Olympian'};
+const buttons=[...document.querySelectorAll('nav button')];
+function add(parent,tag,text,cls=''){
+ const n=document.createElement(tag);n.textContent=text;n.className=cls;parent.append(n);return n;
+}
+function draw(data){
+ main.replaceChildren();
+ const rows=Object.entries(data.rows),images=rows.filter(([,s])=>s.image);
+ main.className=rows.length===1?'solo':images.length===3?'full':'';
+ $('time').textContent=(data.demo?'Offline':'Snapshot')+'  /  '+data.taken;
+ $('#mode').textContent=data.demo?'Offline comparison of the tablet and laptop designs.':'Latest app reports. Measured replays use the reported box sizes and positions.';
+ const active=rows.filter(([,s])=>s.letter),all=active.length===rows.length;
+ $('#phase').textContent=data.demo?'No device access':all&&rows.length>1&&new Set(active.map(([,s])=>s.letter)).size===1?'All reports show '+active[0][1].letter:'Reports are point-in-time observations';
+ for(const button of buttons){
+  button.disabled=false;
+  button.setAttribute('aria-pressed',String(button.dataset.choice===(data.demo?active[0]?.[1].letter:'read')));
+ }
+ for(const [key,s] of rows){
+  const box=add(main,'article','','');box.id=key;
+  const top=add(box,'div','','top'),title=add(top,'h2',titles[key]);
+  if(s.letter)add(title,'span',s.letter+' · '+s.variant,'variant');
+  add(top,'span',s.source,'type');
+  if(s.image){
+   const zoom=add(box,'button','','frame'),img=add(zoom,'img','');
+   img.src=s.image;img.alt=titles[key]+' · '+s.source;
+   zoom.onclick=()=>{const d=$('dialog');d.querySelector('img').src=s.image;d.querySelector('h2').textContent=img.alt;d.showModal()};
+  }else box.classList.add('empty');
+  const meta=add(box,'div','','meta');
+  const facts=[];
+  if(s.size)facts.push(s.size.join(' × ')+' px');
+  if(s.age!==undefined)facts.push((s.playing?'Cycling':'Held')+' · '+s.age+'s old at check');
+  if(facts.length)add(meta,'span',facts.join('   /   '));
+  add(meta,'span',s.note,s.delta>2?'drift':'');
+ }
+}
+function selectView(offline){
+ $('#read').hidden=offline;
+ return new Promise(resolve=>{for(const b of buttons)b.onclick=()=>{
+  buttons.forEach(el=>el.disabled=true);
+  $('#phase').textContent='Checking…'; resolve(b.dataset.choice);
+ }});
+}
+</script>
+</html>

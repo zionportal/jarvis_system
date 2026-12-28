@@ -12,7 +12,8 @@ LEGACY_FILES = (
     'components/DisplayLayout.brs', 'components/DisplayProtocol.brs',
     'images/ava-hd.png', 'images/ava-fhd.png',
 )
-FILES = LEGACY_FILES + ('images/campaign.jpg',)
+CAMPAIGN_FILES = LEGACY_FILES + ('images/campaign.jpg',)
+FILES = CAMPAIGN_FILES + ('images/events.jpg', 'images/events-wide.jpg')
 
 
 def release_version(data):
@@ -21,7 +22,8 @@ def release_version(data):
         raise ValueError('Unexpected Roku package size.')
     with ZipFile(BytesIO(data)) as archive:
         names = sorted(archive.namelist())
-        if (names not in (sorted(LEGACY_FILES), sorted(FILES)) or archive.getinfo('manifest').file_size > 8192 or
+        if (names not in (sorted(LEGACY_FILES), sorted(CAMPAIGN_FILES), sorted(FILES)) or
+                archive.getinfo('manifest').file_size > 8192 or
                 any(not 0 < item.file_size <= MAX_PACKAGE for item in archive.infolist())):
             raise ValueError('Unexpected Roku package contents.')
         fields = {}
@@ -39,7 +41,7 @@ def release_version(data):
         raise ValueError('Malformed Roku version.')
     version = tuple(map(int, parts))
     # Verify both sides of an upgrade against their exact package contents.
-    expected = FILES if version >= (1, 0, 8) else LEGACY_FILES
+    expected = FILES if version >= (1, 0, 11) else CAMPAIGN_FILES if version >= (1, 0, 8) else LEGACY_FILES
     if names != sorted(expected):
         raise ValueError('Unexpected assets for this Roku version.')
     return version

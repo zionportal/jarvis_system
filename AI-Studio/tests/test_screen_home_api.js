@@ -106,6 +106,11 @@ const post=async (handler,body,extra={})=>{
   const events='7'.repeat(32);
   answer={state:'ok',tv:'ready',tablet:'ready',home:saved,events};
   assert.equal((await post(workspace,preview)).value.events,events);
+  answer.reviewClock=[1798489200,12100];
+  assert.deepEqual((await post(workspace,preview)).value.reviewClock,answer.reviewClock);
+  answer.reviewClock=[1798489200,'private'];
+  assert.equal((await post(workspace,preview)).value.reviewClock,undefined);
+  delete answer.reviewClock;
   assert.deepEqual(messages.at(-1),{op:'presence',hosts,owner,desk:'ready',events:'ready'});
   assert.equal((await post(workspace,deskReady)).value.events,undefined);
   assert.equal((await post(workspace,preview,away)).value.events,undefined);
@@ -121,6 +126,16 @@ const post=async (handler,body,extra={})=>{
     for(const extra of [{desk:'ready'},{view:'private title'},{view:['events']},{events}]){
       assert.equal((await post(workspace,{...report,...extra})).code,400);
     }
+  }
+  const geometry=[0,1,1280,800,21000,28,182,806,580,851,182,395,580];
+  const measured={...deskReady,desk:'busy',view:'events-focus',geometry};
+  assert.equal((await post(workspace,measured)).code,200);
+  assert.deepEqual(messages.at(-1).geometry,geometry);
+  await post(workspace,measured,away);
+  assert.equal(messages.at(-1).geometry,undefined);
+  for(const extra of [{view:'events-timeline'},{view:'campaign'},{geometry:[0,1]},
+      {geometry:[...geometry,0]},{geometry:[...geometry.slice(0,-1),'private title']}]){
+    assert.equal((await post(workspace,{...measured,...extra})).code,400);
   }
   for(const extra of [{hosts:tabletHost},{events},{events:'open'},{desk:'busy'},
     {events:{id:events}},{desk:'busy',events,receipt:{id:roy,state:'opened'}}])
@@ -209,6 +224,10 @@ const post=async (handler,body,extra={})=>{
   answer={state:'ready',revision:2,ticket};
   assert.deepEqual((await post(display,poll)).value,{state:'ready',revision:2});
   assert.equal(messages.at(-1).viewer,viewer);
+  assert.equal((await post(display,{...poll,geometry:[1,0]})).code,200);
+  assert.deepEqual(messages.at(-1).geometry,[1,0]);
+  for(const invalid of [[4,1],[1,2],[1,'0'],geometry,null])
+    assert.equal((await post(display,{...poll,geometry:invalid})).code,400);
   answer={state:'ok'};
   assert.deepEqual((await post(workspace,{action:'screen-pair',op:'forget',zone:'tv'})).value,{ok:true});
   assert.equal(messages.at(-1).owner,owner);

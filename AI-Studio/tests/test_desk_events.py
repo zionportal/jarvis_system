@@ -90,12 +90,43 @@ class Events(unittest.TestCase):
         self.assertEqual(self.room.screen_context()['views'],
                          dict(laptop='unknown', tv='offline', tablet='offline'))
 
+    def test_review_clock_and_live_measurements(self):
+        self.now = 1.25
+        self.call(**READY)
+        self.room.events('preview')
+        offer = self.call(**READY)
+        self.assertEqual(offer['reviewClock'], [1, 250])
+        self.now += 2.25
+        self.call(**dict(READY, desk='busy', events=offer['events']))
+        for zone in pair.ZONES:
+            self.assertEqual(self.listen(zone, 2)['reviewClock'], [1, 2500])
+        geom = [0, 1, 1280, 800, 21500, 28, 182, 806, 580, 851, 182, 395, 580]
+        msg = dict(op='presence', owner=OWNER, hosts=HOSTS, desk='busy', view='events-focus')
+        self.call(**msg, geometry=geom)
+        for zone in pair.ZONES:
+            self.call(op='listen', viewer=VIEWERS[zone], zone=zone, after=3,
+                      geometry=[0, 1] if zone == 'tv' else geom)
+        self.now += 3
+        self.assertEqual(self.room.review_context()['samples'],
+                         dict(tv=[3, 0, 1], laptop=[3, *geom], tablet=[3, *geom]))
+        self.assertNotIn('geometry', json.dumps(self.room.screen_context()))
+        for invalid in [None, [], [0, 1], [1, 1, 320, 160, 15000, 0, 0, 80, 60],
+                        [*geom[:-1], 'title'], [*geom[:-1], True], [*geom[:-1], 801], [*geom, 4]]:
+            with self.assertRaises(ValueError):
+                self.call(**msg, geometry=invalid)
+        self.call(**dict(msg, view='campaign'))
+        self.assertNotIn('laptop', self.room.review_context()['samples'])
+        self.room._blank(self.room.rows['tv'])
+        self.assertNotIn('tv', self.room.review_context()['samples'])
+        self.now += 28
+        self.assertEqual(self.room.review_context()['samples'], {})
+
     def test_exact_sample_three_distinct_receipts_and_expiry(self):
         ack = self.claim()
         self.call(**ack)
         self.call(**ack)
         for zone in pair.ZONES:
-            self.assertEqual(self.listen(zone, 2), dict(state='show', frame=SAMPLE, page=0, revision=3))
+            self.assertEqual(self.listen(zone, 2), dict(state='show', frame=SAMPLE, page=0, revision=3, reviewClock=[0, 0]))
         self.assertEqual(self.room.events('status'), dict(state='opening', laptop=True, tv=False, tablet=False))
         self.listen('tablet', 3)
         self.now = 5

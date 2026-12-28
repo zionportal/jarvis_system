@@ -38,17 +38,61 @@ end sub
 ' a frame, page revision, acknowledgment, display hold or transport watchdog.
 sub stopEventCycle()
     if m.eventTimer <> invalid then m.eventTimer.control = "stop"
+    if m.worker <> invalid then m.worker.sampleSlot = 0
     m.eventClock = invalid
+end sub
+
+' Keep a single monotonic start for all four views. Holding one view
+' suspends that device until Resume catches up to the shared phase.
+sub startReviewClock(stamp as dynamic)
+    if type(stamp) <> "roArray" then return
+    if stamp.count() <> 2 then return
+    for each part in stamp
+        kind = type(part)
+        if kind <> "Integer" and kind <> "roInt" and kind <> "roInteger" then return
+        if part < 0 then return
+    end for
+    if stamp[1] > 330000 then return
+    m.reviewOffset = stamp[1]
+    date = createObject("roDateTime")
+    diff = date.asSeconds() - stamp[0]
+    if diff >= 0 and diff <= 332
+        age = diff * 1000 + date.getMilliseconds()
+        if abs(age - stamp[1]) <= 1500 then m.reviewOffset = age
+    end if
+    m.reviewElapsed = createObject("roTimespan")
+    m.reviewElapsed.mark()
+end sub
+
+sub alignReview()
+    if m.reviewElapsed = invalid or m.eventReview.held then return
+    age = m.reviewOffset + m.reviewElapsed.totalMilliseconds()
+    m.eventReview.index = int(age / 24000) mod 4
+    m.reviewDelay = 24000 - (age mod 24000)
 end sub
 
 sub refreshEventReview()
     stopEventCycle()
     if m.mode <> "show" or m.page <> 0 or m.eventReview = invalid then return
+    m.reviewDelay = 24000
+    alignReview()
     drawEventsSample(m.eventReview.frame)
+    if m.worker <> invalid and m.reviewElapsed <> invalid
+        slot = m.eventReview.index + 1
+        if m.eventReview.held then slot = slot + 4
+        m.worker.sampleSlot = slot
+    end if
     if not m.eventReview.held
         m.eventClock = createObject("roTimespan")
         m.eventClock.mark()
-        m.eventTimer.duration = 24
+        ' Poster loading and drawing time must not accumulate between ticks.
+        if m.reviewElapsed <> invalid
+            span = m.reviewOffset + m.reviewElapsed.totalMilliseconds()
+            leftMs = 24000 - (span mod 24000)
+            if int(span / 24000) mod 4 <> m.eventReview.index then leftMs = 1
+            m.reviewDelay = leftMs
+        end if
+        m.eventTimer.duration = m.reviewDelay / 1000.0
         m.eventTimer.control = "start"
     end if
 end sub
@@ -57,7 +101,7 @@ sub onEventCycle()
     if m.worker = invalid or m.eventClock = invalid or m.eventReview = invalid then return
     if m.mode <> "show" or m.page <> 0 or m.eventReview.held then return
     ' An old timer callback can arrive just after a new sample or resume.
-    remaining = 24000 - m.eventClock.totalMilliseconds()
+    remaining = m.reviewDelay - m.eventClock.totalMilliseconds()
     if remaining > 0
         m.eventTimer.control = "stop"
         m.eventTimer.duration = remaining / 1000.0
@@ -186,6 +230,7 @@ sub onDelivery(event as object)
     else if data.state = "show"
         if m.mode <> "show" or m.revision <> data.revision
             resetView("show", "CONNECTED")
+            if data.reviewClock <> invalid and eventsSample(data.frame) then startReviewClock(data.reviewClock)
             drawWork(data.frame, data.page)
             if m.displayHold <> invalid then m.displayHold.disableScreenSaver = true
         end if

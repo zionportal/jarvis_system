@@ -386,6 +386,7 @@
       } else if (state==='ready' || state==='clear') {
         if (tv && state!=='ready' && !session.approved) throw Error();
         blank('Screen connected.',session.automatic===true);
+        session.review=false;
         if (session.remembered && homeViewer) emptySince=performance.now();
         session.page=0;
         session.approved=true;
@@ -395,6 +396,7 @@
         if (beacon) beacon.hidden=true;
         if (!standby.hidden) blank();
         if (!view.render(screen,frame,zone)) throw Error();
+        session.review=Array.isArray(frame.reviewClock)&&!!screen.querySelector('[data-review="tablet"]');
         if (page!==session.page) view.page(screen,page-session.page);
         session.page=page;
         session.approved=true;
@@ -430,7 +432,13 @@
         const started=performance.now();
         let data;
         try {
-          data=await post(session,{op:'listen',access:session.access,after:session.after});
+          const request={op:'listen',access:session.access,after:session.after};
+          // Piggyback a few measured integers on an existing Home poll.
+          if(homeViewer&&session.remembered&&session.review){
+            const info=view.reviewGeometry?.(screen);
+            if(info)request.geometry=info;
+          }
+          data=await post(session,request);
         } catch (error) {
           if (session!==current) return;
           if (session.automatic) deferRefresh();

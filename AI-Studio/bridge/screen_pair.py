@@ -75,6 +75,33 @@ def projection(query):
     return msg
 
 
+def review_geometry(values, tv=False):
+    """Fixed integers only. CSS pixels in the visible synthetic Events review."""
+    if (not isinstance(values, list) or not 2 <= len(values) <= 17 or
+            any(type(n) is not int for n in values) or
+            not 0 <= values[0] < 4 or values[1] not in (0, 1)):
+        return False
+    if tv:
+        return len(values) == 2
+    if len(values) != 5 + 4 * (2, 1, 3, 3)[values[0]]:
+        return False
+    w, h, left = values[2:5]
+    if not (0 < w <= 8192 and 0 < h <= 8192 and 0 <= left <= 24000):
+        return False
+    for n in range(5, len(values), 4):
+        x, y, width, height = values[n:n + 4]
+        if not (0 <= x < x + width <= w + 1 and 0 <= y < y + height <= h + 1):
+            return False
+    return True
+
+
+def review_clock(reference, now):
+    # The UTC second anchors displays with aligned clocks. The elapsed value
+    # also works when a device wall clock is wrong or in a different zone.
+    epoch, tick = reference
+    return [epoch, max(0, min(330000, round((now - tick) * 1000)))]
+
+
 def events_sample_v1():
     """One fixed Events design. No desktop data or operator-supplied fields."""
     return dict(kind='calendar', title='Events', subtitle='Sample data · Design review', sections=[
@@ -156,12 +183,15 @@ def parse(query):
             raise ValueError()
     if msg['op'] == 'presence':
         hosts = msg.get('hosts')
-        if (not isinstance(hosts, dict) or set(msg) - {'op', 'hosts', 'owner', 'desk', 'receipt', 'events', 'view'}
+        if (not isinstance(hosts, dict) or set(msg) - {'op', 'hosts', 'owner', 'desk', 'receipt', 'events', 'view', 'geometry'}
                 or any(zone not in ZONES or not isinstance(host, str)
                        or not re.fullmatch(PATTERNS['host'], host) for zone, host in hosts.items())):
             raise ValueError()
         if 'desk' in msg and ('owner' not in msg or 'tablet' not in hosts
                               or msg['desk'] not in ('ready', 'busy')):
+            raise ValueError()
+        if 'geometry' in msg and (not review_geometry(msg['geometry']) or
+                                  msg.get('view') != DESK_VIEWS[msg['geometry'][0]]):
             raise ValueError()
         if 'view' in msg and (msg.get('desk') != 'busy' or 'receipt' in msg or
                               'events' in msg or msg['view'] not in DESK_VIEWS):
@@ -183,6 +213,10 @@ def parse(query):
     if msg.get('zone') not in ZONES or msg['op'] not in FIELDS:
         raise ValueError()
     fields = FIELDS[msg['op']] | {'op', 'zone'}
+    if msg['op'] == 'listen' and 'geometry' in msg:
+        if not review_geometry(msg['geometry'], msg['zone'] == 'tv'):
+            raise ValueError()
+        fields.add('geometry')
     if msg['op'] == 'show' and type(msg.get('reviewed')) is bool:
         fields.add('reviewed')
     if set(msg) != fields:
@@ -286,7 +320,7 @@ class Invitations:
             if self.events_report and now >= self.events_report['until']:
                 self.events_report.pop('links', None)  # Retain only the expired result, never stale handles.
             if self.desk_view:
-                owner, hosts, seen, _ = self.desk_view
+                owner, hosts, seen, _, _ = self.desk_view
                 if now - seen >= FRESH_SECONDS or not self._current_hosts(owner, hosts):
                     self.desk_view = None
 
@@ -459,7 +493,7 @@ class Invitations:
     def _desk_presence(self, msg, result):
         owner, hosts, now = msg['owner'], msg['hosts'], self.clock()
         if self._current_hosts(owner, hosts):
-            self.desk_view = (owner, hosts, now, msg.get('view', msg['desk']))
+            self.desk_view = (owner, hosts, now, msg.get('view', msg['desk']), msg.get('geometry'))
         states = self._desk_states(owner, hosts)
         if not states:
             return
@@ -525,6 +559,30 @@ class Invitations:
                 else:
                     views[zone] = 'withheld'
             return dict(version=1, observed=int(self.wall()), views=views)
+
+    def review_context(self):
+        """Local viewer only. No image bytes, host handles or appointment strings."""
+        with self.changed:
+            data = self.screen_context()
+            now = self.clock()
+            samples = {}
+            if self.desk_view:
+                _, _, seen, view, geometry = self.desk_view
+                if geometry and view in DESK_VIEWS[:4]:
+                    samples['laptop'] = [int(now - seen), *geometry]
+            for zone in ZONES:
+                if data['views'][zone] != 'events-sample':
+                    continue
+                row = self.rows[zone]
+                if 'geometry' in row:
+                    seen, revision, geometry = row['geometry']
+                    if revision == row['revision'] and now - seen < FRESH_SECONDS:
+                        samples[zone] = [int(now - seen), *geometry]
+            return dict(version=1, observed=data['observed'], samples=samples)
+
+    def _sample_start(self):
+        stamp = self.wall()
+        return (int(stamp), self.clock() - (stamp - int(stamp)))
 
     def _roy_state(self):
         """Only count a keyword after every requested screen acknowledges it."""
@@ -607,6 +665,8 @@ class Invitations:
         if desk['events_ready']:
             if offer['state'] == 'requested':
                 result['events'] = offer['id']
+                offer['clock'] = self._sample_start()
+                result['reviewClock'] = review_clock(offer['clock'], now)
                 offer['state'] = 'opening'
             return
         if offer['state'] != 'opening' or not secrets.compare_digest(offer['id'], msg.get('events', '')):
@@ -617,6 +677,7 @@ class Invitations:
         until = now + 300
         for zone in ZONES:
             self._project_frame(self.rows[zone], events_sample_v1(), until)
+            self.rows[zone]['sampleClock'] = offer['clock']
         self.events_report = dict(links=self._events_links(), until=until, wait_until=now + self.ack)
         self.desk = None
         self.changed.notify_all()
@@ -662,7 +723,7 @@ class Invitations:
     def _blank(self, row, *, reset=True):
         if self.desk and row.get('host') in self.desk['hosts'].values():
             self.desk = None
-        for field in ('frame', 'frameRevision', 'projectUntil'):
+        for field in ('frame', 'frameRevision', 'projectUntil', 'sampleClock', 'geometry'):
             row.pop(field, None)
         row.update(page=0, reset=reset, revision=row['revision'] + 1)
 
@@ -709,13 +770,19 @@ class Invitations:
                 else:
                     frame = msg['frame']
                 self._project_frame(row, frame, self.clock() + (15 if op == 'identify' else 300))
+                if frame == events_sample_v1():
+                    # A direct review may be sent to the other idle receiver a moment later.
+                    other = self.rows.get('tablet' if zone == 'tv' else 'tv', {})
+                    same = (other.get('frame') == frame and other.get('owner') == row.get('owner')
+                            and other.get('projectUntil', 0) > self.clock())
+                    row['sampleClock'] = (other.get('sampleClock') if same else None) or self._sample_start()
             else:
                 refusal = {'showing': 'busy', 'ready': 'unavailable'}.get(state, state)
                 return dict(state=refusal, controller=controller)
             result = self._receipt(zone, row)
             return dict(state=result['state'], controller=controller if result['state'] == 'ok' else 'none')
 
-    def _listen(self, zone, row, after):
+    def _listen(self, zone, row, after, geometry=None):
         if after > row['revision']:
             return {'state': 'closed'}
         # A receiver restarting from zero has blanked its display. Never replay
@@ -725,6 +792,12 @@ class Invitations:
             self._blank(row)
         row['seen'] = self.clock()
         row['receipt'] = max(row['receipt'], after)
+        if (after == row['revision'] and 'sampleClock' in row and
+                row.get('frame') == events_sample_v1() and self._projection_state(zone) == 'showing'):
+            if geometry is not None:
+                row['geometry'] = (self.clock(), after, geometry)
+            else:
+                row.pop('geometry', None)
         if self.desk and self.desk['job'] and self.desk['job']['state'] == 'opened':
             self._roy_state()
         self.changed.notify_all()
@@ -738,6 +811,8 @@ class Invitations:
             result['state'] = 'waiting'
         elif row.get('frame'):
             result.update(state='show', frame=row['frame'], page=row['page'])
+            if 'sampleClock' in row and row['frame'] == events_sample_v1():
+                result['reviewClock'] = review_clock(row['sampleClock'], self.clock())
         else:
             result['state'] = 'ready' if row['revision'] == 2 else 'clear'
         return result
@@ -797,7 +872,7 @@ class Invitations:
                 if not row or not secrets.compare_digest(row.get('viewer', ''), msg['viewer']):
                     return {'state': 'closed'}
                 if op == 'listen':
-                    return self._listen(zone, row, msg['after'])
+                    return self._listen(zone, row, msg['after'], msg.get('geometry'))
                 del self.rows[zone]
                 self.changed.notify_all()
                 return {'state': 'closed'}
@@ -834,6 +909,8 @@ class Invitations:
                 row['page'] = max(0, min(100, row['page'] + msg['delta']))
             else:
                 row.pop('projectUntil', None)
+                row.pop('sampleClock', None)
+                row.pop('geometry', None)
                 row.update(frame=msg['frame'], frameRevision=row['revision'] + 1, page=0, reset=False)
             row['revision'] += 1
             return self._receipt(zone, row)

@@ -129,12 +129,22 @@ def _verify(host, fingerprint):
 
 
 def _installer(host, password, archive=None, *, action="Install"):
+    if action not in ("Install", "Replace"):
+        raise Hold("unknown-device")
+    return _developer(host, password, "/plugin_install", archive, action)
+
+
+def _developer(host, password, path, archive=None, action=None):
     """Use the Roku developer installer's Digest challenge. No Basic fallback,
     redirects, automatic POST retries, delete command or password in a URL.
     """
-    if not _lan(host) or action not in ("Install", "Replace"):
+    if not _lan(host) or not (
+        (path == "/plugin_install" and action in ("Install", "Replace")) or
+        (path == "/plugin_inspect" and action == "Screenshot" and archive is None) or
+        (path == "/pkgs/dev.jpg" and action is None and archive is None)
+    ):
         raise Hold("unknown-device")
-    url = "http://" + host + "/plugin_install"
+    url = "http://" + host + path
     try:
         with _open(url):
             raise Hold("unverified-installer")
@@ -150,7 +160,12 @@ def _installer(host, password, archive=None, *, action="Install"):
     auth = http.HTTPDigestAuthHandler()
     auth.add_password(realm, url, "rokudev", password)
     req = http.Request(url)
-    if archive is not None:
+    if action == "Screenshot":
+        boundary = secrets.token_hex(24)
+        req.data = ('--' + boundary + '\r\nContent-Disposition: form-data; name="mysubmit"\r\n\r\n'
+                    'Screenshot\r\n--' + boundary + '--\r\n').encode()
+        req.add_header("Content-Type", "multipart/form-data; boundary=" + boundary)
+    elif archive is not None:
         boundary = secrets.token_hex(24)
         prefix = ('--' + boundary + '\r\nContent-Disposition: form-data; name="mysubmit"\r\n\r\n'
                   + action + '\r\n--' + boundary + '\r\nContent-Disposition: form-data; name="archive"; '
@@ -163,7 +178,7 @@ def _installer(host, password, archive=None, *, action="Install"):
     req.add_unredirected_header("Authorization", "Digest " + header)
     try:
         with _open(req, 15) as res:
-            return _body(res, MAX_BYTES)
+            return _body(res, 5 * MAX_BYTES if path == '/pkgs/dev.jpg' else MAX_BYTES)
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403):
             raise Hold("check-installer-login") from None

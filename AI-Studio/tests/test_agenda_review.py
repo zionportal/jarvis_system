@@ -196,13 +196,45 @@ with sync_playwright() as pw:
     page.clock.fast_forward(25100)
     assert detached.evaluate("n=>!n.isConnected && n.dataset.variant==='columns'")
     page.evaluate("window.laptop=StudioScreenView.eventsPreview(); document.querySelector('#sample').append(laptop.panel)")
-    expect(stage).to_have_attribute('data-variant','stack')
+    expect(stage).to_have_attribute('data-variant','focus')
     page.clock.fast_forward(24100)
-    expect(stage).to_have_attribute('data-variant','columns')
+    expect(stage).to_have_attribute('data-variant','timeline')
     page.evaluate('laptop.stop()')
     page.clock.fast_forward(24100)
-    expect(stage).to_have_attribute('data-variant','columns')
+    expect(stage).to_have_attribute('data-variant','timeline')
     page.evaluate('laptop.panel.remove()')
+    # A late Home join must land on C with 21 seconds left. A local hold
+    # stops only that screen. Play rejoins the room at D without a restart.
+    page.set_viewport_size(dict(width=1280,height=800))
+    for surface in ('laptop','tablet'):
+        if surface=='laptop':
+            page.evaluate("""()=>{
+                const frame=document.createElement('section');
+                frame.className='sv-screen rd-review';
+                frame.style.gridTemplate='100%/minmax(0,1fr)';
+                window.laptop=StudioScreenView.eventsPreview([0,51000]);
+                frame.append(laptop.panel);
+                document.querySelector('#sample').append(frame);
+            }""")
+        else:
+            page.evaluate("f=>StudioScreenView.render(document.querySelector('#sample'),f,'tablet')",dict(events,reviewClock=[0,51000]))
+        page.clock.run_for(150)
+        expect(stage).to_have_attribute('data-variant','stack')
+        measure="StudioScreenView.reviewGeometry(document.querySelector('#sample'))"
+        info=page.evaluate(measure)
+        assert info and info[:4]==[2,1,1280,800] and 19500<=info[4]<=21000 and len(info)==17,info
+        page.locator('.sv-ag-tab').first.tap()
+        page.clock.fast_forward(24600)
+        page.clock.run_for(80)
+        expect(stage).to_have_attribute('data-variant','focus')
+        assert page.evaluate(measure)[:5]==[0,0,1280,800,0]
+        play.tap()
+        page.clock.run_for(150)
+        expect(stage).to_have_attribute('data-variant','columns')
+        page.clock.fast_forward(21100)
+        expect(stage).to_have_attribute('data-variant','focus')
+        page.evaluate('laptop.stop(); laptop.panel.parentElement.remove()' if surface=='laptop' else "StudioScreenView.clear(document.querySelector('#sample'))")
+        assert page.evaluate(measure) is None
     page.emulate_media(reduced_motion='reduce')
     page.evaluate("f=>StudioScreenView.render(document.querySelector('#sample'),f,'tablet')",events)
     expect(play).to_have_text('Play · 24s')

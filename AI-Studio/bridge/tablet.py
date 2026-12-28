@@ -103,10 +103,25 @@ def screen_context():
     return data
 
 
+def review_context():
+    data = _post("desk-context", "review")
+    if (not isinstance(data, dict) or set(data) != {"version", "observed", "samples"} or
+            type(data["version"]) is not int or data["version"] != 1 or
+            type(data["observed"]) is not int or abs(time.time() - data["observed"]) > 5 or
+            not isinstance(data["samples"], dict) or set(data["samples"]) - {"tv", "tablet", "laptop"}):
+        raise ValueError()
+    for name, record in data["samples"].items():
+        if (not isinstance(record, list) or not record or type(record[0]) is not int or
+                not 0 <= record[0] < screen_pair.FRESH_SECONDS or
+                not screen_pair.review_geometry(record[1:], name == "tv")):
+            raise ValueError()
+    return data
+
+
 def main(argv):
-    if argv == ["screen-context"]:
+    if argv in (["screen-context"], ["review-context"]):
         try:
-            print(_json(screen_context()))
+            print(_json(screen_context() if argv[0] == "screen-context" else review_context()))
             return 0
         except Exception:
             print("No recent, verified display context.", file=sys.stderr)
@@ -137,7 +152,7 @@ def main(argv):
         return 0 if argv[0] == "roy-status" or result["state"] in {"requested", "opening", "synced"} else 1
     if not argv or argv[1:] not in ([], ["--tv"]) or argv[0] not in ("status", "identify", "show", "clear"):
         print("Usage: python tablet.py status|identify|show|clear [--tv] or roy-status|expand-roy [--tablet-only]"
-              " or events-status|preview-events|screen-context", file=sys.stderr)
+              " or events-status|preview-events|screen-context|review-context", file=sys.stderr)
         return 2
     zone = "tv" if len(argv) == 2 else "tablet"
     query = {"op": argv[0]}

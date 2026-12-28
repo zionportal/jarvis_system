@@ -57,6 +57,7 @@ end sub
 sub resetView(mode as string, status as string)
     stopEventCycle()
     m.eventReview = invalid
+    m.reviewElapsed = invalid
     m.settled.control = "stop"
     if m.displayHold <> invalid then m.displayHold.disableScreenSaver = false
     m.mode = mode
@@ -333,133 +334,213 @@ function eventsSample(frame as object) as boolean
     return true
 end function
 
-' A single order and palette follow each appointment across all four views.
+' Same sample palette and day as the tablet. All sizes refer to the outer
+' native rectangle, including its border, in the 1920 x 1080 design space.
 function eventInk(i as integer) as string
-    if i = 1 then return m.amber
-    if i = 2 then return "0xCBB6FFFF"
-    return m.ice
+    if i = 1 then return "0xFFD18AFF"
+    if i = 2 then return "0xC3B6FFFF"
+    return "0x79F6FFFF"
 end function
 
-sub eventPanel(i as integer, x, y, w, h)
-    headings = ["Up next", "Later", "After that"]
-    edges = ["0x32899BFF", "0x685A40FF", "0x504873FF"]
-    fills = ["0x092A40FF", "0x182431FF", "0x111F37FF"]
-    ink = eventInk(i)
-    ' Both labels sit outside the exact native rectangle they describe.
-    panel(m.hud, x, y - 43, 10, 10, ink)
-    hudText(headings[i], x + 28, y - 68, w - 298, 58, 37, ink)
-    hudText(w.toStr() + " × " + h.toStr() + " px", x + w - 260, y - 68, 258, 58, 32, m.muted, "right")
-    panel(m.hud, x, y, w, h, edges[i])
-    panel(m.hud, x + 2, y + 2, w - 4, h - 4, fills[i])
-    panel(m.hud, x, y, 82, 4, ink)
-    panel(m.hud, x, y, 4, 26, ink)
-    panel(m.hud, x + w - 38, y + h - 3, 38, 3, ink)
-    panel(m.hud, x + w - 3, y + h - 24, 3, 24, ink)
+sub eventPanel(x, y, w, h, fill)
+    hudText(w.toStr() + " × " + h.toStr() + " px", x, y - 42, 216, 38, 27, m.muted, "left", 1, true)
+    panel(m.hud, x + 226, y - 23, w - 226, 1, m.rule)
+    panel(m.hud, x, y, w, h, "0x28637AFF")
+    panel(m.hud, x + 2, y + 2, w - 4, h - 4, fill)
 end sub
 
-' Each tick corresponds to one minute of duration on a one-hour scale.
-sub eventRing(item as object, i as integer, cx, cy, radius)
-    minutes = val(item.subtitle)
-    for t = 0 to 59
-        a = t * 6.2831853 / 60
-        ink = "0x2A465CFF"
-        if t < minutes then ink = eventInk(i)
-        h = int(radius * 0.09)
-        if t mod 5 = 0 then h = h * 2
-        tick = panel(m.hud, cx + radius * sin(a) - 2, cy - radius * cos(a) - h / 2, 4, h, ink)
-        tick.scaleRotateCenter = [2, h / 2]
-        tick.rotation = -a
+' Trim the native square edges after painting the image or tinted fill.
+sub eventCorners(x, y, w, h)
+    for dx = 0 to 1
+        for dy = 0 to 1
+            cx = x + dx * (w - 16)
+            cy = y + dy * (h - 16)
+            for cut = 0 to 12 step 4
+                panel(m.hud, cx + dx * cut, cy + 12 * dy + (1 - 2 * dy) * cut, 16 - cut, 4, "0x041626FF")
+            end for
+            bar = panel(m.hud, cx - 3, cy + 7, 22, 2, "0x327990FF")
+            bar.scaleRotateCenter = [11, 1]
+            bar.rotation = 0.785398 * (1 - 2 * dx) * (1 - 2 * dy)
+        end for
     end for
-    hudText(item.subtitle, cx - 108, cy - 45, 216, 90, 46, m.paper, "center")
+end sub
+
+sub eventListHeading(value as string, x, y)
+    for line = 0 to 2
+        panel(m.hud, x, y + 10 + 10 * line, 5, 3, m.ice)
+        panel(m.hud, x + 10, y + 10 + 10 * line, 19, 3, m.ice)
+    end for
+    hudText(value, x + 46, y, 398, 44, 28, m.ice)
+end sub
+
+' Local assets have the tablet's bridge crop and text gradient baked in.
+' A failed load leaves the dark card and complete appointment in place.
+sub eventHero(item as object, wide as boolean)
+    w = 1120
+    h = 720
+    uri = "pkg:/images/events.jpg"
+    if wide
+        w = 1712
+        h = 532
+        uri = "pkg:/images/events-wide.jpg"
+    end if
+    eventPanel(104, 226, w, h, "0x081F31FF")
+    bridge = m.hud.createChild("Poster")
+    bridge.translation = [106, 228]
+    bridge.width = w - 4
+    bridge.height = h - 4
+    bridge.loadSync = true
+    bridge.uri = uri
+    if bridge.loadStatus = "failed" then bridge.visible = false
+    eventCorners(104, 226, w, h)
+    hudText("MONDAY, DECEMBER 28", 146, 255, 756, 51, 33, m.paper)
+    y = 226 + h - 283
+    accent = eventInk(1)
+    panel(m.hud, 147, y + 8, 30, 28, accent)
+    panel(m.hud, 150, y + 11, 24, 22, "0x081A2DFF")
+    panel(m.hud, 149, y + 16, 26, 3, accent)
+    for x = 154 to 168 step 14
+        panel(m.hud, x, y + 4, 3, 9, accent)
+        panel(m.hud, x, y + 23, 3, 4, accent)
+    end for
+    hudText("UP NEXT", 194, y, 348, 44, 28, accent)
+    hudText(item.title, 143, y + 46, 590, 103, 98, m.paper)
+    hudText(item.lines[0], 146, y + 154, 733, 58, 50, m.paper)
+    hudText(int(val(item.subtitle)).toStr() + " minutes · Central time", 146, y + 215, 686, 45, 32, m.muted, "left", 1, true)
 end sub
 
 sub drawEventFocus(rows as object)
-    eventPanel(0, 112, 278, 1024, 642)
-    hudText(rows[0].title, 174, 369, 580, 184, 148, m.ice)
-    eventRing(rows[0], 0, 938, 461, 134)
-    panel(m.hud, 174, 656, 900, 2, "0x286077FF")
-    panel(m.hud, 174, 655, 76, 4, m.ice)
-    hudText(rows[0].lines[0], 174, 700, 900, 142, 92, m.paper)
+    eventHero(rows[0], false)
+    eventPanel(1256, 226, 560, 720, "0x0A2335FF")
+    eventCorners(1256, 226, 560, 720)
+    eventListHeading("LATER TODAY", 1290, 254)
     for i = 1 to 2
-        y = 278 + (i - 1) * 372
-        eventPanel(i, 1176, y, 632, 270)
-        hudText(rows[i].title, 1216, y + 24, 328, 100, 72, eventInk(i))
-        hudText(rows[i].subtitle, 1558, y + 34, 210, 80, 38, m.muted, "right")
-        panel(m.hud, 1216, y + 138, 552, 1, m.rule)
-        hudText(rows[i].lines[0], 1216, y + 158, 552, 82, 48, m.paper)
+        y = 367 + (i - 1) * 285
+        hudText(rows[i].title, 1290, y, 490, 65, 54, eventInk(i))
+        hudText(rows[i].lines[0], 1290, y + 68, 490, 52, 38, m.paper)
+        hudText(rows[i].subtitle, 1290, y + 123, 490, 43, 32, m.muted, "left", 1, true)
     end for
+    panel(m.hud, 1290, 589, 492, 1, m.rule)
+    hudText("Central time", 1290, 873, 480, 46, 30, m.muted)
 end sub
 
 sub drawEventAgenda(rows as object)
-    panel(m.hud, 133, 339, 3, 500, m.rule)
+    eventPanel(104, 226, 1712, 720, "0x0A2234FF")
+    eventCorners(104, 226, 1712, 720)
+    eventListHeading("EVENTS", 146, 254)
+    hudText("CENTRAL", 1484, 254, 290, 44, 28, m.muted, "right")
+    hudText("Monday, December 28", 146, 304, 1400, 69, 51, m.paper)
+    total = 0
     for i = 0 to 2
-        y = 258 + i * 250
-        ink = eventInk(i)
-        panel(m.hud, 119, y + 66, 31, 31, ink)
-        panel(m.hud, 122, y + 69, 25, 25, "0x031220FF")
-        panel(m.hud, 129, y + 76, 11, 11, ink)
-        panel(m.hud, 150, y + 80, 32, 3, ink)
-        eventPanel(i, 182, y, 1626, 162)
-        hudText(rows[i].title, 228, y + 21, 345, 120, 74, ink)
-        panel(m.hud, 600, y + 33, 2, 96, m.rule)
-        hudText(rows[i].lines[0], 653, y + 24, 814, 114, 62, m.paper)
-        hudText(rows[i].subtitle, 1510, y + 36, 244, 90, 48, ink, "right")
+        y = 462 + i * 157
+        total = total + int(val(rows[i].subtitle))
+        hudText(rows[i].title, 146, y - 41, 204, 82, 39, eventInk(i))
+        panel(m.hud, 361, y - 36, 4, 72, eventInk(i))
+        hudText(rows[i].lines[0], 401, y - 41, 1058, 82, 49, m.paper)
+        hudText(rows[i].subtitle, 1482, y - 41, 292, 82, 37, m.muted, "right", 1, true)
+        panel(m.hud, 146, y + 78, 1628, 1, m.rule)
     end for
+    summary = rows.count().toStr() + " events · " + int(total / 60).toStr() + "h " + (total mod 60).toStr() + "m scheduled"
+    hudText(summary, 146, 870, 1350, 54, 29, m.muted)
 end sub
 
 sub drawEventWide(rows as object)
-    eventPanel(0, 112, 278, 1696, 312)
-    hudText(rows[0].title, 166, 307, 536, 156, 130, m.ice)
-    hudText(rows[0].subtitle, 170, 476, 234, 80, 48, m.paper)
-    ' Twelve five-minute divisions, with the first half lit for 30 minutes.
-    for t = 0 to 11
-        ink = m.rule
-        if t < 6 then ink = m.ice
-        panel(m.hud, 416 + 22 * t, 511, 16, 10, ink)
-    end for
-    panel(m.hud, 730, 329, 2, 210, m.rule)
-    hudText(rows[0].lines[0], 786, 332, 966, 204, 100, m.paper)
+    eventHero(rows[0], true)
     for i = 1 to 2
-        x = 112 + (i - 1) * 864
-        eventPanel(i, x, 686, 832, 234)
-        hudText(rows[i].title, x + 42, 700, 438, 100, 74, eventInk(i))
-        hudText(rows[i].subtitle, x + 518, 710, 272, 80, 40, m.muted, "right")
-        panel(m.hud, x + 42, 804, 748, 1, m.rule)
-        hudText(rows[i].lines[0], x + 42, 811, 748, 92, 56, m.paper)
+        x = 104 + (i - 1) * 872
+        eventPanel(x, 810, 840, 136, "0x0A2335FF")
+        eventCorners(x, 810, 840, 136)
+        hudText(rows[i].title, x + 36, 837, 156, 82, 33, eventInk(i))
+        panel(m.hud, x + 207, 845, 4, 66, eventInk(i))
+        hudText(rows[i].lines[0], x + 238, 824, 570, 59, 40, m.paper)
+        hudText(rows[i].subtitle, x + 238, 886, 570, 45, 31, m.muted, "left", 1, true)
     end for
 end sub
 
+' Sixty tangent segments make a one-hour arc around sixty minute marks.
+sub eventRing(item as object, i as integer, cx, cy)
+    minutes = int(val(item.subtitle))
+    ink = eventInk(i)
+    tracks = ["0x204C5CFF", "0x49463FFF", "0x3A415FFF"]
+    ticks = ["0x327584FF", "0x79654AFF", "0x595E85FF"]
+    for t = 0 to 59
+        a = (t + 0.5) * 6.2831853 / 60
+        stroke = tracks[i]
+        if t < minutes then stroke = ink
+        arc = panel(m.hud, cx + 154 * sin(a) - 9, cy - 154 * cos(a) - 5, 18, 10, stroke)
+        arc.scaleRotateCenter = [9, 5]
+        arc.rotation = -a
+        a = t * 6.2831853 / 60
+        stroke = ticks[i]
+        w = 2
+        h = 6
+        if t mod 5 = 0
+            stroke = ink
+            w = 4
+            h = 15
+        end if
+        tick = panel(m.hud, cx + 131 * sin(a) - w / 2, cy - 131 * cos(a) - h / 2, w, h, stroke)
+        tick.scaleRotateCenter = [w / 2, h / 2]
+        tick.rotation = -a
+    end for
+    hudText(minutes.toStr(), cx - 110, cy - 76, 220, 110, 106, ink, "center")
+    hudText("MIN", cx - 84, cy + 37, 168, 45, 30, ink, "center")
+end sub
+
 sub drawEventColumns(rows as object)
+    fills = ["0x0C2939FF", "0x19272FFF", "0x152641FF"]
     for i = 0 to 2
-        x = 112 + 576 * i
-        eventPanel(i, x, 278, 544, 642)
-        hudText(rows[i].title, x + 22, 300, 500, 128, 91, eventInk(i), "center")
-        eventRing(rows[i], i, x + 272, 568, 113)
-        panel(m.hud, x + 50, 718, 444, 1, m.rule)
-        hudText(rows[i].lines[0], x + 24, 735, 496, 154, 56, m.paper, "center", 2)
+        x = 104 + 580 * i
+        eventPanel(x, 226, 552, 720, fills[i])
+        eventCorners(x, 226, 552, 720)
+        eventRing(rows[i], i, x + 276, 483)
+        hudText(rows[i].title, x + 24, 684, 504, 93, 79, m.paper, "center")
+        hudText(rows[i].lines[0], x + 19, 786, 514, 58, 40, eventInk(i), "center")
+        ' All three starts and finishes in the exact sample are afternoon times.
+        finish = int(val(rows[i].title)) * 60 + int(val(mid(rows[i].title, 3, 2))) + int(val(rows[i].subtitle))
+        minuteText = (finish mod 60).toStr()
+        if len(minuteText) < 2 then minuteText = "0" + minuteText
+        untilText = int(finish / 60).toStr() + ":" + minuteText + " PM"
+        hudText("Ends " + untilText + " · Central", x + 18, 851, 516, 46, 28, m.muted, "center", 1, true)
     end for
 end sub
 
 sub drawEventsSample(frame as object)
     if m.hud.getChildCount() > 0 then m.hud.removeChildrenIndex(m.hud.getChildCount(), 0)
     index = m.eventReview.index
-    names = ["A  Focus", "B  Agenda", "C  Wide", "D  Columns"]
-    panel(m.hud, 0, 0, 1920, 1080, "0x031220FF")
-    panel(m.hud, 112, 87, 60, 54, m.ice)
-    panel(m.hud, 116, 100, 52, 37, "0x031220FF")
-    for x = 125 to 155 step 30
-        panel(m.hud, x, 79, 5, 13, m.ice)
+    names = ["A · Focus", "B · Agenda", "C · Wide", "D · Columns"]
+    panel(m.hud, 0, 0, 1920, 1080, "0x041626FF")
+    for i = 0 to 1
+        bar = panel(m.hud, 113 + i * 17, 62, 6, 36, m.ice)
+        bar.scaleRotateCenter = [3, 18]
+        bar.rotation = 0.52 * (2 * i - 1)
     end for
-    panel(m.hud, 125, 110, 12, 12, m.ice)
-    hudText(frame.title, 202, 64, 306, 100, 76, m.paper)
-    panel(m.hud, 520, 85, 2, 58, m.rule)
-    hudText(names[index], 562, 75, 456, 78, 48, m.ice)
-    hudText(frame.subtitle, 1028, 75, 780, 78, 38, m.amber, "right")
+    panel(m.hud, 118, 86, 12, 4, m.ice)
+    hudText("A V A", 164, 54, 112, 52, 38, m.paper)
+    panel(m.hud, 287, 65, 2, 30, m.rule)
+    hudText("AI STUDIO", 315, 54, 312, 52, 28, m.ice)
+    hudText("MON, DEC 28    /    CENTRAL", 1090, 54, 726, 52, 28, m.paper, "right")
+    hudText(frame.title, 104, 111, 179, 66, 53, m.paper)
+    panel(m.hud, 299, 118, 392, 52, "0x836441FF")
+    panel(m.hud, 300, 119, 390, 50, "0x21252AFF")
+    hudText(frame.subtitle, 307, 119, 376, 50, 27, eventInk(1), "center")
+    panel(m.hud, 736, 111, 762, 66, m.rule)
+    panel(m.hud, 737, 112, 760, 64, "0x071D2FFF")
     for i = 0 to 3
-        ink = m.rule
-        if index = i then ink = m.ice
-        panel(m.hud, 112 + 428 * i, 177, 412, 4, ink)
+        x = 737 + 190 * i
+        ink = m.muted
+        if index = i
+            ink = m.ice
+            panel(m.hud, x + 3, 115, 184, 58, "0x104356FF")
+            panel(m.hud, x + 3, 170, 184, 3, m.ice)
+        end if
+        hudText(names[i], x + 5, 115, 180, 56, 30, ink, "center")
     end for
+    action = "OK   Hold   ·   24 s"
+    if m.eventReview.held then action = "OK   Resume"
+    panel(m.hud, 1520, 111, 296, 66, "0x8B693CFF")
+    panel(m.hud, 1521, 112, 294, 64, "0x1C2427FF")
+    hudText(action, 1529, 112, 278, 64, 30, eventInk(1), "center")
     if index = 0
         drawEventFocus(frame.sections)
     else if index = 1
@@ -469,12 +550,9 @@ sub drawEventsSample(frame as object)
     else
         drawEventColumns(frame.sections)
     end if
-    action = "OK   Hold   ·   24 s"
-    if m.eventReview.held then action = "OK   Resume"
-    hudText(action, 112, 955, 410, 60, 31, m.ice)
-    hudText("Up / Down   Step", 552, 955, 390, 60, 31, m.muted)
-    hudText("Right   Details", 972, 955, 350, 60, 31, m.muted, "center")
-    hudText("Back   Disconnect", 1390, 955, 418, 60, 31, m.muted, "right")
+    hudText("Up / Down   Step", 104, 964, 492, 57, 32, m.muted)
+    hudText("Right   Details", 714, 964, 492, 57, 32, m.muted, "center")
+    hudText("Back   Disconnect", 1324, 964, 492, 57, 32, m.muted, "right")
 end sub
 
 sub goToPage(requested as integer)

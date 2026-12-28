@@ -93,7 +93,7 @@ with desk.f["sync_playwright"]() as pw:
         panel=q('.rd-review')
         expect(panel).to_be_visible()
         expect(panel.locator('.sv-ag-sample')).to_have_text('Sample data')
-        expect(panel.locator('.sv-ag-stage')).to_have_attribute('data-variant','stack')
+        expect(panel.locator('.sv-ag-stage')).to_have_attribute('data-variant','focus')
         assert not page.evaluate('studioWorkIsIdle()||studioCanOpenCampaign()')
         page.evaluate('StudioScreenLinks.survey()')
         assert len(acks)==count+1 and acks[-1]==acks[-2] and acks[-3]['events']!=acks[-1]['events']

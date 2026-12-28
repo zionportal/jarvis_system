@@ -58,8 +58,27 @@ function offer(value){
   return result;
 }
 
+const reviewViews=['events-focus','events-timeline','events-stack','events-columns'];
+const validClock=c=>Array.isArray(c)&&c.length===2&&c.every(Number.isInteger)&&
+  c[0]>=0&&c[0]<2147483648&&c[1]>=0&&c[1]<=330000;
+
+// Optional metadata is limited to a visible layout and bounded pixel counts.
+// Never forward text, DOM fragments, URLs, images or general device metadata.
+function validGeometry(value,tv=false){
+  if(!Array.isArray(value)||value.length>17||!value.every(Number.isInteger)||
+     value[0]<0||value[0]>3||![0,1].includes(value[1]))return false;
+  if(tv)return value.length===2;
+  const [variant,,w,h,left]=value;
+  if(value.length!==5+4*[2,1,3,3][variant]||w<1||h<1||w>8192||h>8192||left<0||left>24000)return false;
+  for(let i=5;i<value.length;i+=4){
+    const [x,y,width,height]=value.slice(i,i+4);
+    if(x<0||y<0||width<1||height<1||x+width>w+1||y+height>h+1)return false;
+  }
+  return true;
+}
+
 async function presence(body,res,owner){
-  const {hosts,desk,receipt,events,view}=body;
+  const {hosts,desk,receipt,events,view,geometry}=body;
   const keys=['action','op','hosts'];
   if(desk!==undefined){
     if(!['ready','busy'].includes(desk)||!validHost(hosts?.tablet))return invalid(res);
@@ -79,8 +98,12 @@ async function presence(body,res,owner){
   }
   if(view!==undefined){
     if(desk!=='busy'||events!==undefined||receipt!==undefined||
-       !['events-focus','events-timeline','events-stack','events-columns','campaign'].includes(view))return invalid(res);
+       ![...reviewViews,'campaign'].includes(view))return invalid(res);
     keys.push('view');
+  }
+  if(geometry!==undefined){
+    if(!validGeometry(geometry)||reviewViews[geometry[0]]!==view)return invalid(res);
+    keys.push('geometry');
   }
   if(!exact(body,keys)||!hosts||Array.isArray(hosts)||typeof hosts!=='object'||
       Object.entries(hosts).some(([z,h])=>!zones.includes(z)||!validHost(h)))return invalid(res);
@@ -91,6 +114,7 @@ async function presence(body,res,owner){
     if(owner&&receipt)msg.receipt=receipt;
     if(owner&&events)msg.events=events;
     if(owner&&view)msg.view=view;
+    if(owner&&geometry)msg.geometry=geometry;
     const data=await forward(msg);
     if(data?.state!=='ok'||zones.some(z=>!lampStates.includes(data[z])||
         (!hosts[z]&&['ready','quiet','waiting'].includes(data[z]))))return offline(res);
@@ -100,6 +124,7 @@ async function presence(body,res,owner){
         Object.keys(hosts).every(z=>result[z]==='ready'&&result.home?.[z]?.saved))result.roy=data.roy;
     if(owner&&events==='ready'&&!result.roy&&validHost(data.events)&&
         zones.every(z=>result[z]==='ready'&&result.home?.[z]?.saved))result.events=data.events;
+    if(result.events&&validClock(data.reviewClock))result.reviewClock=data.reviewClock;
     return res.status(200).json(result);
   }catch{return offline(res);}
 }
@@ -251,19 +276,27 @@ async function viewer(body,res,headers){
       return res.status(200).json({access:relay.seal(relay.secret(),label,grant),verify:row.verify});
     }catch{return offline(res);}
   }
-  if(!['listen','leave'].includes(op)||!exact(body,op==='listen'?['op','access','after']:['op','access'])||
+  const hasGeometry=Object.hasOwn(body,'geometry');
+  if(!['listen','leave'].includes(op)||!exact(body,op==='listen'?['op','access','after',...(hasGeometry?['geometry']:[])]:['op','access'])||
      (op==='listen'&&(!Number.isInteger(after)||after<0||after>2147483647)))return invalid(res);
   let grant;
   try{ grant=relay.open(relay.secret(),label,access,512); }catch{return ended(res);}
   if(!zones.includes(grant.zone)||!(grant.end>Date.now())||(grant.home&&!homeService(headers)))return ended(res);
   try{
-    const row=await forward({op,zone:grant.zone,viewer:grant.viewer,...(op==='listen'?{after}:{})});
+    if(hasGeometry&&(!grant.home||!validGeometry(body.geometry,grant.zone==='tv')))return invalid(res);
+    const row=await forward({op,zone:grant.zone,viewer:grant.viewer,...(op==='listen'?{after}:{}),
+      ...(hasGeometry?{geometry:body.geometry}:{})});
     if(row?.state==='closed')return res.status(200).json({state:'closed',revision:0});
     if(!['waiting','ready','clear','idle','show'].includes(row?.state)||!Number.isInteger(row.revision))return offline(res);
     const out={state:row.state,revision:row.revision};
     if(row.state==='show'){
       if(!validFrame(row.frame)||!Number.isInteger(row.page))return offline(res);
       Object.assign(out,{frame:row.frame,page:row.page});
+      if(grant.home&&validClock(row.reviewClock)){
+        // The tablet's reader can upgrade inside an older receiver shell.
+        if(grant.zone==='tablet')out.frame={...row.frame,reviewClock:row.reviewClock};
+        else out.reviewClock=row.reviewClock;
+      }
     }
     return res.status(200).json(out);
   }catch{return offline(res);}

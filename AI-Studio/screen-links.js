@@ -38,11 +38,22 @@ window.StudioScreenLinks=(()=>{
   let lastRoy='', lastEvents='', pendingEvents;
   // Never carry a receipt across other work, even if the desk becomes idle again.
   const cancelEvents=()=>{pendingEvents=null;};
-  window.addEventListener('workspace-page',cancelEvents);
-  window.addEventListener('input',cancelEvents,true);
+  // A refresh of Home can announce the same page. Preserve the original
+  // panel across that notification only, never a user navigation or edit.
+  window.addEventListener('workspace-page',e=>{
+    if(e.detail!=='overview'||window.workspacePage?.()!=='overview')cancelEvents();
+  });
+  window.addEventListener('click',e=>{
+    if(e.isTrusted&&e.target?.closest?.('[data-page],[data-go]'))cancelEvents();
+  },true);
+  window.addEventListener('input',e=>{
+    if(!e.isTrusted&&e.target?.matches?.('input[type=range],input[type=hidden]')&&
+       !e.target.getClientRects().length)return;
+    cancelEvents();
+  },true);
   // The tower can request one local, synthetic Events preview on an empty
   // desk. No frame, URL, workspace name or arbitrary command comes from it.
-  async function receiveEvents(id,held,hosts){
+  async function receiveEvents(id,held,hosts,clock){
     if(id===lastEvents||typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))return;
     const versions=held.map(l=>l?.version);
     const stillHere=()=>desktop&&!paused&&!document.hidden&&window.studioSession?.signedIn&&
@@ -51,7 +62,7 @@ window.StudioScreenLinks=(()=>{
     const desk=window.studioResting;
     if(!stillHere()||!window.studioScreens.canLaunchRoy()||!desk?.canReview())return;
     lastEvents=id;
-    if(!desk.previewEvents())return;
+    if(!desk.previewEvents(clock))return;
     const review=document.querySelector('.rd-review [data-review="laptop"]');
     const until=Date.now()+20000;
     const visible=()=>{
@@ -107,6 +118,11 @@ window.StudioScreenLinks=(()=>{
     if(desktop&&!document.hidden&&hosts.tablet&&held.every(l=>!l||l.home&&l.host)&&window.studioScreens?.canLaunchRoy)
       msg.desk=window.studioScreens.canLaunchRoy(!hosts.tv)?'ready':'busy';
     if(msg.desk==='ready'&&hosts.tv&&window.studioResting?.canReview())msg.events='ready';
+    // A second survey can race the two animation frames. An ordinary busy
+    // message revokes the outstanding offer. Observe the links only until
+    // this same visible panel has painted, without acknowledging it early.
+    if(msg.desk==='busy'&&pendingEvents&&!pendingEvents.painted&&pendingEvents.visible())
+      delete msg.desk;
     // Reuse one normal heartbeat. Jupiter consumes the same offer only once.
     if(pendingEvents?.painted){
       if(msg.desk==='busy'&&pendingEvents.visible())msg.events=pendingEvents.id;
@@ -117,7 +133,11 @@ window.StudioScreenLinks=(()=>{
       const stage=document.querySelector('.rd-review [data-review="laptop"] .sv-ag-stage');
       const layout=stage?.dataset.variant;
       if(window.studioResting?.reviewing&&stage?.getClientRects().length&&
-          ['focus','timeline','stack','columns'].includes(layout))msg.view='events-'+layout;
+          ['focus','timeline','stack','columns'].includes(layout)){
+        msg.view='events-'+layout;
+        const geometry=window.StudioScreenView?.reviewGeometry?.(document.querySelector('.rd-review'));
+        if(geometry)msg.geometry=geometry;
+      }
       else if(document.querySelector('.cp-surface.cp-board')?.getClientRects().length)msg.view='campaign';
     }
     const timeout=setTimeout(()=>controller.abort(),8500);
@@ -148,7 +168,7 @@ window.StudioScreenLinks=(()=>{
         if(msg.desk==='ready'&&data.roy&&Object.keys(hosts).every(z=>data[z]==='ready'&&home(z)?.saved))
           receiveRoy(data.roy,held,hosts).catch(()=>{});
         else if(msg.events==='ready'&&data.events&&!data.roy)
-          receiveEvents(data.events,held,hosts).catch(()=>{});
+          receiveEvents(data.events,held,hosts,data.reviewClock).catch(()=>{});
       }catch{
         if(probe!==attempt)return;
         observed=0;snapshot={};offers={};failures++;

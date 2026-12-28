@@ -408,14 +408,14 @@
       !arranging&&!note&&!tasks.length&&!reminders.length&&
       !document.querySelector('dialog[open],body.sc-park');
   }
-  function previewEvents(){
+  function previewEvents(clock){
     if(!canReview())return false;
     const shell=document.createElement('section');
     shell.className='sv-screen rd-review';
     shell.setAttribute('aria-label','Events preview');
     const close=button('×',endReview,'review-close');
     close.setAttribute('aria-label','Close Events preview');
-    review=window.StudioScreenView.eventsPreview();
+    review=window.StudioScreenView.eventsPreview(clock);
     review.shell=shell;
     shell.append(review.panel,close);
     home.after(shell);

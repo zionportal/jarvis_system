@@ -242,9 +242,38 @@
       }
     ]
   };
+  // One start instant from Jupiter. A device with a badly set wall clock
+  // can still follow the elapsed time supplied with its own response.
+  function cycleOrigin(clock) {
+    if(!Array.isArray(clock)||clock.length!==2||!clock.every(Number.isInteger)||
+       clock[0]<0||clock[0]>=2147483648||clock[1]<0||clock[1]>330000)return null;
+    const age=Date.now()-clock[0]*1000;
+    return performance.now()-(Math.abs(age-clock[1])<=1500?Math.max(0,age):clock[1]);
+  }
+
+  // Strictly the synthetic review. Never inspect a title, note or other app.
+  function reviewGeometry(root) {
+    if(document.hidden||!root?.isConnected)return;
+    const stage=root.querySelector('[data-review] .sv-ag-stage');
+    if(!stage?.isConnected||stage.dataset.painted!=='yes')return;
+    const index=['focus','timeline','stack','columns'].indexOf(stage.dataset.variant);
+    const boxes=[...stage.querySelectorAll('.sv-ag-box')];
+    if(index<0||boxes.length!==[2,1,3,3][index]||!innerWidth||!innerHeight||
+       innerWidth>8192||innerHeight>8192)return;
+    const run=stage.dataset.running==='true';
+    const left=run?Math.max(0,Math.min(24000,Math.round(Number(stage.dataset.tick)-performance.now()))):0;
+    const info=[index,Number(run),innerWidth,innerHeight,left];
+    for(const box of boxes){
+      const r=box.lastElementChild.getBoundingClientRect();
+      if(r.width<1||r.height<1||r.left<0||r.top<0||r.bottom>innerHeight+1||r.right>innerWidth+1)return;
+      info.push(...[r.left,r.top,r.width,r.height].map(Math.round));
+    }
+    return info;
+  }
+
   // Only the exact three synthetic appointments can open a device review.
   // Other calendar frames retain the normal read-only presentation.
-  function compareAgenda(frame,laptop=false) {
+  function compareAgenda(frame,laptop=false,clock=frame.reviewClock) {
     if (frame.kind!=='calendar' || frame.subtitle!=='Sample data · Design review') return null;
     const eventsOnly=frame.title==='Events';
     let [day,month]=frame.sections;
@@ -355,13 +384,31 @@
     const canCycle=()=>!motion.matches;
     const cycle=eventsOnly && el('play','','button');
     let timer, current=0, rotating=false, stopped=false;
+    const origin=eventsOnly?cycleOrigin(clock):null;
+    let paint=0;
+    function step(){
+      const now=performance.now(),elapsed=Math.max(0,now-origin);
+      return [Math.floor(elapsed/24000)%4,24000-elapsed%24000];
+    }
     function playback(run){
       if(stopped)return;
       clearTimeout(timer);
       rotating=run;
       cycle.dataset.playing=String(run);
       cycle.textContent=run?'Pause · 24s':'Play · 24s';
-      if(run&&!document.hidden)timer=setTimeout(()=>choose((current+1)%layouts.length,true),24000);
+      stage.dataset.running=String(run);
+      if(!run||document.hidden)return;
+      let delay=24000;
+      if(origin!==null){
+        const [slot,left]=step();
+        if(slot!==current)return choose(slot,true);
+        delay=left;
+      }
+      stage.dataset.tick=String(performance.now()+delay);
+      timer=setTimeout(()=>{
+        if(origin===null)choose((current+1)%layouts.length,true);
+        else playback(true);
+      },Math.max(1,Math.ceil(delay)));
     }
     function visibility(){playback(rotating);}
     function reduce(){if(motion.matches)playback(false);}
@@ -401,6 +448,7 @@
     function stop() {
       stopped=true;
       clearTimeout(timer);
+      cancelAnimationFrame(paint);
       sizes.disconnect();
       if(eventsOnly){
         motion.removeEventListener('change',reduce);
@@ -428,6 +476,11 @@
             stage.replaceChildren(sized(next,'next'),later);
           }
         }
+        stage.dataset.painted='no';
+        cancelAnimationFrame(paint);
+        paint=requestAnimationFrame(()=>{paint=requestAnimationFrame(()=>{
+          if(!stopped)stage.dataset.painted='yes';
+        });});
         playback(auto);
         return;
       }
@@ -452,7 +505,7 @@
       motion.addEventListener('change',reduce);
       document.addEventListener('visibilitychange',visibility);
     }
-    choose(laptop?2:0,canCycle());
+    choose(origin!==null?step()[0]:0,canCycle());
     return {panel,stop};
   }
   // Only enhance the saved plan sent by Explode. Older snapshots, unrelated
@@ -825,8 +878,8 @@
 
   // A connected Home session may load the next reader without changing the
   // active view. The receiver commits the matching CSS and JS together.
-  const eventsPreview=()=>compareAgenda(sampleEvents,true);
-  const reader = Object.freeze({render, clear, page, agendaCards, eventsPreview, layout:'campaign-5'});
+  const eventsPreview=clock=>compareAgenda(sampleEvents,true,clock);
+  const reader = Object.freeze({render, clear, page, agendaCards, eventsPreview, reviewGeometry, layout:'campaign-6'});
   if (document.currentScript?.dataset.stage === 'reader') document.currentScript.avaView = reader;
   else window.StudioScreenView = reader;
 })();

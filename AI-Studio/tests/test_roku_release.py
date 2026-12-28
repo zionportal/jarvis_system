@@ -40,7 +40,7 @@ class Release(unittest.TestCase):
         self.reply = self.client.getresponse.return_value
         self.reply.status = 200
         self.reply.length = None
-        self.archive = self.fixture(10)
+        self.archive = self.fixture(11)
         self.reply.read.return_value = self.archive
 
     def fixture(self, revision, title='AVA Display'):
@@ -64,11 +64,16 @@ class Release(unittest.TestCase):
                 build.release_version(self.fixture(8))
         with self.assertRaises(ValueError):
             build.release_version(self.fixture(7))
-        data = self.fixture(8)
-        with build.ZipFile(io.BytesIO(data)) as archive:
-            self.assertEqual(archive.read('images/campaign.jpg'), art)
-        self.reply.read.return_value = data
-        self.assertEqual(build.stage_update(), ((1, 0, 8), True))
+        with patch.object(build, 'FILES', build.roku_package.CAMPAIGN_FILES):
+            data = self.fixture(8)
+            with build.ZipFile(io.BytesIO(data)) as archive:
+                self.assertEqual(archive.read('images/campaign.jpg'), art)
+            self.reply.read.return_value = data
+            self.assertEqual(build.stage_update(), ((1, 0, 8), True))
+            with self.assertRaises(ValueError):
+                build.release_version(self.fixture(11))
+        with self.assertRaises(ValueError):
+            build.release_version(self.fixture(10))
         self.assertEqual(self.target.read_bytes(), data)
 
     def test_fixed_public_request_and_idempotent_stage(self):
@@ -81,14 +86,15 @@ class Release(unittest.TestCase):
         self.assertEqual(self.target.read_bytes(), self.archive)
         self.assertFalse((self.root.parent / 'ava-roku.zip').exists())
         with patch.object(build.os, 'replace') as replace:
-            self.assertEqual(build.stage_update(), ((1, 0, 10), False))
+            self.assertEqual(build.stage_update(), ((1, 0, 11), False))
             replace.assert_not_called()
         self.assertEqual(list(self.folder.iterdir()), [self.target])
 
     def test_redirect_error_oversize_and_disagreement_preserve_previous(self):
-        previous = self.fixture(9)
+        with patch.object(build, 'FILES', build.roku_package.CAMPAIGN_FILES):
+            previous = self.fixture(10)
         self.target.write_bytes(previous)
-        self.fixture(10)
+        self.fixture(11)
         for status, length, data in [(302, None, self.archive), (403, None, self.archive),
                                      (200, build.MAX_PACKAGE + 1, self.archive),
                                      (200, len(self.archive) + 1, self.archive),
@@ -119,15 +125,15 @@ class Release(unittest.TestCase):
         with patch.object(build, 'package', return_value=b'x' * (build.MAX_PACKAGE + 1)):
             with self.assertRaises(ValueError):
                 build.stage_update()
-        self.fixture(10)
+        self.fixture(11)
         (self.root / 'source/main.brs').write_bytes(b'')
         with self.assertRaises(ValueError):
             build.stage_update()
         self.https.assert_not_called()
 
     def test_no_downgrade_or_reuse_of_version_or_unrecognized_file(self):
-        for old in (self.fixture(11), self.fixture(10) + b'x', self.fixture(9, 'Other'), b'broken'):
-            self.fixture(10)
+        for old in (self.fixture(12), self.fixture(11) + b'x', self.fixture(11, 'Other'), b'broken'):
+            self.fixture(11)
             self.target.write_bytes(old)
             with self.assertRaises((ValueError, BadZipFile)):
                 build.stage_update()
@@ -135,9 +141,10 @@ class Release(unittest.TestCase):
             self.assertFalse(self.pending.exists())
 
     def test_atomic_upgrade_and_competing_build(self):
-        old = self.fixture(9)
+        with patch.object(build, 'FILES', build.roku_package.CAMPAIGN_FILES):
+            old = self.fixture(10)
         self.target.write_bytes(old)
-        self.fixture(10)
+        self.fixture(11)
         self.pending.write_bytes(b'other job')
         with self.assertRaises(FileExistsError):
             build.stage_update()
@@ -154,7 +161,7 @@ class Release(unittest.TestCase):
                 build.stage_update()
         self.assertFalse(self.pending.exists())
         self.assertEqual(self.target.read_bytes(), old)
-        self.assertEqual(build.stage_update(), ((1, 0, 10), True))
+        self.assertEqual(build.stage_update(), ((1, 0, 11), True))
         self.assertEqual(self.target.read_bytes(), self.archive)
 
     def test_unexpected_profile_or_redirected_folder(self):

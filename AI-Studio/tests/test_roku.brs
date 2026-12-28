@@ -249,17 +249,16 @@ function sampleEventsFixture() as object
 end function
 
 function eventGeometry(index as integer) as boolean
-    headings = ["Up next", "Later", "After that"]
     layouts = [
-        [[112, 278, 1024, 642], [1176, 278, 632, 270], [1176, 650, 632, 270]]
-        [[182, 258, 1626, 162], [182, 508, 1626, 162], [182, 758, 1626, 162]]
-        [[112, 278, 1696, 312], [112, 686, 832, 234], [976, 686, 832, 234]]
-        [[112, 278, 544, 642], [688, 278, 544, 642], [1264, 278, 544, 642]]
+        [[104, 226, 1120, 720], [1256, 226, 560, 720]]
+        [[104, 226, 1712, 720]]
+        [[104, 226, 1712, 532], [104, 810, 840, 136], [976, 810, 840, 136]]
+        [[104, 226, 552, 720], [684, 226, 552, 720], [1264, 226, 552, 720]]
     ]
     boxes = layouts[index]
-    seen = 0
     sizes = 0
     panels = 0
+    posters = 0
     labels = []
     for each node in m.hud.children
         x = node.translation[0]
@@ -272,23 +271,87 @@ function eventGeometry(index as integer) as boolean
                 if x < other[2] and r > other[0] and y < other[3] and b > other[1] then return false
             end for
             labels.push([x, y, r, b])
-            for i = 0 to 2
-                bounds = boxes[i]
-                above = x >= bounds[0] and r <= bounds[0] + bounds[2] and b <= bounds[1] and y >= bounds[1] - 82
-                if node.text = headings[i] and above then seen = seen + 1
+            for each bounds in boxes
+                above = x = bounds[0] and r <= bounds[0] + bounds[2] and b <= bounds[1] and y >= bounds[1] - 50
                 sizeText = bounds[2].toStr() + " × " + bounds[3].toStr() + " px"
                 if node.text = sizeText and above then sizes = sizes + 1
             end for
         else if node.kind = "Rectangle"
-            for each bounds in boxes
-                if x = bounds[0] and y = bounds[1] and node.width = bounds[2] and node.height = bounds[3] then panels = panels + 1
-            end for
+            if node.width > 500
+                for each bounds in boxes
+                    if x = bounds[0] and y = bounds[1] and node.width = bounds[2] and node.height = bounds[3] then panels = panels + 1
+                end for
+            end if
+        else if node.kind = "Poster"
+            posters = posters + 1
+            if x <> 106 or y <> 228 or not node.loadSync then return false
+            if node.visible = (node.loadStatus = "failed") then return false
+            if node.width <> boxes[0][2] - 4 or node.height <> boxes[0][3] - 4 then return false
+            if index = 0 and node.uri <> "pkg:/images/events.jpg" then return false
+            if index = 2 and node.uri <> "pkg:/images/events-wide.jpg" then return false
         else
             return false
         end if
     end for
-    return seen = 3 and sizes = 3 and panels = 3
+    if index = 0 or index = 2
+        if posters <> 1 then return false
+    else if posters <> 0
+        return false
+    end if
+    return sizes = boxes.count() and panels = boxes.count()
 end function
+
+function eventTabs(index as integer) as boolean
+    names = ["A · Focus", "B · Agenda", "C · Wide", "D · Columns"]
+    found = 0
+    for each node in m.hud.children
+        if node.kind = "Label" and node.translation[1] = 115
+            if found > 3 then return false
+            if node.text <> names[found] then return false
+            if (node.color = m.ice) <> (found = index) then return false
+            found = found + 1
+        end if
+    end for
+    return found = 4
+end function
+
+function eventRings() as boolean
+    lit = [0, 0, 0]
+    arcs = [0, 0, 0]
+    ticks = [0, 0, 0]
+    colors = ["0x79F6FFFF", "0xFFD18AFF", "0xC3B6FFFF"]
+    for each node in m.hud.children
+        if node.kind = "Rectangle" and node.rotation <> invalid
+            i = int((node.translation[0] - 104) / 580)
+            if node.width = 18 and node.height = 10
+                arcs[i] = arcs[i] + 1
+                if node.color = colors[i] then lit[i] = lit[i] + 1
+            else if node.height = 6 or node.height = 15
+                ticks[i] = ticks[i] + 1
+            end if
+        end if
+    end for
+    for i = 0 to 2
+        if arcs[i] <> 60 or ticks[i] <> 60 then return false
+    end for
+    return lit[0] = 30 and lit[1] = 45 and lit[2] = 30
+end function
+
+sub checkEventDesign(index as integer)
+    requireCheck(hasHudLabel("A V A") and hasHudLabel("AI STUDIO") and hasHudLabel("MON, DEC 28    /    CENTRAL"), "sample day and AVA identity")
+    requireCheck(hasHudLabel("Up / Down   Step") and hasHudLabel("Right   Details") and hasHudLabel("Back   Disconnect"), "remote guidance")
+    if index = 0 or index = 2
+        requireCheck(hasHudLabel("UP NEXT") and hasHudLabel("MONDAY, DECEMBER 28") and hasHudLabel("30 minutes · Central time"), "bridge leads with sample date, appointment and duration")
+        requireCheck(hasHudLabel("30 min") and hasHudLabel("45 min"), "both later durations")
+        if index = 0 then requireCheck(hasHudLabel("LATER TODAY") and hasHudLabel("Central time"), "Focus groups both later appointments")
+    else if index = 1
+        requireCheck(hasHudLabel("Monday, December 28") and hasHudLabel("CENTRAL") and hasHudLabel("3 events · 1h 45m scheduled"), "shared Agenda date, zone and computed total")
+        requireCheck(hasHudLabel("30 min", 2) and hasHudLabel("45 min"), "all three Agenda durations")
+    else
+        requireCheck(hasHudLabel("MIN", 3) and hasHudLabel("30", 2) and hasHudLabel("45") and eventRings(), "full hour scales and matching 30, 45 and 30 minute arcs")
+        requireCheck(hasHudLabel("Ends 3:00 PM · Central") and hasHudLabel("Ends 4:30 PM · Central") and hasHudLabel("Ends 5:30 PM · Central"), "all three computed Central end times")
+    end if
+end sub
 
 function sampleTime(elapsed as integer) as object
     return {
@@ -300,7 +363,7 @@ function sampleTime(elapsed as integer) as object
 end function
 
 sub checkEventRotation(frame as object)
-    names = ["A  Focus", "B  Agenda", "C  Wide", "D  Columns"]
+    names = ["A · Focus", "B · Agenda", "C · Wide", "D · Columns"]
     initialNodes = m.hud.getChildCount()
     requireCheck(m.eventTimer.duration = 24 and m.eventTimer.control = "start", "sample starts a 24 second cycle")
     m.eventClock = sampleTime(11500)
@@ -310,14 +373,14 @@ sub checkEventRotation(frame as object)
         m.eventClock = sampleTime(24000)
         onEventCycle()
         index = n mod 4
-        requireCheck(m.eventReview.index = index and hasHudLabel(names[index]), "rotation advances to " + names[index])
+        requireCheck(m.eventReview.index = index and eventTabs(index), "rotation advances to " + names[index])
         requireCheck(eventGeometry(index), "native dimensions, safe area and no overlapping labels for " + names[index])
         requireCheck(hasHudLabel(frame.title) and hasHudLabel(frame.subtitle), "sample marking on " + names[index])
         requireCheck(m.eventTimer.control = "start" and m.eventTimer.duration = 24 and hasHudLabel("OK   Hold   ·   24 s"), "fresh timer and visible hold control")
         for each item in frame.sections
-            requireCheck(hasHudLabel(item.title) and hasHudLabel(item.subtitle) and hasHudLabel(item.lines[0]), "appointment " + item.title + " on " + names[index])
+            requireCheck(hasHudLabel(item.title) and hasHudLabel(item.lines[0]), "appointment " + item.title + " on " + names[index])
         end for
-        requireCheck(hasHudLabel("30 min", 2) and hasHudLabel("45 min"), "all three durations on " + names[index])
+        checkEventDesign(index)
     end for
     requireCheck(m.hud.getChildCount() = initialNodes and m.body.getChildCount() = 2, "no accumulated layers after full rotation")
     requireCheck(m.worker.accepted = 15 and m.revision = 15 and m.displayHold.disableScreenSaver, "rotation preserves receipt, revision and screen hold")
@@ -355,12 +418,17 @@ sub checkEventsSample()
     if m.hud = invalid then return
     requireCheck(m.hud.visible and not m.reading.visible and not m.trim.visible, "Events opens on its native overview")
     requireCheck(hasHudLabel(frame.title) and hasHudLabel(frame.subtitle), "design review is clearly marked as sample data")
-    requireCheck(hasHudLabel("1024 × 642 px") and hasHudLabel("632 × 270 px", 2), "actual card sizes")
-    requireCheck(eventGeometry(0), "three labels sit above the cards and all text stays in the five percent safe area")
+    requireCheck(hasHudLabel("1120 × 720 px") and hasHudLabel("560 × 720 px"), "actual card sizes")
+    requireCheck(eventGeometry(0), "both Focus measurements sit above the cards and all text stays in the five percent safe area")
     for each item in frame.sections
         requireCheck(hasHudLabel(item.title) and hasHudLabel(item.subtitle) and hasHudLabel(item.lines[0]), "Events shows the appointment at " + item.title)
     end for
-    requireCheck(hasHudLabel("30 min", 2), "both half-hour appointments retain their durations")
+    requireCheck(hasHudLabel("30 min") and hasHudLabel("30 minutes · Central time"), "both half-hour appointments retain their durations")
+    m.hud.failArtwork = true
+    drawEventsSample(frame)
+    requireCheck(eventGeometry(0) and hasHudLabel("Content planning") and hasHudLabel("LATER TODAY"), "failed local bridge keeps the dark card, title and later list")
+    m.hud.failArtwork = false
+    drawEventsSample(frame)
     onSettled()
     requireCheck(m.worker.accepted = 15, "Events acknowledges the settled render")
     checkEventRotation(frame)
@@ -368,6 +436,24 @@ sub checkEventsSample()
     requireCheck(m.page = 1 and m.reading.visible and m.trim.visible and not m.hud.visible, "Events keeps the complete reader behind the overview")
     onKeyEvent("left", true)
     requireCheck(m.page = 0 and m.hud.visible and not m.reading.visible, "Events returns to the overview")
+    ' Catch up, hold locally, and rejoin the same rotation after a late poll.
+    m.eventReview.held = false
+    m.reviewOffset = 7000
+    m.reviewElapsed = sampleTime(43000)
+    refreshEventReview()
+    requireCheck(m.eventReview.index = 2 and m.eventTimer.duration = 22 and m.worker.sampleSlot = 3, "late display aligns with Wide")
+    onKeyEvent("OK", true)
+    requireCheck(m.eventReview.index = 2 and m.worker.sampleSlot = 7, "held view reported")
+    m.reviewElapsed = sampleTime(70000)
+    onKeyEvent("OK", true)
+    requireCheck(m.eventReview.index = 3 and m.eventTimer.duration = 19 and m.worker.sampleSlot = 4, "resume catches up to Columns")
+    m.reviewElapsed = sampleTime(91000)
+    m.eventClock = sampleTime(23000)
+    onEventCycle()
+    requireCheck(m.eventReview.index = 0 and m.eventTimer.duration = 22, "shared clock returns to bridge after wrap")
+    m.reviewElapsed = invalid
+    startReviewClock([0, 330001])
+    requireCheck(m.reviewElapsed = invalid, "reject obsolete review clock")
 
     for i = 0 to 2
         other = sampleEventsFixture()

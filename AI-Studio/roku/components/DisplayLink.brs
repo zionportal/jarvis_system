@@ -98,7 +98,14 @@ function followScreen(grant as string, verify as string) as string
     while not m.top.closing
         elapsed = createObject("roTimespan")
         elapsed.mark()
-        reply = sendDisplay({op: "listen", access: grant, after: revision}, 27000)
+        packetOut = {op: "listen", access: grant, after: revision}
+        slot = m.top.sampleSlot
+        if slot >= 1 and slot <= 8 and revision > 2
+            running = 1
+            if slot > 4 then running = 0
+            packetOut.geometry = [(slot - 1) mod 4, running]
+        end if
+        reply = sendDisplay(packetOut, 27000)
         if m.top.closing then return "left"
         if accessEnded(reply.status) then return "expired"
         data = reply.data
@@ -125,6 +132,7 @@ function followScreen(grant as string, verify as string) as string
                 verify = ""
                 if data.state = "show"
                     packet.frame = data.frame
+                    if data.reviewClock <> invalid then packet.reviewClock = data.reviewClock
                     packet.page = 0
                     if data.page <> invalid then packet.page = data.page
                 end if
