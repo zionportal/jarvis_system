@@ -39,6 +39,20 @@ Keep actual values in an approved secret store, never in Git, client code or cha
 
 The current email sign-in link redirects to the existing production URL in `api/workspace.js`. Moving the app to another hostname requires reviewing that redirect, the Supabase allowed redirect URLs, and the endpoint origin checks. Do not reuse this configuration unchanged for a different host.
 
+## Resting Displays
+
+**Olympian and single-screen web.** Sign in and choose Home. The 12×6 desktop grid starts on **Everyday** with eight cards. **Briefing**, **Creator**, **Business**, **Travel** and **Personal** are independent layouts. The laptop dock and existing voice and text controls stay outside the grid. Choosing a project, opening Audio, viewing mail or switching to a shared work surface takes priority over Home. The minus button restores the large Ava dial.
+
+- **Cards** searches the 35 names and the seven content sizes. Pick a card and an equal-size slot. If needed, the chooser names a different layout with room for it. The eighth shape is the reserved 1×4 toolbar. **Arrange** supports drag, arrow keys and selecting a card to replace it. **Done** finishes placement. **Cards → Reset** restores only the selected layout. Narrow web views reflow to a scrollable four-column list.
+- From Home say or type **“Show resting displays,” “Hide resting displays,” “Show briefing layout,” “Show everyday layout,” “Move the clock to the top left,” “Replace tasks with reminders”** or **“Reset resting displays.”** These commands work on the current desktop. They never authorize a new screen or send a card to one.
+- The clock, calendar, daily reading references, prompts, time zones, day progress and landscape illustrations work offline once the interface loads. The gallery and slides use three built-in prints. Notes and Journal share a scratchpad. The scratchpad, tasks and reminders last only for this signed-in session. They clear on reload, sign-out or exit. They do not schedule alerts. Only the layout, visibility and card choices persist in this browser.
+- Weather and local news reuse the signed-in day overview. Select **Check weather** or **Check headlines** to load the existing source on demand. A recent result can be reused for 15 minutes. Events, Email and Contacts open existing tools on request. Keyword Tracker, SERP Rankings and Content Calendar open the project chooser. The Etsy, Upwork, Leads, Finance and Notifications cards lead into the relevant workspace or overview.
+- **No source** marks unconnected feeds for Latest Post, Video, YouTube Analytics, Latest Comments, Maps, Recipes, Stock Ticker, Website Traffic, Subscription Monitors and Train Tracker. Security Cam shows **Camera off**. The [card inventory](docs/tasklog.md#resting-displays) lists sizes. The [offline sample](docs/general-screens/index.html) uses example values.
+
+**Samsung Home.** A remembered Home connection first clears shared content. After a matching idle reply and at least 12 seconds with no content, the tablet shows a separate 10×6 public layout. It adapts to portrait. The tablet reads its own clock and built-in material and never loads desktop notes, inbox, login state or client files. Sharing takes over immediately. A clear receipt restarts the delay. Lock, disconnect or a lost connection removes the layout. A temporary pairing or the web viewer stays empty.
+
+**Release.** Ship `resting-layout.js`, `resting-desktop.js` and `resting.css` with the desktop. The Samsung renderer ships inside the existing `screen-view.js` and `screen-view.css` pair. Its lifecycle also requires the matching receiver and `screen.html` on the next full Home load. The native APK, Roku package, Jupiter connector and backend are unchanged. The [TV example](docs/general-screens/index.html) is an offline preview with sample data.
+
 ## Quiet updates
 
 AI BOX on Windows and the tablet's External browser load the same hosted app. The next normal launch picks up the update logic. For subsequent releases, `studio-updates.js` reads a short deployment fingerprint from Studio responses and checks it again with a credential-free HEAD request. A visible, signed-in empty desk can refresh after 90 seconds of inactivity. A browser with no normal traffic checks after 15 quiet minutes. Idle updates wait through work, dialogs, media, unsaved scripts, recording, voice and display sessions. Returning to the same deployment does nothing. Site data and cookies stay in place.
@@ -68,7 +82,7 @@ On a signed-in AI BOX desktop, the strip at the top checks Jupiter automatically
 | Hollow circle | No signal has reached Jupiter for that display. Powering on a device alone is insufficient. |
 | Dash | The connection cannot be verified yet. Check Jupiter and the network. |
 
-Open **AVA Display** on the Roku or **Home** on the Samsung. Each previously remembered display checks in with Jupiter independently, even with the laptop closed. The tablet shows **Connected to Jupiter**. Roku 1.0.8 briefly shows **TV connected** and goes dark when idle. Press **OK** on a connected TV to see its status. The signed-in desktop can attach to either idle display. A waiting hint or a device on the same network alone cannot receive views.
+Open **AVA Display** on the Roku or **Home** on the Samsung. Each previously remembered display checks in with Jupiter independently, even with the laptop closed. The tablet shows **Connected to Jupiter** before its [resting layout](#resting-displays) appears. Roku 1.0.8 briefly shows **TV connected** and goes dark when idle. Press **OK** on a connected TV to see its status. The signed-in desktop can attach to either idle display. A waiting hint or a device on the same network alone cannot receive views.
 
 To work from the laptop, keep Studio open there. Use **Settings → Screens** or say or type “Open screens.” The laptop keeps the dock, microphone, keyboard and original editors. In [AI BOX for Windows](electron/README.md), press **Ctrl+Shift+D** and click the device to open its controls. The browser and desktop use separate sign-ins and pairings.
 
@@ -474,7 +488,7 @@ Use the arrow keys, arrows beside the count or a preview to change the active me
 
 Say **“Check my emails”** or type it under Ask Ava. Select the unread count to narrow the current page. “Which emails need a reply?”, “What needs my attention?”, “Show emails for review” and “Show routine emails” do the same thing. Hover over a badge or a preview for a short extract. Say “Show all unread” to reset. The categories are suggestions. They never change Gmail labels or send a reply.
 
-The existing Jupiter connector checks the verified Workspace inbox about every 30 seconds while the Windows user is signed in and online. It processes new or changed unread messages, reconciles removals and replaces a single encrypted page in the Studio Supabase project. The desktop stays empty until asked. **Refresh open inbox** only controls the open reader.
+The existing Jupiter connector checks the verified Workspace inbox about every 30 seconds while the Windows user is signed in and online. It processes new or changed unread messages, reconciles removals and replaces a single encrypted page in the Studio Supabase project. The inbox remains closed until asked. **Refresh open inbox** only controls the open reader.
 
 The local agent uses Gmail labels and text rules for immediate sorting. When available, the existing offline Gemma runner can refine ambiguous messages one at a time using a short, redacted excerpt. Only an allowed label is accepted. The model has no tools. Preparation and these desktop commands make no paid AI calls. Opt-in live conversation and other existing generation features are separate.
 
@@ -572,6 +586,10 @@ node tests/test_screen_api.js
 python tests/test_screen_pair.py
 python tests/test_screen_content.py
 python tests/test_screen_view.py
+node --test docs/general-screens/boxes.test.cjs
+python -B -X utf8 tests/test_resting_desktop.py
+python -B -X utf8 tests/test_resting_cards.py
+python -B -X utf8 tests/test_resting_tablet.py
 python tests/test_screen_receiver.py
 python tests/test_screens.py
 python tests/test_screen_presence.py

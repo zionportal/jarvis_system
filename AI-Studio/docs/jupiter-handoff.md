@@ -2,6 +2,10 @@
 
 ## Home display status
 
+**Resting Displays · December 28, 2026 UTC.** The [Home update](../README.md#resting-displays) is live on Studio at `25e9b31`. The installed Jupiter connector remains at `219a93c`. This web release changes no server routes, native packages or remembered approvals. A resting tablet is still available to the signed launch. The first shared frame replaces its local cards, and a confirmed clear starts a new idle delay.
+
+**Verification and recovery.** Production matched the 102-file release. Browser tests exercised the hosted files with simulated screens. The existing Olympian session was left open. Check the physical cards after the next full Home load. To roll back only this change, restore the saved Studio deployment for `219a93c` as a unit. Keep the connector and native apps in place. The earlier recovery notes below apply to their respective releases.
+
 **Open Roy from Jupiter.** Keep AI BOX visible and signed in on Olympian with a clear desk. From the [installed connector directory](../README.md#open-roy-boyd-law-from-jupiter), run `.\.venv\Scripts\python.exe -B tablet.py roy-status`. For the laptop and Samsung alone, append `--tablet-only` to both status and launch commands. With no flag the desk requires both remembered Home screens. Do not substitute one scope for the other.
 
 When the requested desk is **ready**, run `.\.venv\Scripts\python.exe -B tablet.py expand-roy` once with the same flag. Check **roy-status** for **synced**. The counter only reflects changes acknowledged by the chosen displays. Respect an active editor or ongoing share. Check the [failure status](../README.md#open-roy-boyd-law-from-jupiter) before retrying. Use the separate controller for window and Market Radar commands. A status check only reads the local broker.
@@ -10,7 +14,7 @@ When the requested desk is **ready**, run `.\.venv\Scripts\python.exe -B tablet.
 
 **Maintenance.** For a coordinated update with the desk idle and both screens empty, set `AVA_DESK_REFRESH_ONCE=1` just in the launch environment of the existing connector on its approved restart. Remove the temporary setting immediately. This lets both readers join Jupiter while holding their desktop reconnect offers for 105 seconds. The desktop still enforces all existing update guards including the 15-minute interval between refreshes. Never restart during active work. Ordinary startups resume right away.
 
-**Recovery.** The preceding deployment is `bb9490e`. Restore that deployment and the matching saved `screen_pair.py` from the release backup together if necessary. Recheck the Home links without touching saved matches.
+**Recovery for the signed launch in `219a93c`.** Its preceding deployment is `bb9490e`. Restore that deployment and the matching saved `screen_pair.py` from the release backup together if necessary. Recheck the Home links without touching saved matches.
 
 **Jupiter Home displays · December 28, 2026, 02:18 UTC.** Studio release `f864c86` and Jupiter connector `d11ec43` let a remembered Roku and Samsung join independently while AI BOX is closed. Open **AVA Display** on the TV and **Ava Display → Home** on the tablet. Both need the Home network, an unexpired match, the running Jupiter connector and the existing internet relay. Each starts empty. The laptop retains the only dock and editor.
 

@@ -1,5 +1,11 @@
 # AVA | AI Studio dock and desk
 
+**Resting Displays · RD-01 to RD-03 · December 28, 2026 UTC.** Studio release `25e9b31` brings the [35-card catalog](#resting-displays) to signed-in Home. Olympian has six layouts, voice and text placement, drag and keyboard controls, and the only dock. Remembered Samsung Home uses seven public cards after a confirmed idle period. Shared work always takes priority. See the [operating guide](../README.md#resting-displays) for data sources, local storage and reset behavior.
+
+**Verification.** The release passed 97 local suites and source checks, plus nine grid tests. Preview and production browser checks used the published client files, simulated receivers and a local broker. The production address pointed to the new deployment on the second check. The same deployment then passed the file, release and access checks. Jupiter still reported the existing tablet campaign synced at 08:54 UTC. The release left the active campaign, receiver apps and TV playback alone.
+
+**Next check.** After the current work ends, verify Everyday on Olympian and the public layout on a fresh remembered Samsung Home connection. Confirm that sharing a plan hides the cards and gathering restores them after idle. The Roku layout remains an offline example.
+
 **Olympian and Samsung · December 28, 2026 UTC.** Studio and Jupiter release `219a93c` opened Roy Boyd Law from the main screen on Olympian. Samsung Home acknowledged the plan at 06:57:55 UTC and the signed tablet-only result was **synced**. The three-screen request was unavailable and no TV action was sent. The live session was still synced at 06:59:51 UTC with zero keyword changes. Voice and typed navigation passed in the local tests. Physical navigation remains unverified. Leave playback alone. When the owner returns the Roku to AVA and both displays are clear, verify a fresh three-screen launch and matching keyword changes.
 
 **Fix.** On `bb9490e`, Roy opened on Olympian but two tablet-only launches timed out at the combined board check with zero sends. The earlier status cannot distinguish a pending report from a failed panel check. The tablet now verifies the saved plan and selected keyword while the rankings load. TV launches still wait for the report. Fixed failure statuses contain no project text.
@@ -93,7 +99,7 @@ This is the working record of the idea. Update each entry here as decisions chan
 - **One item, multiple ways in.** Open Audio from the dock to see the full authorized library. Open it from a folder to see that folder's recordings. Both routes edit the same recording. Show the active folder and account before saving. Keep unrelated work out of the results.
 - **Voice and text stay equal.** The same words use the same selected item, permissions, preview, confirmation and result. A mouse click or wheel change updates what “this one” means. Ask when the target is unclear.
 
-### General screens · Local preview, December 28, 2026
+### Resting Displays
 
 **Placement.** Ava maps each display in invisible, equal squares. A request names the box, display and position in plain language. In the [offline preview](general-screens/index.html), try “Move the train tracker to the top left” or “Put tasks in the top left of my tablet”. Select a box to focus. In **Arrange**, drag a box, press arrow keys or choose **Replace box**. **Show grid** is optional. **Reset** restores that display. Changes last until reload.
 
@@ -110,7 +116,7 @@ This is the working record of the idea. Update each entry here as decisions chan
 
 **Preview defaults.** The TV and notebook use 12×6 spaces for content. Olympian reserves an extra column for its only dock. The landscape tablet uses 10×6. Each box occupies a rectangle starting at a one-based column and row. Preserve the other boxes where possible, check bounds and collisions, and leave the board intact if the move cannot fit. The preview uses synthetic data and a schematic route. It does not open a microphone, contact providers, control devices or publish layouts.
 
-**Checks.** Run `node --test docs/general-screens/boxes.test.cjs` from AI Studio. All seven checks passed, including all four corners for each of the 19 starting boxes. The local browser preview opened all 35 ideas, with 21 combinations of display and viewport checked for equal cell dimensions, overflow and overlap.
+**Checks.** Run `node --test docs/general-screens/boxes.test.cjs` from AI Studio. Nine checks cover sizing, placement and the catalog. The preview also covers all 35 ideas and 21 combinations of screen and viewport. For the released layouts run `tests/test_resting_desktop.py`, `tests/test_resting_cards.py` and `tests/test_resting_tablet.py` with the Studio test environment. These use simulated connections.
 
 **Next integration.** Reuse the day overview and existing screen commands. Resolve voice and text into the same placement, check the destination and occupied screen before sharing, and compare receipts. Keep private details on the laptop by default. Respect a TV already in use. Maintain independent arrangements for the general view and an expanded project so gathering the project restores the desk.
 
