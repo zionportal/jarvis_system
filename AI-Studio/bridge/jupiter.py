@@ -72,7 +72,10 @@ def authorize(body, key, *, loopback=False):
     service, account, query = data["service"], data["account"], data["query"]
     if not isinstance(query, str):
         raise ValueError()
-    if service in LOCAL_DISPLAYS:
+    if service == "desk-roy":
+        if not loopback or account != "local" or query not in ("status", "expand"):
+            raise ValueError()
+    elif service in LOCAL_DISPLAYS:
         # Never include this workstation command in the remote relay allowlist.
         if not loopback or account != "local":
             raise ValueError()
@@ -770,6 +773,8 @@ class Handler(BaseHTTPRequestHandler):
                              loopback=self.client_address[0] == ADDRESS[0])
         except Exception:
             return self.reply(403, error="Jupiter rejected the request. Check the connection and clock.")
+        if args[0] == "desk-roy":
+            return self.reply(200, **screens.roy(args[2]))
         if args[0] in LOCAL_DISPLAYS:
             return self.reply(200, **screens.project(args[2], zone=LOCAL_DISPLAYS[args[0]]))
         data = dispatch(*args, self.server.config)
@@ -817,6 +822,10 @@ class JupiterServer(ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
+    # A one-time release window lets an idle desktop run its own guarded
+    # update before reattaching. Both readers can still join Jupiter immediately.
+    if os.environ.pop("AVA_DESK_REFRESH_ONCE", "") == "1":
+        screens.resume_after = time.monotonic() + 105
     with JupiterServer(ADDRESS, Handler) as server:
         server.key = account_store.protect((HOME / "bridge.dpapi").read_bytes(), decrypt=True)
         server.config = json.loads((HOME / "accounts.json").read_bytes())

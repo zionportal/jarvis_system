@@ -37,6 +37,13 @@ class TabletKey(unittest.TestCase):
             store.protect.assert_called_once_with(b"sealed-test-data", decrypt=True)
         self.assertEqual(sys.path, previous)
 
+    def test_bridge_key_refuses_non_windows_before_reading_store(self):
+        store = Mock()
+        with patch.object(sys, "platform", "linux"), patch.dict(sys.modules, {"account_store": store}):
+            with self.assertRaises(OSError):
+                tablet._bridge_key()
+        store.protect.assert_not_called()
+
 
 class TabletCLI(unittest.TestCase):
     def setUp(self):
@@ -87,6 +94,63 @@ class TabletCLI(unittest.TestCase):
             self.assertEqual(data, dict(service="tablet-project", account="local", expires=1020))
             self.reply.read.assert_called_with(513)
         self.assertEqual(self.connection.close.call_count, 5)
+
+    def test_roy_commands_sign_the_exact_local_service_and_query(self):
+        nonces = set()
+        for command, query, state in (("roy-status", "status", "ready"),
+                                      ("expand-roy", "expand", "requested")):
+            result = {"state": state, "changes": 0}
+            self.reply.read.return_value = json.dumps(result).encode()
+            with patch.object(tablet.time, "time", return_value=1000):
+                code, stdout, stderr = self.run_command(command)
+            self.assertEqual((code, json.loads(stdout), stderr), (0, result, ""))
+            self.transport.assert_called_with("127.0.0.1", 47631, timeout=8)
+            method, path, raw, headers = self.connection.request.call_args.args
+            self.assertEqual((method, path), ("POST", "/read"))
+            self.assertEqual(headers, {"Origin": "https://jupiter-voice-studio.vercel.app",
+                                       "Host": "127.0.0.1:47631", "Content-Type": "application/json"})
+            envelope = json.loads(raw)
+            self.assertEqual(set(envelope), {"payload", "signature"})
+            self.assertEqual(envelope["signature"],
+                             hmac.new(KEY, envelope["payload"].encode(), hashlib.sha256).hexdigest())
+            data = json.loads(envelope["payload"])
+            nonce = data.pop("nonce")
+            self.assertTrue(nonce and nonce not in nonces)
+            nonces.add(nonce)
+            self.assertEqual(data, dict(service="desk-roy", account="local", query=query, expires=1020))
+            self.reply.read.assert_called_with(513)
+        self.assertEqual(self.connection.close.call_count, 2)
+
+    def test_roy_cli_rejects_arguments_and_does_not_read_stdin(self):
+        for args in [("roy-status", "--tv"), ("expand-roy", "Roy Boyd Law"),
+                     ("roy-status", "status"), ("expand-roy", "--force")]:
+            self.assertEqual(self.run_command(*args)[0], 2)
+        self.key.assert_not_called()
+        self.transport.assert_not_called()
+
+    def test_roy_handler_is_loopback_only_and_replay_protected(self):
+        self.reply.read.return_value = b'{"state":"requested","changes":0}'
+        self.assertEqual(self.run_command("expand-roy")[0], 0)
+        _, path, raw, headers = self.connection.request.call_args.args
+        envelope = json.loads(raw)
+        with patch.object(jupiter, "used", {}):
+            with self.assertRaises(ValueError):
+                jupiter.authorize(envelope, KEY)
+
+            handler = object.__new__(jupiter.Handler)
+            handler.server = Mock(key=KEY)
+            handler.path, handler.headers = path, dict(headers, **{"Content-Length": str(len(raw))})
+            handler.reply = Mock()
+            with patch.object(jupiter, "screens") as screens:
+                screens.roy.return_value = {"state": "requested", "changes": 0}
+                for ip, expected in (("192.0.2.1", 403), ("127.0.0.1", 200), ("127.0.0.1", 403)):
+                    handler.client_address = (ip, 1000)
+                    handler.rfile = io.BytesIO(raw)
+                    handler.do_POST()
+                    self.assertEqual(handler.reply.call_args.args, (expected,))
+                screens.roy.assert_called_once_with("expand")
+                self.assertEqual(handler.reply.call_args_list[1].kwargs,
+                                 {"state": "requested", "changes": 0})
 
     def test_invalid_input_never_opens_key_or_transport(self):
         for args in [(), ("pair",), ("status", "--key"), ("show", "/private/path")]:

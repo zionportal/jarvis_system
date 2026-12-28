@@ -1250,13 +1250,15 @@ window.audioStudio = (() => {
   }
   // Reload only from an empty desk. Minimized tools, unsaved audio in another
   // editor, and a receiver awaiting approval all outlive the visible page.
-  window.studioWorkIsIdle = () => {
-    if (document.readyState !== 'complete' || auth?.signedIn !== true || page !== 'overview' ||
+  function clearDesk(forCampaign) {
+    if (document.readyState !== 'complete' || auth?.signedIn !== true ||
+        (page !== 'overview' && !(forCampaign && page === 'cabinet')) ||
         $('overview-page')?.hidden !== false || !document.body.classList.contains('overview-mode')) return false;
     if (busy || localWork || minimized || active || recordings.size || dirty.size ||
         library?.hasVolatile !== false || Object.values(editors).some(p => !p.id)) return false;
     const links = window.StudioScreenLinks;
-    if (!window.studioScreens || typeof links?.get !== 'function' || links.get('tv') || links.get('tablet')) return false;
+    if (!window.studioScreens || typeof links?.get !== 'function' ||
+        (!forCampaign && (links.get('tv') || links.get('tablet')))) return false;
     if (window.vibeIsIdle?.() !== true || window.desktopVoice?.isAsking?.() !== false ||
         $('desktop-voice')?.getAttribute('aria-pressed') !== 'false' || window.mailCenter?.active !== false ||
         window.speechSynthesis?.speaking || window.speechSynthesis?.pending) return false;
@@ -1268,7 +1270,10 @@ window.audioStudio = (() => {
       'screens-status','screens-prompt','screens-park','screens-return','screens-note'];
     const drafts = ['idea','draft','custom-tone','direction','desktop-question','vibe-text',
       'account-password','account-confirm','signin-password'];
-    return closed.every(id => $(id)?.hidden === true) && drafts.every(id => $(id)?.value === '');
-  };
+    return closed.every(id => (forCampaign && (id === 'cabinet-page' || id === 'screens-note')) ||
+      $(id)?.hidden === true) && drafts.every(id => $(id)?.value === '');
+  }
+  window.studioWorkIsIdle = () => clearDesk(false);
+  window.studioCanOpenCampaign = () => clearDesk(true);
   return {command,fromCampaign, pause:() => { player.pause(); $('sample-audio').pause(); }};
 })();

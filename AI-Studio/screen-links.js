@@ -34,6 +34,19 @@ window.StudioScreenLinks=(()=>{
     offers={};snapshot={};observed=failures=0;
     changed();
   }
+  let lastRoy='';
+  async function receiveRoy(id,held,hosts){
+    if(id===lastRoy||typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))return;
+    const attached=()=>!paused&&window.studioSession?.signedIn&&held.every(l=>
+      current(l)&&l.host===hosts[l.zone]&&l.home);
+    if(!attached())return;
+    lastRoy=id;
+    const state=await window.studioScreens.launchRoy();
+    if(!attached())return;
+    await window.studioSession.request('screen-pair',{
+      op:'presence',hosts,desk:'busy',receipt:{id,state}
+    },{signal:AbortSignal.timeout(8500)});
+  }
   function survey(){
     if(paused||!window.studioSession?.signedIn)return Promise.resolve();
     if(probe)return probe.promise;
@@ -44,10 +57,13 @@ window.StudioScreenLinks=(()=>{
     const held=zones.map(z=>links.get(z));
     const hosts={};
     for(const l of held)if(l?.host)hosts[l.zone]=l.host;
+    const msg={op:'presence',hosts};
+    if(desktop&&!document.hidden&&held.every(l=>l?.home&&l.host)&&window.studioScreens?.canLaunchRoy)
+      msg.desk=window.studioScreens.canLaunchRoy()?'ready':'busy';
     const timeout=setTimeout(()=>controller.abort(),8500);
     attempt.promise=(async()=>{
       try{
-        const data=await window.studioSession.request('screen-pair',{op:'presence',hosts},{signal:controller.signal});
+        const data=await window.studioSession.request('screen-pair',msg,{signal:controller.signal});
         if(probe!==attempt)return;
         if(controller.signal.aborted||Date.now()-started>9000||!zones.every(z=>states.includes(data?.[z])))throw Error();
         const previous=JSON.stringify(offers);
@@ -69,6 +85,8 @@ window.StudioScreenLinks=(()=>{
           }
         }
         if(previous!==JSON.stringify(offers))publish();
+        if(msg.desk==='ready'&&data.roy&&zones.every(z=>data[z]==='ready'&&home(z)?.saved))
+          receiveRoy(data.roy,held,hosts).catch(()=>{});
       }catch{
         if(probe!==attempt)return;
         observed=0;snapshot={};offers={};failures++;

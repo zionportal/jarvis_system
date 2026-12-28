@@ -97,6 +97,25 @@ The TV uses saved campaign evidence. A first reading has no movement until there
 
 When folder or campaign names are ambiguous, select the project and campaign first. Finish edits and close open or minimized mail before changing workspaces. Opening by name reads saved project information. **Browse Drive** loads the file index on demand. The display views exclude notebook entries, file links, editor fields and draft text. The standalone web app keeps its single-screen workflow.
 
+### Open Roy Boyd Law from Jupiter
+
+Leave AI BOX visible and signed in on Olympian. The two remembered Home screens must be attached to that same desktop and clear. Leave Overview or an idle Cabinet visible. An open editor draft, active microphone, dialog, mail window, manual link or occupied receiver can block opening. The laptop keeps the only dock.
+
+On Jupiter, use the installed connector directory in PowerShell.
+
+```powershell
+Set-Location -LiteralPath (Join-Path $env:LOCALAPPDATA 'AI-Studio')
+.\.venv\Scripts\python.exe -B tablet.py roy-status
+.\.venv\Scripts\python.exe -B tablet.py expand-roy
+.\.venv\Scripts\python.exe -B tablet.py roy-status
+```
+
+1. Wait for **ready** before requesting a launch. **Unavailable** means Jupiter cannot currently verify that desk and both Home links. **Busy** means existing work takes priority. Neither queues a launch for later.
+2. **Requested** waits for the laptop's normal presence check, usually within 12 seconds. **Opening** means the laptop collected the request. Check status again before retrying. A request expires within 30 seconds if unclaimed. An opened session never needs a second expansion to switch keywords.
+3. **Synced** requires confirmation from the laptop and matching, acknowledged Roy campaign views on both receivers. **Changes** counts different keywords acknowledged by both since launch, starting at zero. **Updating** means a change is still settling. **Partial**, **declined** and **expired** are not a confirmed launch. Check the existing views before making a fresh request.
+
+Only the local signed connector can initiate this specific action. The request carries a single-use identifier bound to the current two Home links. It cannot supply a URL, arbitrary commands or a different project. Olympian resolves the existing saved campaign and uses its usual sharing controls. Jupiter's console reports status and a count without exposing the keywords. Say or type **“Stop syncing”** on Olympian to bring the work back to the laptop.
+
 ### Remember a home screen
 
 1. Sign in to AI BOX on the laptop. Open AVA Display on the Roku or **Home** on the Samsung. Stay on your configured home network. Leave the receiver on the waiting screen. On older Roku 1.0.6, leave the keypad empty.

@@ -393,8 +393,36 @@ window.studioScreens=(()=>{
     if(off)row.className='sc-skip';
     routes.append(row);
   }
+  // Jupiter may request only this saved board on the same two idle Home links.
+  const royTitle='Roy Boyd Law';
+  const idlePair=targets=>targets.length===zones.length&&targets.every(entry=>
+    currentRecipient(entry)&&entry.direct&&remembered(entry.dest)&&!entry.dest.frame&&!entry.dest.sending);
+  function canLaunchRoy(){
+    return !!(links.desktop&&!document.hidden&&window.studioSession?.signedIn&&
+      !busy&&!pending&&!parked&&!returned&&!openingSpread&&!sendingSpread&&!spreads.size&&
+      window.studioCanOpenCampaign?.()&&idlePair(recipients()));
+  }
+  async function launchRoy(){
+    if(!canLaunchRoy())return 'declined';
+    const targets=recipients(), controller=new AbortController();
+    const stop=()=>controller.abort();
+    const timeout=setTimeout(stop,30000);
+    const interrupts=['pointerdown','keydown','input','visibilitychange','pagehide','offline'];
+    for(const type of interrupts)window.addEventListener(type,stop,true);
+    try{
+      await run({action:'spread',name:royTitle},controller.signal,targets);
+      if(syncBoard()&&targets.every(e=>currentRecipient(e)&&following(e.dest.zone)&&
+          e.dest.frame?.kind==='campaign'&&e.dest.frame.title===royTitle))return 'opened';
+    }catch{/* Report only the verified result, never any desk contents. */}
+    finally{
+      clearTimeout(timeout);
+      for(const type of interrupts)window.removeEventListener(type,stop,true);
+    }
+    return targets.some(e=>e.dest.frame)?'partial':'declined';
+  }
   async function prepareSpread(intent,signal,request){
     if(!links.desktop)return say('Use AI BOX on the laptop at home to expand across screens.');
+    if(request.fromJupiter&&(!idlePair(request.targets)||!window.studioCanOpenCampaign()))return;
     say('');
     if(panel.open)panel.close();
     if(parked||returned||document.querySelector('dialog[open]'))return say('Return to the desk or close the open dialog first.');
@@ -408,6 +436,8 @@ window.studioScreens=(()=>{
     if(document.hidden||!window.studioSession.signedIn)return;
     const board=content.campaignSpread();
     if(!board)return say('Open a saved campaign in Explode before sharing.');
+    if(request.fromJupiter&&(board.title!==royTitle||!idlePair(request.targets)||
+       !window.studioCanOpenCampaign()))return say('The desk changed. Nothing was shared.');
     const entries=request.targets.filter(currentRecipient).map(({dest,direct})=>
       ({dest,direct,version:dest.version,previous:dest.frame,frame:frameFor(board,dest)}));
     if(!entries.length)return say(connected()?'The displays changed. Say “Expand” again.':
@@ -570,7 +600,7 @@ window.studioScreens=(()=>{
     await links.send(l,'clear');
     return say(labels[frame.kind]+' back on the laptop.');
   }
-  async function run(intent,signal=new AbortController().signal){
+  async function run(intent,signal=new AbortController().signal,homePair){
     if(busy&&intent.action==='gather'&&sendingSpread){
       sendingSpread.gather=true;
       return 'Gathering the campaign.';
@@ -584,7 +614,7 @@ window.studioScreens=(()=>{
     busy=true;
     const {action,target}=intent,selected=target==='all'?zones:[target];
     const requested=['spread','copy','move'].includes(action)?recipients():[];
-    if(action==='spread')openingSpread={targets:requested};
+    if(action==='spread')openingSpread={targets:homePair||requested,fromJupiter:!!homePair};
     const approved=pending;
     if(action!=='status')cancel();
     try{
@@ -761,5 +791,5 @@ window.studioScreens=(()=>{
     if(e.key!=='Escape'||panel.open||!el('desktop-voice-menu').hidden||window.desktopVoice.isAsking())return;
     if(pending||returned||parked){e.stopImmediatePropagation();resume();}
   },true);
-  return {open,run,connected,resume,syncBoard};
+  return {open,run,connected,resume,syncBoard,canLaunchRoy,launchRoy};
 })();

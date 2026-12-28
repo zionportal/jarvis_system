@@ -92,6 +92,18 @@ class ScreenFixture(unittest.TestCase):
 
 
 class TrustedDisplays(ScreenFixture):
+    def test_release_window_keeps_reader_on_jupiter_until_desktop_can_resume(self):
+        self.pending()
+        self.restart()
+        self.room.resume_after = self.now + 20
+        self.connect_saved()
+        self.assertEqual(self.presence()['home'][self.zone], {'saved': True})
+        self.assertEqual(self.claim('resume'), 'expired')
+        self.assertEqual(self.project(), dict(state='ready', controller='jupiter'))
+        self.now += 20
+        self.assertEqual(self.claim('resume'), 'ok')
+        self.assertEqual(self.project(), dict(state='ready', controller='desktop'))
+
     def test_fresh_single_offer_rotation_and_no_legacy_data(self):
         matched = self.hello()
         self.assertEqual(set(matched), {'state', 'phrase'})
@@ -476,6 +488,160 @@ class TVHome(DirectHomeChecks, ScreenFixture):
 
 class TabletHome(DirectHomeChecks, ScreenFixture):
     zone = 'tablet'
+
+
+class RoyLaunch(ScreenFixture):
+    """Synthetic two-screen launch gate and one-shot desktop receipt."""
+    hosts = {'tv': HOST, 'tablet': '1' * 32}
+    devices = {'tv': DEVICE, 'tablet': OTHER}
+    viewers = {'tv': FRESH, 'tablet': '2' * 64}
+
+    def query(self, **msg):
+        return self.room.handle(json.dumps(msg), 'https://studio.test')
+
+    def call_zone(self, op, zone, **args):
+        return self.query(op=op, zone=zone, **args)
+
+    def launch_presence(self, *, owner=OWNER, hosts=None, desk='ready', receipt=None):
+        msg = dict(op='presence', hosts=dict(self.hosts if hosts is None else hosts),
+                   owner=owner, desk=desk)
+        if receipt is not None:
+            msg['receipt'] = receipt
+        return self.query(**msg)
+
+    def restart_clean(self):
+        self.store.save({})
+        self.restart()
+
+    def ready_pair(self):
+        for zone in pair.ZONES:
+            device, viewer, host = self.devices[zone], self.viewers[zone], self.hosts[zone]
+            self.assertEqual(self.call_zone('hello', zone, device=device, viewer=viewer,
+                                            until=UNTIL, temporary=False)['state'], 'match')
+            offer = self.query(op='presence', hosts={}, owner=OWNER)['home'][zone]
+            self.assertEqual(offer['saved'], False)
+            self.assertEqual(self.call_zone('remember', zone, owner=OWNER, host=host,
+                                            tag=offer['tag'])['state'], 'ok')
+            self.assertEqual(self.call_zone('hello', zone, device=device, viewer=viewer,
+                                            until=UNTIL, temporary=False)['state'], 'connect')
+            self.assertEqual(self.call_zone('listen', zone, viewer=viewer, after=0),
+                             dict(state='ready', revision=2))
+            self.assertEqual(self.call_zone('listen', zone, viewer=viewer, after=2)['state'], 'idle')
+        return self.launch_presence()
+
+    def frame(self, term, *, tv):
+        if tv:
+            sections = [dict(title=term, lines=['#4'])]
+            sections.extend(dict(title=f'Section {i}', lines=['Synthetic']) for i in range(2, 7))
+            return dict(kind='campaign', title='Roy Boyd Law', subtitle='Roy Boyd Law', sections=sections)
+        return dict(kind='campaign', title='Roy Boyd Law', subtitle='Roy Boyd Law · ' + term,
+                    sections=[dict(title='Next up', subtitle='1 of 3 planned',
+                                   lines=['Article · Planned · Unscheduled'])])
+
+    def show(self, zone, term):
+        row = self.room.rows[zone]
+        before = row['revision']
+        with ThreadPoolExecutor(1) as worker:
+            sent = worker.submit(self.call_zone, 'show', zone, host=self.hosts[zone],
+                                 frame=self.frame(term, tv=zone == 'tv'), reviewed=True)
+            with self.room.changed:
+                self.assertTrue(self.room.changed.wait_for(
+                    lambda: self.room.rows[zone]['revision'] > before, 1))
+            received = self.call_zone('listen', zone, viewer=self.viewers[zone], after=before)
+            self.assertEqual(received['state'], 'show')
+            self.call_zone('listen', zone, viewer=self.viewers[zone], after=received['revision'])
+            self.assertEqual(sent.result(timeout=1)['state'], 'ok')
+
+    def test_roy_presence_schema_requires_owner_pair_and_valid_receipt(self):
+        good = dict(op='presence', hosts=self.hosts, owner=OWNER, desk='ready')
+        self.assertEqual(pair.parse(json.dumps(good)), good)
+        receipt = dict(id='3' * 32, state='opened')
+        self.assertEqual(pair.parse(json.dumps(dict(good, desk='busy', receipt=receipt))),
+                         dict(good, desk='busy', receipt=receipt))
+        invalid = [
+            dict(good, hosts={'tv': HOST}),
+            dict(good, owner=None),
+            dict(good, desk='opening'),
+            dict(good, receipt=receipt),
+            dict(good, desk='busy', receipt=dict(id='A' * 32, state='opened')),
+            dict(good, desk='busy', receipt=dict(id='3' * 32, state='unknown')),
+            dict(good, desk='busy', receipt=dict(id='3' * 32, state='opened', extra=True)),
+        ]
+        for msg in invalid:
+            with self.subTest(msg=msg), self.assertRaises(ValueError):
+                pair.parse(json.dumps(msg))
+
+    def test_launch_needs_same_owner_fresh_host_pair_and_blank_ready_rows(self):
+        self.ready_pair()
+        self.assertEqual(self.room.roy('status'), dict(state='ready', changes=0))
+        self.assertEqual(self.room.roy('expand'), dict(state='requested', changes=0))
+
+        self.restart_clean()
+        self.ready_pair()
+        wrong_owner = self.launch_presence(owner=OTHER)
+        self.assertNotIn('roy', wrong_owner)
+        # A mismatched observation cannot replace or erase the last valid desk.
+        self.assertEqual(self.room.roy('status'), dict(state='ready', changes=0))
+
+        self.restart_clean()
+        self.ready_pair()
+        wrong_hosts = dict(self.hosts, tablet='f' * 32)
+        self.assertNotIn('roy', self.launch_presence(hosts=wrong_hosts))
+        self.assertEqual(self.room.roy('status'), dict(state='ready', changes=0))
+
+        self.restart_clean()
+        self.ready_pair()
+        self.show('tv', 'A current term')
+        # Ordinary presence describes the authenticated live host. The launch
+        # gate independently rejects the nonblank row as busy.
+        self.assertEqual(self.launch_presence()['tv'], 'ready')
+        self.assertEqual(self.room.roy('status'), dict(state='busy', changes=0))
+        self.assertEqual(self.room.roy('expand'), dict(state='busy', changes=0))
+
+    def test_one_shot_claim_receipt_and_keyword_change_count(self):
+        ready = self.ready_pair()
+        self.assertEqual((ready['tv'], ready['tablet']), ('ready', 'ready'))
+        self.assertEqual(self.room.roy('status'), dict(state='ready', changes=0))
+        self.assertEqual(self.room.roy('expand'), dict(state='requested', changes=0))
+
+        claimed = self.launch_presence()
+        self.assertRegex(claimed.get('roy', ''), r'^[a-f0-9]{32}$')
+        ticket = claimed['roy']
+        self.assertNotIn('roy', self.launch_presence())
+        self.assertEqual(self.room.roy('status'), dict(state='opening', changes=0))
+
+        for zone in pair.ZONES:
+            self.show(zone, 'Estate planning attorney')
+        self.launch_presence(desk='busy', receipt=dict(id=ticket, state='opened'))
+        self.assertEqual(self.room.roy('status'), dict(state='synced', changes=0))
+
+        self.show('tv', 'Probate lawyer')
+        self.show('tablet', 'Another term · Probate lawyer')
+        self.assertEqual(self.room.roy('status'), dict(state='updating', changes=0))
+        self.show('tablet', 'Probate lawyer')
+        self.assertEqual(self.room.roy('status'), dict(state='synced', changes=1))
+        self.assertEqual(self.room.roy('status'), dict(state='synced', changes=1))
+        self.launch_presence(desk='busy', receipt=dict(id='9' * 32, state='partial'))
+        self.assertEqual(self.room.roy('status'), dict(state='synced', changes=1))
+        self.assertNotIn('roy', self.launch_presence())
+
+    def test_unclaimed_request_expires_and_is_not_replayed(self):
+        self.ready_pair()
+        self.assertEqual(self.room.roy('expand'), dict(state='requested', changes=0))
+        self.now = 31
+        self.assertEqual(self.room.roy('status'), dict(state='unavailable', changes=0))
+        self.assertNotIn('roy', self.launch_presence())
+        self.assertEqual(self.room.roy('status'), dict(state='unavailable', changes=0))
+
+    def test_opened_receipt_without_display_frames_is_terminal_partial(self):
+        self.ready_pair()
+        self.assertEqual(self.room.roy('expand'), dict(state='requested', changes=0))
+        ticket = self.launch_presence()['roy']
+        self.launch_presence(desk='busy', receipt=dict(id=ticket, state='opened'))
+        self.assertEqual(self.room.roy('status'), dict(state='partial', changes=0))
+        for zone in pair.ZONES:
+            self.show(zone, 'Estate planning attorney')
+        self.assertEqual(self.room.roy('status'), dict(state='partial', changes=0))
 
 
 if __name__ == '__main__':

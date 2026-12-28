@@ -46,11 +46,9 @@ def _json(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
-def _request(query, zone="tablet"):
-    if zone not in screen_pair.ZONES:
-        raise ValueError()
+def _post(service, query):
     key = _bridge_key()
-    payload = _json(dict(service=zone+"-project", account="local", query=_json(query),
+    payload = _json(dict(service=service, account="local", query=query,
                          expires=int(time.time()) + 20, nonce=str(uuid4())))
     signature = hmac.new(key, payload.encode("utf-8"), hashlib.sha256).hexdigest()
     body = _json(dict(payload=payload, signature=signature)).encode("utf-8")
@@ -65,15 +63,42 @@ def _request(query, zone="tablet"):
         result = _decode(response.read(REPLY_LIMIT + 1), REPLY_LIMIT)
     finally:
         connection.close()
+    return result
+
+
+def _request(query, zone="tablet"):
+    if zone not in screen_pair.ZONES:
+        raise ValueError()
+    result = _post(zone+"-project", _json(query))
     if (not isinstance(result, dict) or set(result) != {"state", "controller"}
             or result["state"] not in STATES or result["controller"] not in {"jupiter", "desktop", "none"}):
         raise ValueError()
     return result
 
 
+def _roy(op):
+    if op not in ("status", "expand"):
+        raise ValueError()
+    result = _post("desk-roy", op)
+    if (not isinstance(result, dict) or set(result) != {"state", "changes"}
+            or result["state"] not in {"unavailable", "busy", "ready", "requested", "opening",
+                                       "declined", "expired", "partial", "synced", "updating"}
+            or type(result["changes"]) is not int or result["changes"] < 0):
+        raise ValueError()
+    return result
+
+
 def main(argv):
+    if argv in (["roy-status"], ["expand-roy"]):
+        try:
+            result = _roy("status" if argv[0] == "roy-status" else "expand")
+        except Exception:
+            print("No verified desk response. Check roy-status on Jupiter.", file=sys.stderr)
+            return 1
+        print(_json(result))
+        return 0 if argv[0] == "roy-status" or result["state"] in {"requested", "opening", "synced"} else 1
     if not argv or argv[1:] not in ([], ["--tv"]) or argv[0] not in ("status", "identify", "show", "clear"):
-        print("Usage: python tablet.py status|identify|show|clear [--tv]", file=sys.stderr)
+        print("Usage: python tablet.py status|identify|show|clear [--tv] or roy-status|expand-roy", file=sys.stderr)
         return 2
     zone = "tv" if len(argv) == 2 else "tablet"
     query = {"op": argv[0]}

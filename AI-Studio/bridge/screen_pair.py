@@ -141,10 +141,20 @@ def parse(query):
             raise ValueError()
     if msg['op'] == 'presence':
         hosts = msg.get('hosts')
-        if (set(msg) not in ({'op', 'hosts'}, {'op', 'hosts', 'owner'}) or not isinstance(hosts, dict)
+        if (not isinstance(hosts, dict) or set(msg) - {'op', 'hosts', 'owner', 'desk', 'receipt'}
                 or any(zone not in ZONES or not isinstance(host, str)
                        or not re.fullmatch(PATTERNS['host'], host) for zone, host in hosts.items())):
             raise ValueError()
+        if 'desk' in msg and ('owner' not in msg or len(hosts) != len(ZONES)
+                              or msg['desk'] not in ('ready', 'busy')):
+            raise ValueError()
+        if 'receipt' in msg:
+            receipt = msg['receipt']
+            if (msg.get('desk') != 'busy' or not isinstance(receipt, dict)
+                    or set(receipt) != {'id', 'state'} or not isinstance(receipt['id'], str)
+                    or not re.fullmatch(PATTERNS['tag'], receipt['id'])
+                    or receipt['state'] not in ('opened', 'partial', 'declined')):
+                raise ValueError()
         return msg
     if msg.get('zone') not in ZONES or msg['op'] not in FIELDS:
         raise ValueError()
@@ -190,6 +200,8 @@ class Invitations:
         self.rows = {}
         self.hints = {}
         self.tv_updating = False
+        self.desk = None
+        self.resume_after = self.clock()
         self.changed = threading.Condition()
 
     def tv_idle(self):
@@ -240,6 +252,9 @@ class Invitations:
                 elif 'projectUntil' in row and now >= row['projectUntil']:
                     self._blank(row)
                     self.changed.notify_all()
+            if self.desk and (now - self.desk['seen'] >= FRESH_SECONDS or
+                              not self._desk_states(self.desk['owner'], self.desk['hosts'])):
+                self.desk = None
 
     def _store(self, saved):
         try:
@@ -259,6 +274,8 @@ class Invitations:
             # Attach once to the same acknowledged, empty reader. Never give
             # a host token to the receiver or hand over a projection.
             now = self.clock()
+            if now < self.resume_after:
+                return out
             if now >= row.get('tagUntil', -1):
                 row.update(tag=secrets.token_hex(16), tagUntil=now + 180)
             out['tag'] = row['tag']
@@ -389,8 +406,100 @@ class Invitations:
             return 'showing'
         return 'busy' if 'frame' in row else 'ready'
 
-    @staticmethod
-    def _blank(row, *, reset=True):
+    def _desk_states(self, owner, hosts):
+        # A pair of active, remembered Home links held by one signed-in desktop.
+        # Observing them never refreshes a controller or receiver heartbeat.
+        states = []
+        for zone in ZONES:
+            row = self.rows.get(zone)
+            state = self._projection_state(zone)
+            if (state not in ('ready', 'busy') or row.get('owner') != owner
+                    or not row['host'] or not secrets.compare_digest(row['host'], hosts[zone])
+                    or self.clock() - row['hostSeen'] >= FRESH_SECONDS):
+                return None
+            states.append(state)
+        return states
+
+    def _desk_presence(self, msg, result):
+        owner, hosts, now = msg['owner'], msg['hosts'], self.clock()
+        states = self._desk_states(owner, hosts)
+        if not states:
+            return
+        desk = self.desk
+        if not desk or desk['owner'] != owner or desk['hosts'] != hosts:
+            desk = self.desk = dict(owner=owner, hosts=hosts, job=None)
+        desk.update(seen=now, available=msg['desk'] == 'ready' and all(s == 'ready' for s in states))
+        job, receipt = desk['job'], msg.get('receipt')
+        if not job:
+            return
+        self._roy_state()
+        if receipt:
+            if job['state'] == 'opening' and secrets.compare_digest(receipt['id'], job['id']):
+                job['state'] = receipt['state']
+                if job['state'] == 'opened' and self._roy_state() != 'synced':
+                    job['state'] = 'partial'
+        elif job['state'] == 'requested':
+            # Claim under the broker lock, once. A lost response cannot reopen a desk.
+            if desk['available']:
+                result['roy'] = job['id']
+                job.update(state='opening', until=now + 45)
+            else:
+                job['state'] = 'declined'
+
+    def _roy_state(self):
+        """Only count a keyword once the actual TV and tablet acknowledge it."""
+        job = self.desk['job']
+        if job['state'] in ('requested', 'opening') and self.clock() >= job['until']:
+            job['state'] = 'expired'
+        if job['state'] != 'opened':
+            return job['state']
+        tv, tablet = (self.rows[z] for z in ZONES)
+        if any(row['receipt'] != row['revision'] for row in (tv, tablet)):
+            return 'updating'
+        top, right = tv.get('frame', {}), tablet.get('frame', {})
+        if (any(f.get('kind') != 'campaign' or f['title'] != 'Roy Boyd Law' for f in (top, right))
+                or len(top['sections']) != 6):
+            return 'partial'
+        term = top['sections'][0]['title']
+        # Mirror campaignSpread's UTF-16 budget. A suffix alone can also
+        # match a longer keyword containing the separator.
+        label = top['subtitle'].encode('utf-16-le')
+        suffix = ' · ' + term
+        room = 360 - len(suffix.encode('utf-16-le'))
+        if not term or not label or room < 2:
+            return 'partial'
+        prefix = (top['subtitle'] if len(label) <= room else
+                  label[:room - 2].decode('utf-16-le', errors='ignore') + '…')
+        if right['subtitle'] != prefix + suffix:
+            return 'updating'
+        if 'campaign' in job and job['campaign'] != top['subtitle']:
+            return 'partial'
+        job['campaign'] = top['subtitle']
+        if job.get('term') != term:
+            job['changes'] += int('term' in job)
+            job['term'] = term
+        return 'synced'
+
+    def roy(self, op):
+        """Signed loopback only. Never queue a request for a future workstation."""
+        if op not in ('status', 'expand'):
+            raise ValueError()
+        with self.changed:
+            self.expire()
+            desk, now = self.desk, self.clock()
+            if not desk:
+                return dict(state='unavailable', changes=0)
+            idle = desk['available'] and all(self._projection_state(z) == 'ready' for z in ZONES)
+            job = desk['job']
+            state = self._roy_state() if job else 'ready' if idle else 'busy'
+            if op == 'expand' and idle and state in ('ready', 'declined', 'expired', 'partial'):
+                job = desk['job'] = dict(id=secrets.token_hex(16), state='requested', changes=0, until=now + 30)
+                state = 'requested'
+            return dict(state=state, changes=job['changes'] if job else 0)
+
+    def _blank(self, row, *, reset=True):
+        if self.desk and row.get('host') in self.desk['hosts'].values():
+            self.desk = None
         for field in ('frame', 'frameRevision', 'projectUntil'):
             row.pop(field, None)
         row.update(page=0, reset=reset, revision=row['revision'] + 1)
@@ -451,6 +560,8 @@ class Invitations:
             self._blank(row)
         row['seen'] = self.clock()
         row['receipt'] = max(row['receipt'], after)
+        if self.desk and self.desk['job'] and self.desk['job']['state'] == 'opened':
+            self._roy_state()
         self.changed.notify_all()
         self.changed.wait_for(lambda: after != row['revision'] or not self._live(zone, row), self.wait)
         if not self._live(zone, row):
@@ -485,6 +596,8 @@ class Invitations:
                                             for zone in ZONES}}
                 if 'owner' in msg:
                     result['home'] = {zone: self._home(zone, msg['owner']) for zone in ZONES}
+                if 'desk' in msg:
+                    self._desk_presence(msg, result)
                 return result
             zone = msg['zone']
             row = self.rows.get(zone)

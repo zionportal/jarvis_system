@@ -69,6 +69,70 @@ const post=async (handler,body,extra={})=>{
   assert.match(owner,/^[0-9a-f]{64}$/);
   assert.equal((await post(workspace,presence,away)).value.home,undefined);
   assert.equal(messages.at(-1).owner,undefined);
+
+  // Optional desk status is owner-only, bound to both current display hosts,
+  // and never reflected from arbitrary broker fields.
+  const hosts={tv:'a'.repeat(32),tablet:'c'.repeat(32)};
+  const roy='d'.repeat(32);
+  const deskReady={...presence,hosts,desk:'ready'};
+  const saved={tv:{saved:true},tablet:{saved:true}};
+  const beforeDeskValidation=messages.length;
+  for(const invalid of [
+    {...presence,desk:'ready'},
+    {...presence,hosts:{tv:hosts.tv},desk:'ready'},
+    {...presence,hosts:{...hosts,tablet:'A'.repeat(32)},desk:'ready'},
+    {...presence,hosts,desk:'open'},
+    {...presence,hosts,receipt:{id:roy,state:'opened'}},
+    {...presence,hosts,desk:'ready',receipt:{id:roy,state:'opened'}},
+    {...presence,hosts,desk:'busy',receipt:{id:'D'.repeat(32),state:'opened'}},
+    {...presence,hosts,desk:'busy',receipt:{id:roy,state:'sent'}},
+    {...presence,hosts,desk:'busy',receipt:{id:roy,state:'opened',text:'launch Roy Boyd Law'}},
+    {...presence,hosts,desk:'ready',command:'expand Roy Boyd Law'},
+    {...presence,hosts,op:'launch',desk:'ready'},
+    {...presence,hosts,op:'expand',desk:'ready'}
+  ])assert.equal((await post(workspace,invalid)).code,400);
+  assert.equal(messages.length,beforeDeskValidation);
+
+  answer={state:'ok',tv:'ready',tablet:'ready',home:saved,roy,private:'never reflect'};
+  const readyOffer=await post(workspace,deskReady);
+  assert.deepEqual(messages.at(-1),{op:'presence',hosts,owner,desk:'ready'});
+  assert.deepEqual(readyOffer.value,{tv:'ready',tablet:'ready',home:saved,roy});
+  assert.equal(JSON.stringify(readyOffer.value).includes('private'),false);
+
+  answer={state:'ok',tv:'ready',tablet:'ready',home:saved,roy};
+  assert.equal((await post(workspace,{...presence,hosts,desk:'busy'})).code,200);
+  assert.deepEqual(messages.at(-1),{op:'presence',hosts,owner,desk:'busy'});
+
+  for(const state of ['opened','declined','partial']){
+    answer={state:'ok',tv:'ready',tablet:'ready',home:saved,roy};
+    const receipt={id:roy,state};
+    const busyOffer=await post(workspace,{...presence,hosts,desk:'busy',receipt});
+    assert.deepEqual(messages.at(-1),{op:'presence',hosts,owner,desk:'busy',receipt});
+    assert.equal(busyOffer.value.roy,undefined);
+  }
+
+  // Presence extras from a browser or off-home request are stripped before
+  // forwarding; these callers cannot see a desk offer ID.
+  answer={state:'ok',tv:'ready',tablet:'ready',home:saved,roy};
+  const browserDesk=await post(workspace,deskReady,{'user-agent':'browser'});
+  assert.deepEqual(messages.at(-1),{op:'presence',hosts});
+  assert.deepEqual(browserDesk.value,{tv:'ready',tablet:'ready'});
+  const awayDesk=await post(workspace,deskReady,away);
+  assert.deepEqual(messages.at(-1),{op:'presence',hosts});
+  assert.deepEqual(awayDesk.value,{tv:'ready',tablet:'ready'});
+
+  for(const changed of [
+    {tv:'available',tablet:'ready',home:saved,roy},
+    {tv:'ready',tablet:'quiet',home:saved,roy},
+    {tv:'ready',tablet:'ready',home:{tv:{saved:true},tablet:{saved:false}},roy},
+    {tv:'ready',tablet:'ready',home:saved,roy:'D'.repeat(32)},
+    {tv:'ready',tablet:'ready',home:saved,roy:'short'}
+  ]){
+    answer={state:'ok',...changed};
+    const result=await post(workspace,deskReady);
+    assert.equal(result.value.roy,undefined);
+  }
+
   answer={state:'ok',ticket,device:id};
   for(const op of ['remember','resume']){
     const grant=await post(workspace,{...claim,op});
