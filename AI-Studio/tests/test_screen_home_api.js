@@ -103,7 +103,8 @@ const post=async (handler,body,extra={})=>{
   assert.equal((await post(workspace,{...presence,hosts,desk:'busy'})).code,200);
   assert.deepEqual(messages.at(-1),{op:'presence',hosts,owner,desk:'busy'});
 
-  for(const state of ['opened','declined','partial']){
+  for(const state of ['opened','declined','partial','interrupted','board-timeout','project-unavailable',
+    'desk-changed','displays-changed']){
     answer={state:'ok',tv:'ready',tablet:'ready',home:saved,roy};
     const receipt={id:roy,state};
     const busyOffer=await post(workspace,{...presence,hosts,desk:'busy',receipt});

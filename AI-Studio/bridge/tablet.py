@@ -82,7 +82,7 @@ def _roy(op):
     result = _post("desk-roy", op)
     if (not isinstance(result, dict) or set(result) != {"state", "changes"}
             or result["state"] not in {"unavailable", "busy", "ready", "requested", "opening",
-                                       "declined", "expired", "partial", "synced", "updating"}
+                                       "expired", "synced", "updating", *screen_pair.ROY_FAILURES}
             or type(result["changes"]) is not int or result["changes"] < 0):
         raise ValueError()
     return result

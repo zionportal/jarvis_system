@@ -684,16 +684,18 @@ window.studioCabinet = (() => {
         if(!active() || view || canceled())return changed();
         await loadFolder(folder,true,folders,selection,null,records);
       }
-      const project=view, deadline=performance.now()+10000;
+      // A saved briefing can stay in flight for 25 seconds after Jupiter
+      // acknowledges it. Wait for it to settle, then read the rendered board.
+      const project=view, deadline=performance.now()+32000;
       // Opening a board may still be drawing the saved report or unfolding
       // the panels. Never resolve to a previous board during navigation.
       while(performance.now()<deadline){
         if(canceled() || blocked() || !active() || project!==view || !view?.board ||
            view.folder.id!==folder.id || view.campaign?.selection?.id!==selection.id)return changed();
         if(!view.campaign.reportPending && window.StudioScreenContent?.campaignSpread?.())return {ok:true};
-        await new Promise(resolve=>setTimeout(resolve,80));
+        await new Promise(resolve=>setTimeout(resolve,view.campaign.reportPending?200:80));
       }
-      return fail('The project board is still loading. Try again when it is ready.');
+      return {...fail('The project board is still loading. Try again when it is ready.'),timedOut:true};
     } catch {return fail('Could not verify the project. Open it in Cabinet and try again.');}
   }
   // The physical cover stays on the desk until the open project is ready.

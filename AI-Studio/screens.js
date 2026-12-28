@@ -405,12 +405,17 @@ window.studioScreens=(()=>{
   async function launchRoy(){
     if(!canLaunchRoy())return 'declined';
     const targets=recipients(), controller=new AbortController();
-    const stop=()=>controller.abort();
-    const timeout=setTimeout(stop,30000);
+    const request={targets,fromJupiter:true,outcome:'desk-changed'};
+    const stop=event=>{
+      if(event.type==='input'&&!event.isTrusted)return;
+      request.outcome='interrupted';
+      controller.abort();
+    };
+    const timeout=setTimeout(()=>{request.outcome='board-timeout';controller.abort();},55000);
     const interrupts=['pointerdown','keydown','input','visibilitychange','pagehide','offline'];
     for(const type of interrupts)window.addEventListener(type,stop,true);
     try{
-      await run({action:'spread',name:royTitle},controller.signal,targets);
+      await run({action:'spread',name:royTitle},controller.signal,request);
       if(syncBoard()&&targets.every(e=>currentRecipient(e)&&following(e.dest.zone)&&
           e.dest.frame?.kind==='campaign'&&e.dest.frame.title===royTitle))return 'opened';
     }catch{/* Report only the verified result, never any desk contents. */}
@@ -418,12 +423,12 @@ window.studioScreens=(()=>{
       clearTimeout(timeout);
       for(const type of interrupts)window.removeEventListener(type,stop,true);
     }
-    return targets.some(e=>e.dest.frame)?'partial':'declined';
+    return targets.some(e=>e.dest.frame)?'partial':request.outcome;
   }
   async function prepareSpread(intent,signal,request){
     if(!links.desktop)return say('Use AI BOX on the laptop at home to expand across screens.');
     if(request.fromJupiter&&(!idlePair(request.targets)||!window.studioCanOpenCampaign()))return;
-    say('');
+    say(request.fromJupiter?'Opening Roy Boyd Law from Jupiter…':'');
     if(panel.open)panel.close();
     if(parked||returned||document.querySelector('dialog[open]'))return say('Return to the desk or close the open dialog first.');
     // Validate the saved summary only after the source panels are on screen.
@@ -432,11 +437,25 @@ window.studioScreens=(()=>{
     const result=await window.studioCabinet.openSpread(intent.name,signal);
     signal.throwIfAborted();
     if(request.stopped)return say('Sharing stopped.');
-    if(!result.ok)return say(result.message);
+    if(!result.ok){
+      request.outcome=result.timedOut?'board-timeout':'project-unavailable';
+      return say(result.message);
+    }
+    if(request.fromJupiter){
+      // The report may have taken a full relay round trip. Confirm the
+      // original two empty Home links again before sending either view.
+      await links.survey();
+      signal.throwIfAborted();
+      if(request.stopped)return say('Sharing stopped.');
+      if(!idlePair(request.targets)){
+        request.outcome='displays-changed';
+        return say('The displays changed. Nothing was shared.');
+      }
+    }
     if(document.hidden||!window.studioSession.signedIn)return;
     const board=content.campaignSpread();
     if(!board)return say('Open a saved campaign in Explode before sharing.');
-    if(request.fromJupiter&&(board.title!==royTitle||!idlePair(request.targets)||
+    if(request.fromJupiter&&(board.title!==royTitle||
        !window.studioCanOpenCampaign()))return say('The desk changed. Nothing was shared.');
     const entries=request.targets.filter(currentRecipient).map(({dest,direct})=>
       ({dest,direct,version:dest.version,previous:dest.frame,frame:frameFor(board,dest)}));
@@ -600,7 +619,7 @@ window.studioScreens=(()=>{
     await links.send(l,'clear');
     return say(labels[frame.kind]+' back on the laptop.');
   }
-  async function run(intent,signal=new AbortController().signal,homePair){
+  async function run(intent,signal=new AbortController().signal,homeRequest){
     if(busy&&intent.action==='gather'&&sendingSpread){
       sendingSpread.gather=true;
       return 'Gathering the campaign.';
@@ -614,7 +633,7 @@ window.studioScreens=(()=>{
     busy=true;
     const {action,target}=intent,selected=target==='all'?zones:[target];
     const requested=['spread','copy','move'].includes(action)?recipients():[];
-    if(action==='spread')openingSpread={targets:homePair||requested,fromJupiter:!!homePair};
+    if(action==='spread')openingSpread=homeRequest||{targets:requested};
     const approved=pending;
     if(action!=='status')cancel();
     try{

@@ -111,8 +111,10 @@ Set-Location -LiteralPath (Join-Path $env:LOCALAPPDATA 'AI-Studio')
 ```
 
 1. Wait for **ready** before requesting a launch. **Unavailable** means Jupiter cannot currently verify that desk and both Home links. **Busy** means existing work takes priority. Neither queues a launch for later.
-2. **Requested** waits for the laptop's normal presence check, usually within 12 seconds. **Opening** means the laptop collected the request. Check status again before retrying. A request expires within 30 seconds if unclaimed. An opened session never needs a second expansion to switch keywords.
+2. **Requested** waits for the laptop's normal presence check, usually within 12 seconds. **Opening** means the laptop collected the request. It can wait up to 32 seconds for the saved report to render and rechecks both original displays before sending. Check status again before retrying. A request expires within 30 seconds if unclaimed or 75 seconds after pickup without a receipt. An opened session never needs a second expansion to switch keywords.
 3. **Synced** requires confirmation from the laptop and matching, acknowledged Roy campaign views on both receivers. **Changes** counts different keywords acknowledged by both since launch, starting at zero. **Updating** means a change is still settling. **Partial**, **declined** and **expired** are not a confirmed launch. Check the existing views before making a fresh request.
+
+The fixed results **interrupted**, **board-timeout**, **project-unavailable**, **desk-changed** and **displays-changed** help locate an incomplete launch. A manual expansion after a failed request does not change the old receipt. Check the laptop before trying again.
 
 Only the local signed connector can initiate this specific action. The request carries a single-use identifier bound to the current two Home links. It cannot supply a URL, arbitrary commands or a different project. Olympian resolves the existing saved campaign and uses its usual sharing controls. Jupiter's console reports status and a count without exposing the keywords. Say or type **“Stop syncing”** on Olympian to bring the work back to the laptop.
 

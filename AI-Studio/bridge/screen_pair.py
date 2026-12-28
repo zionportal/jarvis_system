@@ -11,6 +11,8 @@ from pathlib import Path
 
 ZONES = ('tv', 'tablet')
 FRESH_SECONDS = 28
+ROY_FAILURES = ('partial', 'declined', 'interrupted', 'board-timeout', 'project-unavailable',
+                'desk-changed', 'displays-changed')
 MAX_TRUST = 180 * 86400
 WORDS = ("Amber Apple Birch Blue Brook Cedar Clay Cloud Coral Cove Dawn Delta Dune Eagle Elm Fern "
          "Finch Fog Forest Fox Frost Gold Grove Hazel Hill Iris Jade Lake Leaf Lime Maple Meadow "
@@ -153,7 +155,7 @@ def parse(query):
             if (msg.get('desk') != 'busy' or not isinstance(receipt, dict)
                     or set(receipt) != {'id', 'state'} or not isinstance(receipt['id'], str)
                     or not re.fullmatch(PATTERNS['tag'], receipt['id'])
-                    or receipt['state'] not in ('opened', 'partial', 'declined')):
+                    or receipt['state'] not in ('opened', *ROY_FAILURES)):
                 raise ValueError()
         return msg
     if msg.get('zone') not in ZONES or msg['op'] not in FIELDS:
@@ -442,7 +444,9 @@ class Invitations:
             # Claim under the broker lock, once. A lost response cannot reopen a desk.
             if desk['available']:
                 result['roy'] = job['id']
-                job.update(state='opening', until=now + 45)
+                # The desktop allows 55 seconds to open and verify a saved
+                # board. Leave time for two show receipts and the final reply.
+                job.update(state='opening', until=now + 75)
             else:
                 job['state'] = 'declined'
 
@@ -492,7 +496,7 @@ class Invitations:
             idle = desk['available'] and all(self._projection_state(z) == 'ready' for z in ZONES)
             job = desk['job']
             state = self._roy_state() if job else 'ready' if idle else 'busy'
-            if op == 'expand' and idle and state in ('ready', 'declined', 'expired', 'partial'):
+            if op == 'expand' and idle and state in ('ready', 'expired', *ROY_FAILURES):
                 job = desk['job'] = dict(id=secrets.token_hex(16), state='requested', changes=0, until=now + 30)
                 state = 'requested'
             return dict(state=state, changes=job['changes'] if job else 0)

@@ -158,4 +158,97 @@ with desk.f["sync_playwright"]() as pw:
         desk.drop = None
         browser.close()
 
-print("Jupiter expansion, idempotent surveys, keyword updates, review decline, and partial receipt passed.")
+
+# Use a new broker and page for the slow-report boundary. The report is held in
+# an intercepted local request; no application files or live services change.
+broker = desk.env["broker"] = desk.env["Invitations"](wait=.01, ack=1)
+desk.env["viewers"].clear()
+held_reports = []
+loaded_actions = []
+
+
+def hold_briefing(route):
+    if route.request.url == desk.site + "api/workspace":
+        action = route.request.post_data_json["action"]
+        if action in ("cabinet-list", "cabinet-open", "campaign-list", "campaign-briefing"):
+            loaded_actions.append(action)
+        if action == "campaign-briefing":
+            held_reports.append(route)
+            return
+    return desk.handle(route)
+
+
+saved_report = {
+    "baseline": None,
+    "info": {"site": "https://example.com/"},
+    "organic": {
+        "source": "serpclean",
+        "site": "https://example.com/",
+        "device": "desktop",
+        "day": "2026-12-26",
+        "market": "River City",
+        "update": {"state": "current", "due": "2027-01-02"},
+        "rows": [
+            {
+                "term": term,
+                "position": index + 4,
+                "depth": 20,
+                "top": ["news.example.net"],
+                "history": [
+                    {"day": "2026-12-20", "position": index + 6, "depth": 20, "source": "serpclean"}
+                ],
+            }
+            for index, term in enumerate(terms)
+        ],
+    },
+}
+
+
+with desk.f["sync_playwright"]() as pw:
+    browser, page = desk.desktop(pw, hold_briefing)
+    q = page.locator
+    try:
+        desk.connect(page, "tv")
+        desk.connect(page, "tablet")
+        assert {entry["owner"] for entry in broker.saved.values()} == {owner}
+        ready = survey_until(lambda status: status.get("state") == "ready", "idle displays", page)
+        assert ready["state"] == "ready"
+
+        sent_before = len(desk.env["sent"])
+        receipts_before = len(desk.receipts)
+        assert broker.roy("expand")["state"] == "requested"
+        page.evaluate("StudioScreenLinks.survey()")
+
+        deadline = time.monotonic() + 12
+        while not held_reports and time.monotonic() < deadline:
+            page.wait_for_timeout(100)
+        assert len(held_reports) == 1, loaded_actions
+        assert {"cabinet-list", "cabinet-open", "campaign-list"} <= set(loaded_actions)
+        assert held_reports[0].request.post_data_json["action"] == "campaign-briefing"
+
+        # Cross the previous 10-second cutoff while the saved ranking report is pending.
+        page.wait_for_timeout(11_000)
+        pending = broker.roy("status")
+        assert pending["state"] == "opening", pending
+        assert len(desk.receipts) == receipts_before
+        assert len(desk.env["sent"]) == sent_before
+        assert all("frame" not in broker.rows[zone] for zone in ("tv", "tablet"))
+
+        held_reports.pop().fulfill(json=saved_report)
+        status = survey_until(lambda value: value == synced(0), "delayed report and renderer", page)
+        assert status == synced(0)
+        receipts_until(receipts_before + 2, page)
+        desk.expect(q(".cp-board .studioTopic")).to_have_text(terms[0])
+        frames = dict(desk.receipts[receipts_before:])
+        assert set(frames) == {"tv", "tablet"}
+        assert frames["tv"]["kind"] == frames["tablet"]["kind"] == "campaign"
+        assert frames["tv"]["sections"][0]["title"] == terms[0]
+        assert frames["tablet"]["subtitle"].endswith(" · " + terms[0])
+        assert desk.env["sent"][sent_before:] == ["campaign", "campaign"]
+        assert not desk.errors
+    finally:
+        for route in held_reports:
+            route.abort()
+        browser.close()
+
+print("Jupiter expansion, idempotent surveys, keyword updates, decline, partial receipt, and delayed-report sync passed.")
