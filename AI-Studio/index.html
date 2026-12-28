@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="/screen-view.css">
   <link rel="stylesheet" href="/resting.css">
   <link rel="stylesheet" href="/screens.css">
+  <link rel="stylesheet" href="/personality.css">
 </head>
 <body class="overview-mode">
   <aside class="sidebar" aria-label="Application dock">
@@ -57,7 +58,7 @@
         <button id="resting-show" type="button" hidden>Resting Displays</button>
         <section id="resting-desktop" class="rd-workspace" aria-labelledby="rd-heading" hidden>
           <header class="rd-tools">
-            <h1 id="rd-heading">Resting Displays</h1>
+            <h1 id="rd-heading"><span id="ava-greeting"></span><span>Resting Displays</span></h1>
             <span class="rd-rule"></span>
             <span id="rd-message" role="status"></span>
             <select id="rd-set" aria-label="Resting layout"></select>
@@ -83,6 +84,11 @@
       <section id="account-page" class="account-page" hidden>
         <div class="vibe-heading"><h1>Settings</h1></div>
         <div class="settings-group">
+          <button id="personality-open" type="button" class="settings-row" aria-haspopup="dialog" aria-controls="personality" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg>
+            <span>Personality<small id="personality-caption" aria-live="polite">How Ava responds in chat and live voice</small></span>
+            <svg class="row-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
           <button id="jupiter-open" type="button" class="settings-row" aria-haspopup="dialog" aria-controls="jupiter">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-5-2 2-2a5 5 0 0 1 7 7l-2 2m-3 3-2 2a5 5 0 0 1-7-7l2-2"/></svg>
             <span>Connections<small>Google accounts and cloud storage</small></span>
@@ -569,6 +575,49 @@
   <script src="/audio-scripts.js"></script>
   <script src="/audio-engine.js"></script>
   <script src="/app.js"></script>
+  <dialog id="personality" aria-labelledby="personality-title">
+    <form id="personality-form">
+      <header>
+        <span class="per-signal" aria-hidden="true">
+          <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/><path d="M10 21v2m4-5v8m4-12v16m4-21v26m4-20v14m4-12v10m4-6v2"/></svg>
+        </span>
+        <div><small class="per-tag">AVA &nbsp;/&nbsp; Settings</small><h2 id="personality-title">Ava’s personality</h2></div>
+        <button id="personality-close" type="button" aria-label="Close without saving">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="per-body">
+        <div class="per-left">
+          <div class="per-address">
+            <label>Call me<input id="personality-address" type="text" maxlength="24" placeholder="Optional" autocomplete="off" spellcheck="false"></label>
+            <label class="per-enable">Time-aware greeting<input id="personality-greet" type="checkbox" role="switch"></label>
+          </div>
+          <div class="per-rule-head">
+            <label for="personality-rule">Your rule</label>
+            <label class="per-enable">Use rule<input id="personality-enabled" type="checkbox" role="switch"></label>
+          </div>
+          <textarea id="personality-rule" rows="3" maxlength="500" autocomplete="off" spellcheck="false" aria-describedby="personality-sharing" placeholder="Tell Ava how you like to work together…"></textarea>
+          <div class="per-rule-foot">
+            <button type="button" id="personality-example">Try an example</button>
+            <span id="personality-count"></span>
+          </div>
+          <section class="per-preview" aria-label="Example of the switches">
+            <h3 class="per-tag">Switch preview</h3>
+            <p>Should we launch all three ads at once?</p>
+            <div><span class="per-tag">Ava</span><p id="personality-preview" aria-live="polite"></p></div>
+          </section>
+        </div>
+        <fieldset id="personality-switches"><legend>Response style</legend></fieldset>
+        <p id="personality-sharing">Saved on this device. Chat and new live voice sessions send preferences and time zone to the AI provider. With Jupiter access on, live voice skips your written rule.</p>
+      </div>
+      <footer>
+        <button id="personality-reset" type="button">Reset to defaults</button>
+        <span id="personality-status" role="status"></span>
+        <button id="personality-cancel" type="button">Cancel</button>
+        <button id="personality-save" type="submit">Save changes</button>
+      </footer>
+    </form>
+  </dialog>
   <dialog id="jupiter" aria-labelledby="j-title">
     <form method="dialog"><button class="outline" aria-label="Close connections">×</button></form>
     <div class="section-tag">AI STUDIO / READ ONLY</div>
@@ -615,6 +664,7 @@
     </div>
   </dialog>
   <script src="/quick-voice.js"></script>
+  <script src="/personality.js"></script>
   <script src="/desktop-cards.js"></script>
   <script src="/jupiter.js"></script>
   <script src="/vibe.js"></script>

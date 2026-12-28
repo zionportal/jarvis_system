@@ -34,7 +34,7 @@
   orb.addEventListener('pointerdown',event=>begin(event));orb.addEventListener('pointermove',moving);orb.addEventListener('pointerup',end);orb.addEventListener('pointercancel',()=>{drag=null;});
   bar.addEventListener('pointerdown',event=>begin(event,true));bar.addEventListener('pointermove',moving);bar.addEventListener('pointerup',end);bar.addEventListener('pointercancel',()=>{drag=null;});
   orb.addEventListener('keydown',event=>{const delta={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[event.key];if(!delta)return;event.preventDefault();const r=anchor.getBoundingClientRect();move(r.left+delta[0],r.top+delta[1],true);});
-  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&floating&&visible){close();orb.focus();}});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&floating&&visible&&!document.querySelector('dialog[open]')){close();orb.focus();}});
   window.addEventListener('resize',()=>{if(innerWidth<=760){['left','top','right','bottom'].forEach(k=>anchor.style.removeProperty(k));}else if(anchor.style.left){const r=anchor.getBoundingClientRect();move(r.left,r.top);}else if(visible)placeCard();});
   window.addEventListener('vibe-state',event=>{const {state,microphone}=event.detail||{};anchor.dataset.state=names[state]?state:'idle';$('dot-state-label').replaceChildren(document.createTextNode('DOT '));const small=document.createElement('span');small.textContent=names[state]||'READY';$('dot-state-label').append(small);$('dot-mic-indicator').hidden=!microphone;});
   window.addEventListener('vibe-level',event=>anchor.style.setProperty('--dot-level',String(Math.max(0,Math.min(1,Number(event.detail)||0)))));

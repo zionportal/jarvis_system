@@ -20,7 +20,8 @@
   let clockTimer;
   function desktopClock(){
     clearTimeout(clockTimer);
-    if(document.hidden||!document.body.classList.contains('overview-mode'))return;
+    if(document.hidden)return;
+    window.studioPersonality?.updateGreeting();
     const now=new Date();
     clock.dateTime=now.toISOString();
     clock.textContent=now.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+
@@ -28,6 +29,8 @@
     clockTimer=setTimeout(desktopClock,60010-Date.now()%60000);
   }
   window.addEventListener('workspace-page',desktopClock);
+  window.addEventListener('pageshow',desktopClock);
+  window.addEventListener('focus',desktopClock);
   document.addEventListener('visibilitychange',desktopClock);
   desktopClock();
 
@@ -36,7 +39,9 @@
     if(!open)question.value='';
     toggle.setAttribute('aria-expanded',String(open));
   }
+  let localTimer;
   function reflect(state,microphone){
+    clearTimeout(localTimer);
     const live=window.vibeIsActive();
     const active=live||!!quick;
     button.classList.toggle('active',active);
@@ -78,13 +83,21 @@
     }
     progress('session','Checking sign-in…');
     try{
-      const signedIn=await window.jupiter.desktopQuestion(input,controller.signal,progress,level=>{
+      const result=await window.jupiter.desktopQuestion(input,controller.signal,progress,level=>{
         if(quick===controller)button.style.setProperty('--voice-level',String(level));
       });
       if(quick!==controller)return;
       quick=null;
       reflect();
-      if(!signedIn)signIn();
+      if(!result)signIn();
+      else if(result.localReply){
+        const reply=result.localReply;
+        status.textContent=reply;
+        if(!typing)window.studioInquiry?.speak(reply,()=>{});
+        localTimer=setTimeout(()=>{
+          if(status.textContent===reply)reflect();
+        },10000);
+      }
     }catch(error){
       if(quick!==controller)return;
       quick=null;
@@ -129,6 +142,7 @@
   function showDesktop(){switchPage(()=>window.workspaceNavigate('overview'));}
   window.desktopVoice={assistantName,refreshHints,startLive,cancelQuick,signIn,isAsking:()=>!!quick,ask,showDesktop,switchPage};
   window.addEventListener('studio-session',({detail})=>{
+    if(!detail.signedIn){clearTimeout(localTimer);status.textContent='';}
     if(detail.signedIn&&!quick&&!preparing&&!window.vibeIsActive())status.textContent='';
   });
   window.addEventListener('vibe-state',event=>{

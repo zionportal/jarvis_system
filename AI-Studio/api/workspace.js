@@ -3,6 +3,7 @@ const release = require('./_lib/release');
 const inbox = require('./_lib/inbox');
 const cabinet = require('./_lib/cabinet');
 const campaigns = require('./_lib/campaigns');
+const personality = require('../personality');
 const {OWNER,supa,identity,authenticate}=require('./_lib/session');
 const {signTicket} = relay;
 const services = new Map([
@@ -92,6 +93,10 @@ const liveReads = {
     },required:['service']}
   }]}]
 };
+const clockTool={
+  name:'read_clock',
+  description:'Return the current local date, time and part of day on this device. No other data or actions.'
+};
 
 const originOk = req => req.headers.origin === `https://${req.headers.host}`;
 const fail = (res, status, error) => res.status(status).json({error});
@@ -172,9 +177,29 @@ module.exports = async function(req,res) {
       if (!['user','assistant'].includes(role) || typeof content !== 'string' || !content.trim() || content.length > 5000) return fail(res,400,'Invalid conversation message.');
       await save(user,role,content.trim()); return res.status(200).json({ok:true});
     }
+    const preference=req.body.personality;
+    let local;
+    if(action==='chat'||action==='live-token'){
+      if(preference!==undefined && !personality.valid(preference))
+        return fail(res,400,'Check your personality settings and try again.');
+      if(req.body.timeZone!==undefined){
+        local=personality.clock(new Date(),req.body.timeZone);
+        if(!local)return fail(res,400,'Check your device time zone.');
+      }
+    }
     if (action === 'live-token') {
       if (!process.env.GEMINI_API_KEY) return fail(res,503,'AI service is not configured.');
-      const extras=req.body.jupiter===true ? liveReads : {};
+      const reads=req.body.jupiter===true;
+      const extras=reads ? {...liveReads} : {};
+      if(local){
+        const declarations=reads?liveReads.tools[0].functionDeclarations:[];
+        extras.tools=[{functionDeclarations:[...declarations,clockTool]}];
+      }
+      if(preference){
+        const guard=reads ? liveReads.systemInstruction.parts[0].text :
+          'You have no connected accounts in this conversation. Never claim to have accessed or changed any account.';
+        extras.systemInstruction={parts:[{text:personality.instructions(preference,reads,local,true)+'\n'+guard}]};
+      }
       const now=Date.now();
       const r=await fetch('https://generativelanguage.googleapis.com/v1beta/auth_tokens',{method:'POST',headers:{'x-goog-api-key':process.env.GEMINI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({uses:1,expireTime:new Date(now+15*60000).toISOString(),newSessionExpireTime:new Date(now+60000).toISOString(),bidiGenerateContentSetup:{...extras,model:'models/gemini-live-1',generationConfig:{responseModalities:['AUDIO']}}}),signal:AbortSignal.timeout(20000)});
       if (!r.ok) return fail(res,502,`Live voice could not start (provider HTTP ${r.status}).`);
@@ -188,7 +213,9 @@ module.exports = async function(req,res) {
       const history=await messages(user); await save(user,'user',text.trim());
       const contents=history.slice(-20).map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}));
       contents.push({role:'user',parts:[{text:text.trim()}]});
-      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':process.env.GEMINI_API_KEY},body:JSON.stringify({systemInstruction:{parts:[{text:'You are a helpful AI collaborator in a marketing workspace. Be clear, creative, and concise. Do not claim to have performed actions or accessed resources you cannot actually access.'}]},contents,generationConfig:{maxOutputTokens:1400}}),signal:AbortSignal.timeout(60000)});
+      const style=preference?personality.instructions(preference,false,local):'You are a helpful AI collaborator in a marketing workspace. Be clear, creative, and concise.';
+      const systemInstruction={parts:[{text:style+'\nDo not claim to have performed actions or accessed resources you cannot actually access.'}]};
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':process.env.GEMINI_API_KEY},body:JSON.stringify({systemInstruction,contents,generationConfig:{maxOutputTokens:1400}}),signal:AbortSignal.timeout(60000)});
       if(!r.ok) return fail(res,502,`AI request failed (provider HTTP ${r.status}). Your message was saved.`);
       if(!r.body) return fail(res,502,'The AI service did not start a response.');
       res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('X-Accel-Buffering','no');

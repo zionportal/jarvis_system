@@ -303,6 +303,9 @@ window.jupiter = (() => {
     if(typeof input!=='string')window.studioInquiry?.quiet();
     const {text,reads,campaignMulti}=typeof input==='string'?{text:input,reads:window.quickVoice.parse(input)}:
       await recognize(input,signal,progress,onLevel,campaignToken);
+    if(window.studioPersonality?.command(text))return true;
+    const localReply=window.studioPersonality?.localReply(text);
+    if(localReply)return {localReply};
     if(window.studioResting?.command(text))return true;
     if(window.studioScreens){
       const intent=window.StudioScreenIntent.parse(text);
@@ -390,13 +393,18 @@ window.jupiter = (() => {
     const name=match[1].toLowerCase();
     return [{service:name==='gmail'?'inbox':name,query:match[2]||''}];
   }
-  async function respond(calls,signal){
+  async function respond(calls,signal,reads){
     const replies=[],groups=[];
     for(const {name,id,args} of calls){
       if(signal.aborted || cancelled.has(id))continue;
       let response;
       try{
-        if(name!=='read_jupiter'||!voice.checked||active)throw Error('Only one approved read at a time is available.');
+        if(name==='read_clock'&&window.AvaPersonality){
+          const time=window.AvaPersonality.clock();
+          replies.push({name,id,response:{result:time.stamp,period:time.period}});
+          continue;
+        }
+        if(name!=='read_jupiter'||!reads||!voice.checked||active)throw Error('Only one approved read at a time is available.');
         active=true;
         try {
           response={result:await read(args,signal,group=>{

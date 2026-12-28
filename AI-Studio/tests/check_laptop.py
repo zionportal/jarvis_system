@@ -15,6 +15,7 @@ SITE = "https://jupiter-voice-studio.vercel.app/"
 WEB = (
     "index.html", "ava.webmanifest", "ava-install.js", "studio-updates.js", "session.js",
     "app.js", "audio-library.js", "vibe.js", "voice-control.js", "jupiter.js",
+    "account.js", "personality.js", "personality.css",
     "screen-intent.js", "screen-links.js", "screen-content.js", "screens.js", "screens.css",
     "screen.html", "screen.webmanifest", "screen-receiver.js", "screen-receiver.css",
     "screen-view.js", "screen-view.css",

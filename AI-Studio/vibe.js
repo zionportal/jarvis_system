@@ -25,7 +25,7 @@
   function message(role,text) { const empty=el('vibe-messages').querySelector('.vibe-empty');if(empty)empty.remove();const div=document.createElement('div');div.className='vibe-message '+role;div.textContent=text;el('vibe-messages').append(div);el('vibe-messages').scrollTop=el('vibe-messages').scrollHeight;return div; }
   async function refresh() {
     const data=await api('history');el('vibe-messages').replaceChildren();
-    if(!data.messages.length){const p=document.createElement('p');p.className='vibe-empty';p.textContent='Start a conversation. Your ideas will appear here.';el('vibe-messages').append(p);}
+    if(!data.messages.length){const p=document.createElement('p');p.className='vibe-empty';p.textContent=window.studioPersonality?.greeting()||'Start a conversation. Your ideas will appear here.';el('vibe-messages').append(p);}
     else data.messages.forEach(m=>message(m.role,m.content));
   }
   window.vibeOpen=async()=>{
@@ -79,6 +79,17 @@
   };
   async function send() {
     const text=el('vibe-text').value.trim();if(!text||busy)return;
+    if(window.studioPersonality?.command(text)){
+      el('vibe-text').value='';
+      return;
+    }
+    const local=window.studioPersonality?.localReply(text);
+    if(local){
+      el('vibe-text').value='';
+      message('user',text);
+      message('assistant',local);
+      return;
+    }
     if(window.studioCabinet?.projectRead?.(text)){
       el('vibe-text').value='';
       el('dot-minimize').click();
@@ -102,7 +113,7 @@
         el('vibe-messages').scrollTop=el('vibe-messages').scrollHeight;
         return;
       }
-      const r=await auth.post('chat',{text});
+      const r=await auth.post('chat',{text,...window.studioPersonality?.conversation(false)});
       if(!r.ok){const data=await r.json().catch(()=>({}));throw new Error(data.error||'Could not send your message.');}
       if(!r.body)throw new Error('The response did not start.');
       const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',output='';
@@ -131,7 +142,8 @@
       mic=stream;signal('connecting',true);el('vibe-voice-status').textContent='Connecting live voice…';
       inputCtx=new AudioContext({sampleRate:16000});outputCtx=new AudioContext({sampleRate:24000});await Promise.all([inputCtx.resume(),outputCtx.resume()]);
       if(run!==voiceRun)return;
-      const data=await api('live-token',{jupiter:window.jupiter.enabled()}, {signal:voiceAbort.signal});if(run!==voiceRun)return;
+      const jupiter=window.jupiter.enabled();
+      const data=await api('live-token',{jupiter,...window.studioPersonality?.conversation(jupiter)}, {signal:voiceAbort.signal});if(run!==voiceRun)return;
       const ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token='+encodeURIComponent(data.token));live=ws;ws.binaryType='arraybuffer';let connected=false;
       voiceTimer=setTimeout(()=>{if(run===voiceRun && live===ws && !connected){window.vibeStop();el('vibe-voice-status').textContent='Live voice took too long to connect.';signal('error',false);}},20000);
       ws.onopen=()=>{if(run===voiceRun)ws.send(JSON.stringify({setup:{...data.extras,model:'models/gemini-live-1',generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Aoede'}}}},inputAudioTranscription:{},outputAudioTranscription:{}}}));};
@@ -139,7 +151,7 @@
         if(d.setupComplete){connected=true;voiceStarting=false;voiceActive=true;if(voiceTimer)clearTimeout(voiceTimer);voiceTimer=null;el('vibe-voice-status').textContent='Listening. Speak naturally.';el('vibe-live-label').textContent='● Live';el('vibe-talk').textContent='■ Stop talking';signal('listening',true);const source=inputCtx.createMediaStreamSource(mic);processor=inputCtx.createScriptProcessor(4096,1,1);const mute=inputCtx.createGain();mute.gain.value=0;source.connect(processor);processor.connect(mute);mute.connect(inputCtx.destination);processor.onaudioprocess=event=>{if(live===ws && ws.readyState===WebSocket.OPEN){const data=event.inputBuffer.getChannelData(0);ws.send(JSON.stringify({realtimeInput:{audio:{data:pcm16(data,inputCtx.sampleRate),mimeType:'audio/pcm;rate=16000'}}}));const now=performance.now();if(now-lastLevelAt>180){let sum=0;for(let i=0;i<data.length;i+=8)sum+=data[i]*data[i];window.dispatchEvent(new CustomEvent('vibe-level',{detail:Math.min(1,Math.sqrt(sum/(Math.ceil(data.length/8)))*6)}));lastLevelAt=now;}}};}
         if(d.toolCallCancellation) window.jupiter.cancel(d.toolCallCancellation.ids);
         if(d.toolCall && data.extras?.tools){
-          window.jupiter.respond(d.toolCall.functionCalls,voiceAbort.signal).then(functionResponses=>{
+          window.jupiter.respond(d.toolCall.functionCalls,voiceAbort.signal,jupiter).then(functionResponses=>{
             if(run===voiceRun && ws.readyState===WebSocket.OPEN && functionResponses.length)
               ws.send(JSON.stringify({toolResponse:{functionResponses}}));
           });

@@ -1,0 +1,152 @@
+/* The settings editor stays on the signed-in screen. */
+#personality-open[hidden], #personality [hidden] { display:none }
+#personality {
+  --per-border:#70def237;
+  --per-dim:#a8c4d4;
+  width:min(890px,calc(100vw - 34px));
+  max-width:none;
+  max-height:none;
+  padding:0;
+  margin:auto;
+  border:1px solid #6ccde79c;
+  border-radius:23px;
+  overflow:hidden;
+  background:radial-gradient(ellipse at 5% -12%, #153c4c 0,transparent 54%),linear-gradient(145deg,#0c2132,#06111f 75%);
+  box-shadow:inset 0 1px 1px #d2ffff35,0 24px 96px #0009,0 0 40px #23bcec0a;
+  color:#eefaff;
+  font:15px/1.45 system-ui,sans-serif;
+  color-scheme:dark;
+}
+#personality::backdrop { background:#010813bf; backdrop-filter:blur(8px) }
+#personality-form {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  max-height:calc(100dvh - 36px - var(--keyboard-inset,0px));
+  margin:0;
+}
+#personality header,#personality footer,#personality .per-rule-head,
+#personality .per-rule-foot,#personality label {
+  display:flex; align-items:center; gap:12px;
+}
+#personality header { padding:20px 27px 18px; border-bottom:1px solid var(--per-border) }
+#personality h2 { margin:3px 0 0; font-size:clamp(20px,3vw,27px); line-height:1.12; letter-spacing:-.04em }
+#personality .per-tag {
+  display:block; color:var(--ice); text-transform:uppercase;
+  letter-spacing:.12em; font:600 11px/1.4 var(--hud-font); margin:0;
+}
+#personality button {
+  font:600 14px/1.25 system-ui,sans-serif; padding:0 16px; min-height:40px;
+  border:1px solid #72c7df70; background:#0c2334; color:#d4f6ff; border-radius:11px;
+  cursor:pointer; box-shadow:none; white-space:nowrap;
+}
+#personality svg { display:block; stroke:currentColor; stroke-linecap:round; fill:none; stroke-width:1.7 }
+#personality .per-signal {
+  display:grid; place-items:center; width:51px; height:51px; color:#a9f4ff;
+  background:radial-gradient(#106e86a8,#102b3e 72%);
+  border-radius:50%; border:1px solid #64dfeb70; box-shadow:0 0 23px #61eaff20;
+}
+#personality .per-signal svg { width:95%; stroke-width:2 }
+#personality .per-signal circle { stroke-width:1.8; stroke-dasharray:1 4; opacity:.55 }
+#personality #personality-close {
+  margin-left:auto; width:40px; height:40px; display:grid; place-items:center;
+  border-radius:50%; padding:0; border-color:transparent; background:transparent;
+}
+#personality-close svg { width:22px }
+#personality .per-body {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:15px 30px; padding:22px 28px 17px; min-height:0;
+  overflow-y:auto; scrollbar-width:thin; scrollbar-color:#397c91 transparent;
+  overscroll-behavior:contain;
+}
+#personality .per-left { display:flex; flex-direction:column; min-width:0 }
+#personality .per-rule-head, #personality .per-rule-foot { justify-content:space-between }
+#personality .per-rule-head, #personality legend { font-size:17px; font-weight:650; letter-spacing:-.025em }
+#personality .per-enable { font-size:13px; font-weight:500; color:#c3ddea; gap:8px; cursor:pointer }
+#personality .per-address { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:0 0 12px }
+#personality .per-address label { font-size:13px; gap:7px }
+#personality-address {
+  border:1px solid #467488; border-radius:9px; width:100px; height:34px; margin:0; padding:5px 9px;
+  background:#031220ad; color:#e9faff; font:15px/1.25 system-ui,sans-serif;
+}
+#personality-rule {
+  display:block; flex-shrink:0; width:100%; height:88px; min-height:0; resize:none;
+  background:#031220ad; color:#ecf8ff; border:1px solid #467488;
+  margin:11px 0 0; border-radius:12px; padding:12px 14px;
+  font:15px/1.45 system-ui,sans-serif; scrollbar-width:thin;
+}
+#personality-rule.per-paused { color:var(--per-dim); border-style:dashed }
+#personality-rule::placeholder { color:#89a8bd }
+#personality .per-rule-foot { min-height:35px; color:var(--per-dim); font:12px var(--hud-font) }
+#personality-count { margin-left:auto }
+#personality #personality-example,#personality #personality-reset {
+  background:transparent; color:var(--ice); border:none; padding:0 2px;
+}
+#personality #personality-example { font-size:13px; min-height:33px }
+#personality .per-preview {
+  flex:1; display:flex; flex-direction:column; justify-content:center; gap:7px;
+  margin-top:4px; padding:12px 15px; border-radius:14px; border:1px solid var(--per-border);
+  background:linear-gradient(145deg,#102d41bf,#071c2e91);
+}
+#personality p { margin:0; overflow-wrap:anywhere }
+#personality .per-preview h3 { color:#9bbccc }
+#personality .per-preview>p { font-size:14px; color:#c0d8e6 }
+#personality .per-preview>div { padding:3px 0 2px 13px; border-left:2px solid #77e6f4 }
+#personality-preview { padding-top:4px; font-size:15px }
+#personality-switches { border:0; margin:0; padding:0; min-width:0 }
+#personality-switches legend { padding:0 0 5px }
+#personality-switches label { cursor:pointer; justify-content:space-between; min-height:59px; padding:9px 0; font-weight:600 }
+#personality-switches label+label { border-top:1px solid #76d0e820 }
+#personality-switches small { display:block; margin-top:2px; color:var(--per-dim); font-size:13px; font-weight:400 }
+#personality input[role=switch] {
+  appearance:none; flex:none; cursor:pointer; width:40px; height:23px; border-radius:14px;
+  border:1px solid #426278; background:#0a1c2a; padding:3px; margin:0;
+}
+#personality input[role=switch]::before {
+  content:""; display:block; width:15px; height:15px; background:#8daebf; border-radius:50%;
+}
+#personality input[role=switch]:checked { border-color:#80f0ff; background:#7de3ef; box-shadow:0 0 14px #15e8ff17 }
+#personality input[role=switch]:checked::before { transform:translateX(17px); background:#063248 }
+#personality-sharing { grid-column:1/-1; font-size:12.5px; color:var(--per-dim) }
+#personality footer { padding:15px 27px; border-top:1px solid var(--per-border); background:#04112088 }
+#personality-status { flex:1; font-size:13px; color:#ffe0a6 }
+#personality #personality-save { background:linear-gradient(125deg,#77e2f2,#b1f7ff); color:#06283a; border-color:#c6fbff85 }
+#personality button:hover,#personality #personality-close:hover { background:#173950 }
+#personality #personality-example:hover,#personality #personality-reset:hover { text-decoration:underline }
+#personality #personality-save:hover { background:#c1faff }
+#personality :focus-visible { outline:2px solid #9cefff; outline-offset:3px }
+@media(max-width:740px){
+  #personality { width:calc(100vw - 20px); border-radius:17px }
+  #personality-form { max-height:calc(100dvh - 20px - var(--keyboard-inset,0px)) }
+  #personality header { padding:13px 15px }
+  #personality .per-signal { width:39px; height:39px }
+  #personality .per-body { grid-template-columns:minmax(0,1fr); padding:16px; gap:18px }
+  #personality footer { display:grid; grid-template-columns:1fr auto auto; padding:12px 14px; gap:8px }
+  #personality-status { grid-column:1/-1; grid-row:1 }
+  #personality-status:empty { display:none }
+  #personality button { padding:0 10px; font-size:13px }
+  #personality #personality-reset { justify-self:start; white-space:normal; text-align:left }
+}
+@media (max-height:430px) {
+  #personality header { padding-block:5px }
+  #personality .per-signal,#personality header small.per-tag { display:none }
+  #personality footer { padding-block:6px }
+}
+@media (forced-colors:active) { #personality input[role=switch] { appearance:auto } }
+
+/* One private greeting on the signed-in desk. No extra toolbar or display message. */
+#rd-heading { display:flex; gap:12px; align-items:center; min-width:0; white-space:nowrap }
+#ava-greeting { min-width:0; overflow:hidden; text-overflow:ellipsis }
+#ava-greeting:empty { display:none }
+#ava-greeting:not(:empty)+span {
+  padding-left:12px; border-left:1px solid #67d1e95c; color:#96c9da; text-transform:uppercase;
+  letter-spacing:.1em; font:600 clamp(10px,.84vw,13px)/1.45 var(--hud-font);
+}
+@media(max-width:1040px),(max-height:620px) {
+  #ava-greeting:not(:empty)+span { display:none }
+}
+@media(max-width:760px) {
+  #rd-heading { max-width:100% }
+}
+@media(max-width:450px) {
+  #ava-greeting:not(:empty)+span { display:inline; font-size:9px; padding-left:8px }
+}
