@@ -1,5 +1,11 @@
 # AI BOX • Laptop handoff
 
+**Jupiter Home displays · December 28, 2026, 02:18 UTC.** Studio release `f864c86` and Jupiter connector `d11ec43` let a remembered Roku and Samsung join independently while AI BOX is closed. Open **AVA Display** on the TV and **Ava Display → Home** on the tablet. Both need the Home network, an unexpired match, the running Jupiter connector and the existing internet relay. Each starts empty. The laptop retains the only dock and editor.
+
+Roku 1.0.8 may briefly say **Waiting for laptop** while it connects. The TV goes dark when idle. Once connected, **OK** shows its status. Samsung shows a planet and **Connected to Jupiter**. Open the signed-in desktop on Olympian and keep it visible while it attaches to idle screens. When both lights say **Ready**, say or type **Ava, expand Roy Boyd Law**, then **Next keyword**. **Gather from all screens** clears those views. A new connection needs a fresh sharing command. No device reinstall or repeat match was needed for this release.
+
+**Verified on the physical displays.** The owner saw both identification tests with the laptop closed. At 02:18 UTC, reopening AI BOX attached both empty displays to the desktop automatically. Only an explicit command sends work. If you need to revoke a saved match, choose **Forget the TV** or **Forget the tablet** and then **Confirm forget**.
+
 **Samsung Home · December 28, 2026, 00:20 UTC.** Hosted build `681fc63` keeps the dock and controls on the laptop. Leave AI BOX open. On a tablet showing the old plain **Next up** card, press Android **Back**, open Ava Display if needed and tap **Home**. Keep the existing match. After **Tablet Ready**, say or type **Ava, expand [full project title]**. Look for the Jupiter label, the active keyword above the bridge and the Production panel. **Next keyword** should change the heading without another expansion. A blank angle shows a first step. A single draft highlights Draft in amber.
 
 **Hardware checkpoint · 00:21 UTC.** The signed presence check found the remembered tablet attached to a controller, with the remembered TV at the Roku menu. Presence verifies the connection. The content on the physical display needs a separate check. The owner reported the older plain card before release. Confirm the bridge, Production rail and **Next keyword** on Samsung. No new pairing is expected.
@@ -47,7 +53,7 @@ Keep the existing Jupiter connector online. Use [AI BOX for Windows](../electron
 1. Leave a working session alone. In AI BOX, **Ctrl+Shift+D** opens **Displays**. Choose **Roku TV** or **Samsung tablet** to inspect its connection. The Windows monitor list is separate.
 2. Open **AVA Display** on the Hisense or **Ava Display → Home** on the Samsung. Leave it on the waiting screen for home recognition. On first use compare the words privately. If manual pairing is needed, choose **Use a code instead** on the laptop, open manual entry on the receiver, enter the eight digits and compare the four digits privately before approval. The camera QR opens a separate browser session.
 3. Pause one Market Radar item. Use **Move this right** or **Move this up** and check the destination. Reopen Market Radar before choosing a different item for the other screen. Each return card brings back just its own view.
-4. After a return, a black screen is normal. Use **OK** on the idle Roku or tap the empty tablet to check the link. A session lasts at most eight hours and can expire sooner on signal loss. Reopen a remembered receiver for a fresh blank connection. Use **Reconnect** if you deliberately disconnected it.
+4. After a return, expect a dark Roku and a small planet on an automatically connected Home tablet. Use **OK** on the connected Roku to check the link. A session lasts at most eight hours and can expire sooner on signal loss. Reopen a remembered receiver for a fresh blank connection. Use **Reconnect** if you deliberately disconnected it.
 
 ## Original GitHub and Vercel checkpoint
 

@@ -1,5 +1,13 @@
 # AVA | AI Studio dock and desk
 
+**Jupiter Home displays · December 28, 2026, 02:18 UTC.** Studio release `f864c86` and Jupiter connector `d11ec43` let a remembered Roku and Samsung join independently while AI BOX is closed. Open **AVA Display** on the TV and **Ava Display → Home** on the tablet. Both need the Home network, an unexpired match, the running Jupiter connector and the existing internet relay. Each starts empty. The laptop retains the only dock and editor.
+
+**Hardware verification.** The owner saw the Samsung radar and planet at 02:04 UTC. At 02:17 UTC, after the connector restart with Olympian closed, both devices acknowledged empty views under Jupiter. The Roku acknowledged a TV-only test at 02:17:44 and was clear by 02:18:01. Samsung stayed ready. The owner confirmed the TV readout and reopened AI BOX. Both displays reported **ready** with the **desktop** controller at 02:18:34. The saved matches survived both restarts. No client content was projected during these tests.
+
+**Tests.** All 93 local suites and source checks passed on `d11ec43`. Simulated receivers covered independent return, empty acknowledgments, late desktop attachment, occupied screens, timeouts, revocation and separation during updates. An initial synthetic voice run timed out alongside other browser tests. In isolation, speech matched text for keyword navigation, selecting a keyword, setting an item ready and saving a sample campaign.
+
+For operating steps, verification and rollback, see the [Jupiter handoff](jupiter-handoff.md#home-display-status).
+
 **Samsung campaign display · December 28, 2026, 00:20 UTC.** Release `681fc63` is live on the existing Studio site. The active keyword heads a two-panel view with a bridge illustration, the next saved item and a production timeline. The tablet also handles completed, empty and multi-item plans. The laptop keeps the only dock. Long campaign names give way to the full selected keyword.
 
 A fast remembered reconnect could skip a waiting-page update. While an automatic link is blank, the new receiver can replace the matching display stylesheet and script together after two consistent release signals and a quiet minute. It keeps the same session. A touch, new frame, changed revision, changed connection or mismatched assets cancels the switch. Full page refreshes still wait until between sessions. For a tablet already running an earlier page, use **Back → Home** once and expand again after **Tablet Ready**.
