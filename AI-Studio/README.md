@@ -39,6 +39,16 @@ Keep actual values in an approved secret store, never in Git, client code or cha
 
 The current email sign-in link redirects to the existing production URL in `api/workspace.js`. Moving the app to another hostname requires reviewing that redirect, the Supabase allowed redirect URLs, and the endpoint origin checks. Do not reuse this configuration unchanged for a different host.
 
+## Ava personality and local time
+
+Open **Settings → Personality** or say or type **“Ava, open personality settings.”** Write a rule of up to 500 characters, change **Call me** to a name or title, or leave it blank. The default is **sir**. **Use rule** pauses the rule without erasing it. The six style switches control warmth, humor, brevity, explanations, constructive challenges and next steps. The example responds to the switches locally. Choose **Save changes** to apply, including after a reset. “Ava, call me David” and “Turn on light humor” open a draft for review.
+
+**Time-aware greeting** uses the signed-in device’s clock on Home and in an empty conversation. Morning starts at midnight, afternoon at noon and evening at 5 PM. It updates on the minute and when the app regains focus. Try “Good morning, Ava,” “What time is it?” or “What’s today’s date?” The quick microphone uses Jupiter’s local speech recognizer and can read the answer aloud with a local English voice. Typed requests stay quiet. Startup is silent.
+
+Preferences are stored in this browser or desktop profile. Keep private information out of the rule. Simple greetings, date and time questions use local replies. Generated chat and new live sessions send the active preferences and device time zone to Gemini. With live Jupiter reads enabled the client and server omit the written rule. The time lookup returns only the device date, time, zone abbreviation and part of day. It grants no account access. To apply changes to an active live conversation, end it and start a new one.
+
+Include `personality.js` and `personality.css` with the desktop. The authenticated workspace handler also uses `personality.js`. AI BOX connects to Gemini Live directly for optional live voice. The original DOT application has its own LiveKit integration.
+
 ## Resting Displays
 
 **Olympian and single-screen web.** Sign in and choose Home. The 12×6 desktop grid starts on **Everyday** with eight cards. **Briefing**, **Creator**, **Business**, **Travel** and **Personal** are independent layouts. The laptop dock and existing voice and text controls stay outside the grid. Choosing a project, opening Audio, viewing mail or switching to a shared work surface takes priority over Home. The minus button restores the large Ava dial.
@@ -581,6 +591,8 @@ On Jupiter, `python -B -X utf8 tests/test_screens.py --local-voice` also exercis
 
 ```sh
 node tests/test_vibe_workspace.js
+python -B -X utf8 tests/test_personality.py
+node tests/test_personality_api.js
 node tests/test_screen_intent.js
 node tests/test_screen_api.js
 python tests/test_screen_pair.py

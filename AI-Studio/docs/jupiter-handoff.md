@@ -2,6 +2,10 @@
 
 ## Home display status
 
+**Personality · December 28, 2026 UTC.** The [desktop and workspace update](../README.md#ava-personality-and-local-time) is live at `d1be8da5`. Production matched all 104 inputs and 17 installed Jupiter modules matched the checkout. The installed connector, native clients and approvals stayed in place. To roll back only this release, restore the complete previous Studio deployment `25e9b31`. No database change is needed.
+
+Quick commands still use the local speech recognizer. Live conversation in Studio uses a direct Gemini Live connection. The separate DOT voice worker uses LiveKit. Only the initial session options and current checkbox can allow Jupiter reads. The clock tool cannot enable them. The account settings apply to this device profile. The desktop remains quiet on launch.
+
 **Resting Displays · December 28, 2026 UTC.** The [Home update](../README.md#resting-displays) is live on Studio at `25e9b31`. The installed Jupiter connector remains at `219a93c`. This web release changes no server routes, native packages or remembered approvals. A resting tablet is still available to the signed launch. The first shared frame replaces its local cards, and a confirmed clear starts a new idle delay.
 
 **Verification and recovery.** Production matched the 102-file release. Browser tests exercised the hosted files with simulated screens. The existing Olympian session was left open. Check the physical cards after the next full Home load. To roll back only this change, restore the saved Studio deployment for `219a93c` as a unit. Keep the connector and native apps in place. The earlier recovery notes below apply to their respective releases.
