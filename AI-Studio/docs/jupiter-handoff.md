@@ -2,6 +2,8 @@
 
 ## Home display status
 
+**Events and Calendar · December 28, 2026 UTC.** Release `2d7d2a86` added a review of three layouts. David confirmed the sample appeared on Samsung. The signed projection expired and the tablet returned to ready. Only the two receiver presentation assets changed. Restore the complete `d1be8da5` deployment to undo this release. The [resting source inventory and database design](resting-sources.md) are local preparation only.
+
 **Personality · December 28, 2026 UTC.** The [desktop and workspace update](../README.md#ava-personality-and-local-time) is live at `d1be8da5`. Production matched all 104 inputs and 17 installed Jupiter modules matched the checkout. The installed connector, native clients and approvals stayed in place. To roll back only this release, restore the complete previous Studio deployment `25e9b31`. No database change is needed.
 
 Quick commands still use the local speech recognizer. Live conversation in Studio uses a direct Gemini Live connection. The separate DOT voice worker uses LiveKit. Only the initial session options and current checkbox can allow Jupiter reads. The clock tool cannot enable them. The account settings apply to this device profile. The desktop remains quiet on launch.

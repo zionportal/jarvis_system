@@ -1,5 +1,9 @@
 # AVA | AI Studio dock and desk
 
+**Events and Calendar · RD-04 · December 28, 2026 UTC.** Studio release `2d7d2a86` added a [sample review](general-screens/agenda.html) for month, week and TV layouts. The Samsung accepted one five-minute sample at 19:19:52 UTC and was ready again at 19:25 UTC. David confirmed seeing and liking all three designs. Events and Calendar are checked in the shared desktop list. This confirms the sample on Samsung, without a camera or remote screenshot. The TV was left alone. Next, compare measured sizes and a changing TV zone alongside a compact event card.
+
+**Sources · RD-05.** The [35-source inventory](resting-sources.md) and optional SQL are ready for review. The schema checks passed in isolated PostgreSQL with synthetic accounts. No live schema, provider or credential changes.
+
 **Ava personality and local time · AVA-PER-01 · December 28, 2026 UTC.** Studio release `d1be8da5` adds [device-local preferences](../README.md#ava-personality-and-local-time) for the owner, six response style switches, an optional written rule, an editable title and a time-aware greeting. The desktop and Conversation handle greetings, time and date locally. Generated chat receives current time context and Live voice can refresh the clock during a session. Live sessions with Jupiter access omit the written rule.
 
 **Verification.** All 99 local suites and source checks passed after adjusting the disclosure to match Studio’s provider-neutral controls. A synthetic voice trial caught the local recognizer spelling Ava as Eva. The corrected commands returned the time and right part of day and opened Settings. Local screens passed nine viewport checks. Preview and production checks used hosted assets and simulated accounts and devices. No paid conversation, physical microphone or active display was used. Validate a natural greeting at the next normal Home visit.

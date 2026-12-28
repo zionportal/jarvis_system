@@ -1,5 +1,7 @@
 # AI BOX • Laptop handoff
 
+Open [Events and Calendar](general-screens/agenda.html) locally to compare the sample layouts. Choose a design to hold it. This preview doesn’t read your calendar or change any connected screen.
+
 **[Personality and greetings](../README.md#ava-personality-and-local-time).** On signed-in Home, say or type **“Ava, open personality settings.”** Set how Ava addresses you, review the switches and rule, then choose **Save changes**. The next chat reply and the next live session use your changes. A live session with Jupiter access omits your written rule. Try **“Ava, what time is it?”** The local microphone can speak the answer. Typed questions stay quiet. If you still have the earlier desktop, let the normal idle update run or reopen AI BOX after saving work.
 
 **[Resting Displays](../README.md#resting-displays).** When you finish working in a project, choose the house on Olympian. **Everyday** opens on a fresh signed-in desk. **Cards** lets you swap items and **Arrange** lets you move them. You can also say or type **“Ava, show resting displays”** and **“Move the clock to the top left.”** Only the laptop has a dock. Returning to a project puts its tools back in front.

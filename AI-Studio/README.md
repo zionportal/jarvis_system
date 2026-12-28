@@ -51,6 +51,8 @@ Include `personality.js` and `personality.css` with the desktop. The authenticat
 
 ## Resting Displays
 
+The [Events and Calendar comparison](docs/general-screens/agenda.html) uses sample appointments and opens locally. See the [source inventory](docs/resting-sources.md) for all 35 cards and the optional, unprovisioned database design.
+
 **Olympian and single-screen web.** Sign in and choose Home. The 12×6 desktop grid starts on **Everyday** with eight cards. **Briefing**, **Creator**, **Business**, **Travel** and **Personal** are independent layouts. The laptop dock and existing voice and text controls stay outside the grid. Choosing a project, opening Audio, viewing mail or switching to a shared work surface takes priority over Home. The minus button restores the large Ava dial.
 
 - **Cards** searches the 35 names and the seven content sizes. Pick a card and an equal-size slot. If needed, the chooser names a different layout with room for it. The eighth shape is the reserved 1×4 toolbar. **Arrange** supports drag, arrow keys and selecting a card to replace it. **Done** finishes placement. **Cards → Reset** restores only the selected layout. Narrow web views reflow to a scrollable four-column list.
