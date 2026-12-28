@@ -24,5 +24,6 @@
         <Timer id="settled" duration="0.06" repeat="false" />
         <Timer id="exitLimit" duration="1.7" repeat="false" />
         <Timer id="hintInterval" duration="20" repeat="false" />
+        <Timer id="eventCycle" duration="24" repeat="false" />
     </children>
 </component>

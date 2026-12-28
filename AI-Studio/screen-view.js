@@ -329,8 +329,42 @@
       }
       return card;
     }
-    let timer;
-    const canCycle=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // One hour around the dial. The sample's supplied duration determines
+    // both the arc and the end time, independent of the device clock.
+    function column(event,i) {
+      const card=el('column','','article'), dial=el('dial'), details=el('details');
+      card.dataset.index=i;
+      const svg=vector('svg',{viewBox:'0 0 200 200','aria-hidden':'true',fill:'none',stroke:'currentColor'});
+      const ring={cx:100,cy:100,r:84,'stroke-width':6};
+      svg.append(vector('circle',{...ring,opacity:.15}),
+        vector('circle',{...ring,pathLength:60,'stroke-linecap':'round',transform:'rotate(-90 100 100)',
+          'stroke-dasharray':event.duration+' 60'}));
+      for(let j=0;j<60;j++){
+        svg.append(vector('path',{d:j%5?'M100 27v3':'M100 25v8',opacity:j%5 ? .34 : .9,
+          'stroke-width':j%5?1.2:2,transform:'rotate('+j*6+' 100 100)'}));
+      }
+      dial.append(svg,el('minutes',event.duration,'strong'),el('unit','min','span'));
+      const [,hour,min,half]=entries[i];
+      const end=(Number(hour)%12+(half==='PM'?12:0))*60+Number(min)+Number(event.duration);
+      const until=(Math.floor(end/60)%12||12)+':'+String(end%60).padStart(2,'0')+(end%1440<720?' AM':' PM');
+      details.append(el('start',event.at,'span'),el('line',event.name,'h2'),el('note','Ends '+until+' · Central'));
+      card.append(dial,details);
+      return sized(card,'column');
+    }
+    const motion=matchMedia('(prefers-reduced-motion: reduce)');
+    const canCycle=()=>!motion.matches;
+    const cycle=eventsOnly && el('play','','button');
+    let timer, current=0, rotating=false, stopped=false;
+    function playback(run){
+      if(stopped)return;
+      clearTimeout(timer);
+      rotating=run;
+      cycle.dataset.playing=String(run);
+      cycle.textContent=run?'Pause · 24s':'Play · 24s';
+      if(run&&!document.hidden)timer=setTimeout(()=>choose((current+1)%layouts.length,true),24000);
+    }
+    function visibility(){playback(rotating);}
+    function reduce(){if(motion.matches)playback(false);}
     function zone() {
       const bar=el('modes'), play=el('play','','button'), board=el('board');
       const slot=el('slot'), left=el('rail');
@@ -365,24 +399,36 @@
       show(0,canCycle());
     }
     function stop() {
+      stopped=true;
       clearTimeout(timer);
       sizes.disconnect();
+      if(eventsOnly){
+        motion.removeEventListener('change',reduce);
+        document.removeEventListener('visibilitychange',visibility);
+      }
     }
     function choose(index,auto=false) {
-      stop();
+      if(stopped)return;
+      clearTimeout(timer);
+      sizes.disconnect();
       for (const [i,btn] of Array.from(tabs.children).entries())
         btn.setAttribute('aria-pressed',String(index===i));
       if (eventsOnly) {
-        stage.dataset.variant=['focus','timeline','stack'][index];
-        const next=cards.next();
-        next.prepend(el('wall-day',day.title));
-        if (index===0) stage.replaceChildren(sized(next,'next'),sized(cards.compact(),'compact'));
+        current=index;
+        stage.dataset.variant=['focus','timeline','stack','columns'][index];
         if (index===1) stage.replaceChildren(sized(cards.events(),'events'));
-        if (index===2) {
-          const later=el('bottom');
-          later.append(sized(cards.row(1),'row'),sized(cards.row(2),'row'));
-          stage.replaceChildren(sized(next,'next'),later);
+        else if (index===3) stage.replaceChildren(...events.map(column));
+        else {
+          const next=cards.next();
+          next.prepend(el('wall-day',day.title));
+          if (index===0) stage.replaceChildren(sized(next,'next'),sized(cards.compact(),'compact'));
+          else {
+            const later=el('bottom');
+            later.append(sized(cards.row(1),'row'),sized(cards.row(2),'row'));
+            stage.replaceChildren(sized(next,'next'),later);
+          }
         }
+        playback(auto);
         return;
       }
       stage.dataset.variant=['month','week','tv','zone'][index];
@@ -392,14 +438,21 @@
       else return zone();
       if (auto && canCycle()) timer=setTimeout(()=>choose(index+1,true),20000);
     }
-    const layouts=eventsOnly?['A · Focus','B · Agenda','C · Wide']:['A · Month','B · Week','C · TV','D · Mix'];
+    const layouts=eventsOnly?['A · Focus','B · Agenda','C · Wide','D · Columns']:['A · Month','B · Week','C · TV','D · Mix'];
     layouts.forEach((label,index)=>{
       const button=el('tab',label,'button');
       button.type='button';
       button.onclick=()=>choose(index);
       tabs.append(button);
     });
-    choose(laptop?2:0,true);
+    if(eventsOnly){
+      cycle.type='button';
+      cycle.onclick=()=>playback(!rotating);
+      heading.append(cycle);
+      motion.addEventListener('change',reduce);
+      document.addEventListener('visibilitychange',visibility);
+    }
+    choose(laptop?2:0,canCycle());
     return {panel,stop};
   }
   // Only enhance the saved plan sent by Explode. Older snapshots, unrelated
@@ -773,7 +826,7 @@
   // A connected Home session may load the next reader without changing the
   // active view. The receiver commits the matching CSS and JS together.
   const eventsPreview=()=>compareAgenda(sampleEvents,true);
-  const reader = Object.freeze({render, clear, page, agendaCards, eventsPreview, layout:'campaign-4'});
+  const reader = Object.freeze({render, clear, page, agendaCards, eventsPreview, layout:'campaign-5'});
   if (document.currentScript?.dataset.stage === 'reader') document.currentScript.avaView = reader;
   else window.StudioScreenView = reader;
 })();

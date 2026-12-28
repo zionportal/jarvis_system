@@ -248,30 +248,102 @@ function sampleEventsFixture() as object
     return {kind: "calendar", title: "Events", subtitle: "Sample data · Design review", sections: rows}
 end function
 
-function eventGeometry() as boolean
+function eventGeometry(index as integer) as boolean
     headings = ["Up next", "Later", "After that"]
-    boxes = [[112, 278, 1024, 642], [1176, 278, 632, 270], [1176, 650, 632, 270]]
+    layouts = [
+        [[112, 278, 1024, 642], [1176, 278, 632, 270], [1176, 650, 632, 270]]
+        [[182, 258, 1626, 162], [182, 508, 1626, 162], [182, 758, 1626, 162]]
+        [[112, 278, 1696, 312], [112, 686, 832, 234], [976, 686, 832, 234]]
+        [[112, 278, 544, 642], [688, 278, 544, 642], [1264, 278, 544, 642]]
+    ]
+    boxes = layouts[index]
     seen = 0
+    sizes = 0
+    panels = 0
+    labels = []
     for each node in m.hud.children
+        x = node.translation[0]
+        y = node.translation[1]
         if node.kind = "Label"
-            x = node.translation[0]
-            y = node.translation[1]
             r = x + node.width * node.scale[0]
             b = y + node.height * node.scale[1]
             if x < 96 or y < 54 or r > 1824 or b > 1026 then return false
+            for each other in labels
+                if x < other[2] and r > other[0] and y < other[3] and b > other[1] then return false
+            end for
+            labels.push([x, y, r, b])
             for i = 0 to 2
                 bounds = boxes[i]
-                if node.text = headings[i]
-                    if x < bounds[0] or r > bounds[0] + bounds[2] or b > bounds[1] or y < bounds[1] - 82 then return false
-                    seen = seen + 1
-                end if
+                above = x >= bounds[0] and r <= bounds[0] + bounds[2] and b <= bounds[1] and y >= bounds[1] - 82
+                if node.text = headings[i] and above then seen = seen + 1
+                sizeText = bounds[2].toStr() + " × " + bounds[3].toStr() + " px"
+                if node.text = sizeText and above then sizes = sizes + 1
             end for
-        else if node.kind <> "Rectangle"
+        else if node.kind = "Rectangle"
+            for each bounds in boxes
+                if x = bounds[0] and y = bounds[1] and node.width = bounds[2] and node.height = bounds[3] then panels = panels + 1
+            end for
+        else
             return false
         end if
     end for
-    return seen = 3
+    return seen = 3 and sizes = 3 and panels = 3
 end function
+
+function sampleTime(elapsed as integer) as object
+    return {
+        elapsed: elapsed
+        totalMilliseconds: function() as integer
+            return m.elapsed
+        end function
+    }
+end function
+
+sub checkEventRotation(frame as object)
+    names = ["A  Focus", "B  Agenda", "C  Wide", "D  Columns"]
+    initialNodes = m.hud.getChildCount()
+    requireCheck(m.eventTimer.duration = 24 and m.eventTimer.control = "start", "sample starts a 24 second cycle")
+    m.eventClock = sampleTime(11500)
+    onEventCycle()
+    requireCheck(m.eventReview.index = 0 and m.eventTimer.duration = 12.5, "early callback waits out the rest of the cycle")
+    for n = 1 to 4
+        m.eventClock = sampleTime(24000)
+        onEventCycle()
+        index = n mod 4
+        requireCheck(m.eventReview.index = index and hasHudLabel(names[index]), "rotation advances to " + names[index])
+        requireCheck(eventGeometry(index), "native dimensions, safe area and no overlapping labels for " + names[index])
+        requireCheck(hasHudLabel(frame.title) and hasHudLabel(frame.subtitle), "sample marking on " + names[index])
+        requireCheck(m.eventTimer.control = "start" and m.eventTimer.duration = 24 and hasHudLabel("OK   Hold   ·   24 s"), "fresh timer and visible hold control")
+        for each item in frame.sections
+            requireCheck(hasHudLabel(item.title) and hasHudLabel(item.subtitle) and hasHudLabel(item.lines[0]), "appointment " + item.title + " on " + names[index])
+        end for
+        requireCheck(hasHudLabel("30 min", 2) and hasHudLabel("45 min"), "all three durations on " + names[index])
+    end for
+    requireCheck(m.hud.getChildCount() = initialNodes and m.body.getChildCount() = 2, "no accumulated layers after full rotation")
+    requireCheck(m.worker.accepted = 15 and m.revision = 15 and m.displayHold.disableScreenSaver, "rotation preserves receipt, revision and screen hold")
+    requireCheck(not onKeyEvent("OK", false) and not m.eventReview.held, "release never toggles hold")
+    onKeyEvent("OK", true)
+    onEventCycle()
+    requireCheck(m.eventReview.index = 0 and m.eventTimer.control = "stop" and hasHudLabel("OK   Resume"), "OK holds the current layout through late timer events")
+    onKeyEvent("up", true)
+    requireCheck(m.eventReview.index = 3 and m.eventReview.held, "Up wraps back to Columns")
+    onKeyEvent("down", true)
+    requireCheck(m.eventReview.index = 0 and m.page = 0, "Down wraps forward to Focus")
+    onKeyEvent("OK", true)
+    requireCheck(not m.eventReview.held and m.eventTimer.duration = 24 and m.eventTimer.control = "start", "resume allows a full interval")
+    onKeyEvent("down", true)
+    requireCheck(m.eventReview.index = 1 and m.eventReview.held and m.eventTimer.control = "stop", "manual step from auto holds Agenda")
+    onKeyEvent("right", true)
+    onEventCycle()
+    requireCheck(m.page = 1 and m.eventClock = invalid and m.eventTimer.control = "stop", "reader details silence the rotation")
+    onKeyEvent("left", true)
+    requireCheck(m.page = 0 and m.eventReview.index = 1 and m.eventReview.held and hasHudLabel(names[1]), "return from details preserves a manual hold")
+    onKeyEvent("OK", true)
+    onKeyEvent("right", true)
+    requireCheck(m.eventTimer.control = "stop", "reader also suspends automatic rotation")
+    onKeyEvent("left", true)
+    requireCheck(m.eventTimer.control = "start" and m.eventTimer.duration = 24, "return to automatic overview restarts its interval")
+end sub
 
 sub checkEventsSample()
     frame = sampleEventsFixture()
@@ -284,13 +356,14 @@ sub checkEventsSample()
     requireCheck(m.hud.visible and not m.reading.visible and not m.trim.visible, "Events opens on its native overview")
     requireCheck(hasHudLabel(frame.title) and hasHudLabel(frame.subtitle), "design review is clearly marked as sample data")
     requireCheck(hasHudLabel("1024 × 642 px") and hasHudLabel("632 × 270 px", 2), "actual card sizes")
-    requireCheck(eventGeometry(), "three labels sit above the cards and all text stays in the five percent safe area")
+    requireCheck(eventGeometry(0), "three labels sit above the cards and all text stays in the five percent safe area")
     for each item in frame.sections
         requireCheck(hasHudLabel(item.title) and hasHudLabel(item.subtitle) and hasHudLabel(item.lines[0]), "Events shows the appointment at " + item.title)
     end for
     requireCheck(hasHudLabel("30 min", 2), "both half-hour appointments retain their durations")
     onSettled()
     requireCheck(m.worker.accepted = 15, "Events acknowledges the settled render")
+    checkEventRotation(frame)
     onKeyEvent("right", true)
     requireCheck(m.page = 1 and m.reading.visible and m.trim.visible and not m.hud.visible, "Events keeps the complete reader behind the overview")
     onKeyEvent("left", true)
@@ -328,14 +401,31 @@ sub checkEventsSample()
     other = sampleEventsFixture()
     other.subtitle = "Today's calendar"
     onDelivery(packet({state: "show", revision: 16, frame: other, page: 0}))
+    onEventCycle()
+    requireCheck(m.eventReview = invalid and m.eventClock = invalid and m.eventTimer.control = "stop", "ordinary calendar cancels rotation and ignores old callbacks")
     requireCheck(m.hud = invalid and m.reading.visible and m.trim.visible, "real calendar replaces the sample and keeps the ordinary reader")
     onSettled()
     onDelivery(packet({state: "show", revision: 17, frame: frame, page: 1}))
+    requireCheck(m.eventTimer.control = "stop", "controller requesting details does not arm rotation")
     requireCheck(m.page = 1 and m.reading.visible and not m.hud.visible, "Events honors controller paging on arrival")
+    onKeyEvent("left", true)
+    requireCheck(m.eventReview.index = 0 and m.eventTimer.control = "start", "fresh overview starts at Focus")
     onDelivery(packet({state: "clear", revision: 18}))
+    onEventCycle()
+    requireCheck(m.eventReview = invalid and m.eventTimer.control = "stop" and not m.displayHold.disableScreenSaver, "clear disarms review and releases screen hold")
     requireCheck(m.hud = invalid and m.reading = invalid and m.body.getChildCount() = 0, "clear removes all Events content")
     onSettled()
     requireCheck(m.worker.accepted = 18, "Events clear is acknowledged normally")
+    onDelivery(packet({state: "show", revision: 19, frame: frame, page: 0}))
+    onDelivery(packet({state: "offline"}))
+    onEventCycle()
+    requireCheck(m.eventReview = invalid and m.eventClock = invalid and not m.displayHold.disableScreenSaver, "offline cancels Events and releases screen hold")
+    onDelivery(packet({state: "show", revision: 20, frame: frame, page: 0}))
+    onDelivery(packet({state: "show", revision: 21, frame: campaignFixture(), page: 0}))
+    onEventCycle()
+    onKeyEvent("down", true)
+    requireCheck(m.page = 1 and m.reading.visible and m.eventReview = invalid and m.displayHold.disableScreenSaver, "campaign keeps its own paging and hold after Events")
+    onDelivery(packet({state: "ready", revision: 22}))
 end sub
 
 sub main()
@@ -345,8 +435,14 @@ sub main()
     m.trim = fixtureGroup()
     m.canvas = {}
     m.top = {}
+    m.ice = "0x80F7FFFF"
+    m.paper = "0xF1FBFFFF"
+    m.muted = "0xB4D3E7FF"
+    m.amber = "0xFFDA9FFF"
+    m.rule = "0x285A72FF"
     m.watchdog = {duration: 29}
     m.settled = {}
+    m.eventTimer = {duration: 24, control: "stop"}
     m.displayHold = {disableScreenSaver: false}
     m.exitLimit = {}
     m.hintTask = fixtureLink()
@@ -514,5 +610,13 @@ sub main()
     requireCheck(m.mode = "leaving" and m.worker.closing and m.exitLimit.control = "start", "Back closes the promoted Task")
     onDelivery(packet({state: "closed", reason: "left"}))
     requireCheck(m.top.exitRequested and m.worker = invalid, "close finishes after the leave request")
+    m.worker = fixtureLink()
+    m.top.exitRequested = false
+    resetView("ready", "")
+    onDelivery(packet({state: "show", revision: 23, frame: sampleEventsFixture(), page: 0}))
+    requireCheck(m.mode = "show" and m.eventTimer.control = "start" and m.displayHold.disableScreenSaver, "Events overview active before disconnect")
+    onKeyEvent("back", true)
+    onEventCycle()
+    requireCheck(m.mode = "leaving" and m.worker.closing and m.eventTimer.control = "stop" and not m.displayHold.disableScreenSaver, "Back during rotation disconnects and releases the screen")
     if not m.failed then print "PASS complete"
 end sub

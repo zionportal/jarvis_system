@@ -12,6 +12,7 @@ from pathlib import Path
 ZONES = ('tv', 'tablet')
 FRESH_SECONDS = 28
 EVENTS_COMMANDS = ('status', 'preview')
+DESK_VIEWS = ('events-focus', 'events-timeline', 'events-stack', 'events-columns', 'campaign')
 ROY_COMMANDS = ('status', 'expand', 'tablet-status', 'expand-tablet')
 ROY_FAILURES = ('partial', 'declined', 'interrupted', 'board-timeout', 'project-unavailable',
                 'desk-changed', 'displays-changed', 'report-pending', 'board-hidden', 'board-unsaved',
@@ -155,12 +156,15 @@ def parse(query):
             raise ValueError()
     if msg['op'] == 'presence':
         hosts = msg.get('hosts')
-        if (not isinstance(hosts, dict) or set(msg) - {'op', 'hosts', 'owner', 'desk', 'receipt', 'events'}
+        if (not isinstance(hosts, dict) or set(msg) - {'op', 'hosts', 'owner', 'desk', 'receipt', 'events', 'view'}
                 or any(zone not in ZONES or not isinstance(host, str)
                        or not re.fullmatch(PATTERNS['host'], host) for zone, host in hosts.items())):
             raise ValueError()
         if 'desk' in msg and ('owner' not in msg or 'tablet' not in hosts
                               or msg['desk'] not in ('ready', 'busy')):
+            raise ValueError()
+        if 'view' in msg and (msg.get('desk') != 'busy' or 'receipt' in msg or
+                              'events' in msg or msg['view'] not in DESK_VIEWS):
             raise ValueError()
         if 'events' in msg:
             event = msg['events']
@@ -222,6 +226,7 @@ class Invitations:
         self.tv_updating = False
         self.desk = None
         self.events_report = None
+        self.desk_view = None
         self.resume_after = self.clock()
         self.changed = threading.Condition()
 
@@ -280,6 +285,10 @@ class Invitations:
                 self.desk['preview']['state'] = 'expired'
             if self.events_report and now >= self.events_report['until']:
                 self.events_report.pop('links', None)  # Retain only the expired result, never stale handles.
+            if self.desk_view:
+                owner, hosts, seen, _ = self.desk_view
+                if now - seen >= FRESH_SECONDS or not self._current_hosts(owner, hosts):
+                    self.desk_view = None
 
     def _store(self, saved):
         try:
@@ -449,6 +458,8 @@ class Invitations:
 
     def _desk_presence(self, msg, result):
         owner, hosts, now = msg['owner'], msg['hosts'], self.clock()
+        if self._current_hosts(owner, hosts):
+            self.desk_view = (owner, hosts, now, msg.get('view', msg['desk']))
         states = self._desk_states(owner, hosts)
         if not states:
             return
@@ -482,6 +493,38 @@ class Invitations:
                 job.update(state='opening', until=now + 75)
             else:
                 job['state'] = 'declined'
+
+    def _current_hosts(self, owner, hosts):
+        return bool(hosts) and all(
+            (row := self.rows.get(zone)) and row.get('owner') == owner and row.get('host') == host
+            and self.clock() - row['hostSeen'] < FRESH_SECONDS
+            and self._projection_state(zone) in ('ready', 'busy', 'showing')
+            for zone, host in hosts.items())
+
+    def screen_context(self):
+        """One local snapshot. No text from frames, identifiers, authority or physical proof."""
+        with self.changed:
+            self.expire()
+            views = {'laptop': 'unknown'}
+            if self.desk_view:
+                views['laptop'] = self.desk_view[3]
+            for zone in ZONES:
+                state = self._projection_state(zone)
+                row = self.rows.get(zone)
+                views[zone] = state
+                if state not in ('busy', 'showing'):
+                    continue
+                if row['receipt'] != row['revision']:
+                    views[zone] = 'pending'
+                    continue
+                frame = row.get('frame')
+                if frame == events_sample_v1():
+                    views[zone] = 'events-sample'
+                elif frame and frame['kind'] == 'campaign':
+                    views[zone] = 'campaign'
+                else:
+                    views[zone] = 'withheld'
+            return dict(version=1, observed=int(self.wall()), views=views)
 
     def _roy_state(self):
         """Only count a keyword after every requested screen acknowledges it."""

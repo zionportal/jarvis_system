@@ -25,7 +25,9 @@ def intercept(route):
 def measurements():
     page.wait_for_function("""() => Array.from(document.querySelectorAll('.sv-ag-box')).every(box => {
       const rect=box.lastElementChild.getBoundingClientRect();
-      return rect.width>0 && rect.height>0 && box.firstElementChild.textContent===
+      const label=box.firstElementChild.getBoundingClientRect();
+      return rect.width>0 && rect.height>0 && label.height>0 && label.bottom<=rect.top+.5 &&
+        box.firstElementChild.textContent===
         Math.round(rect.width)+' × '+Math.round(rect.height)+' px';
     })""",timeout=2200)
     return page.locator('.sv-ag-box').evaluate_all("""all=>all.map(b=>[
@@ -111,23 +113,106 @@ with sync_playwright() as pw:
           day.compact().textContent.includes('11:30 AM') && day.next().textContent.includes('Studio prep') &&
           day.events().textContent.includes('Eastern') && !StudioScreenView.agendaCards({dateKey:'2027-02-29',events:[{}]});
     }""")
-    # Events shown alone must offer just the three appointment designs.
+    # The Events sample has its own cycle and stays separate from Calendar Mix.
     events={"kind":"calendar","title":"Events","subtitle":"Sample data · Design review","sections":[{"title":"2:30 PM","subtitle":"30 min","lines":["Content planning"]},{"title":"3:45 PM","subtitle":"45 min","lines":["Review the campaign"]},{"title":"5:00 PM","subtitle":"30 min","lines":["Record the podcast"]}]}
     assert valid_frame(events)
     assert page.evaluate("f=>StudioScreenView.render(document.querySelector('#sample'),f,'tablet')",events)
-    for w,h in [(1280,800),(800,1280),(1024,600),(1920,1080),(800,480),(390,844)]:
+    variants=('focus','timeline','stack','columns')
+    tabs=page.locator('.sv-ag-tab')
+    stage=page.locator('.sv-ag-stage')
+    play=page.locator('.sv-ag-head .sv-ag-play')
+    expect(tabs).to_have_text(['A · Focus','B · Agenda','C · Wide','D · Columns'])
+    expect(play).to_have_text('Pause · 24s')
+    expect(stage).to_have_attribute('data-variant','focus')
+    page.clock.fast_forward(23000)
+    expect(stage).to_have_attribute('data-variant','focus')
+    page.clock.fast_forward(1100)
+    for i,design in enumerate(('timeline','stack','columns','focus')):
+        if i:
+            page.clock.fast_forward(24100)
+        expect(stage).to_have_attribute('data-variant',design)
+        expect(tabs.nth((i+1)%4)).to_have_attribute('aria-pressed','true')
+    play.tap()
+    expect(play).to_have_text('Play · 24s')
+    page.clock.fast_forward(75000)
+    expect(stage).to_have_attribute('data-variant','focus')
+    play.tap()
+    page.clock.fast_forward(24100)
+    expect(stage).to_have_attribute('data-variant','timeline')
+    # Tapping even the selected design holds it until the user resumes.
+    tabs.nth(1).tap()
+    expect(play).to_have_text('Play · 24s')
+    page.clock.fast_forward(50000)
+    expect(stage).to_have_attribute('data-variant','timeline')
+    play.tap()
+    page.emulate_media(reduced_motion='reduce')
+    expect(play).to_have_text('Play · 24s')
+    page.clock.fast_forward(25000)
+    expect(stage).to_have_attribute('data-variant','timeline')
+    page.emulate_media(reduced_motion='no-preference')
+    # A hidden review waits for a fresh full interval after returning.
+    play.tap()
+    page.evaluate("""() => {
+        Object.defineProperty(document,'hidden',{value:true,configurable:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    page.clock.fast_forward(25100)
+    expect(stage).to_have_attribute('data-variant','timeline')
+    page.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))")
+    page.clock.fast_forward(24100)
+    expect(stage).to_have_attribute('data-variant','stack')
+    for w,h in [(1280,800),(800,1280),(1024,600),(1920,1080),(800,480),(390,844),(360,740),(320,640)]:
         page.set_viewport_size(dict(width=w,height=h))
-        for i,design in enumerate(('focus','timeline','stack')):
-            page.locator('.sv-ag-tab').nth(i).tap()
-            expect(page.locator('.sv-ag-stage')).to_have_attribute('data-variant',design)
-            assert len(measurements())==[2,1,3][i]
+        for i,design in enumerate(variants):
+            tabs.nth(i).tap()
+            page.clock.fast_forward(25000)
+            expect(stage).to_have_attribute('data-variant',design)
+            expect(play).to_have_text('Play · 24s')
+            expect(page.locator('.sv-ag-sample')).to_have_text('Sample data')
+            assert len(measurements())==[2,1,3,3][i]
             assert not page.locator('.sv-ag-month,.sv-ag-week,.sv-ag-tile,.sv-ag-tasks').count()
             for title in ['Content planning','Review the campaign','Record the podcast']:
                 expect(page.get_by_text(title,exact=True)).to_be_visible()
+            if design=='columns':
+                expect(stage.locator('.sv-ag-start')).to_have_text(['2:30 PM','3:45 PM','5:00 PM'])
+                expect(stage.locator('.sv-ag-minutes')).to_have_text(['30','45','30'])
+                expect(stage.locator('.sv-ag-note')).to_have_text([
+                    'Ends 3:00 PM · Central','Ends 4:30 PM · Central','Ends 5:30 PM · Central'])
+                assert stage.locator('.sv-ag-column').evaluate_all("""cards=>{
+                    const rects=cards.map(n=>n.getBoundingClientRect());
+                    return rects.length===3 && rects.every((r,i)=>Math.abs(r.width-rects[0].width)<1 &&
+                        Math.abs(r.height-rects[0].height)<1 && r.top>=0 && r.bottom<=innerHeight &&
+                        (!i || r.top>=rects[i-1].bottom || r.left>=rects[i-1].right));
+                }""")
             bad=page.evaluate("""()=>[...document.querySelectorAll(
-              '.sv-scroll,.sv-ag-box,.sv-ag-compact,.sv-ag-feature,.sv-ag-list,.sv-ag-event,.sv-ag-stage'
+              '.sv-scroll,.sv-ag-box,.sv-ag-compact,.sv-ag-feature,.sv-ag-list,.sv-ag-event,.sv-ag-stage,'+
+              '.sv-ag-column,.sv-ag-dial,.sv-ag-details,.sv-ag-head,.sv-ag-name,.sv-ag-tabs,.sv-ag-tab,.sv-ag-play'
             )].filter(n=>n.scrollWidth>n.clientWidth+1||n.scrollHeight>n.clientHeight+1).map(n=>n.className)""")
             assert not bad,(w,h,design,bad)
+    # Hold a reference so removal alone cannot mask a timer running on a detached panel.
+    detached=stage.element_handle()
+    play.tap()
+    page.evaluate("StudioScreenView.clear(document.querySelector('#sample'))")
+    page.clock.fast_forward(25100)
+    assert detached.evaluate("n=>!n.isConnected && n.dataset.variant==='columns'")
+    page.evaluate("window.laptop=StudioScreenView.eventsPreview(); document.querySelector('#sample').append(laptop.panel)")
+    expect(stage).to_have_attribute('data-variant','stack')
+    page.clock.fast_forward(24100)
+    expect(stage).to_have_attribute('data-variant','columns')
+    page.evaluate('laptop.stop()')
+    page.clock.fast_forward(24100)
+    expect(stage).to_have_attribute('data-variant','columns')
+    page.evaluate('laptop.panel.remove()')
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("f=>StudioScreenView.render(document.querySelector('#sample'),f,'tablet')",events)
+    expect(play).to_have_text('Play · 24s')
+    page.clock.fast_forward(25100)
+    expect(stage).to_have_attribute('data-variant','focus')
+    play.tap()
+    page.clock.fast_forward(25100)
+    expect(stage).to_have_attribute('data-variant','timeline')
+    # Return to the comparison fixture's phone viewport for its existing checks.
+    page.set_viewport_size(dict(width=390,height=844))
     events['sections'][0]['title']='10:30 AM'
     page.evaluate("f=>StudioScreenView.render(document.querySelector('#sample'),f,'tablet')",events)
     expect(page.locator('.sv-ag-panel')).to_have_count(0)
@@ -149,4 +234,4 @@ with sync_playwright() as pw:
     expect(page.locator('#sample')).to_be_empty()
     assert not errors,errors
     browser.close()
-    print('60 Events and Calendar layouts, measured cards, fixed neighbors, rotation, touch, reduced motion, fallback and cleanup passed.')
+    print('Events and Calendar layouts, measured cards, fixed neighbors, rotation, touch, reduced motion, fallback and cleanup passed.')

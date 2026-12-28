@@ -112,6 +112,16 @@ const post=async (handler,body,extra={})=>{
   assert.equal(messages.at(-1).events,undefined);
   assert.equal((await post(workspace,{...preview,desk:'busy',events})).code,200);
   assert.deepEqual(messages.at(-1),{op:'presence',hosts,owner,desk:'busy',events});
+  for(const view of ['events-focus','events-timeline','events-stack','events-columns','campaign']){
+    const report={...deskReady,desk:'busy',view};
+    assert.equal((await post(workspace,report)).code,200);
+    assert.deepEqual(messages.at(-1),{op:'presence',hosts,owner,desk:'busy',view});
+    await post(workspace,report,away);
+    assert.deepEqual(messages.at(-1),{op:'presence',hosts});
+    for(const extra of [{desk:'ready'},{view:'private title'},{view:['events']},{events}]){
+      assert.equal((await post(workspace,{...report,...extra})).code,400);
+    }
+  }
   for(const extra of [{hosts:tabletHost},{events},{events:'open'},{desk:'busy'},
     {events:{id:events}},{desk:'busy',events,receipt:{id:roy,state:'opened'}}])
     assert.equal((await post(workspace,{...preview,...extra})).code,400);

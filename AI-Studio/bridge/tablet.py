@@ -88,7 +88,29 @@ def _roy(op):
     return result
 
 
+def screen_context():
+    """Read only fixed labels from the current user's connector. Never cache responses."""
+    data = _post("desk-context", "status")
+    allowed = {"offline", "unavailable", "quiet", "connecting", "ready", "pending",
+               "events-sample", "campaign", "withheld"}
+    if (not isinstance(data, dict) or set(data) != {"version", "observed", "views"} or
+            type(data["version"]) is not int or data["version"] != 1 or
+            type(data["observed"]) is not int or abs(time.time() - data["observed"]) > 5 or
+            not isinstance(data["views"], dict) or set(data["views"]) != {"tv", "tablet", "laptop"} or
+            data["views"]["laptop"] not in ("unknown", "ready", "busy", *screen_pair.DESK_VIEWS) or
+            any(data["views"][zone] not in allowed for zone in screen_pair.ZONES)):
+        raise ValueError()
+    return data
+
+
 def main(argv):
+    if argv == ["screen-context"]:
+        try:
+            print(_json(screen_context()))
+            return 0
+        except Exception:
+            print("No recent, verified display context.", file=sys.stderr)
+            return 1
     if argv in (["events-status"], ["preview-events"]):
         op = "status" if argv[0] == "events-status" else "preview"
         try:
@@ -115,7 +137,7 @@ def main(argv):
         return 0 if argv[0] == "roy-status" or result["state"] in {"requested", "opening", "synced"} else 1
     if not argv or argv[1:] not in ([], ["--tv"]) or argv[0] not in ("status", "identify", "show", "clear"):
         print("Usage: python tablet.py status|identify|show|clear [--tv] or roy-status|expand-roy [--tablet-only]"
-              " or events-status|preview-events", file=sys.stderr)
+              " or events-status|preview-events|screen-context", file=sys.stderr)
         return 2
     zone = "tv" if len(argv) == 2 else "tablet"
     query = {"op": argv[0]}

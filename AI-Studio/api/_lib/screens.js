@@ -59,7 +59,7 @@ function offer(value){
 }
 
 async function presence(body,res,owner){
-  const {hosts,desk,receipt,events}=body;
+  const {hosts,desk,receipt,events,view}=body;
   const keys=['action','op','hosts'];
   if(desk!==undefined){
     if(!['ready','busy'].includes(desk)||!validHost(hosts?.tablet))return invalid(res);
@@ -77,6 +77,11 @@ async function presence(body,res,owner){
         !(desk==='ready'&&events==='ready'||desk==='busy'&&validHost(events)))return invalid(res);
     keys.push('events');
   }
+  if(view!==undefined){
+    if(desk!=='busy'||events!==undefined||receipt!==undefined||
+       !['events-focus','events-timeline','events-stack','events-columns','campaign'].includes(view))return invalid(res);
+    keys.push('view');
+  }
   if(!exact(body,keys)||!hosts||Array.isArray(hosts)||typeof hosts!=='object'||
       Object.entries(hosts).some(([z,h])=>!zones.includes(z)||!validHost(h)))return invalid(res);
   try{
@@ -85,6 +90,7 @@ async function presence(body,res,owner){
     if(owner&&desk)msg.desk=desk;
     if(owner&&receipt)msg.receipt=receipt;
     if(owner&&events)msg.events=events;
+    if(owner&&view)msg.view=view;
     const data=await forward(msg);
     if(data?.state!=='ok'||zones.some(z=>!lampStates.includes(data[z])||
         (!hosts[z]&&['ready','quiet','waiting'].includes(data[z]))))return offline(res);

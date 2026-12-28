@@ -25,11 +25,47 @@ sub init()
     m.hintTask = invalid
     m.hintInterval = m.top.findNode("hintInterval")
     m.hintInterval.observeField("fire", "onHintInterval")
+    m.eventTimer = m.top.findNode("eventCycle")
+    m.eventTimer.observeField("fire", "onEventCycle")
     m.cooling = false
     m.worker = invalid
     drawTrim()
     openHome("")
     m.top.setFocus(true)
+end sub
+
+' The design review is local to its exact sample. No cycling action changes
+' a frame, page revision, acknowledgment, display hold or transport watchdog.
+sub stopEventCycle()
+    if m.eventTimer <> invalid then m.eventTimer.control = "stop"
+    m.eventClock = invalid
+end sub
+
+sub refreshEventReview()
+    stopEventCycle()
+    if m.mode <> "show" or m.page <> 0 or m.eventReview = invalid then return
+    drawEventsSample(m.eventReview.frame)
+    if not m.eventReview.held
+        m.eventClock = createObject("roTimespan")
+        m.eventClock.mark()
+        m.eventTimer.duration = 24
+        m.eventTimer.control = "start"
+    end if
+end sub
+
+sub onEventCycle()
+    if m.worker = invalid or m.eventClock = invalid or m.eventReview = invalid then return
+    if m.mode <> "show" or m.page <> 0 or m.eventReview.held then return
+    ' An old timer callback can arrive just after a new sample or resume.
+    remaining = 24000 - m.eventClock.totalMilliseconds()
+    if remaining > 0
+        m.eventTimer.control = "stop"
+        m.eventTimer.duration = remaining / 1000.0
+        m.eventTimer.control = "start"
+        return
+    end if
+    m.eventReview.index = (m.eventReview.index + 1) mod 4
+    refreshEventReview()
 end sub
 
 sub openHome(reason as string)
@@ -274,6 +310,20 @@ function onKeyEvent(key as string, pressed as boolean) as boolean
         return true
     end if
     if m.mode = "show"
+        if m.eventReview <> invalid and m.page = 0
+            if key = "OK"
+                m.eventReview.held = not m.eventReview.held
+                refreshEventReview()
+                return true
+            else if key = "up" or key = "down"
+                stepBy = 1
+                if key = "up" then stepBy = 3
+                m.eventReview.index = (m.eventReview.index + stepBy) mod 4
+                m.eventReview.held = true
+                refreshEventReview()
+                return true
+            end if
+        end if
         if key = "right" or key = "down" or key = "fastforward"
             goToPage(m.page + 1)
             return true

@@ -61,6 +61,35 @@ class Events(unittest.TestCase):
             self.assertEqual(self.listen(zone, 2)['state'], 'idle')
         return dict(READY, desk='busy', events=ticket)
 
+    def test_screen_context_is_an_ephemeral_allowlist(self):
+        query = dict(op='presence', owner=OWNER, hosts=HOSTS, desk='busy')
+        for value in ('private user text', ['campaign'], None):
+            with self.assertRaises(ValueError):
+                self.call(**query, view=value)
+        self.call(**self.claim())
+        for zone in pair.ZONES:
+            self.listen(zone, 2)
+        self.listen('tv', 3)
+        self.call(**query, view='events-focus')
+        self.assertEqual(self.room.screen_context(), dict(version=1, observed=0,
+            views=dict(laptop='events-focus', tv='events-sample', tablet='pending')))
+        self.listen('tablet', 3)
+        self.call(**query, view='events-columns')
+        self.assertEqual(self.room.screen_context()['views'],
+                         dict(laptop='events-columns', tv='events-sample', tablet='events-sample'))
+        self.room.rows['tv']['frame']=dict(SAMPLE, title='Private appointment')
+        self.room.rows['tablet']['frame']=dict(SAMPLE, kind='mail', title='Private sender')
+        self.assertEqual(self.room.screen_context()['views'],
+                         dict(laptop='events-columns', tv='withheld', tablet='withheld'))
+        self.call(**query)
+        self.assertEqual(self.room.screen_context()['views']['laptop'], 'busy')
+        self.now = pair.FRESH_SECONDS
+        self.assertEqual(self.room.screen_context()['views'],
+                         dict(laptop='unknown', tv='quiet', tablet='quiet'))
+        self.now = 50
+        self.assertEqual(self.room.screen_context()['views'],
+                         dict(laptop='unknown', tv='offline', tablet='offline'))
+
     def test_exact_sample_three_distinct_receipts_and_expiry(self):
         ack = self.claim()
         self.call(**ack)
@@ -226,6 +255,25 @@ class Console(unittest.TestCase):
                     self.assertEqual(handler.reply.call_args.args, (expected,))
                 screens.events.assert_called_once_with(op)
                 screens.roy.assert_not_called()
+
+    def test_context_is_local_only_and_rejects_stale_or_arbitrary_labels(self):
+        import time
+        self.assertNotIn('desk-context', jupiter.ALLOWED)
+        observed = int(time.time())
+        labels = dict(tv='events-sample', tablet='withheld', laptop='events-columns')
+        valid = dict(version=1, observed=observed, views=labels)
+        self.reply.read.return_value = json.dumps(valid).encode()
+        self.assertEqual(self.cli('screen-context')[0], 0)
+        _, _, raw, _ = self.conn.request.call_args.args
+        with patch.object(jupiter, 'used', {}):
+            with self.assertRaises(ValueError):
+                jupiter.authorize(json.loads(raw), self.key)
+            self.assertEqual(jupiter.authorize(json.loads(raw), self.key, loopback=True),
+                             ('desk-context', 'local', 'status'))
+        for bad in [dict(valid, observed=observed-60), dict(valid, observed=observed+60),
+                    dict(valid, views=dict(labels, tv='free form')), dict(valid, other='anything')]:
+            self.reply.read.return_value = json.dumps(bad).encode()
+            self.assertEqual(self.cli('screen-context'), (1, ''))
 
     def test_no_arguments_custom_messages_or_untrusted_output(self):
         for cmd in ('events-status', 'preview-events'):

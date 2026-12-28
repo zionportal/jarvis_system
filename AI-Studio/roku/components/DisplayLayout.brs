@@ -55,6 +55,8 @@ sub drawTrim()
 end sub
 
 sub resetView(mode as string, status as string)
+    stopEventCycle()
+    m.eventReview = invalid
     m.settled.control = "stop"
     if m.displayHold <> invalid then m.displayHold.disableScreenSaver = false
     m.mode = mode
@@ -307,7 +309,10 @@ sub drawWork(frame as object, requested as integer)
         board = campaignBoard(frame)
         if board <> invalid then drawCampaign(frame, board)
     else if frame.kind = "calendar"
-        if eventsSample(frame) then drawEventsSample(frame)
+        if eventsSample(frame)
+            m.hud = m.body.createChild("Group")
+            m.eventReview = {frame: frame, index: 0, held: false}
+        end if
     end if
     goToPage(requested)
 end sub
@@ -328,73 +333,148 @@ function eventsSample(frame as object) as boolean
     return true
 end function
 
-' Keep the heading outside its panel. All text is inside the FHD safe area.
-sub eventPanel(heading as string, x, y, w, h, primary as boolean)
-    edge = "0x26526BFF"
-    fill = "0x081F32FF"
-    ink = m.muted
-    if primary
-        edge = "0x32899BFF"
-        fill = "0x092A40FF"
-        ink = m.ice
-    end if
+' A single order and palette follow each appointment across all four views.
+function eventInk(i as integer) as string
+    if i = 1 then return m.amber
+    if i = 2 then return "0xCBB6FFFF"
+    return m.ice
+end function
+
+sub eventPanel(i as integer, x, y, w, h)
+    headings = ["Up next", "Later", "After that"]
+    edges = ["0x32899BFF", "0x685A40FF", "0x504873FF"]
+    fills = ["0x092A40FF", "0x182431FF", "0x111F37FF"]
+    ink = eventInk(i)
+    ' Both labels sit outside the exact native rectangle they describe.
     panel(m.hud, x, y - 43, 10, 10, ink)
-    hudText(heading, x + 28, y - 68, w - 320, 58, 37, ink)
-    hudText(w.toStr() + " × " + h.toStr() + " px", x + w - 300, y - 68, 298, 58, 32, m.muted, "right")
-    panel(m.hud, x, y, w, h, edge)
-    panel(m.hud, x + 2, y + 2, w - 4, h - 4, fill)
+    hudText(headings[i], x + 28, y - 68, w - 298, 58, 37, ink)
+    hudText(w.toStr() + " × " + h.toStr() + " px", x + w - 260, y - 68, 258, 58, 32, m.muted, "right")
+    panel(m.hud, x, y, w, h, edges[i])
+    panel(m.hud, x + 2, y + 2, w - 4, h - 4, fills[i])
     panel(m.hud, x, y, 82, 4, ink)
     panel(m.hud, x, y, 4, 26, ink)
-    panel(m.hud, x + w - 38, y + h - 3, 38, 3, edge)
-    panel(m.hud, x + w - 3, y + h - 24, 3, 24, edge)
+    panel(m.hud, x + w - 38, y + h - 3, 38, 3, ink)
+    panel(m.hud, x + w - 3, y + h - 24, 3, 24, ink)
+end sub
+
+' Each tick corresponds to one minute of duration on a one-hour scale.
+sub eventRing(item as object, i as integer, cx, cy, radius)
+    minutes = val(item.subtitle)
+    for t = 0 to 59
+        a = t * 6.2831853 / 60
+        ink = "0x2A465CFF"
+        if t < minutes then ink = eventInk(i)
+        h = int(radius * 0.09)
+        if t mod 5 = 0 then h = h * 2
+        tick = panel(m.hud, cx + radius * sin(a) - 2, cy - radius * cos(a) - h / 2, 4, h, ink)
+        tick.scaleRotateCenter = [2, h / 2]
+        tick.rotation = -a
+    end for
+    hudText(item.subtitle, cx - 108, cy - 45, 216, 90, 46, m.paper, "center")
+end sub
+
+sub drawEventFocus(rows as object)
+    eventPanel(0, 112, 278, 1024, 642)
+    hudText(rows[0].title, 174, 369, 580, 184, 148, m.ice)
+    eventRing(rows[0], 0, 938, 461, 134)
+    panel(m.hud, 174, 656, 900, 2, "0x286077FF")
+    panel(m.hud, 174, 655, 76, 4, m.ice)
+    hudText(rows[0].lines[0], 174, 700, 900, 142, 92, m.paper)
+    for i = 1 to 2
+        y = 278 + (i - 1) * 372
+        eventPanel(i, 1176, y, 632, 270)
+        hudText(rows[i].title, 1216, y + 24, 328, 100, 72, eventInk(i))
+        hudText(rows[i].subtitle, 1558, y + 34, 210, 80, 38, m.muted, "right")
+        panel(m.hud, 1216, y + 138, 552, 1, m.rule)
+        hudText(rows[i].lines[0], 1216, y + 158, 552, 82, 48, m.paper)
+    end for
+end sub
+
+sub drawEventAgenda(rows as object)
+    panel(m.hud, 133, 339, 3, 500, m.rule)
+    for i = 0 to 2
+        y = 258 + i * 250
+        ink = eventInk(i)
+        panel(m.hud, 119, y + 66, 31, 31, ink)
+        panel(m.hud, 122, y + 69, 25, 25, "0x031220FF")
+        panel(m.hud, 129, y + 76, 11, 11, ink)
+        panel(m.hud, 150, y + 80, 32, 3, ink)
+        eventPanel(i, 182, y, 1626, 162)
+        hudText(rows[i].title, 228, y + 21, 345, 120, 74, ink)
+        panel(m.hud, 600, y + 33, 2, 96, m.rule)
+        hudText(rows[i].lines[0], 653, y + 24, 814, 114, 62, m.paper)
+        hudText(rows[i].subtitle, 1510, y + 36, 244, 90, 48, ink, "right")
+    end for
+end sub
+
+sub drawEventWide(rows as object)
+    eventPanel(0, 112, 278, 1696, 312)
+    hudText(rows[0].title, 166, 307, 536, 156, 130, m.ice)
+    hudText(rows[0].subtitle, 170, 476, 234, 80, 48, m.paper)
+    ' Twelve five-minute divisions, with the first half lit for 30 minutes.
+    for t = 0 to 11
+        ink = m.rule
+        if t < 6 then ink = m.ice
+        panel(m.hud, 416 + 22 * t, 511, 16, 10, ink)
+    end for
+    panel(m.hud, 730, 329, 2, 210, m.rule)
+    hudText(rows[0].lines[0], 786, 332, 966, 204, 100, m.paper)
+    for i = 1 to 2
+        x = 112 + (i - 1) * 864
+        eventPanel(i, x, 686, 832, 234)
+        hudText(rows[i].title, x + 42, 700, 438, 100, 74, eventInk(i))
+        hudText(rows[i].subtitle, x + 518, 710, 272, 80, 40, m.muted, "right")
+        panel(m.hud, x + 42, 804, 748, 1, m.rule)
+        hudText(rows[i].lines[0], x + 42, 811, 748, 92, 56, m.paper)
+    end for
+end sub
+
+sub drawEventColumns(rows as object)
+    for i = 0 to 2
+        x = 112 + 576 * i
+        eventPanel(i, x, 278, 544, 642)
+        hudText(rows[i].title, x + 22, 300, 500, 128, 91, eventInk(i), "center")
+        eventRing(rows[i], i, x + 272, 568, 113)
+        panel(m.hud, x + 50, 718, 444, 1, m.rule)
+        hudText(rows[i].lines[0], x + 24, 735, 496, 154, 56, m.paper, "center", 2)
+    end for
 end sub
 
 sub drawEventsSample(frame as object)
-    m.hud = m.body.createChild("Group")
+    if m.hud.getChildCount() > 0 then m.hud.removeChildrenIndex(m.hud.getChildCount(), 0)
+    index = m.eventReview.index
+    names = ["A  Focus", "B  Agenda", "C  Wide", "D  Columns"]
     panel(m.hud, 0, 0, 1920, 1080, "0x031220FF")
-    ' Calendar mark and review label remain visible at a distance.
     panel(m.hud, 112, 87, 60, 54, m.ice)
     panel(m.hud, 116, 100, 52, 37, "0x031220FF")
     for x = 125 to 155 step 30
         panel(m.hud, x, 79, 5, 13, m.ice)
     end for
     panel(m.hud, 125, 110, 12, 12, m.ice)
-    hudText(frame.title, 202, 64, 590, 100, 76, m.paper)
-    hudText(frame.subtitle, 852, 75, 956, 78, 38, m.amber, "right")
-    panel(m.hud, 112, 178, 1696, 2, m.rule)
-    panel(m.hud, 112, 178, 120, 3, m.ice)
-
-    first = frame.sections[0]
-    eventPanel("Up next", 112, 278, 1024, 642, true)
-    hudText(first.title, 174, 369, 580, 184, 148, m.ice)
-    ' The highlighted half of the dial represents the sample's 30 minutes.
-    for i = 0 to 59
-        a = i * 6.2831853 / 60
-        ink = "0x26566AFF"
-        if i < 30 then ink = m.ice
-        h = 12
-        if i mod 5 = 0 then h = 24
-        tick = panel(m.hud, 938 + 134 * sin(a) - 2, 461 - 134 * cos(a) - h / 2, 4, h, ink)
-        tick.scaleRotateCenter = [2, h / 2]
-        tick.rotation = -a
+    hudText(frame.title, 202, 64, 306, 100, 76, m.paper)
+    panel(m.hud, 520, 85, 2, 58, m.rule)
+    hudText(names[index], 562, 75, 456, 78, 48, m.ice)
+    hudText(frame.subtitle, 1028, 75, 780, 78, 38, m.amber, "right")
+    for i = 0 to 3
+        ink = m.rule
+        if index = i then ink = m.ice
+        panel(m.hud, 112 + 428 * i, 177, 412, 4, ink)
     end for
-    hudText(first.subtitle, 830, 416, 216, 90, 46, m.paper, "center")
-    panel(m.hud, 174, 656, 900, 2, "0x286077FF")
-    panel(m.hud, 174, 655, 76, 4, m.ice)
-    hudText(first.lines[0], 174, 700, 900, 142, 92, m.paper)
-
-    labels = ["Later", "After that"]
-    for i = 0 to 1
-        item = frame.sections[i + 1]
-        y = 278 + i * 372
-        eventPanel(labels[i], 1176, y, 632, 270, false)
-        hudText(item.title, 1216, y + 24, 328, 100, 72, m.ice)
-        hudText(item.subtitle, 1558, y + 34, 210, 80, 38, m.muted, "right")
-        panel(m.hud, 1216, y + 138, 552, 1, m.rule)
-        hudText(item.lines[0], 1216, y + 158, 552, 82, 48, m.paper)
-    end for
-    hudText("Right     Details", 112, 955, 650, 60, 30, m.muted)
-    hudText("Back     Disconnect", 1108, 955, 700, 60, 30, m.muted, "right")
+    if index = 0
+        drawEventFocus(frame.sections)
+    else if index = 1
+        drawEventAgenda(frame.sections)
+    else if index = 2
+        drawEventWide(frame.sections)
+    else
+        drawEventColumns(frame.sections)
+    end if
+    action = "OK   Hold   ·   24 s"
+    if m.eventReview.held then action = "OK   Resume"
+    hudText(action, 112, 955, 410, 60, 31, m.ice)
+    hudText("Up / Down   Step", 552, 955, 390, 60, 31, m.muted)
+    hudText("Right   Details", 972, 955, 350, 60, 31, m.muted, "center")
+    hudText("Back   Disconnect", 1390, 955, 418, 60, 31, m.muted, "right")
 end sub
 
 sub goToPage(requested as integer)
@@ -407,6 +487,7 @@ sub goToPage(requested as integer)
         m.hud.visible = (requested = 0)
         m.reading.visible = (requested > 0)
         m.trim.visible = (requested > 0)
+        if m.eventReview <> invalid then refreshEventReview()
         if requested = 0 then return
     end if
     if pages > 1

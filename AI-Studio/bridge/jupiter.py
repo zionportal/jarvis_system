@@ -72,7 +72,10 @@ def authorize(body, key, *, loopback=False):
     service, account, query = data["service"], data["account"], data["query"]
     if not isinstance(query, str):
         raise ValueError()
-    if service == "desk-events":
+    if service == "desk-context":
+        if not loopback or account != "local" or query != "status":
+            raise ValueError()
+    elif service == "desk-events":
         if not loopback or account != "local" or query not in screen_pair.EVENTS_COMMANDS:
             raise ValueError()
     elif service == "desk-roy":
@@ -776,6 +779,8 @@ class Handler(BaseHTTPRequestHandler):
                              loopback=self.client_address[0] == ADDRESS[0])
         except Exception:
             return self.reply(403, error="Jupiter rejected the request. Check the connection and clock.")
+        if args[0] == "desk-context":
+            return self.reply(200, **screens.screen_context())
         if args[0] == "desk-events":
             return self.reply(200, **screens.events(args[2]))
         if args[0] == "desk-roy":

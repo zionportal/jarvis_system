@@ -30,33 +30,56 @@ window.StudioScreenLinks=(()=>{
   function changed(){window.dispatchEvent(new Event('studio-presence'));}
   function pause(){
     clearTimeout(timer);
+    pendingEvents=null;
     probe?.controller.abort();probe=null;
     offers={};snapshot={};observed=failures=0;
     changed();
   }
-  let lastRoy='', lastEvents='';
+  let lastRoy='', lastEvents='', pendingEvents;
+  // Never carry a receipt across other work, even if the desk becomes idle again.
+  const cancelEvents=()=>{pendingEvents=null;};
+  window.addEventListener('workspace-page',cancelEvents);
+  window.addEventListener('input',cancelEvents,true);
   // The tower can request one local, synthetic Events preview on an empty
   // desk. No frame, URL, workspace name or arbitrary command comes from it.
   async function receiveEvents(id,held,hosts){
     if(id===lastEvents||typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))return;
+    const versions=held.map(l=>l?.version);
     const stillHere=()=>desktop&&!paused&&!document.hidden&&window.studioSession?.signedIn&&
-      held.every(l=>l?.home&&current(l)&&l.host===hosts[l.zone]&&usable(l)&&
+      held.every((l,i)=>l?.home&&current(l)&&l.host===hosts[l.zone]&&l.version===versions[i]&&usable(l)&&
         home(l.zone)?.saved&&!l.frame&&!l.sending);
     const desk=window.studioResting;
     if(!stillHere()||!window.studioScreens.canLaunchRoy()||!desk?.canReview())return;
     lastEvents=id;
     if(!desk.previewEvents())return;
-    // The receipt is only for a mounted, visible layout after paint.
-    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const review=document.querySelector('.rd-review [data-review="laptop"]');
-    const boxes=review?.querySelectorAll('.sv-ag-box');
-    if(!stillHere()||!desk.reviewing||!boxes?.length||![...boxes].every(b=>{
-      const r=b.getBoundingClientRect();
-      return r.width>0&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;
-    }))return desk.endReview();
-    await window.studioSession.request('screen-pair',{
+    const until=Date.now()+20000;
+    const visible=()=>{
+      if(!stillHere()||!desk.reviewing||!review?.isConnected||Date.now()>=until||
+         window.workspacePage()!=='overview'||window.desktopVoice?.isAsking?.()||
+         document.querySelector('dialog[open],body.sc-park,#desktop-voice-menu:not([hidden])'))return false;
+      const boxes=review.querySelectorAll('.sv-ag-box');
+      return boxes.length>0&&[...boxes].every(b=>{
+        const r=b.getBoundingClientRect();
+        return r.width>0&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;
+      });
+    };
+    const receipt=pendingEvents={id,visible,painted:false};
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(pendingEvents!==receipt)return;
+    if(!visible()){
+      pendingEvents=null;
+      if(review?.isConnected)desk.endReview();
+      return;
+    }
+    receipt.painted=true;
+    const reply=await window.studioSession.request('screen-pair',{
       op:'presence',hosts,desk:'busy',events:id
     },{signal:AbortSignal.timeout(8500)});
+    // Away from Home the API can return ordinary lights without forwarding
+    // the owner-only receipt. A lost reply also leaves one guarded retry.
+    if(pendingEvents===receipt&&zones.every(z=>reply?.[z]==='ready'&&reply.home?.[z]?.saved))
+      pendingEvents=null;
   }
   async function receiveRoy(id,held,hosts){
     if(id===lastRoy||typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))return;
@@ -84,6 +107,19 @@ window.StudioScreenLinks=(()=>{
     if(desktop&&!document.hidden&&hosts.tablet&&held.every(l=>!l||l.home&&l.host)&&window.studioScreens?.canLaunchRoy)
       msg.desk=window.studioScreens.canLaunchRoy(!hosts.tv)?'ready':'busy';
     if(msg.desk==='ready'&&hosts.tv&&window.studioResting?.canReview())msg.events='ready';
+    // Reuse one normal heartbeat. Jupiter consumes the same offer only once.
+    if(pendingEvents?.painted){
+      if(msg.desk==='busy'&&pendingEvents.visible())msg.events=pendingEvents.id;
+      pendingEvents=null;
+    }
+    // Report only a visible layout code, never DOM text, appointments or drafts.
+    if(msg.desk==='busy'&&!msg.events&&!document.querySelector('dialog[open],body.sc-park')){
+      const stage=document.querySelector('.rd-review [data-review="laptop"] .sv-ag-stage');
+      const layout=stage?.dataset.variant;
+      if(window.studioResting?.reviewing&&stage?.getClientRects().length&&
+          ['focus','timeline','stack','columns'].includes(layout))msg.view='events-'+layout;
+      else if(document.querySelector('.cp-surface.cp-board')?.getClientRects().length)msg.view='campaign';
+    }
     const timeout=setTimeout(()=>controller.abort(),8500);
     attempt.promise=(async()=>{
       try{
@@ -134,7 +170,7 @@ window.StudioScreenLinks=(()=>{
   window.addEventListener('offline',pause);
   window.addEventListener('focus',()=>{if(!fresh()||Date.now()-observed>5000)watch();});
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden)clearTimeout(timer);
+    if(document.hidden){clearTimeout(timer);cancelEvents();}
     else{changed();watch();}
   });
   window.addEventListener('pageshow',()=>{paused=false;if(!fresh())watch();});
