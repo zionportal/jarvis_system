@@ -1,5 +1,5 @@
 /* First rule pairs this sheet with the staged Home reader. */
-:root {--ava-layout:campaign-6}
+:root {--ava-layout:campaign-7}
 /* A single scroll surface for touch, remotes and Studio's page commands. */
 .sv-screen {
   --sv-ice:#81faff;
@@ -897,4 +897,75 @@
   .sv-ag-panel[data-review] .sv-ag-tab {font-size:12px;padding-inline:0}
   .sv-ag-panel[data-review] .sv-ag-name {gap:.44em}
   .sv-ag-panel[data-review] .sv-ag-sample {font-size:10px}
+}
+
+/* Samsung Events sample. A list can use one third beside Up next or all the space. */
+.sv-ag-panel[data-review=sizes] .sv-ag-tab {
+  display:flex;align-items:center;justify-content:center;gap:.55em;white-space:nowrap
+}
+.sv-ag-panel[data-review=sizes] .sv-ag-tab::before {
+  content:"";box-sizing:border-box;width:1.4em;height:1em;border-radius:.18em;
+  border:.09em solid currentColor;box-shadow:inset -.39em 0 currentColor
+}
+.sv-ag-panel[data-review=sizes] .sv-ag-tab:nth-child(2)::before {box-shadow:inset .39em 0 currentColor}
+.sv-ag-panel[data-review=sizes] .sv-ag-tab:last-child::before {box-shadow:inset 0 0 0 .12em #07192b;background:currentColor}
+.sv-ag-stage[data-variant=agenda-right] {grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.sv-ag-stage[data-variant=agenda-left] {grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.sv-ag-stage[data-variant=agenda-full] {grid-template:100%/100%}
+.sv-ag-panel[data-review=sizes] .sv-ag-box {gap:.45em}
+.sv-ag-panel[data-review=sizes] :is(.sv-ag-feature,.sv-ag-list) {container-type:size}
+.sv-ag-panel[data-review=sizes] .sv-ag-feature {padding:2em;gap:.34em}
+.sv-ag-panel[data-review=sizes] .sv-ag-feature::before {background:linear-gradient(#00132272,transparent 30%,#02101c35 45%,#031421dc 75%,#01101efc)}
+.sv-ag-panel[data-review=sizes] .sv-ag-feature .sv-ag-label {font-size:max(13px,2.4cqw)}
+.sv-ag-panel[data-review=sizes] .sv-ag-time {font-size:min(11.8cqw,19cqh);line-height:1.12}
+.sv-ag-panel[data-review=sizes] .sv-ag-headline {font-size:min(5.4cqw,10cqh);font-weight:560;line-height:1.15;letter-spacing:-.04em}
+.sv-ag-panel[data-review=sizes] .sv-ag-note {font-size:max(14px,2.65cqw);margin-top:.25em}
+.sv-ag-panel[data-review=sizes] .sv-ag-list {padding:1.1em;gap:1em}
+@media (max-height:520px) {
+  .sv-ag-panel[data-review=sizes] .sv-ag-list {padding:.78em;gap:.56em}
+}
+.sv-ag-panel[data-review=sizes] :is(.sv-ag-year,.sv-ag-cap .sv-ag-label) {font-size:max(11px,.73em)}
+.sv-ag-panel[data-review=sizes] .sv-ag-title {font-size:min(8.08cqw,5.4cqh);line-height:1.1;letter-spacing:-.035em;font-weight:550}
+.sv-ag-panel[data-review=sizes] .sv-ag-rows {gap:0;font-size:clamp(14px,min(5.28cqw,4.4cqh),52px)}
+.sv-ag-panel[data-review=sizes] .sv-ag-event {grid-template-columns:4.15em minmax(0,1fr);gap:.32em 1.47em;align-items:baseline;padding-inline:.68em;letter-spacing:-.02em}
+.sv-ag-panel[data-review=sizes] .sv-ag-event[aria-current] {
+  border-radius:.72em;background:linear-gradient(101deg,#24bfda25,#22bbd609);
+  box-shadow:inset 0 0 0 1px #68eaf856
+}
+.sv-ag-panel[data-review=sizes] .sv-ag-event[aria-current]+.sv-ag-event {border:0}
+.sv-ag-panel[data-review=sizes] .sv-ag-event::after {
+  box-sizing:border-box;left:5.14em;top:calc(50% - .32em);width:.63em;height:.63em;border:0;
+  border-radius:50%;background:var(--ag-tint);box-shadow:0 0 0 .22em #102d41,0 0 .8em var(--ag-tint)
+}
+.sv-ag-panel[data-review=sizes] .sv-ag-event::before {content:"";position:absolute;top:0;bottom:0;left:5.45em;border-left:1px solid #70d8fc45}
+.sv-ag-panel[data-review=sizes] .sv-ag-event:first-child::before {top:50%}
+.sv-ag-panel[data-review=sizes] .sv-ag-event:last-child::before {bottom:50%}
+.sv-ag-panel[data-review=sizes] .sv-ag-start {grid-row:1/3;align-self:center;font:600 1em/1.25 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.sv-ag-panel[data-review=sizes] .sv-ag-line {font-size:1.02em;letter-spacing:-.024em;text-wrap:balance}
+.sv-ag-panel[data-review=sizes] .sv-ag-duration {grid-column:2;font-size:.88em}
+@container (min-width:415px) {
+  .sv-ag-panel[data-review=sizes] .sv-ag-event {grid-template-columns:4.15em 1fr auto}
+  .sv-ag-panel[data-review=sizes] .sv-ag-start {grid-row:1}
+  .sv-ag-panel[data-review=sizes] .sv-ag-duration {grid-column:auto}
+}
+.sv-ag-stage[data-variant=agenda-full] .sv-ag-rows {font-size:clamp(16px,min(4cqw,6.8cqh),54px)}
+.sv-ag-panel[data-review=sizes] .sv-ag-total {font-size:max(12px,.76em);padding-top:1em}
+@media (max-aspect-ratio:11/10),(max-width:720px) {
+  .sv-ag-panel[data-review=sizes] {min-height:505px;height:100%;font-size:clamp(14px,min(2.48vw,2.05vh),24px)}
+  .sv-ag-stage[data-variant=agenda-right] {grid-template:minmax(0,2fr) minmax(0,1fr)/100%}
+  .sv-ag-stage[data-variant=agenda-left] {grid-template:minmax(0,1fr) minmax(0,2fr)/100%}
+  .sv-ag-panel[data-review=sizes] .sv-ag-tab:first-child::before {box-shadow:inset 0 -.29em currentColor}
+  .sv-ag-panel[data-review=sizes] .sv-ag-tab:nth-child(2)::before {box-shadow:inset 0 .29em currentColor}
+  .sv-ag-panel[data-review=sizes] .sv-ag-list {padding:.82em 1em;gap:.42em}
+  .sv-ag-panel[data-review=sizes] .sv-ag-rows {font-size:clamp(14px,min(3.25cqw,7.5cqh),44px)}
+  .sv-ag-panel[data-review=sizes] .sv-ag-title {font-size:min(6cqw,10cqh)}
+  .sv-ag-panel[data-review=sizes] .sv-ag-total {padding-top:.6em}
+  .sv-ag-panel[data-review=sizes] .sv-ag-feature {padding:1.4em}
+  .sv-ag-panel[data-review=sizes] .sv-ag-time {font-size:min(14.5cqw,23cqh)}
+  .sv-ag-panel[data-review=sizes] .sv-ag-headline {font-size:min(6.6cqw,11cqh)}
+  .sv-ag-panel[data-review=sizes] .sv-ag-note {font-size:max(14px,3.5cqw)}
+}
+@media (max-width:490px), (max-aspect-ratio:11/10) and (max-height:970px) {
+  .sv-ag-panel[data-review=sizes] .sv-ag-stage:not([data-variant=agenda-full]) {grid-template-rows:1fr 1fr}
+  .sv-ag-panel[data-review=sizes] .sv-ag-tab::before {display:none}
 }

@@ -243,6 +243,56 @@ with sync_playwright() as pw:
     play.tap()
     page.clock.fast_forward(25100)
     expect(stage).to_have_attribute('data-variant','timeline')
+    # A separate synthetic, tablet-only comparison keeps the shared A-D clock intact.
+    sizes=dict(events,subtitle="Sample data · Agenda sizes")
+    assert valid_frame(sizes)
+    render="([frame,zone])=>StudioScreenView.render(document.querySelector('#sample'),frame,zone)"
+    assert page.evaluate(render,[sizes,"tablet"])
+    expect(play).to_have_text('Play · 24s')
+    page.clock.fast_forward(24600)
+    expect(stage).to_have_attribute('data-variant','agenda-right')
+    page.emulate_media(reduced_motion='no-preference')
+    play.tap()
+    for mode in ('left','full','right'):
+        page.clock.fast_forward(24100)
+        expect(stage).to_have_attribute('data-variant','agenda-'+mode)
+        assert page.evaluate(measure) is None
+    for w,h in [(1280,800),(800,1280),(1024,600),(800,480),(800,800),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        stacked=w<=720 or w/h<=1.1
+        expect(tabs).to_have_text(['Agenda below','Agenda above','Full width'] if stacked
+                                  else ['Agenda right','Agenda left','Full width'])
+        for i,mode in enumerate(('right','left','full')):
+            tabs.nth(i).tap()
+            page.clock.fast_forward(25100)
+            expect(play).to_have_text('Play · 24s')
+            expect(stage).to_have_attribute('data-variant','agenda-'+mode)
+            boxes=measurements()
+            assert [b[0] for b in boxes]==[['next','events'],['events','next'],['events']][i]
+            rows=stage.locator('.sv-ag-event')
+            expect(rows.first).to_have_attribute('aria-current','step')
+            expect(rows.locator('.sv-ag-start')).to_have_text([r['title'] for r in sizes['sections']])
+            expect(rows.locator('.sv-ag-line')).to_have_text([r['lines'][0] for r in sizes['sections']])
+            expect(rows.locator('.sv-ag-duration')).to_have_text([r['subtitle'] for r in sizes['sections']])
+            listing=stage.locator('.sv-ag-list').bounding_box()
+            if i<2:
+                feature=stage.locator('.sv-ag-feature').bounding_box()
+                if not stacked:
+                    assert abs(feature['width']-2*listing['width'])<2
+                    assert (feature['x']<listing['x'])==(i==0)
+                else:
+                    assert (feature['y']<listing['y'])==(i==0)
+            else:
+                assert abs(listing['width']-stage.bounding_box()['width'])<2
+            bad=page.evaluate("""()=>[...document.querySelectorAll(
+              '.sv-scroll,.sv-ag-box,.sv-ag-event,.sv-ag-list,.sv-ag-feature,.sv-ag-head,.sv-ag-tabs,.sv-ag-play'
+            )].filter(n=>n.scrollWidth>n.clientWidth+1||n.scrollHeight>n.clientHeight+1).map(n=>n.className)""")
+            assert not bad,(w,h,mode,bad)
+    for frame,zone in [(sizes,'tv'),(dict(sizes,title='Events & Calendar'),'tablet'),
+                       (dict(sizes,sections=sizes['sections'][:2]),'tablet')]:
+        assert page.evaluate(render,[frame,zone])
+        expect(page.locator('.sv-ag-panel')).to_have_count(0)
+    page.emulate_media(reduced_motion='reduce')
     # Return to the comparison fixture's phone viewport for its existing checks.
     page.set_viewport_size(dict(width=390,height=844))
     events['sections'][0]['title']='10:30 AM'

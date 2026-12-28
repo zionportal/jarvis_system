@@ -274,8 +274,9 @@
   // Only the exact three synthetic appointments can open a device review.
   // Other calendar frames retain the normal read-only presentation.
   function compareAgenda(frame,laptop=false,clock=frame.reviewClock) {
-    if (frame.kind!=='calendar' || frame.subtitle!=='Sample data · Design review') return null;
     const eventsOnly=frame.title==='Events';
+    const sizesOnly=eventsOnly && !laptop && frame.subtitle==='Sample data · Agenda sizes';
+    if (frame.kind!=='calendar' || (!sizesOnly && frame.subtitle!==sampleEvents.subtitle)) return null;
     let [day,month]=frame.sections;
     if (eventsOnly) {
       if (frame.sections.length!==sampleEvents.sections.length || !frame.sections.every((item,i)=>{
@@ -297,7 +298,7 @@
     name.append(el('sample','Sample data','span'));
     tabs.setAttribute('role','group');
     tabs.setAttribute('aria-label',eventsOnly?'Compare Events designs':'Compare calendar designs');
-    if (eventsOnly) panel.dataset.review=laptop?'laptop':'tablet';
+    if (eventsOnly) panel.dataset.review=sizesOnly?'sizes':laptop?'laptop':'tablet';
     heading.append(name,tabs);
     panel.append(heading,stage);
 
@@ -384,7 +385,13 @@
     const canCycle=()=>!motion.matches;
     const cycle=eventsOnly && el('play','','button');
     let timer, current=0, rotating=false, stopped=false;
-    const origin=eventsOnly?cycleOrigin(clock):null;
+    // The tablet-only review is local. It never joins the shared four-view clock.
+    const stacked=sizesOnly && matchMedia('(max-aspect-ratio:11/10), (max-width:720px)');
+    function positions(){
+      tabs.children[0].textContent=stacked.matches?'Agenda below':'Agenda right';
+      tabs.children[1].textContent=stacked.matches?'Agenda above':'Agenda left';
+    }
+    const origin=eventsOnly && !sizesOnly ? cycleOrigin(clock) : null;
     let paint=0;
     function step(){
       const now=performance.now(),elapsed=Math.max(0,now-origin);
@@ -453,6 +460,7 @@
       if(eventsOnly){
         motion.removeEventListener('change',reduce);
         document.removeEventListener('visibilitychange',visibility);
+        if(stacked)stacked.removeEventListener('change',positions);
       }
     }
     function choose(index,auto=false) {
@@ -463,6 +471,20 @@
         btn.setAttribute('aria-pressed',String(index===i));
       if (eventsOnly) {
         current=index;
+        if(sizesOnly){
+          const list=cards.events();
+          list.querySelector('.sv-ag-label').lastChild.textContent='Agenda';
+          list.querySelector('.sv-ag-event').setAttribute('aria-current','step');
+          const agenda=sized(list,'events');
+          stage.dataset.variant=['agenda-right','agenda-left','agenda-full'][index];
+          if(index===2)stage.replaceChildren(agenda);
+          else {
+            const next=sized(cards.next(),'next');
+            stage.replaceChildren(...(index===0?[next,agenda]:[agenda,next]));
+          }
+          playback(auto);
+          return;
+        }
         stage.dataset.variant=['focus','timeline','stack','columns'][index];
         if (index===1) stage.replaceChildren(sized(cards.events(),'events'));
         else if (index===3) stage.replaceChildren(...events.map(column));
@@ -491,13 +513,17 @@
       else return zone();
       if (auto && canCycle()) timer=setTimeout(()=>choose(index+1,true),20000);
     }
-    const layouts=eventsOnly?['A · Focus','B · Agenda','C · Wide','D · Columns']:['A · Month','B · Week','C · TV','D · Mix'];
+    const layouts=sizesOnly?['Agenda right','Agenda left','Full width']:eventsOnly?['A · Focus','B · Agenda','C · Wide','D · Columns']:['A · Month','B · Week','C · TV','D · Mix'];
     layouts.forEach((label,index)=>{
       const button=el('tab',label,'button');
       button.type='button';
       button.onclick=()=>choose(index);
       tabs.append(button);
     });
+    if(stacked){
+      positions();
+      stacked.addEventListener('change',positions);
+    }
     if(eventsOnly){
       cycle.type='button';
       cycle.onclick=()=>playback(!rotating);
@@ -879,7 +905,7 @@
   // A connected Home session may load the next reader without changing the
   // active view. The receiver commits the matching CSS and JS together.
   const eventsPreview=clock=>compareAgenda(sampleEvents,true,clock);
-  const reader = Object.freeze({render, clear, page, agendaCards, eventsPreview, reviewGeometry, layout:'campaign-6'});
+  const reader = Object.freeze({render, clear, page, agendaCards, eventsPreview, reviewGeometry, layout:'campaign-7'});
   if (document.currentScript?.dataset.stage === 'reader') document.currentScript.avaView = reader;
   else window.StudioScreenView = reader;
 })();

@@ -383,15 +383,15 @@ with sync_playwright() as pw:
     css = asset("screen-view.css")
     expect(page.locator('link[media="not all"]')).to_have_count(1)
     # The next release can change the layout version. Both files must agree.
-    assert page.evaluate("StudioScreenView.layout") == "campaign-6"
-    next_css = (root / "screen-view.css").read_text("utf-8").replace("--ava-layout:campaign-6", "--ava-layout:campaign-7")
+    assert page.evaluate("StudioScreenView.layout") == "campaign-7"
+    next_css = (root / "screen-view.css").read_text("utf-8").replace("--ava-layout:campaign-7", "--ava-layout:campaign-8")
     css.fulfill(content_type="text/css", body=next_css)
     script = asset("screen-view.js")
     assert page.evaluate("originalCSS.isConnected && original===StudioScreenView")
-    next_js = (root / "screen-view.js").read_text("utf-8").replace("layout:'campaign-6'", "layout:'campaign-7'")
+    next_js = (root / "screen-view.js").read_text("utf-8").replace("layout:'campaign-7'", "layout:'campaign-8'")
     script.fulfill(content_type="application/javascript", body=next_js)
     page.wait_for_function("!originalCSS.isConnected && original!==StudioScreenView")
-    page.wait_for_function("""StudioScreenView.layout === 'campaign-7' &&
+    page.wait_for_function("""StudioScreenView.layout === 'campaign-8' &&
         getComputedStyle(document.documentElement).getPropertyValue('--ava-layout').trim()===StudioScreenView.layout""")
     linked()
     idle(2, new, 2)
