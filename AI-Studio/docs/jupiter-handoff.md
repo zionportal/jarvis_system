@@ -2,9 +2,19 @@
 
 ## Home display status
 
+**Samsung campaign display · December 28, 2026, 00:20 UTC.** Release `681fc63` is live on the existing Studio site. The active keyword heads a two-panel view with a bridge illustration, the next saved item and a production timeline. The tablet also handles completed, empty and multi-item plans. The laptop keeps the only dock. Long campaign names give way to the full selected keyword.
+
+A fast remembered reconnect could skip a waiting-page update. While an automatic link is blank, the new receiver can replace the matching display stylesheet and script together after two consistent release signals and a quiet minute. It keeps the same session. A touch, new frame, changed revision, changed connection or mismatched assets cancels the switch. Full page refreshes still wait until between sessions. For a tablet already running an earlier page, use **Back → Home** once and expand again after **Tablet Ready**.
+
+Verification included 92 local checks, offline speech with synthetic audio, 42 layout checks at 21 viewport sizes and all 20 saved project terms with a test draft and 40 simulated delivery receipts. Preview and production matched all 99 inputs. Browser checks loaded the hosted receiver files with their real security and caching headers, intercepted the display API and confirmed a reader swap, the draft and a clear without navigation. No changes to real campaign data, device trust, the connector or native packages. The rollback deployment is `c53d671`.
+
+The first production response still had the previous release stamp. A second read verified the same deployment and all five Home files with `no-store`. Both hosted replays used fourteen verified web assets and a local broker. A QR handover test now checks the order in which the app makes both calls separately from their network arrival order. Jupiter ignores a late leave from an earlier viewer.
+
+**Hardware checkpoint · 00:21 UTC.** The signed presence check found the remembered tablet attached to a controller, with the remembered TV at the Roku menu. Presence verifies the connection. The content on the physical display needs a separate check. The owner reported the older plain card before release. Confirm the bridge, Production rail and **Next keyword** on Samsung. No new pairing is expected.
+
 **Direct Home sharing · December 27, 2026, 23:42 UTC.** In `c53d671`, the owner’s explicit **Expand**, **Show** or **Move** command authorizes the transfer to the specified remembered Home displays that are Ready when the request starts. These screens start blank after reconnecting. A new or changed link waits for a fresh instruction. First trust still requires a private word match. Temporary and mixed connections retain review. Manual sessions keep their existing controls.
 
-The existing Vercel project serves `c53d671`. The prior releases are `22e6589` for sync with review and `6603d4e` for the original snapshots. Each release initially returned the preceding stamp. Rechecking the same deployment verified the live stamp, API denials, UI files and unchanged Roku package. Both rollback references are preserved. All 16 installed connector modules matched. No connector restart, pairing change or native app update was needed.
+The previous deployment used `c53d671`. The prior releases are `22e6589` for sync with review and `6603d4e` for the original snapshots. Each release initially returned the preceding stamp. Rechecking the same deployment verified the live stamp, API denials, UI files and unchanged Roku package. Both rollback references are preserved. All 16 installed connector modules matched. No connector restart, pairing change or native app update was needed.
 
 The laptop coalesces changes for 180 ms. The same open campaign can refresh its approved summary on each original link independently. A changed selection during a slow send replaces intermediate work with the latest state. Automatic updates never grant a new receiver access. Closing or changing the campaign clears only its own views. **Stop syncing** keeps the laptop board.
 

@@ -108,8 +108,11 @@ def fresh(script=""):
     tab.clock.install()
     tab.add_init_script("""
       const send=window.fetch;
+      window.transitions=[];
       window.fetch=(url,init)=>{
         if (init.credentials!=='omit'||init.cache!=='no-store'||init.redirect!=='error') throw Error('privacy');
+        const {op}=JSON.parse(init.body);
+        if (op==='leave'||op==='join') window.transitions.push(op);
         return send(url,init);
       };
       window.saved=[];
@@ -218,8 +221,22 @@ with sync_playwright() as pw:
     listen(0).fulfill(json=dict(state="ready", revision=2))
     listen(2)
     page.goto(url + "#01234567")
-    take("leave", access=grant).fulfill(status=204)
-    take("join", zone="tablet", code="01234567").fulfill(json=dict(access="manual", verify="0123"))
+    # Home initiates release before joining. The browser can deliver a
+    # keepalive leave after the ordinary POST. Verify initiation order and
+    # both exact messages without depending on network dispatch order.
+    page.wait_for_function("transitions.length === 2")
+    assert page.evaluate("transitions") == ["leave", "join"]
+    deadline = time.monotonic() + 4
+    while len(pending) < 2 and time.monotonic() < deadline:
+        page.wait_for_timeout(15)
+    assert len(pending) == 2
+    pair = {r.request.post_data_json["op"]: r for r in pending}
+    assert set(pair) == {"leave", "join"}
+    assert pair["leave"].request.post_data_json == dict(op="leave", access=grant)
+    assert pair["join"].request.post_data_json == dict(op="join", zone="tablet", code="01234567")
+    pending.clear()
+    pair["leave"].fulfill(status=204)
+    pair["join"].fulfill(json=dict(access="manual", verify="0123"))
     expect(page.locator("#verify")).to_have_text("0123")
     assert page.url == url
     take("listen", access="manual", after=0).fulfill(json=dict(state="closed", revision=0))

@@ -1,8 +1,12 @@
 # AI BOX • Laptop handoff
 
+**Samsung Home · December 28, 2026, 00:20 UTC.** Hosted build `681fc63` keeps the dock and controls on the laptop. Leave AI BOX open. On a tablet showing the old plain **Next up** card, press Android **Back**, open Ava Display if needed and tap **Home**. Keep the existing match. After **Tablet Ready**, say or type **Ava, expand [full project title]**. Look for the Jupiter label, the active keyword above the bridge and the Production panel. **Next keyword** should change the heading without another expansion. A blank angle shows a first step. A single draft highlights Draft in amber.
+
+**Hardware checkpoint · 00:21 UTC.** The signed presence check found the remembered tablet attached to a controller, with the remembered TV at the Roku menu. Presence verifies the connection. The content on the physical display needs a separate check. The owner reported the older plain card before release. Confirm the bridge, Production rail and **Next keyword** on Samsung. No new pairing is expected.
+
 **Direct Home sharing · December 27, 2026, 23:42 UTC.** In `c53d671`, the owner’s explicit **Expand**, **Show** or **Move** command authorizes the transfer to the specified remembered Home displays that are Ready when the request starts. These screens start blank after reconnecting. A new or changed link waits for a fresh instruction. First trust still requires a private word match. Temporary and mixed connections retain review. Manual sessions keep their existing controls.
 
-Save open work and reopen AI BOX once if it deferred the release. No tablet restart is needed for direct sends. If Samsung still shows only a plain Next up card, go back to the two buttons in Ava Display and choose **Home** again. Keep the existing matches.
+For the earlier direct-send release, a laptop with a deferred update can pick it up on the next normal launch.
 
 When a screen says **Ready**, use **Ava, expand [full project title]** or **All screens**. A green ring means that screen is following the campaign. Try **Next keyword**, **Previous keyword**, **Select keyword two**, **Select keyword [exact phrase]**, **Next angle** or **Previous angle** by voice or text. Watch the TV rank title and tablet keyword change. A verified save refreshes the affected summary. **Stop syncing** clears the campaign on the receivers and leaves the laptop board open. If a display returns, say **Expand** again to include it.
 

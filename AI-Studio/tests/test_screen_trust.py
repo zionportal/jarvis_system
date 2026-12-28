@@ -117,6 +117,20 @@ class TrustedDisplays(unittest.TestCase):
         self.restart()
         self.assertEqual(self.hello()['state'], 'match')
 
+    def test_old_home_leave_cannot_close_new_tablet_join(self):
+        self.pending(zone='tablet')
+        self.assertEqual(self.hello(zone='tablet', viewer=FRESH), {'state': 'connect'})
+        self.assertEqual(self.call('listen', zone='tablet', viewer=FRESH, after=0)['state'], 'ready')
+        self.assertEqual(self.call('stop', zone='tablet', host=HOST)['state'], 'ok')
+        # A newer manual QR grant owns the slot when the previous leave arrives.
+        code = '12345678'
+        self.assertEqual(self.call('start', zone='tablet', host=HOST, code=code)['state'], 'ok')
+        joined = self.call('join', zone='tablet', viewer=VIEWER, code=code)
+        self.assertEqual(joined['state'], 'ok')
+        self.assertEqual(self.call('leave', zone='tablet', viewer=FRESH), {'state': 'closed'})
+        self.assertEqual(self.call('check', zone='tablet', host=HOST)['verify'], joined['verify'])
+        self.assertEqual(self.call('listen', zone='tablet', viewer=VIEWER, after=0)['state'], 'waiting')
+
     def test_durable_records_contain_only_fingerprints_and_expiration(self):
         self.pending()
         self.pending(zone='tablet', device=OTHER)
