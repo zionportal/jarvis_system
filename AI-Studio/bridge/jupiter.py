@@ -49,6 +49,7 @@ ALLOWED["opportunity-leads"] = ("local",)
 ALLOWED["market-radar"] = ("local",)
 ALLOWED["screen-pair"] = ("local",)
 ALLOWED["screen-wait"] = ("local",)
+LOCAL_DISPLAYS = {"tablet-project": "tablet", "tv-project": "tv"}
 screens = screen_pair.Invitations(trust=screen_pair.TrustStore(HOME, lambda *a, **kw: account_store.protect(*a, **kw)))
 tv_releases = roku_updates.Updater(HOME, lambda *a, **kw: account_store.protect(*a, **kw), screens)
 radar = market_radar.Radar(HOME, lambda *args, **kwargs: account_store.protect(*args, **kwargs))
@@ -71,7 +72,7 @@ def authorize(body, key, *, loopback=False):
     service, account, query = data["service"], data["account"], data["query"]
     if not isinstance(query, str):
         raise ValueError()
-    if service == "tablet-project":
+    if service in LOCAL_DISPLAYS:
         # Never include this workstation command in the remote relay allowlist.
         if not loopback or account != "local":
             raise ValueError()
@@ -769,8 +770,8 @@ class Handler(BaseHTTPRequestHandler):
                              loopback=self.client_address[0] == ADDRESS[0])
         except Exception:
             return self.reply(403, error="Jupiter rejected the request. Check the connection and clock.")
-        if args[0] == "tablet-project":
-            return self.reply(200, **screens.project(args[2]))
+        if args[0] in LOCAL_DISPLAYS:
+            return self.reply(200, **screens.project(args[2], zone=LOCAL_DISPLAYS[args[0]]))
         data = dispatch(*args, self.server.config)
         self.reply(502 if "error" in data else 200, **data)
 

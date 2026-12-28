@@ -16,7 +16,9 @@ UNTIL = 1800000000 + pair.MAX_TRUST
 FRAME = dict(kind='day', title='Today', subtitle='', sections=[dict(title='One', lines=['Private'])])
 
 
-class TrustedDisplays(unittest.TestCase):
+class ScreenFixture(unittest.TestCase):
+    zone = 'tv'
+
     def setUp(self):
         self.now = 0
         self.seals = {}
@@ -35,11 +37,12 @@ class TrustedDisplays(unittest.TestCase):
         self.room = pair.Invitations(clock=lambda: self.now, wall=lambda: 1800000000 + self.now,
                                      wait=.01, ack=.5, trust=self.store)
 
-    def call(self, op, zone='tv', **args):
-        return self.room.handle(json.dumps(dict(op=op, zone=zone, **args)), 'https://studio.test')
+    def call(self, op, zone=None, **args):
+        msg = dict(op=op, zone=zone or self.zone, **args)
+        return self.room.handle(json.dumps(msg), 'https://studio.test')
 
     def presence(self, owner=OWNER):
-        msg = dict(op='presence', hosts={'tv': HOST})
+        msg = dict(op='presence', hosts={self.zone: HOST})
         if owner is not None:
             msg['owner'] = owner
         return self.room.handle(json.dumps(msg), 'https://studio.test')
@@ -49,15 +52,46 @@ class TrustedDisplays(unittest.TestCase):
         data.update(kwargs)
         return self.call('hello', **data)
 
-    def claim(self, op='remember', zone='tv', **kwargs):
+    def claim(self, op='remember', zone=None, **kwargs):
+        zone = zone or self.zone
         args = dict(owner=OWNER, host=HOST, tag=self.presence()['home'][zone].get('tag', '0' * 32))
         args.update(kwargs)
         return self.call(op, zone, **args)['state']
 
     def pending(self, **kwargs):
         self.assertEqual(self.hello(**kwargs)['state'], 'match')
-        self.assertEqual(self.claim(zone=kwargs.get('zone', 'tv')), 'ok')
+        self.assertEqual(self.claim(zone=kwargs.get('zone')), 'ok')
 
+    def project(self, op='status', zone=None):
+        msg = dict(op=op, frame=FRAME) if op == 'show' else dict(op=op)
+        return self.room.project(pair.projection(json.dumps(msg)), zone=zone or self.zone)
+
+    def connect_saved(self, zone=None, device=DEVICE, viewer=FRESH):
+        zone = zone or self.zone
+        self.assertEqual(self.hello(zone=zone, device=device, viewer=viewer), {'state': 'connect'})
+        self.assertEqual(self.project(zone=zone)['state'], 'connecting')
+        self.assertEqual(self.call('listen', zone, viewer=viewer, after=0), dict(state='ready', revision=2))
+        self.assertNotIn('tag', self.presence()['home'][zone])
+        self.assertEqual(self.project('show', zone)['state'], 'connecting')
+        self.assertEqual(self.call('listen', zone, viewer=viewer, after=2)['state'], 'idle')
+        self.assertEqual(self.project(zone=zone), dict(state='ready', controller='jupiter'))
+
+    def receipt(self, send, after, state='show', zone=None, viewer=FRESH):
+        zone = zone or self.zone
+        with ThreadPoolExecutor(1) as worker:
+            sent = worker.submit(send)
+            with self.room.changed:
+                self.assertTrue(self.room.changed.wait_for(
+                    lambda: self.room.rows[zone]['revision'] > after, 1))
+            result = self.call('listen', zone, viewer=viewer, after=after)
+            self.assertEqual(result['state'], state)
+            self.assertFalse(sent.done(), 'the following poll must acknowledge the revision')
+            self.call('listen', zone, viewer=viewer, after=result['revision'])
+            self.assertEqual(sent.result(timeout=1)['state'], 'ok')
+            return result
+
+
+class TrustedDisplays(ScreenFixture):
     def test_fresh_single_offer_rotation_and_no_legacy_data(self):
         matched = self.hello()
         self.assertEqual(set(matched), {'state', 'phrase'})
@@ -141,7 +175,7 @@ class TrustedDisplays(unittest.TestCase):
         self.restart()
         self.assertFalse(self.room.rows)
         self.assertEqual(self.hello(device=OTHER), {'state': 'manual'})
-        self.assertEqual(self.hello(), {'state': 'remembered'})
+        self.connect_saved()
         home = self.presence()['home']['tv']
         self.assertEqual(home, {'saved': True, 'tag': home['tag']})
         self.assertEqual(self.presence(OTHER)['home']['tv'], {'saved': False})
@@ -150,143 +184,54 @@ class TrustedDisplays(unittest.TestCase):
         self.assertEqual(self.call('forget', owner=OTHER)['state'], 'expired')
         self.restart()
         self.assertEqual(self.claim('resume', tag=home['tag']), 'expired')
-        self.assertEqual(self.hello(), {'state': 'remembered'})
+        self.connect_saved(viewer=VIEWER)
+        self.assertEqual(self.claim('resume', tag=home['tag']), 'expired')
         self.assertEqual(self.claim('resume'), 'ok')
-        self.assertEqual(self.hello(viewer=FRESH), {'state': 'connect'})
-        self.assertEqual(self.call('listen', viewer=FRESH, after=0), dict(state='ready', revision=2))
         self.call('forget', owner=OWNER)
         self.restart()
         self.assertEqual(self.hello(zone='tablet', device=OTHER), {'state': 'connect'})
         self.assertEqual(self.hello()['state'], 'match')
 
-    def project(self, op='status'):
-        msg = dict(op=op, frame=FRAME) if op == 'show' else dict(op=op)
-        return self.room.project(pair.projection(json.dumps(msg)))
-
-    def direct_tablet(self):
-        self.pending(zone='tablet')
-        self.restart()
-        self.assertEqual(self.hello(zone='tablet', device=OTHER), {'state': 'manual'})
-        self.assertEqual(self.hello(zone='tablet', temporary=True), {'state': 'manual'})
-        self.assertEqual(self.hello(zone='tablet', viewer=FRESH), {'state': 'connect'})
-        self.assertEqual(self.project()['state'], 'connecting')
-        self.assertEqual(self.call('listen', 'tablet', viewer=FRESH, after=0), dict(state='ready', revision=2))
-        self.assertNotIn('tag', self.presence()['home']['tablet'])
-        self.assertEqual(self.project('show')['state'], 'connecting')
-        self.assertEqual(self.call('listen', 'tablet', viewer=FRESH, after=2)['state'], 'idle')
-        self.assertEqual(self.project(), dict(state='ready', controller='jupiter'))
-
-    def tablet_receipt(self, send, after, state='show'):
-        with ThreadPoolExecutor(1) as worker:
-            sent = worker.submit(send)
-            with self.room.changed:
-                self.assertTrue(self.room.changed.wait_for(
-                    lambda: self.room.rows['tablet']['revision'] > after, 1))
-            result = self.call('listen', 'tablet', viewer=FRESH, after=after)
-            self.assertEqual(result['state'], state)
-            self.assertFalse(sent.done(), 'the following poll must acknowledge the revision')
-            self.call('listen', 'tablet', viewer=FRESH, after=result['revision'])
-            self.assertEqual(sent.result(timeout=1)['state'], 'ok')
-            return result
-
-    def test_tablet_handoff_keeps_viewer_and_protects_desktop_work(self):
-        self.direct_tablet()
-        presence = self.presence()
-        self.assertEqual(presence['tablet'], 'available')
-        offer = presence['home']['tablet']
-        self.assertEqual(offer, dict(saved=True, tag=offer['tag']))
-        self.assertEqual(self.presence(OTHER)['home']['tablet'], dict(saved=False))
-        self.assertNotEqual(self.claim('resume', 'tablet', owner=OTHER, tag=offer['tag']), 'ok')
-        self.assertEqual(self.claim('resume', 'tablet', tag=offer['tag']), 'ok')
-        self.assertEqual(self.call('check', 'tablet', host=HOST), dict(state='ok', connected=True, reset=True))
-        self.assertEqual(self.project(), dict(state='ready', controller='desktop'))
-        self.assertEqual(self.call('show', 'tablet', host=HOST, frame=FRAME, reviewed=False)['state'], 'reset')
-        sent = self.tablet_receipt(lambda: self.call('show', 'tablet', host=HOST, frame=FRAME, reviewed=True), 2)
-        self.assertEqual(sent['frame'], FRAME)
-        self.assertEqual(self.project(), dict(state='busy', controller='desktop'))
-        for op in ('show', 'identify', 'clear'):
-            self.assertEqual(self.project(op), dict(state='busy', controller='desktop'))
-        self.assertEqual(self.call('listen', 'tablet', viewer=FRESH, after=sent['revision'])['state'], 'idle')
-
-    def test_direct_projection_excludes_competing_claim_until_clear(self):
-        self.direct_tablet()
-        tag = self.presence()['home']['tablet']['tag']
-        sent = self.tablet_receipt(lambda: self.project('show'), 2)
-        self.assertEqual(sent['frame'], FRAME)
-        self.assertEqual(self.project(), dict(state='showing', controller='jupiter'))
-        self.assertNotIn('tag', self.presence()['home']['tablet'])
-        self.assertNotEqual(self.claim('resume', 'tablet', tag=tag), 'ok')
-        cleared = self.tablet_receipt(lambda: self.project('clear'), sent['revision'], 'clear')
-        self.assertNotIn('frame', cleared)
-        self.assertEqual(self.project()['state'], 'ready')
-        self.assertEqual(self.claim('resume', 'tablet', tag=tag), 'expired')
-        self.assertEqual(self.claim('resume', 'tablet'), 'ok')
-
-    def test_identify_on_blank_desktop_link_expires_and_cannot_replay(self):
-        self.direct_tablet()
-        self.assertEqual(self.claim('resume', 'tablet'), 'ok')
-        sent = self.tablet_receipt(lambda: self.project('identify'), 2)
-        self.assertEqual(sent['frame']['title'], 'Jupiter')
-        self.now = 14
-        self.assertEqual(self.project()['state'], 'showing')
-        self.now = 15
-        blank = self.call('listen', 'tablet', viewer=FRESH, after=sent['revision'])
-        self.assertEqual(blank, dict(state='clear', revision=sent['revision'] + 1))
-        self.assertEqual(self.call('listen', 'tablet', viewer=FRESH, after=0), blank)
-        self.call('listen', 'tablet', viewer=FRESH, after=blank['revision'])
-        self.assertEqual(self.project(), dict(state='ready', controller='desktop'))
-
-    def test_direct_status_cannot_keep_a_stale_tablet_alive(self):
-        self.direct_tablet()
-        tag = self.presence()['home']['tablet']['tag']
-        for self.now in (10, 20, 27):
-            self.assertEqual(self.project()['state'], 'ready')
-        self.now = 28
-        self.assertEqual(self.project()['state'], 'quiet')
-        self.assertNotIn('tag', self.presence()['home']['tablet'])
-        self.assertNotEqual(self.claim('resume', 'tablet', tag=tag), 'ok')
-        self.assertEqual(self.project('show')['state'], 'quiet')
-        self.now = 45
-        self.assertEqual(self.project(), dict(state='offline', controller='none'))
-        self.assertEqual(self.call('listen', 'tablet', viewer=FRESH, after=2), {'state': 'closed'})
-
-    def test_direct_view_never_replays_on_leave_or_forget(self):
-        self.direct_tablet()
-        self.tablet_receipt(lambda: self.project('show'), 2)
-        self.call('leave', 'tablet', viewer=FRESH)
-        self.assertEqual(self.hello(zone='tablet'), {'state': 'connect'})
-        self.assertEqual(self.call('listen', 'tablet', viewer=VIEWER, after=0), dict(state='ready', revision=2))
-        self.assertEqual(self.call('listen', 'tablet', viewer=VIEWER, after=2)['state'], 'idle')
-        self.assertEqual(self.call('forget', 'tablet', owner=OWNER)['state'], 'ok')
-        self.assertEqual(self.call('listen', 'tablet', viewer=VIEWER, after=2), {'state': 'closed'})
-        self.assertEqual(self.hello(zone='tablet')['state'], 'match')
-
-    def test_manual_temporary_and_tv_links_never_grant_tablet_projection(self):
+    def test_tv_alone_cannot_receive_default_or_arbitrary_zone_requests(self):
         self.pending()
-        self.hello()
-        self.call('listen', viewer=VIEWER, after=2)
-        self.assertEqual(self.project()['state'], 'offline')
-        self.pending(zone='tablet', temporary=True)
-        self.hello(zone='tablet', temporary=True, viewer=FRESH)
-        self.call('listen', 'tablet', viewer=FRESH, after=2)
-        self.assertEqual(self.project('show'), dict(state='unavailable', controller='none'))
-        self.call('stop', 'tablet', host=HOST)
-        self.call('start', 'tablet', host=HOST, code='12345678')
-        verify = self.call('join', 'tablet', viewer=FRESH, code='12345678')['verify']
-        self.tablet_receipt(lambda: self.call('approve', 'tablet', host=HOST, verify=verify), 1, 'ready')
-        self.assertEqual(self.project('show'), dict(state='unavailable', controller='none'))
+        self.restart()
+        self.connect_saved()
+        self.assertEqual(self.room.project(dict(op='show', frame=FRAME)),
+                         dict(state='offline', controller='none'))
+        with self.assertRaises(ValueError):
+            self.room.project(dict(op='identify'), zone='other')
+        self.assertEqual(self.call('listen', viewer=FRESH, after=2)['state'], 'idle')
+        self.assertEqual(self.receipt(lambda: self.project('show'), 2)['frame'], FRAME)
+        self.assertEqual(self.room.project(dict(op='clear'))['state'], 'offline')
+        self.assertEqual(self.project()['state'], 'showing')
 
-    def test_temporary_does_not_write_or_survive_disconnect(self):
-        self.hello(temporary=True)
-        self.assertTrue(self.presence()['home']['tv']['temporary'])
-        self.assertEqual(self.claim(), 'ok')
-        self.assertEqual(self.hello(), {'state': 'manual'})
-        self.assertEqual(self.hello(temporary=True), {'state': 'connect'})
-        self.assertEqual(self.call('leave', viewer=VIEWER), {'state': 'closed'})
-        self.assertEqual(self.hello(temporary=True)['state'], 'match')
-        self.assertEqual(self.claim('resume'), 'expired')
-        self.assertFalse(self.seals)
-        self.assertFalse(list(self.folder.iterdir()))
+    def test_saved_screens_keep_views_tags_and_update_reservations_separate(self):
+        self.pending()
+        self.pending(zone='tablet', device=OTHER)
+        self.restart()
+        with self.room.reserve_tv_update() as reserved:
+            self.assertTrue(reserved)
+            self.assertEqual(self.hello(), {'state': 'manual'})
+            self.assertEqual(self.project()['state'], 'unavailable')
+            self.connect_saved('tablet', device=OTHER, viewer=VIEWER)
+        self.connect_saved()
+        with self.room.reserve_tv_update() as reserved:
+            self.assertFalse(reserved)
+        home = self.presence()['home']
+        self.assertEqual(self.claim('resume', tag=home['tablet']['tag']), 'expired')
+        self.assertEqual(self.claim('resume', 'tablet', tag=home['tv']['tag']), 'expired')
+        self.assertEqual(self.call('listen', viewer=VIEWER, after=0)['state'], 'closed')
+        self.assertEqual(self.call('listen', 'tablet', viewer=FRESH, after=0)['state'], 'closed')
+        sent = self.receipt(lambda: self.project('show'), 2)
+        self.assertEqual(self.room.project(dict(op='status'))['state'], 'ready')
+        self.assertEqual(self.call('listen', 'tablet', viewer=VIEWER, after=2)['state'], 'idle')
+        tablet = self.receipt(lambda: self.room.project(dict(op='identify')), 2, zone='tablet', viewer=VIEWER)
+        self.assertNotEqual(tablet['frame'], sent['frame'])
+        self.receipt(lambda: self.room.project(dict(op='clear')), tablet['revision'], 'clear',
+                     zone='tablet', viewer=VIEWER)
+        self.assertEqual(self.call('forget', 'tablet', owner=OWNER)['state'], 'ok')
+        self.assertEqual(self.project()['state'], 'showing')
+        self.assertEqual(self.call('listen', viewer=FRESH, after=sent['revision'])['state'], 'idle')
 
     def test_one_controller_wins_and_forget_wakes_waiting_receiver(self):
         self.hello()
@@ -303,41 +248,6 @@ class TrustedDisplays(unittest.TestCase):
             self.assertEqual(self.call('forget', owner=OWNER), {'state': 'ok'})
             self.assertEqual(pending.result(timeout=1), {'state': 'closed'})
         self.assertEqual(self.claim('resume', tag=tag), 'expired')
-
-    def test_eight_hour_ceiling_even_with_fresh_heartbeats(self):
-        self.pending()
-        self.hello()
-        self.room.wait = 0
-        for self.now in range(0, 8 * 3600, 40):
-            self.call('listen', viewer=VIEWER, after=2)
-            self.assertTrue(self.call('check', host=HOST)['connected'])
-        self.now = 8 * 3600
-        self.assertEqual(self.call('listen', viewer=VIEWER, after=2), {'state': 'closed'})
-        self.assertEqual(self.hello(), {'state': 'remembered'})
-        self.assertEqual(self.claim('resume'), 'ok')
-        self.assertEqual(self.call('forget', owner=OWNER), {'state': 'ok'})
-        self.assertEqual(self.hello()['state'], 'match')
-
-    def test_expiry_of_pending_unacknowledged_and_saved_devices(self):
-        self.pending(until=1800000200)
-        self.now = 60
-        self.assertEqual(self.call('check', host=HOST), {'state': 'expired'})
-        self.assertEqual(self.hello(), {'state': 'remembered'})
-        self.assertEqual(self.claim('resume'), 'ok')
-        self.assertEqual(self.hello(), {'state': 'connect'})
-        self.now += 30
-        self.assertFalse(self.call('check', host=HOST)['connected'])
-        self.call('listen', viewer=VIEWER, after=0)
-        self.now += 15
-        self.assertEqual(self.call('check', host=HOST), {'state': 'expired'})
-        self.now = 190
-        self.assertEqual(self.hello(), {'state': 'remembered'})
-        tag = self.presence()['home']['tv']['tag']
-        self.now = 200
-        self.assertEqual(self.claim('resume', tag=tag), 'expired')
-        self.assertEqual(self.presence()['home']['tv'], {'saved': False})
-        self.restart()
-        self.assertEqual(self.hello()['state'], 'match')
 
     def test_manual_and_update_reservations_are_exclusive(self):
         with self.room.reserve_tv_update() as reserved:
@@ -394,6 +304,178 @@ class TrustedDisplays(unittest.TestCase):
         for until in (UNTIL + 1, 1800000000):
             self.assertEqual(self.hello(until=until), {'state': 'manual'})
         self.assertFalse(self.room.offers)
+
+
+class DirectHomeChecks:
+    """Run the same protocol against each reader with a fresh trust store."""
+
+    def direct(self):
+        self.pending()
+        self.restart()
+        self.assertEqual(self.hello(device=OTHER), {'state': 'manual'})
+        self.assertEqual(self.hello(temporary=True), {'state': 'manual'})
+        self.connect_saved()
+
+    def test_handoff_keeps_viewer_and_protects_desktop_work(self):
+        self.direct()
+        presence = self.presence()
+        self.assertEqual(presence[self.zone], 'available')
+        offer = presence['home'][self.zone]
+        self.assertEqual(offer, dict(saved=True, tag=offer['tag']))
+        self.assertEqual(self.presence(OTHER)['home'][self.zone], dict(saved=False))
+        self.assertNotEqual(self.claim('resume', owner=OTHER, tag=offer['tag']), 'ok')
+        self.assertEqual(self.claim('resume', tag=offer['tag']), 'ok')
+        self.assertEqual(self.call('check', host=HOST), dict(state='ok', connected=True, reset=True))
+        self.assertEqual(self.project(), dict(state='ready', controller='desktop'))
+        self.assertEqual(self.call('show', host=HOST, frame=FRAME, reviewed=False)['state'], 'reset')
+        sent = self.receipt(lambda: self.call('show', host=HOST, frame=FRAME, reviewed=True), 2)
+        self.assertEqual(sent['frame'], FRAME)
+        self.assertEqual(self.project(), dict(state='busy', controller='desktop'))
+        for op in ('show', 'identify', 'clear'):
+            self.assertEqual(self.project(op), dict(state='busy', controller='desktop'))
+        self.assertEqual(self.call('listen', viewer=FRESH, after=sent['revision'])['state'], 'idle')
+
+    def test_direct_projection_excludes_competing_claim_until_clear(self):
+        self.direct()
+        tag = self.presence()['home'][self.zone]['tag']
+        sent = self.receipt(lambda: self.project('show'), 2)
+        self.assertEqual(sent['frame'], FRAME)
+        self.assertEqual(self.project(), dict(state='showing', controller='jupiter'))
+        self.assertNotIn('tag', self.presence()['home'][self.zone])
+        self.assertNotEqual(self.claim('resume', tag=tag), 'ok')
+        cleared = self.receipt(lambda: self.project('clear'), sent['revision'], 'clear')
+        self.assertNotIn('frame', cleared)
+        self.assertEqual(self.project()['state'], 'ready')
+        self.assertEqual(self.claim('resume', tag=tag), 'expired')
+        self.assertEqual(self.claim('resume'), 'ok')
+
+    def test_identify_on_blank_desktop_link_expires_and_cannot_replay(self):
+        self.direct()
+        self.assertEqual(self.claim('resume'), 'ok')
+        sent = self.receipt(lambda: self.project('identify'), 2)
+        self.assertEqual(sent['frame']['title'], 'Jupiter')
+        label = 'TV' if self.zone == 'tv' else 'Tablet'
+        self.assertEqual(sent['frame']['sections'][0]['title'], f'{label} connected')
+        self.now = 14
+        self.assertEqual(self.project()['state'], 'showing')
+        self.now = 15
+        blank = self.call('listen', viewer=FRESH, after=sent['revision'])
+        self.assertEqual(blank, dict(state='clear', revision=sent['revision'] + 1))
+        self.assertEqual(self.call('listen', viewer=FRESH, after=0), blank)
+        self.call('listen', viewer=FRESH, after=blank['revision'])
+        self.assertEqual(self.project(), dict(state='ready', controller='desktop'))
+
+    def test_status_cannot_keep_a_stale_display_alive(self):
+        self.direct()
+        tag = self.presence()['home'][self.zone]['tag']
+        for self.now in (10, 20, 27):
+            self.assertEqual(self.project()['state'], 'ready')
+        self.now = 28
+        self.assertEqual(self.project()['state'], 'quiet')
+        self.assertNotIn('tag', self.presence()['home'][self.zone])
+        self.assertNotEqual(self.claim('resume', tag=tag), 'ok')
+        self.assertEqual(self.project('show')['state'], 'quiet')
+        self.now = 45
+        self.assertEqual(self.project(), dict(state='offline', controller='none'))
+        self.assertEqual(self.call('listen', viewer=FRESH, after=2), {'state': 'closed'})
+
+    def test_failed_forget_closes_reader_and_blocks_saved_handoff(self):
+        self.direct()
+        tag = self.presence()['home'][self.zone]['tag']
+        with patch.object(self.store, 'save', side_effect=OSError()):
+            self.assertEqual(self.call('forget', owner=OWNER)['state'], 'expired')
+        self.assertEqual(self.call('listen', viewer=FRESH, after=2)['state'], 'closed')
+        self.assertEqual(self.hello(), {'state': 'manual'})
+        self.assertEqual(self.claim('resume', tag=tag), 'expired')
+        self.assertEqual(self.project('show')['state'], 'offline')
+        self.assertEqual(self.call('forget', owner=OWNER)['state'], 'ok')
+        self.assertEqual(self.hello()['state'], 'match')
+
+    def test_direct_view_never_replays_on_leave_or_forget(self):
+        self.direct()
+        self.receipt(lambda: self.project('show'), 2)
+        self.call('leave', viewer=FRESH)
+        self.assertEqual(self.hello(), {'state': 'connect'})
+        self.assertEqual(self.call('listen', viewer=VIEWER, after=0), dict(state='ready', revision=2))
+        self.assertEqual(self.call('listen', viewer=VIEWER, after=2)['state'], 'idle')
+        self.assertEqual(self.call('forget', owner=OWNER)['state'], 'ok')
+        self.assertEqual(self.call('listen', viewer=VIEWER, after=2), {'state': 'closed'})
+        self.assertEqual(self.hello()['state'], 'match')
+
+    def test_manual_and_temporary_links_never_grant_projection(self):
+        self.pending(temporary=True)
+        self.assertEqual(self.hello(temporary=True, viewer=FRESH), {'state': 'connect'})
+        self.call('listen', viewer=FRESH, after=2)
+        self.assertEqual(self.project('show'), dict(state='unavailable', controller='none'))
+        self.call('stop', host=HOST)
+        self.call('start', host=HOST, code='12345678')
+        verify = self.call('join', viewer=FRESH, code='12345678')['verify']
+        self.receipt(lambda: self.call('approve', host=HOST, verify=verify), 1, 'ready')
+        self.assertEqual(self.project('show'), dict(state='unavailable', controller='none'))
+
+    def test_temporary_does_not_write_or_survive_disconnect(self):
+        self.hello(temporary=True)
+        self.assertTrue(self.presence()['home'][self.zone]['temporary'])
+        self.assertEqual(self.claim(), 'ok')
+        self.assertEqual(self.hello(), {'state': 'manual'})
+        self.assertEqual(self.hello(temporary=True), {'state': 'connect'})
+        self.assertEqual(self.call('leave', viewer=VIEWER), {'state': 'closed'})
+        self.assertEqual(self.hello(temporary=True)['state'], 'match')
+        self.assertEqual(self.claim('resume'), 'expired')
+        self.assertFalse(self.seals)
+        self.assertFalse(list(self.folder.iterdir()))
+
+    def test_eight_hour_ceiling_even_with_fresh_heartbeats(self):
+        self.pending()
+        self.hello()
+        self.room.wait = 0
+        for self.now in range(0, 8 * 3600, 40):
+            self.call('listen', viewer=VIEWER, after=2)
+            self.assertTrue(self.call('check', host=HOST)['connected'])
+        self.now = 8 * 3600
+        self.assertEqual(self.call('listen', viewer=VIEWER, after=2), {'state': 'closed'})
+        self.connect_saved()
+        self.assertEqual(self.claim('resume'), 'ok')
+        self.assertEqual(self.call('forget', owner=OWNER), {'state': 'ok'})
+        self.assertEqual(self.hello()['state'], 'match')
+
+    def test_unacknowledged_desktop_link_expires_before_direct_rejoin(self):
+        self.pending()
+        self.assertEqual(self.hello(), {'state': 'connect'})
+        self.now = 30
+        self.assertFalse(self.call('check', host=HOST)['connected'])
+        self.assertEqual(self.call('listen', viewer=VIEWER, after=0)['state'], 'ready')
+        self.now = 45
+        self.assertEqual(self.call('check', host=HOST), {'state': 'expired'})
+        self.connect_saved()
+
+    def test_expiry_of_pending_unacknowledged_and_saved_devices(self):
+        self.pending(until=1800000200)
+        self.now = 60
+        self.assertEqual(self.call('check', host=HOST), {'state': 'expired'})
+        self.assertEqual(self.hello(), {'state': 'connect'})
+        self.now += 30
+        self.assertEqual(self.project()['state'], 'connecting')
+        self.assertEqual(self.call('listen', viewer=VIEWER, after=0), dict(state='ready', revision=2))
+        self.now += 15
+        self.assertEqual(self.call('listen', viewer=VIEWER, after=2), {'state': 'closed'})
+        self.now = 190
+        self.connect_saved()
+        tag = self.presence()['home'][self.zone]['tag']
+        self.now = 200
+        self.assertEqual(self.claim('resume', tag=tag), 'expired')
+        self.assertEqual(self.presence()['home'][self.zone], {'saved': False})
+        self.assertEqual(self.project()['state'], 'offline')
+        self.restart()
+        self.assertEqual(self.hello()['state'], 'match')
+
+
+class TVHome(DirectHomeChecks, ScreenFixture):
+    zone = 'tv'
+
+
+class TabletHome(DirectHomeChecks, ScreenFixture):
+    zone = 'tablet'
 
 
 if __name__ == '__main__':

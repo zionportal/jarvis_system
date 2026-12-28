@@ -52,7 +52,7 @@ class TabletCLI(unittest.TestCase):
         with patch.object(sys, "stdin") as stdin, redirect_stdout(out), redirect_stderr(err):
             stdin.buffer.read.side_effect = io.BytesIO(raw).read
             code = tablet.main(list(args))
-            if args == ("show",):
+            if args in (("show",), ("show", "--tv")):
                 stdin.buffer.read.assert_called_once_with(40001)
             else:
                 stdin.buffer.read.assert_not_called()
@@ -139,6 +139,30 @@ class TabletCLI(unittest.TestCase):
         for op in ("status", "identify"):
             with self.assertRaises(ValueError):
                 tablet.screen_pair.parse(json.dumps(dict(op=op, zone="tablet")))
+
+    def test_tv_choice_is_signed_and_never_accepted_from_relay(self):
+        for bad in (["--all"], ["--tv", "--tv"], ["--TV"]):
+            self.assertEqual(self.run_command("identify", *bad)[0], 2)
+        self.transport.assert_not_called()
+        for op in ("status", "identify", "show", "clear"):
+            self.assertEqual(self.run_command(op, "--tv", raw=RAW)[0], 0)
+            _, path, raw, headers = self.connection.request.call_args.args
+            signed = json.loads(raw)
+            self.assertEqual(json.loads(signed["payload"])["service"], "tv-project")
+            with self.assertRaises(ValueError):
+                jupiter.authorize(signed, KEY)
+            handler = object.__new__(jupiter.Handler)
+            handler.server, handler.path = Mock(key=KEY), path
+            handler.client_address = ("127.0.0.1", 1000)
+            handler.headers = dict(headers, **{"Content-Length": str(len(raw))})
+            handler.rfile, handler.reply = io.BytesIO(raw), Mock()
+            with patch.object(jupiter, "screens") as screens:
+                screens.project.return_value = dict(state="offline", controller="none")
+                handler.do_POST()
+                query = dict(op=op, frame=FRAME) if op == "show" else dict(op=op)
+                screens.project.assert_called_once_with(query, zone="tv")
+                handler.reply.assert_called_once_with(200, state="offline", controller="none")
+        self.assertNotIn("tv-project", jupiter.ALLOWED)
 
     def test_sanitized_errors_without_redirect_or_retry(self):
         for status, raw in [(302, b""), (503, b"confidential"), (200, b"!" * 513),

@@ -36,11 +36,24 @@ def arrive(zone, temporary=False):
     viewer = secrets.token_hex(32)
     reply = call('hello', zone=zone, device=devices[zone], viewer=viewer, until=until, temporary=temporary)
     if reply['state'] == 'connect':
-        viewers[zone] = viewer
         first = call('listen', zone=zone, viewer=viewer, after=0)
         assert first == {'state': 'ready', 'revision': 2}
+        if not broker.rows[zone]['host']:
+            # Jupiter has accepted the reader, but the desk cannot attach
+            # until the reader acknowledges its fresh blank screen.
+            assert call('presence', owner=owner, hosts={})['home'][zone] == {'saved': True}
+        viewers[zone] = viewer
         assert call('listen', zone=zone, viewer=viewer, after=2)['state'] == 'idle'
     return reply
+
+
+def returning_tv():
+    previous = viewers['tv']
+    assert arrive('tv')['state'] == 'connect'
+    row = broker.rows['tv']
+    assert not row['host'] and 'frame' not in row and row['viewer'] != previous
+    assert call('listen', zone='tv', viewer=previous, after=0)['state'] == 'closed'
+    return row
 
 
 def route(r, *, approved_refresh=None):
@@ -131,22 +144,25 @@ with f['sync_playwright']() as p:
     expect(q('#screens-park')).to_be_visible()
     expect(q('#screens-prompt')).to_be_hidden()
     assert sent == ['radar']
-    ask('Disconnect the TV')
+    with page.expect_response(lambda r: r.url == site+'api/workspace' and
+                              r.request.post_data_json.get('op') == 'stop'):
+        ask('Disconnect the TV')
     expect(q('#screens-park')).to_be_hidden()
-    assert arrive('tv')['state'] == 'remembered'
+    idle_tv = returning_tv()
     refresh()
-    assert not broker.rows
+    assert page.evaluate("StudioScreenLinks.isPaused('tv') && !StudioScreenLinks.get('tv') && !!StudioScreenLinks.home('tv')?.tag")
+    assert not idle_tv['host'] and sent == ['radar']
     q('[data-light=tv]').click()
     expect(q('[data-sc=reconnect]')).to_be_visible()
     q('[data-sc=close]').click()
 
-    # A new laptop session sees the remembered TV and needs no code or approval
-    # to establish a fresh blank connection. The old radar never comes back.
-    page.reload(wait_until='networkidle')
-    page.wait_for_function("StudioScreenLinks.get('tv')?.phase==='connecting'")
-    assert arrive('tv')['state'] == 'connect'
+    # A new laptop session attaches to the same blank Jupiter reader.
+    # No second TV arrival, code, or restored radar view.
+    with page.expect_request(lambda r: r.url == site+'api/workspace' and
+                             r.post_data_json.get('op') == 'resume' and r.post_data_json['zone'] == 'tv'):
+        page.reload(wait_until='networkidle')
     ready('tv')
-    assert sent == ['radar'] and 'frame' not in broker.rows['tv']
+    assert broker.rows['tv'] is idle_tv and idle_tv['host'] and 'frame' not in idle_tv and sent == ['radar']
     other = arrive('tablet')
     refresh()
     q('[data-light=tablet]').click()

@@ -1,6 +1,6 @@
 # Ava Display on Roku
 
-Version 1.0.8 opens on **Waiting for laptop** or the words to match on your laptop. Press **OK** only if you want manual pairing. A remembered TV can reconnect to an empty session automatically. Sharing a view still requires confirmation on the laptop.
+Open **AVA Display** on the home network. A remembered TV checks in with Jupiter directly, even with AI BOX closed on the laptop. Version 1.0.8 can still say **Waiting for laptop** briefly while connecting. When connected, the TV shows **TV connected** and goes dark at idle. Press **OK** then to check status. On the waiting screen **OK** opens manual pairing instead. Only the first match needs the signed-in desktop to compare words.
 
 ## Expanded campaign
 
@@ -10,7 +10,7 @@ The bundled `images/campaign.jpg` supplies static instrument artwork, including 
 
 The waiting screen checks in at most once every 20 seconds. Each check has a 7.5-second timeout. The keypad pauses these checks and takes priority over any late reply. The TV keeps the same opaque, expiring registry ticket as 1.0.6. It never saves the pairing code, session grant or shared content.
 
-Use the native channel for TV above when the laptop should stay independent of Windows casting. Keep the laptop controller and its Jupiter connection online. No Google or Studio password belongs on this TV.
+Use the native channel for TV above without Windows casting. Keep Jupiter online. For the [local display console](../README.md#project-from-jupiter-with-the-laptop-closed) append **--tv** to status, identify, show or clear. A projection from the tower occupies only the TV. The signed-in desk can attach when idle and still owns all editing. No Google or Studio password belongs on this TV.
 
 ## Private updates on Jupiter
 

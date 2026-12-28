@@ -110,11 +110,11 @@ with f['sync_playwright']() as pw:
     with page.expect_response(lambda r: r.url == desk.site+'api/workspace' and
                               r.request.post_data_json.get('op') == 'stop'):
         page.evaluate("StudioScreenLinks.disconnect('tv')")
-    assert desk.env['arrive']('tv')['state'] == 'remembered'
+    idle_tv = desk.env['returning_tv']()
     page.evaluate('StudioScreenLinks.survey()')
     page.evaluate("StudioScreenLinks.reconnect('tv')")
-    assert desk.env['arrive']('tv')['state'] == 'connect'
     expect(q('[data-light=tv]')).to_have_attribute('data-state','ready', timeout=7000)
+    assert desk.env['broker'].rows['tv'] is idle_tv and idle_tv['host']
     assert len(reports) == 1 and not shows and not desk.receipts
     hold_report = False
     reports.pop().fulfill(json=dict(baseline=None, info=None))
@@ -212,13 +212,13 @@ with f['sync_playwright']() as pw:
     page.wait_for_function("term => StudioScreenLinks.get('tablet').frame?.subtitle.endsWith(' · '+term)",
                            arg=terms[2])
     assert [(z, reviewed) for z, reviewed, _ in shows[before:]] == [('tablet', True), ('tablet', False)]
-    assert desk.env['arrive']('tv')['state'] == 'remembered'
+    idle_tv = desk.env['returning_tv']()
     page.evaluate('StudioScreenLinks.survey()')
     q('[data-light=tv]').click()
     q('[data-sc=reconnect]').click()
     expect(q('[data-zone=tv] .sc-state')).to_have_text('Connecting')
-    assert desk.env['arrive']('tv')['state'] == 'connect'
     expect(q('[data-light=tv]')).to_have_attribute('data-state','ready', timeout=7000)
+    assert desk.env['broker'].rows['tv'] is idle_tv and idle_tv['host']
     q('[data-sc=close]').click()
     expect(q('[data-light=tv][data-following]')).to_have_count(0)
     ask('Next keyword')

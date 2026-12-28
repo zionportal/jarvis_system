@@ -1,4 +1,4 @@
-"""Explicit Jupiter tablet commands. Only show reads a display frame from stdin."""
+"""Local Jupiter display console. The original command targets Samsung. --tv selects Roku."""
 import hashlib
 import hmac
 from http.client import HTTPConnection
@@ -46,9 +46,11 @@ def _json(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
-def _request(query):
+def _request(query, zone="tablet"):
+    if zone not in screen_pair.ZONES:
+        raise ValueError()
     key = _bridge_key()
-    payload = _json(dict(service="tablet-project", account="local", query=_json(query),
+    payload = _json(dict(service=zone+"-project", account="local", query=_json(query),
                          expires=int(time.time()) + 20, nonce=str(uuid4())))
     signature = hmac.new(key, payload.encode("utf-8"), hashlib.sha256).hexdigest()
     body = _json(dict(payload=payload, signature=signature)).encode("utf-8")
@@ -70,9 +72,10 @@ def _request(query):
 
 
 def main(argv):
-    if len(argv) != 1 or argv[0] not in ("status", "identify", "show", "clear"):
-        print("Usage: python tablet.py status|identify|show|clear", file=sys.stderr)
+    if not argv or argv[1:] not in ([], ["--tv"]) or argv[0] not in ("status", "identify", "show", "clear"):
+        print("Usage: python tablet.py status|identify|show|clear [--tv]", file=sys.stderr)
         return 2
+    zone = "tv" if len(argv) == 2 else "tablet"
     query = {"op": argv[0]}
     if argv[0] == "show":
         try:
@@ -84,10 +87,10 @@ def main(argv):
             print("Supply one valid UTF-8 display frame on stdin.", file=sys.stderr)
             return 2
     try:
-        result = _request(query)
+        result = _request(query, zone)
     except Exception:
         # A timeout may follow delivery. Never expose the response, frame or key.
-        print("No verified tablet response. Check status on Jupiter.", file=sys.stderr)
+        print("No verified display response. Check status on Jupiter.", file=sys.stderr)
         return 1
     print(_json(result))
     return 0 if argv[0] == "status" or result["state"] == "ok" else 1
