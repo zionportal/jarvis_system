@@ -393,19 +393,21 @@ window.studioScreens=(()=>{
     if(off)row.className='sc-skip';
     routes.append(row);
   }
-  // Jupiter may request only this saved board on the same two idle Home links.
+  // Jupiter may request only this saved board on the original idle Home links.
   const royTitle='Roy Boyd Law';
-  const idlePair=targets=>targets.length===zones.length&&targets.every(entry=>
+  const idleHome=(targets,tabletOnly)=>(tabletOnly?
+    targets.length===1&&targets[0].dest.zone==='tablet'&&!links.get('tv'):
+    targets.length===zones.length)&&targets.every(entry=>
     currentRecipient(entry)&&entry.direct&&remembered(entry.dest)&&!entry.dest.frame&&!entry.dest.sending);
-  function canLaunchRoy(){
+  function canLaunchRoy(tabletOnly=false){
     return !!(links.desktop&&!document.hidden&&window.studioSession?.signedIn&&
       !busy&&!pending&&!parked&&!returned&&!openingSpread&&!sendingSpread&&!spreads.size&&
-      window.studioCanOpenCampaign?.()&&idlePair(recipients()));
+      window.studioCanOpenCampaign?.()&&idleHome(recipients(),tabletOnly));
   }
-  async function launchRoy(){
-    if(!canLaunchRoy())return 'declined';
+  async function launchRoy(tabletOnly=false){
+    if(!canLaunchRoy(tabletOnly))return 'declined';
     const targets=recipients(), controller=new AbortController();
-    const request={targets,fromJupiter:true,outcome:'desk-changed'};
+    const request={targets,tabletOnly,fromJupiter:true,outcome:'desk-changed'};
     const stop=event=>{
       if(event.type==='input'&&!event.isTrusted)return;
       request.outcome='interrupted';
@@ -416,7 +418,9 @@ window.studioScreens=(()=>{
     for(const type of interrupts)window.addEventListener(type,stop,true);
     try{
       await run({action:'spread',name:royTitle},controller.signal,request);
-      if(syncBoard()&&targets.every(e=>currentRecipient(e)&&following(e.dest.zone)&&
+      const pair=syncBoard();
+      if((tabletOnly||pair)&&targets.every(e=>currentRecipient(e)&&following(e.dest.zone)&&
+          spreads.get(e.dest)?.key===window.studioCabinet?.displayKey&&
           e.dest.frame?.kind==='campaign'&&e.dest.frame.title===royTitle))return 'opened';
     }catch{/* Report only the verified result, never any desk contents. */}
     finally{
@@ -427,7 +431,7 @@ window.studioScreens=(()=>{
   }
   async function prepareSpread(intent,signal,request){
     if(!links.desktop)return say('Use AI BOX on the laptop at home to expand across screens.');
-    if(request.fromJupiter&&(!idlePair(request.targets)||!window.studioCanOpenCampaign()))return;
+    if(request.fromJupiter&&(!idleHome(request.targets,request.tabletOnly)||!window.studioCanOpenCampaign()))return;
     say(request.fromJupiter?'Opening Roy Boyd Law from Jupiter…':'');
     if(panel.open)panel.close();
     if(parked||returned||document.querySelector('dialog[open]'))return say('Return to the desk or close the open dialog first.');
@@ -443,11 +447,11 @@ window.studioScreens=(()=>{
     }
     if(request.fromJupiter){
       // The report may have taken a full relay round trip. Confirm the
-      // original two empty Home links again before sending either view.
+      // original empty Home links again before sending any view.
       await links.survey();
       signal.throwIfAborted();
       if(request.stopped)return say('Sharing stopped.');
-      if(!idlePair(request.targets)){
+      if(!idleHome(request.targets,request.tabletOnly)){
         request.outcome='displays-changed';
         return say('The displays changed. Nothing was shared.');
       }

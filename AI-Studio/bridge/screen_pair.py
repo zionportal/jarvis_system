@@ -11,6 +11,7 @@ from pathlib import Path
 
 ZONES = ('tv', 'tablet')
 FRESH_SECONDS = 28
+ROY_COMMANDS = ('status', 'expand', 'tablet-status', 'expand-tablet')
 ROY_FAILURES = ('partial', 'declined', 'interrupted', 'board-timeout', 'project-unavailable',
                 'desk-changed', 'displays-changed')
 MAX_TRUST = 180 * 86400
@@ -147,7 +148,7 @@ def parse(query):
                 or any(zone not in ZONES or not isinstance(host, str)
                        or not re.fullmatch(PATTERNS['host'], host) for zone, host in hosts.items())):
             raise ValueError()
-        if 'desk' in msg and ('owner' not in msg or len(hosts) != len(ZONES)
+        if 'desk' in msg and ('owner' not in msg or 'tablet' not in hosts
                               or msg['desk'] not in ('ready', 'busy')):
             raise ValueError()
         if 'receipt' in msg:
@@ -409,10 +410,12 @@ class Invitations:
         return 'busy' if 'frame' in row else 'ready'
 
     def _desk_states(self, owner, hosts):
-        # A pair of active, remembered Home links held by one signed-in desktop.
-        # Observing them never refreshes a controller or receiver heartbeat.
+        # The desktop must bind its complete set of Home links. Never let a
+        # tablet-only heartbeat claim a pair or drop a bound TV from a request.
+        if 'tablet' not in hosts or ('tv' not in hosts and self.rows.get('tv', {}).get('host')):
+            return None
         states = []
-        for zone in ZONES:
+        for zone in hosts:
             row = self.rows.get(zone)
             state = self._projection_state(zone)
             if (state not in ('ready', 'busy') or row.get('owner') != owner
@@ -451,18 +454,28 @@ class Invitations:
                 job['state'] = 'declined'
 
     def _roy_state(self):
-        """Only count a keyword once the actual TV and tablet acknowledge it."""
+        """Only count a keyword after every requested screen acknowledges it."""
         job = self.desk['job']
         if job['state'] in ('requested', 'opening') and self.clock() >= job['until']:
             job['state'] = 'expired'
         if job['state'] != 'opened':
             return job['state']
-        tv, tablet = (self.rows[z] for z in ZONES)
-        if any(row['receipt'] != row['revision'] for row in (tv, tablet)):
+        hosts = self.desk['hosts']
+        if any(self.rows[z]['receipt'] != self.rows[z]['revision'] for z in hosts):
             return 'updating'
-        top, right = tv.get('frame', {}), tablet.get('frame', {})
-        if (any(f.get('kind') != 'campaign' or f['title'] != 'Roy Boyd Law' for f in (top, right))
-                or len(top['sections']) != 6):
+        right = self.rows['tablet'].get('frame', {})
+        if right.get('kind') != 'campaign' or right['title'] != 'Roy Boyd Law':
+            return 'partial'
+        if 'tv' not in hosts:
+            # The tablet owns the plan. Its subtitle keeps the full selected
+            # keyword even when a long campaign name must be shortened.
+            campaign, _, term = right['subtitle'].partition(' · ')
+            if (not campaign.strip() or not term.strip() or not right['sections']
+                    or right['sections'][0]['title'] not in ('Next up', 'Top 3 plan', 'Content plan')):
+                return 'partial'
+            return self._roy_keyword(job, campaign, term)
+        top = self.rows['tv'].get('frame', {})
+        if (top.get('kind') != 'campaign' or top['title'] != 'Roy Boyd Law' or len(top['sections']) != 6):
             return 'partial'
         term = top['sections'][0]['title']
         # Mirror campaignSpread's UTF-16 budget. A suffix alone can also
@@ -476,9 +489,13 @@ class Invitations:
                   label[:room - 2].decode('utf-16-le', errors='ignore') + '…')
         if right['subtitle'] != prefix + suffix:
             return 'updating'
-        if 'campaign' in job and job['campaign'] != top['subtitle']:
+        return self._roy_keyword(job, top['subtitle'], term)
+
+    @staticmethod
+    def _roy_keyword(job, campaign, term):
+        if 'campaign' in job and job['campaign'] != campaign:
             return 'partial'
-        job['campaign'] = top['subtitle']
+        job['campaign'] = campaign
         if job.get('term') != term:
             job['changes'] += int('term' in job)
             job['term'] = term
@@ -486,17 +503,18 @@ class Invitations:
 
     def roy(self, op):
         """Signed loopback only. Never queue a request for a future workstation."""
-        if op not in ('status', 'expand'):
+        if op not in ROY_COMMANDS:
             raise ValueError()
         with self.changed:
             self.expire()
             desk, now = self.desk, self.clock()
-            if not desk:
+            tablet_only = op in ('tablet-status', 'expand-tablet')
+            if not desk or tablet_only != ('tv' not in desk['hosts']):
                 return dict(state='unavailable', changes=0)
-            idle = desk['available'] and all(self._projection_state(z) == 'ready' for z in ZONES)
+            idle = desk['available'] and all(self._projection_state(z) == 'ready' for z in desk['hosts'])
             job = desk['job']
             state = self._roy_state() if job else 'ready' if idle else 'busy'
-            if op == 'expand' and idle and state in ('ready', 'expired', *ROY_FAILURES):
+            if op in ('expand', 'expand-tablet') and idle and state in ('ready', 'expired', *ROY_FAILURES):
                 job = desk['job'] = dict(id=secrets.token_hex(16), state='requested', changes=0, until=now + 30)
                 state = 'requested'
             return dict(state=state, changes=job['changes'] if job else 0)

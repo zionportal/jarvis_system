@@ -97,12 +97,15 @@ class TabletCLI(unittest.TestCase):
 
     def test_roy_commands_sign_the_exact_local_service_and_query(self):
         nonces = set()
-        for command, query, state in (("roy-status", "status", "ready"),
-                                      ("expand-roy", "expand", "requested")):
+        cases = [(("roy-status",), "status", "ready"),
+                 (("roy-status", "--tablet-only"), "tablet-status", "ready"),
+                 (("expand-roy",), "expand", "requested"),
+                 (("expand-roy", "--tablet-only"), "expand-tablet", "requested")]
+        for args, query, state in cases:
             result = {"state": state, "changes": 0}
             self.reply.read.return_value = json.dumps(result).encode()
             with patch.object(tablet.time, "time", return_value=1000):
-                code, stdout, stderr = self.run_command(command)
+                code, stdout, stderr = self.run_command(*args)
             self.assertEqual((code, json.loads(stdout), stderr), (0, result, ""))
             self.transport.assert_called_with("127.0.0.1", 47631, timeout=8)
             method, path, raw, headers = self.connection.request.call_args.args
@@ -119,11 +122,14 @@ class TabletCLI(unittest.TestCase):
             nonces.add(nonce)
             self.assertEqual(data, dict(service="desk-roy", account="local", query=query, expires=1020))
             self.reply.read.assert_called_with(513)
-        self.assertEqual(self.connection.close.call_count, 2)
+        self.assertEqual(self.connection.close.call_count, len(cases))
 
     def test_roy_cli_rejects_arguments_and_does_not_read_stdin(self):
         for args in [("roy-status", "--tv"), ("expand-roy", "Roy Boyd Law"),
-                     ("roy-status", "status"), ("expand-roy", "--force")]:
+                     ("roy-status", "status"), ("expand-roy", "--force"),
+                     ("--tablet-only", "roy-status"),
+                     ("roy-status", "--tablet-only", "--tv"),
+                     ("status", "--tablet-only")]:
             self.assertEqual(self.run_command(*args)[0], 2)
         self.key.assert_not_called()
         self.transport.assert_not_called()
@@ -151,6 +157,24 @@ class TabletCLI(unittest.TestCase):
                 screens.roy.assert_called_once_with("expand")
                 self.assertEqual(handler.reply.call_args_list[1].kwargs,
                                  {"state": "requested", "changes": 0})
+
+    def test_tablet_only_roy_query_uses_the_same_loopback_handler(self):
+        self.reply.read.return_value = b'{"state":"ready","changes":0}'
+        self.assertEqual(self.run_command("roy-status", "--tablet-only")[0], 0)
+        _, path, raw, headers = self.connection.request.call_args.args
+        envelope = json.loads(raw)
+        handler = object.__new__(jupiter.Handler)
+        handler.server = Mock(key=KEY)
+        handler.path, handler.headers = path, dict(headers, **{"Content-Length": str(len(raw))})
+        handler.client_address = ("127.0.0.1", 1000)
+        handler.rfile, handler.reply = io.BytesIO(raw), Mock()
+        with patch.object(jupiter, "used", {}), patch.object(jupiter, "screens") as screens:
+            screens.roy.return_value = {"state": "ready", "changes": 0}
+            with self.assertRaises(ValueError):
+                jupiter.authorize(envelope, KEY)
+            handler.do_POST()
+            screens.roy.assert_called_once_with("tablet-status")
+            handler.reply.assert_called_once_with(200, state="ready", changes=0)
 
     def test_invalid_input_never_opens_key_or_transport(self):
         for args in [(), ("pair",), ("status", "--key"), ("show", "/private/path")]:

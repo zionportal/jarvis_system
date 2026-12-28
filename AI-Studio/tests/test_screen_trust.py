@@ -555,11 +555,18 @@ class RoyLaunch(ScreenFixture):
     def test_roy_presence_schema_requires_owner_pair_and_valid_receipt(self):
         good = dict(op='presence', hosts=self.hosts, owner=OWNER, desk='ready')
         self.assertEqual(pair.parse(json.dumps(good)), good)
+        tablet = dict(op='presence', hosts={'tablet': self.hosts['tablet']},
+                      owner=OWNER, desk='ready')
+        self.assertEqual(pair.parse(json.dumps(tablet)), tablet)
         receipt = dict(id='3' * 32, state='opened')
         self.assertEqual(pair.parse(json.dumps(dict(good, desk='busy', receipt=receipt))),
                          dict(good, desk='busy', receipt=receipt))
+        self.assertEqual(pair.parse(json.dumps(dict(tablet, desk='busy', receipt=receipt))),
+                         dict(tablet, desk='busy', receipt=receipt))
         invalid = [
             dict(good, hosts={'tv': HOST}),
+            dict(tablet, hosts={}),
+            dict(tablet, hosts={'tv': HOST}),
             dict(good, owner=None),
             dict(good, desk='opening'),
             dict(good, receipt=receipt),
@@ -642,6 +649,65 @@ class RoyLaunch(ScreenFixture):
         for zone in pair.ZONES:
             self.show(zone, 'Estate planning attorney')
         self.assertEqual(self.room.roy('status'), dict(state='partial', changes=0))
+
+    def make_tv_home_only(self):
+        """Keep the trusted TV receiver online without a desktop host binding."""
+        self.assertEqual(self.call_zone('stop', 'tv', host=self.hosts['tv'])['state'], 'ok')
+        viewer = '3' * 64
+        self.assertEqual(self.call_zone('hello', 'tv', device=self.devices['tv'], viewer=viewer,
+                                        until=UNTIL, temporary=False)['state'], 'connect')
+        self.assertEqual(self.call_zone('listen', 'tv', viewer=viewer, after=0),
+                         dict(state='ready', revision=2))
+        self.assertEqual(self.call_zone('listen', 'tv', viewer=viewer, after=2)['state'], 'idle')
+        self.assertEqual(self.room.rows['tv']['host'], '')
+
+    def test_tablet_only_launch_counts_acknowledged_keywords(self):
+        self.ready_pair()
+        self.make_tv_home_only()
+        hosts = {'tablet': self.hosts['tablet']}
+        presence = self.launch_presence(hosts=hosts)
+        self.assertEqual(presence['tablet'], 'ready')
+        self.assertNotIn('roy', presence)
+        self.assertEqual(self.room.roy('tablet-status'), dict(state='ready', changes=0))
+
+        # Tablet-only presence cannot satisfy the normal two-screen contract.
+        dual = self.room.roy('status')
+        self.assertNotIn(dual['state'], ('ready', 'requested', 'opening', 'synced'))
+        self.assertEqual(dual['changes'], 0)
+        dual_expand = self.room.roy('expand')
+        self.assertNotEqual(dual_expand['state'], 'requested')
+
+        self.assertEqual(self.room.roy('expand-tablet'), dict(state='requested', changes=0))
+        claimed = self.launch_presence(hosts=hosts)
+        self.assertRegex(claimed.get('roy', ''), r'^[a-f0-9]{32}$')
+        ticket = claimed['roy']
+        self.assertNotIn('roy', self.launch_presence(hosts=hosts))
+
+        self.show('tablet', 'Estate planning attorney')
+        self.assertNotIn('frame', self.room.rows['tv'])
+        self.launch_presence(hosts=hosts, desk='busy', receipt=dict(id=ticket, state='opened'))
+        self.assertEqual(self.room.roy('tablet-status'), dict(state='synced', changes=0))
+        self.assertNotIn(self.room.roy('status')['state'], ('synced', 'ready'))
+
+        self.show('tablet', 'Probate lawyer')
+        self.assertEqual(self.room.roy('tablet-status'), dict(state='synced', changes=1))
+        self.assertEqual(self.room.roy('tablet-status'), dict(state='synced', changes=1))
+
+    def test_tablet_only_refuses_live_desktop_tv_and_stale_binding(self):
+        self.ready_pair()
+        tablet_hosts = {'tablet': self.hosts['tablet']}
+        live_tv = self.launch_presence(hosts=tablet_hosts)
+        self.assertNotIn('roy', live_tv)
+        blocked = self.room.roy('expand-tablet')
+        self.assertNotEqual(blocked['state'], 'requested')
+
+        self.make_tv_home_only()
+        self.launch_presence(hosts=tablet_hosts)
+        self.now = 29
+        stale = self.room.roy('tablet-status')
+        self.assertNotEqual(stale['state'], 'ready')
+        self.assertEqual(stale['changes'], 0)
+        self.assertNotIn('roy', self.launch_presence(hosts={'tablet': 'f' * 32}))
 
 
 if __name__ == '__main__':

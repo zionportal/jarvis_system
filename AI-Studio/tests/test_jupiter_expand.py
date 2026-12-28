@@ -23,13 +23,13 @@ def route(request):
     return desk.handle(request, approved_refresh=same_board)
 
 
-def survey_until(predicate, description, page, timeout=12):
+def survey_until(predicate, description, page, timeout=12, op="status"):
     deadline = time.monotonic() + timeout
     latest = None
     while time.monotonic() < deadline:
         page.evaluate("StudioScreenLinks.survey()")
         page.wait_for_timeout(100)
-        latest = broker.roy("status")
+        latest = broker.roy(op)
         if predicate(latest):
             return latest
     raise AssertionError(f"Timed out waiting for {description}; latest status was {latest!r}")
@@ -251,4 +251,77 @@ with desk.f["sync_playwright"]() as pw:
             route.abort()
         browser.close()
 
-print("Jupiter expansion, idempotent surveys, keyword updates, decline, partial receipt, and delayed-report sync passed.")
+# Isolated tablet-only Home coverage: TV is absent from this broker and may be
+# in use elsewhere. Jupiter can still expand the project to its one linked box.
+broker = desk.env["broker"] = desk.env["Invitations"](wait=.01, ack=1)
+desk.env["viewers"].clear()
+desk.receipts.clear()
+desk.env["sent"].clear()
+desk.errors.clear()
+paired.clear()
+
+
+def tablet_survey_until(predicate, description, page):
+    return survey_until(predicate, description, page, op="tablet-status")
+
+
+with desk.f["sync_playwright"]() as pw:
+    browser, page = desk.desktop(pw, route)
+    q = page.locator
+    try:
+        desk.connect(page, "tablet")
+        paired["tablet"] = broker.rows["tablet"]
+        assert set(broker.saved) == {"tablet"}
+        assert broker.saved["tablet"]["owner"] == owner
+        assert set(broker.rows) == {"tablet"}
+        assert tablet_survey_until(lambda s: s.get("state") == "ready", "tablet-only Home", page) == {
+            "state": "ready", "changes": 0
+        }
+        assert broker.roy("status")["state"] == "unavailable"
+
+        sent_before = len(desk.env["sent"])
+        receipts_before = len(desk.receipts)
+        assert broker.roy("expand-tablet")["state"] == "requested"
+        status = tablet_survey_until(lambda s: s == synced(0), "tablet campaign receipt", page)
+        assert status == synced(0)
+        receipts_until(receipts_before + 1, page)
+        assert desk.receipts[receipts_before][0] == "tablet"
+        frame = desk.receipts[receipts_before][1]
+        assert frame["kind"] == "campaign" and frame["title"] == project
+        assert frame["sections"][0]["title"] in ("Next up", "Top 3 plan", "Content plan")
+        assert frame["subtitle"].endswith(" · " + terms[0])
+        assert desk.env["sent"][sent_before:] == ["campaign"]
+        assert set(broker.rows) == {"tablet"} and "frame" not in broker.rows.get("tv", {})
+        # The full laptop board keeps rankings visible when the TV is absent.
+        desk.expect(q("body.sc-production")).to_have_count(0)
+        desk.expect(q(".cp-board .studioTopic")).to_have_text(terms[0])
+        desk.expect(q("#screen-lights [data-following]")).to_have_count(1)
+        desk.expect(q("[data-light=tablet][data-following]")).to_have_count(1)
+        desk.expect(q("[data-light=tv][data-following]")).to_have_count(0)
+
+        receipts_before = len(desk.receipts)
+        if desk.mic:
+            desk.mic.say(page, "Next keyword")
+        else:
+            desk.f["speak"]("Next keyword")
+        assert tablet_survey_until(lambda s: s == synced(1), "tablet voice selection receipt", page) == synced(1)
+        receipts_until(receipts_before + 1, page)
+        assert desk.receipts[-1][0] == "tablet"
+        assert desk.receipts[-1][1]["subtitle"].endswith(" · " + terms[1])
+        desk.expect(q(".cp-board .studioTopic")).to_have_text(terms[1])
+        assert broker.roy("status")["state"] == "unavailable"
+
+        receipts_before = len(desk.receipts)
+        desk.f["navigate"]("Previous keyword")
+        assert tablet_survey_until(lambda s: s == synced(2), "tablet typed selection receipt", page) == synced(2)
+        receipts_until(receipts_before + 1, page)
+        assert desk.receipts[-1][0] == "tablet"
+        assert desk.receipts[-1][1]["subtitle"].endswith(" · " + terms[0])
+        desk.expect(q(".cp-board .studioTopic")).to_have_text(terms[0])
+        assert broker.roy("status")["state"] == "unavailable"
+        assert len(desk.receipts) == 3 and desk.env["sent"] == ["campaign"] * 3
+        assert not desk.errors
+    finally:
+        browser.close()
+
+print("Dual and tablet-only Jupiter expansion, delayed-report sync, keyword updates, decline, and partial receipt passed.")

@@ -99,7 +99,7 @@ When folder or campaign names are ambiguous, select the project and campaign fir
 
 ### Open Roy Boyd Law from Jupiter
 
-Leave AI BOX visible and signed in on Olympian. The two remembered Home screens must be attached to that same desktop and clear. Leave Overview or an idle Cabinet visible. An open editor draft, active microphone, dialog, mail window, manual link or occupied receiver can block opening. The laptop keeps the only dock.
+Leave AI BOX visible and signed in on Olympian. For a three-screen launch, both remembered Home screens must be attached to that same desktop and clear. Leave Overview or an idle Cabinet visible. An open editor draft, active microphone, dialog, mail window, manual link or occupied receiver can block opening. The laptop keeps the only dock.
 
 On Jupiter, use the installed connector directory in PowerShell.
 
@@ -116,7 +116,17 @@ Set-Location -LiteralPath (Join-Path $env:LOCALAPPDATA 'AI-Studio')
 
 The fixed results **interrupted**, **board-timeout**, **project-unavailable**, **desk-changed** and **displays-changed** help locate an incomplete launch. A manual expansion after a failed request does not change the old receipt. Check the laptop before trying again.
 
-Only the local signed connector can initiate this specific action. The request carries a single-use identifier bound to the current two Home links. It cannot supply a URL, arbitrary commands or a different project. Olympian resolves the existing saved campaign and uses its usual sharing controls. Jupiter's console reports status and a count without exposing the keywords. Say or type **“Stop syncing”** on Olympian to bring the work back to the laptop.
+**Use just Olympian and Samsung.** When the TV is in use elsewhere and only the remembered Home tablet is attached to the desktop, use these commands in the same directory. Wait for **ready** on the first check.
+
+```powershell
+.\.venv\Scripts\python.exe -B tablet.py roy-status --tablet-only
+.\.venv\Scripts\python.exe -B tablet.py expand-roy --tablet-only
+.\.venv\Scripts\python.exe -B tablet.py roy-status --tablet-only
+```
+
+This keeps the keyword tracker and full editor on Olympian and the campaign plan on Samsung. **Synced** with this flag verifies the desktop and tablet only. Without the flag the command still requires both receivers. No launch is queued for the TV. If a display arrives later, sharing with it requires a fresh instruction.
+
+Only the local signed connector can initiate this specific action. The request carries a single-use identifier bound to the selected Home links. It cannot supply a URL, arbitrary commands or a different project. Olympian resolves the existing saved campaign and uses its usual sharing controls. Jupiter's console reports status and a count without exposing the keywords. Say or type **“Stop syncing”** on Olympian to bring the work back to the laptop.
 
 ### Remember a home screen
 

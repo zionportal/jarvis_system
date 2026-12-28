@@ -73,7 +73,7 @@ def authorize(body, key, *, loopback=False):
     if not isinstance(query, str):
         raise ValueError()
     if service == "desk-roy":
-        if not loopback or account != "local" or query not in ("status", "expand"):
+        if not loopback or account != "local" or query not in screen_pair.ROY_COMMANDS:
             raise ValueError()
     elif service in LOCAL_DISPLAYS:
         # Never include this workstation command in the remote relay allowlist.

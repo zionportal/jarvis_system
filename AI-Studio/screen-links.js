@@ -37,11 +37,11 @@ window.StudioScreenLinks=(()=>{
   let lastRoy='';
   async function receiveRoy(id,held,hosts){
     if(id===lastRoy||typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))return;
-    const attached=()=>!paused&&window.studioSession?.signedIn&&held.every(l=>
-      current(l)&&l.host===hosts[l.zone]&&l.home);
+    const attached=()=>!paused&&window.studioSession?.signedIn&&zones.every((z,i)=>
+      held[i]===links.get(z)&&(!held[i]||held[i].host===hosts[z]&&held[i].home));
     if(!attached())return;
     lastRoy=id;
-    const state=await window.studioScreens.launchRoy();
+    const state=await window.studioScreens.launchRoy(!hosts.tv);
     if(!attached())return;
     await window.studioSession.request('screen-pair',{
       op:'presence',hosts,desk:'busy',receipt:{id,state}
@@ -58,8 +58,8 @@ window.StudioScreenLinks=(()=>{
     const hosts={};
     for(const l of held)if(l?.host)hosts[l.zone]=l.host;
     const msg={op:'presence',hosts};
-    if(desktop&&!document.hidden&&held.every(l=>l?.home&&l.host)&&window.studioScreens?.canLaunchRoy)
-      msg.desk=window.studioScreens.canLaunchRoy()?'ready':'busy';
+    if(desktop&&!document.hidden&&hosts.tablet&&held.every(l=>!l||l.home&&l.host)&&window.studioScreens?.canLaunchRoy)
+      msg.desk=window.studioScreens.canLaunchRoy(!hosts.tv)?'ready':'busy';
     const timeout=setTimeout(()=>controller.abort(),8500);
     attempt.promise=(async()=>{
       try{
@@ -85,7 +85,7 @@ window.StudioScreenLinks=(()=>{
           }
         }
         if(previous!==JSON.stringify(offers))publish();
-        if(msg.desk==='ready'&&data.roy&&zones.every(z=>data[z]==='ready'&&home(z)?.saved))
+        if(msg.desk==='ready'&&data.roy&&Object.keys(hosts).every(z=>data[z]==='ready'&&home(z)?.saved))
           receiveRoy(data.roy,held,hosts).catch(()=>{});
       }catch{
         if(probe!==attempt)return;

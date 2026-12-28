@@ -70,17 +70,20 @@ const post=async (handler,body,extra={})=>{
   assert.equal((await post(workspace,presence,away)).value.home,undefined);
   assert.equal(messages.at(-1).owner,undefined);
 
-  // Optional desk status is owner-only, bound to both current display hosts,
+  // Optional desk status is owner-only, bound to the current display hosts,
   // and never reflected from arbitrary broker fields.
   const hosts={tv:'a'.repeat(32),tablet:'c'.repeat(32)};
   const roy='d'.repeat(32);
   const deskReady={...presence,hosts,desk:'ready'};
+  const tabletHost={tablet:hosts.tablet};
+  const tabletReady={...presence,hosts:tabletHost,desk:'ready'};
   const saved={tv:{saved:true},tablet:{saved:true}};
   const beforeDeskValidation=messages.length;
   for(const invalid of [
     {...presence,desk:'ready'},
     {...presence,hosts:{tv:hosts.tv},desk:'ready'},
     {...presence,hosts:{...hosts,tablet:'A'.repeat(32)},desk:'ready'},
+    {...presence,hosts:{...tabletHost,project:'e'.repeat(32)},desk:'ready'},
     {...presence,hosts,desk:'open'},
     {...presence,hosts,receipt:{id:roy,state:'opened'}},
     {...presence,hosts,desk:'ready',receipt:{id:roy,state:'opened'}},
@@ -99,9 +102,32 @@ const post=async (handler,body,extra={})=>{
   assert.deepEqual(readyOffer.value,{tv:'ready',tablet:'ready',home:saved,roy});
   assert.equal(JSON.stringify(readyOffer.value).includes('private'),false);
 
+  // A remembered tablet may pick up a separate, scoped launch while the
+  // TV is absent. An unsaved or quiet tablet still cannot collect the ID.
+  answer={state:'ok',tv:'available',tablet:'ready',home:{tv:{saved:false},tablet:{saved:true}},roy};
+  const tabletOffer=await post(workspace,tabletReady);
+  assert.deepEqual(messages.at(-1),{op:'presence',hosts:tabletHost,owner,desk:'ready'});
+  assert.deepEqual(tabletOffer.value,{tv:'available',tablet:'ready',
+    home:{tv:{saved:false},tablet:{saved:true}},roy});
+  answer={state:'ok',tv:'offline',tablet:'ready',home:saved,roy};
+  assert.equal((await post(workspace,tabletReady)).value.roy,roy);
+  assert.equal((await post(workspace,tabletReady,away)).value.roy,undefined);
+  answer.tablet='quiet';
+  assert.equal((await post(workspace,tabletReady)).value.roy,undefined);
+  answer={state:'ok',tv:'offline',tablet:'ready',home:{tablet:{saved:false}},roy};
+  assert.equal((await post(workspace,tabletReady)).value.roy,undefined);
+
   answer={state:'ok',tv:'ready',tablet:'ready',home:saved,roy};
   assert.equal((await post(workspace,{...presence,hosts,desk:'busy'})).code,200);
   assert.deepEqual(messages.at(-1),{op:'presence',hosts,owner,desk:'busy'});
+
+  answer={state:'ok',tv:'offline',tablet:'ready',home:{tv:{saved:false},tablet:{saved:true}},roy};
+  const tabletBusy=await post(workspace,{...presence,hosts:tabletHost,desk:'busy',
+    receipt:{id:roy,state:'opened'}});
+  assert.equal(tabletBusy.code,200);
+  assert.deepEqual(messages.at(-1),{op:'presence',hosts:tabletHost,owner,desk:'busy',
+    receipt:{id:roy,state:'opened'}});
+  assert.equal(tabletBusy.value.roy,undefined);
 
   for(const state of ['opened','declined','partial','interrupted','board-timeout','project-unavailable',
     'desk-changed','displays-changed']){

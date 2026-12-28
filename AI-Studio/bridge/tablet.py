@@ -77,7 +77,7 @@ def _request(query, zone="tablet"):
 
 
 def _roy(op):
-    if op not in ("status", "expand"):
+    if op not in screen_pair.ROY_COMMANDS:
         raise ValueError()
     result = _post("desk-roy", op)
     if (not isinstance(result, dict) or set(result) != {"state", "changes"}
@@ -89,16 +89,17 @@ def _roy(op):
 
 
 def main(argv):
-    if argv in (["roy-status"], ["expand-roy"]):
+    if argv and argv[0] in ("roy-status", "expand-roy") and argv[1:] in ([], ["--tablet-only"]):
+        commands = ("tablet-status", "expand-tablet") if len(argv) == 2 else ("status", "expand")
         try:
-            result = _roy("status" if argv[0] == "roy-status" else "expand")
+            result = _roy(commands[0] if argv[0] == "roy-status" else commands[1])
         except Exception:
             print("No verified desk response. Check roy-status on Jupiter.", file=sys.stderr)
             return 1
         print(_json(result))
         return 0 if argv[0] == "roy-status" or result["state"] in {"requested", "opening", "synced"} else 1
     if not argv or argv[1:] not in ([], ["--tv"]) or argv[0] not in ("status", "identify", "show", "clear"):
-        print("Usage: python tablet.py status|identify|show|clear [--tv] or roy-status|expand-roy", file=sys.stderr)
+        print("Usage: python tablet.py status|identify|show|clear [--tv] or roy-status|expand-roy [--tablet-only]", file=sys.stderr)
         return 2
     zone = "tv" if len(argv) == 2 else "tablet"
     query = {"op": argv[0]}

@@ -62,7 +62,7 @@ async function presence(body,res,owner){
   const {hosts,desk,receipt}=body;
   const keys=['action','op','hosts'];
   if(desk!==undefined){
-    if(!['ready','busy'].includes(desk)||!zones.every(z=>validHost(hosts?.[z])))return invalid(res);
+    if(!['ready','busy'].includes(desk)||!validHost(hosts?.tablet))return invalid(res);
     keys.push('desk');
   }
   if(receipt!==undefined){
@@ -83,8 +83,8 @@ async function presence(body,res,owner){
         (!hosts[z]&&['ready','quiet','waiting'].includes(data[z]))))return offline(res);
     const result={tv:data.tv,tablet:data.tablet};
     if(owner&&data.home)result.home={tv:offer(data.home.tv),tablet:offer(data.home.tablet)};
-    if(owner&&desk==='ready'&&validHost(data.roy)&&
-        zones.every(z=>result[z]==='ready'&&result.home?.[z].saved))result.roy=data.roy;
+    if(owner&&desk==='ready'&&validHost(hosts.tablet)&&validHost(data.roy)&&
+        Object.keys(hosts).every(z=>result[z]==='ready'&&result.home?.[z]?.saved))result.roy=data.roy;
     return res.status(200).json(result);
   }catch{return offline(res);}
 }
