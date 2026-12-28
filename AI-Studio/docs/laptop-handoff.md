@@ -1,6 +1,8 @@
 # AI BOX • Laptop handoff
 
-**Check one live campaign.** With the two Home screens Ready, enter **Ava, expand Roy Boyd Law across all screens** on Olympian. Look for green rings on both screen lights. Compare the phrase above the editor, above the Roku rank dial and above the Samsung plan. Say **Next keyword** once using the laptop microphone, wait for all three headings to agree, then type **Previous keyword**. The original phrase should return without a second expansion. Equal rankings and identical task counts are possible. Compare the words. Keep the board open to continue working.
+**Jupiter can open Roy.** Leave AI BOX visible and signed in with the Home TV and tablet attached and empty. When asked, Jupiter can [open Roy Boyd Law and expand it](../README.md#open-roy-boyd-law-from-jupiter) without a second command on Olympian. An existing share, manual link or unfinished work can block a launch. The laptop also retains the original local command **Ava, expand Roy Boyd Law across all screens**.
+
+**Check keywords.** Look for green rings on both screen lights. Compare the phrase above the editor, above the Roku rank dial and above the Samsung plan. Say **Next keyword** once using the laptop microphone, wait for all three headings to agree, then type **Previous keyword**. The original phrase should return without a second expansion. Rankings can be identical for different phrases. The Jupiter counter advances once for each different keyword acknowledged by both screens on a launch from Jupiter.
 
 **Jupiter Home displays · December 28, 2026, 02:18 UTC.** Studio release `f864c86` and Jupiter connector `d11ec43` let a remembered Roku and Samsung join independently while AI BOX is closed. Open **AVA Display** on the TV and **Ava Display → Home** on the tablet. Both need the Home network, an unexpired match, the running Jupiter connector and the existing internet relay. Each starts empty. The laptop retains the only dock and editor.
 
