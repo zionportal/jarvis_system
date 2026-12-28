@@ -130,7 +130,8 @@ const post=async (handler,body,extra={})=>{
   assert.equal(tabletBusy.value.roy,undefined);
 
   for(const state of ['opened','declined','partial','interrupted','board-timeout','project-unavailable',
-    'desk-changed','displays-changed']){
+    'desk-changed','displays-changed','report-pending','board-hidden','board-unsaved','board-panels',
+    'board-label','board-market','board-tracker','board-keyword','board-plan','board-frame']){
     answer={state:'ok',tv:'ready',tablet:'ready',home:saved,roy};
     const receipt={id:roy,state};
     const busyOffer=await post(workspace,{...presence,hosts,desk:'busy',receipt});

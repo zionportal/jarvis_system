@@ -438,11 +438,12 @@ window.studioScreens=(()=>{
     // Validate the saved summary only after the source panels are on screen.
     editorFirst=false;
     syncBoard();
-    const result=await window.studioCabinet.openSpread(intent.name,signal);
+    const planOnly=request.targets.length===1&&request.targets[0].dest.zone==='tablet';
+    const result=await window.studioCabinet.openSpread(intent.name,signal,{planOnly});
     signal.throwIfAborted();
     if(request.stopped)return say('Sharing stopped.');
     if(!result.ok){
-      request.outcome=result.timedOut?'board-timeout':'project-unavailable';
+      request.outcome=result.timedOut?(result.reason||'board-timeout'):'project-unavailable';
       return say(result.message);
     }
     if(request.fromJupiter){

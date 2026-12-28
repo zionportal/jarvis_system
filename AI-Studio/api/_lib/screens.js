@@ -68,7 +68,8 @@ async function presence(body,res,owner){
   if(receipt!==undefined){
     if(desk!=='busy'||!exact(receipt,['id','state'])||!validHost(receipt.id)||
         !['opened','declined','partial','interrupted','board-timeout','project-unavailable',
-          'desk-changed','displays-changed'].includes(receipt.state))return invalid(res);
+          'desk-changed','displays-changed','report-pending','board-hidden','board-unsaved','board-panels',
+          'board-label','board-market','board-tracker','board-keyword','board-plan','board-frame'].includes(receipt.state))return invalid(res);
     keys.push('receipt');
   }
   if(!exact(body,keys)||!hosts||Array.isArray(hosts)||typeof hosts!=='object'||

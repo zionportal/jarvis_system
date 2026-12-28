@@ -1,5 +1,6 @@
 """Jupiter expands the active Roy Boyd Law fixture across both synthetic screens."""
 import time
+from copy import deepcopy
 
 import test_campaign_screens as desk
 
@@ -167,15 +168,15 @@ held_reports = []
 loaded_actions = []
 
 
-def hold_briefing(route):
-    if route.request.url == desk.site + "api/workspace":
-        action = route.request.post_data_json["action"]
+def hold_briefing(intercept):
+    if intercept.request.url == desk.site + "api/workspace":
+        action = intercept.request.post_data_json["action"]
         if action in ("cabinet-list", "cabinet-open", "campaign-list", "campaign-briefing"):
             loaded_actions.append(action)
         if action == "campaign-briefing":
-            held_reports.append(route)
+            held_reports.append(intercept)
             return
-    return desk.handle(route)
+    return route(intercept)
 
 
 saved_report = {
@@ -247,8 +248,8 @@ with desk.f["sync_playwright"]() as pw:
         assert desk.env["sent"][sent_before:] == ["campaign", "campaign"]
         assert not desk.errors
     finally:
-        for route in held_reports:
-            route.abort()
+        for pending_report in held_reports:
+            pending_report.abort()
         browser.close()
 
 # Isolated tablet-only Home coverage: TV is absent from this broker and may be
@@ -260,16 +261,31 @@ desk.env["sent"].clear()
 desk.errors.clear()
 paired.clear()
 
+# A full tracker and one saved, unscheduled draft. The plan is usable while
+# the laptop is still waiting for a saved ranking report.
+words = desk.campaign["data"]["keywords"]
+while len(words) < 20:
+    term = f"Harbor guide {len(words) + 1}"
+    terms.append(term)
+    words.append(dict(deepcopy(words[0]), term=term))
+words[0]["angles"][0]["assets"] = {"video": dict(desk.assets["video"], status="draft", day="")}
+
 
 def tablet_survey_until(predicate, description, page):
     return survey_until(predicate, description, page, op="tablet-status")
 
 
 with desk.f["sync_playwright"]() as pw:
-    browser, page = desk.desktop(pw, route)
+    browser, page = desk.desktop(pw, hold_briefing)
     q = page.locator
     try:
-        desk.connect(page, "tablet")
+        page.emulate_media(reduced_motion="no-preference")
+        page.set_viewport_size({"width": 1280, "height": 645})
+        # Reconnect an already trusted Samsung without clicking a single control.
+        broker.saved["tablet"] = dict(owner=owner, device=desk.env["devices"]["tablet"], until=desk.env["until"])
+        assert desk.env["arrive"]("tablet")["state"] == "connect"
+        page.evaluate("StudioScreenLinks.survey()")
+        desk.expect(q("[data-light=tablet]")).to_have_attribute("data-state", "ready")
         paired["tablet"] = broker.rows["tablet"]
         assert set(broker.saved) == {"tablet"}
         assert broker.saved["tablet"]["owner"] == owner
@@ -287,6 +303,14 @@ with desk.f["sync_playwright"]() as pw:
         receipts_until(receipts_before + 1, page)
         assert desk.receipts[receipts_before][0] == "tablet"
         frame = desk.receipts[receipts_before][1]
+        assert len(held_reports) == 1
+        assert frame["sections"][0]["lines"] == ["Short video", "Draft · Unscheduled"]
+        assert q(".tracking .keys .key").count() == 20
+        held_reports.pop().fulfill(json=saved_report)
+        desk.expect(q(".tracking .key.sel b")).to_have_text("#4")
+        page.wait_for_timeout(400)
+        assert broker.roy("tablet-status") == synced(0)
+        assert len(desk.receipts) == receipts_before + 1
         assert frame["kind"] == "campaign" and frame["title"] == project
         assert frame["sections"][0]["title"] in ("Next up", "Top 3 plan", "Content plan")
         assert frame["subtitle"].endswith(" · " + terms[0])

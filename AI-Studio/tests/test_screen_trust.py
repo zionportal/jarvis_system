@@ -578,6 +578,17 @@ class RoyLaunch(ScreenFixture):
             with self.subTest(msg=msg), self.assertRaises(ValueError):
                 pair.parse(json.dumps(msg))
 
+    def test_board_failures_are_bounded_receipts_and_do_not_replay(self):
+        self.ready_pair()
+        for reason in pair.ROY_FAILURES:
+            with self.subTest(reason=reason):
+                self.assertEqual(self.room.roy('expand')['state'], 'requested')
+                ticket = self.launch_presence()['roy']
+                self.launch_presence(desk='busy', receipt=dict(id=ticket, state=reason))
+                self.assertEqual(self.room.roy('status'), dict(state=reason, changes=0))
+                self.assertNotIn('roy', self.launch_presence())
+                self.assertTrue(all('frame' not in row for row in self.room.rows.values()))
+
     def test_launch_needs_same_owner_fresh_host_pair_and_blank_ready_rows(self):
         self.ready_pair()
         self.assertEqual(self.room.roy('status'), dict(state='ready', changes=0))

@@ -180,23 +180,28 @@ window.StudioScreenContent = (() => {
   // Review requires the visible tracker and plan. After approval Focus editor
   // folds those rails. In that layout use only the same saved summary for
   // the exact approved board, never text from hidden controls or drafts.
-  function campaignSpread(approvedKey) {
-    if (document.hidden) return null;
+  function campaignSpread(approvedKey,onBlocked) {
+    // Only fixed reasons can reach Jupiter. Never send a DOM value, exception,
+    // or a partial snapshot when the saved and visible board disagree.
+    const block=reason=>{onBlocked?.(reason);return null;};
+    if (document.hidden) return block('board-hidden');
     const desk=resolve('campaign')?.root, board=first(desk,'.cp-surface.cp-board');
+    if (!board) return block('board-hidden');
     const info=board?.campaignDetails;
     if (!info || (approvedKey===undefined ? info.parkedDrafts :
-      approvedKey!==info.key || approvedKey!==window.studioCabinet?.displayKey)) return null;
+      approvedKey!==info.key || approvedKey!==window.studioCabinet?.displayKey)) return block('board-unsaved');
     const folded=approvedKey && document.body.classList.contains('sc-production') && matchMedia('(min-width:761px)').matches;
     const tracker=board.querySelector('.module.tracking'), plan=board.querySelector('.module.plan');
     const available=node=>folded?node&&!node.closest(skip):shown(node);
-    if (!available(tracker) || !available(plan)) return null;
+    if (!available(tracker) || !available(plan)) return block('board-panels');
     const field=(text,max)=>text.includes('@')?'':clean(text,max);
     const title=field(get(desk,'.cb-path h1'),120), name=field(get(desk,'.cp-choose'),120);
     const market=field(info.market,100);
-    if (!title || !name || !market || (!folded && market!==field(get(tracker,'.trackSub > b'),100))) return null;
+    if (!title || !name || !market) return block('board-label');
+    if (!folded && market!==field(get(tracker,'.trackSub > b'),100)) return block('board-market');
 
     const keys=[...tracker.querySelectorAll('.keys > .key')], others=[];
-    if (keys.length!==info.ranks.length) return null;
+    if (keys.length!==info.ranks.length) return block('board-tracker');
     let focus,watch;
     keys.forEach((row,i)=>{
       if (!available(row)) return;
@@ -219,7 +224,7 @@ window.StudioScreenContent = (() => {
       const date=day&&!info.mismatch?join(source||'Manual',day):'No reading';
       focus=section(term,[position,movement,date,info.warning].filter(Boolean),market);
     });
-    if (!focus) return null;
+    if (!focus) return block('board-keyword');
     const history=info.history.map(row=>join(row.day,'#'+row.position));
     const ahead=[];
     for (const {rank,label} of info.rivals) {
@@ -233,15 +238,15 @@ window.StudioScreenContent = (() => {
     });
 
     const items=[...plan.querySelectorAll('.deliverables > .deliver')], saved=[];
-    if (items.length!==info.tasks.length) return null;
+    if (items.length!==info.tasks.length) return block('board-plan');
     for (const [i,row] of items.entries()) {
       const item=info.tasks[i];
       if (!item) continue; // The editor shows empty format slots as Planned.
       const {day,status}=item, task=field(item.task,100);
-      if (!task || !available(row)) return null;
+      if (!task || !available(row)) return block('board-plan');
       if (!folded) {
         const label=info.rankPlan?(row.matches('.rp-complete')?'Done':'Open'):get(row,'.status');
-        if (status!==label || task!==field(get(row,'strong'),100) || (day&&!get(row,'.dow'))) return null;
+        if (status!==label || task!==field(get(row,'strong'),100) || (day&&!get(row,'.dow'))) return block('board-plan');
       }
       saved.push({task,day,status,done:status==='Done'||status==='Ready'});
     }
@@ -263,8 +268,9 @@ window.StudioScreenContent = (() => {
     const top=bound('campaign',frame(title,name,sections));
     // Each position has a fixed meaning to the TV. Never shift fields when
     // sanitization or a size limit removes part of the snapshot.
-    if (top?.sections.length!==sections.length || top.sections.some((s,i)=>s.lines.length!==sections[i].lines.length)) return null;
-    return top&&right?{title,key:info.key,selection:info.selection,top,right}:null;
+    if (!right || top?.sections.length!==sections.length ||
+        top.sections.some((s,i)=>s.lines.length!==sections[i].lines.length)) return block('board-frame');
+    return {title,key:info.key,selection:info.selection,top,right};
   }
   function research(root) {
     if (root.matches('.cp-research,.cp-inquiry')) {

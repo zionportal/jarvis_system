@@ -114,7 +114,12 @@ Set-Location -LiteralPath (Join-Path $env:LOCALAPPDATA 'AI-Studio')
 2. **Requested** waits for the laptop's normal presence check, usually within 12 seconds. **Opening** means the laptop collected the request. It can wait up to 32 seconds for the saved report to render and rechecks both original displays before sending. Check status again before retrying. A request expires within 30 seconds if unclaimed or 75 seconds after pickup without a receipt. An opened session never needs a second expansion to switch keywords.
 3. **Synced** requires confirmation from the laptop and matching, acknowledged Roy campaign views on both receivers. **Changes** counts different keywords acknowledged by both since launch, starting at zero. **Updating** means a change is still settling. **Partial**, **declined** and **expired** are not a confirmed launch. Check the existing views before making a fresh request.
 
-The fixed results **interrupted**, **board-timeout**, **project-unavailable**, **desk-changed** and **displays-changed** help locate an incomplete launch. A manual expansion after a failed request does not change the old receipt. Check the laptop before trying again.
+**If the launch stops**, check the laptop before trying again. A manual expansion leaves the original receipt unchanged. Jupiter receives only a fixed status and a count.
+
+- **report-pending** means the ranking request is still open. **board-timeout** means the desk exceeded its time budget.
+- **board-hidden**, **board-unsaved** or **board-panels** mean the saved tracker and plan couldn’t both be read. Bring the campaign to the front and finish any drafts.
+- **board-label**, **board-market**, **board-tracker**, **board-keyword**, **board-plan** or **board-frame** identify a missing or mismatched field or an unsafe summary. Check the indicated part of the saved project on the laptop. No partial summary is sent.
+- **interrupted**, **project-unavailable**, **desk-changed** or **displays-changed** indicate a change in the workspace or its connections.
 
 **Use just Olympian and Samsung.** When the TV is in use elsewhere and only the remembered Home tablet is attached to the desktop, use these commands in the same directory. Wait for **ready** on the first check.
 
@@ -124,7 +129,7 @@ The fixed results **interrupted**, **board-timeout**, **project-unavailable**, *
 .\.venv\Scripts\python.exe -B tablet.py roy-status --tablet-only
 ```
 
-This keeps the keyword tracker and full editor on Olympian and the campaign plan on Samsung. **Synced** with this flag verifies the desktop and tablet only. Without the flag the command still requires both receivers. No launch is queued for the TV. If a display arrives later, sharing with it requires a fresh instruction.
+This keeps the keyword tracker and full editor on Olympian and the campaign plan on Samsung. The tablet can show the saved plan once its visible keyword and plan match, while the laptop is still fetching rankings. **Synced** with this flag verifies the desktop and tablet only. Without the flag the command still requires both receivers. No launch is queued for the TV. If a display arrives later, sharing with it requires a fresh instruction.
 
 Only the local signed connector can initiate this specific action. The request carries a single-use identifier bound to the selected Home links. It cannot supply a URL, arbitrary commands or a different project. Olympian resolves the existing saved campaign and uses its usual sharing controls. Jupiter's console reports status and a count without exposing the keywords. Say or type **“Stop syncing”** on Olympian to bring the work back to the laptop.
 

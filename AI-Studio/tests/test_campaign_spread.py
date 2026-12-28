@@ -210,10 +210,18 @@ with g["sync_playwright"]() as pw:
 
     q(".tracking .key").nth(1).evaluate("el => el.hidden = true")
     assert env["terms"][1] not in text(spread())
-    for selector in (".tracking", ".tracking .key.sel", ".plan", ".cp-surface"):
-        el = q(selector)
+    for selector, reason in ((".tracking", "board-panels"), (".tracking .key.sel", "board-keyword"),
+                             (".plan", "board-panels"), (".cp-surface", "board-hidden"),
+                             (".cp-choose", "board-label"), (".plan .deliver strong", "board-plan"),
+                             (".trackSub > b", "board-market")):
+        el = q(selector).first
         el.evaluate("el => el.hidden = true")
         assert spread() is None
+        assert page.evaluate("""() => {
+          const failures=[];
+          StudioScreenContent.campaignSpread(undefined, reason=>failures.push(reason));
+          return failures;
+        }""") == [reason]
         el.evaluate("el => el.hidden = false")
     assert page.evaluate("""()=>{
       changes.length=0;

@@ -642,7 +642,19 @@ window.studioCabinet = (() => {
       }
     }
   }
-  async function openSpread(name='',signal) {
+  const spreadFailures={
+    'report-pending':'The saved rankings are still loading.',
+    'board-hidden':'Bring the campaign board to the front.',
+    'board-unsaved':'Finish any edits and open a saved campaign.',
+    'board-panels':'Show both the keyword tracker and campaign plan.',
+    'board-label':'Check the visible project and campaign names.',
+    'board-market':'Check the market shown in the keyword tracker.',
+    'board-tracker':'The keyword list doesn’t match the saved tracker.',
+    'board-keyword':'The selected keyword or rank doesn’t match the saved tracker.',
+    'board-plan':'The visible plan doesn’t match the saved plan.',
+    'board-frame':'The campaign summary couldn’t be shared safely.'
+  };
+  async function openSpread(name='',signal,{planOnly=false}={}) {
     const fail=message=>({ok:false,message});
     const changed=()=>fail('The project changed. Ask again.');
     const page=window.workspacePage(), start=view, content=root.querySelector('.cb-content');
@@ -684,18 +696,22 @@ window.studioCabinet = (() => {
         if(!active() || view || canceled())return changed();
         await loadFolder(folder,true,folders,selection,null,records);
       }
-      // A saved briefing can stay in flight for 25 seconds after Jupiter
-      // acknowledges it. Wait for it to settle, then read the rendered board.
+      // The tablet shows the saved plan and selected term. Only the ranking
+      // display depends on the briefing, which can take a full relay cycle.
       const project=view, deadline=performance.now()+32000;
+      let reason;
+      const blockedBy=value=>{reason=value;};
       // Opening a board may still be drawing the saved report or unfolding
       // the panels. Never resolve to a previous board during navigation.
       while(performance.now()<deadline){
         if(canceled() || blocked() || !active() || project!==view || !view?.board ||
            view.folder.id!==folder.id || view.campaign?.selection?.id!==selection.id)return changed();
-        if(!view.campaign.reportPending && window.StudioScreenContent?.campaignSpread?.())return {ok:true};
-        await new Promise(resolve=>setTimeout(resolve,view.campaign.reportPending?200:80));
+        const waiting=!planOnly&&view.campaign.reportPending;
+        reason=waiting?'report-pending':'board-timeout';
+        if(!waiting && window.StudioScreenContent?.campaignSpread?.(undefined,blockedBy))return {ok:true};
+        await new Promise(resolve=>setTimeout(resolve,waiting?200:80));
       }
-      return {...fail('The project board is still loading. Try again when it is ready.'),timedOut:true};
+      return {...fail(spreadFailures[reason]||'The project board is still loading. Try again when it is ready.'),timedOut:true,reason};
     } catch {return fail('Could not verify the project. Open it in Cabinet and try again.');}
   }
   // The physical cover stays on the desk until the open project is ready.

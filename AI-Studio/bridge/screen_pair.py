@@ -13,7 +13,9 @@ ZONES = ('tv', 'tablet')
 FRESH_SECONDS = 28
 ROY_COMMANDS = ('status', 'expand', 'tablet-status', 'expand-tablet')
 ROY_FAILURES = ('partial', 'declined', 'interrupted', 'board-timeout', 'project-unavailable',
-                'desk-changed', 'displays-changed')
+                'desk-changed', 'displays-changed', 'report-pending', 'board-hidden', 'board-unsaved',
+                'board-panels', 'board-label', 'board-market', 'board-tracker', 'board-keyword',
+                'board-plan', 'board-frame')
 MAX_TRUST = 180 * 86400
 WORDS = ("Amber Apple Birch Blue Brook Cedar Clay Cloud Coral Cove Dawn Delta Dune Eagle Elm Fern "
          "Finch Fog Forest Fox Frost Gold Grove Hazel Hill Iris Jade Lake Leaf Lime Maple Meadow "
