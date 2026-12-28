@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>AVA · General screens</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="boxes.js"></script>
+<script defer src="preview.js"></script>
+</head>
+<body>
+<main>
+  <nav aria-label="Preview controls">
+    <strong>General screens</strong>
+    <div class="views" role="group" aria-label="Choose a display">
+      <button data-view="tv" aria-pressed="true">TV</button>
+      <button data-view="laptop" aria-pressed="false">Laptop</button>
+      <button data-view="tablet" aria-pressed="false">Tablet</button>
+    </div>
+    <div class="tools">
+      <button id="arrange" aria-pressed="false">Arrange</button>
+      <button id="reset" disabled>Reset</button>
+    </div>
+  </nav>
+  <section id="device" aria-label="Screen preview" data-screen="tv">
+    <div class="screen">
+      <header>
+        <span class="brand"><svg viewBox="0 0 36 30" aria-hidden="true"><path d="M2 27 17 2h2l15 25H22l-4-7-4 7H9l9-15 6 10h2L18 8 6 27Z"/></svg>AVA</span>
+        <h1></h1><i class="rule"></i>
+        <span class="sample">Sample data</span>
+        <span class="date">Mon, Dec 28</span>
+      </header>
+      <div class="area"><div id="rail"></div><div id="grid"></div></div>
+    </div>
+  </section>
+  <form id="command">
+    <input aria-label="Try a placement instruction" autocomplete="off" maxlength="130" placeholder="Move the train tracker to the top left">
+    <button>Place</button><button id="replace" type="button" disabled hidden>Replace box</button>
+    <label id="guide-label" hidden><input type="checkbox" id="guides">Show grid</label>
+  </form>
+  <footer><span id="hint" role="status"></span><button id="browse" aria-haspopup="dialog">35 boxes · 8 sizes</button></footer>
+</main>
+<dialog aria-labelledby="modal-title">
+  <header><h2 id="modal-title"></h2><button id="close" aria-label="Close" autofocus>×</button></header>
+  <p hidden>Choose a box to try it in a matching space. Reset restores that display.</p>
+  <div id="content"></div>
+</dialog>
+</body>
+</html>

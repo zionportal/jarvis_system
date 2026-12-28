@@ -87,6 +87,27 @@ This is the working record of the idea. Update each entry here as decisions chan
 - **One item, multiple ways in.** Open Audio from the dock to see the full authorized library. Open it from a folder to see that folder's recordings. Both routes edit the same recording. Show the active folder and account before saving. Keep unrelated work out of the results.
 - **Voice and text stay equal.** The same words use the same selected item, permissions, preview, confirmation and result. A mouse click or wheel change updates what “this one” means. Ask when the target is unclear.
 
+### General screens · Local preview, December 28, 2026
+
+**Placement.** Ava maps each display in invisible, equal squares. A request names the box, display and position in plain language. In the [offline preview](general-screens/index.html), try “Move the train tracker to the top left” or “Put tasks in the top left of my tablet”. Select a box to focus. In **Arrange**, drag a box, press arrow keys or choose **Replace box**. **Show grid** is optional. **Reset** restores that display. Changes last until reload.
+
+| Box | Columns × rows | First uses |
+| --- | --- | --- |
+| Square | 2×2 | Clock, Daily Scripture, Activity |
+| Horizontal | 4×1 | News ticker for RSS and local news, Stock Ticker |
+| Vertical | 1×4 | Toolbar, reserved on Olympian |
+| Standard | 4×2 | Weather, Events, Latest Post, Notes, Logs / Journal, Finance, Travel, Upwork Overview, Etsy Scanner |
+| Portrait | 2×4 | Tasks, Latest Comments, Contacts, Reminders, Leads, Notifications, Subscription Monitors |
+| Large | 4×4 | Calendar, Keyword Tracker, Image Gallery, Email, Recipes, SERP Rankings, Content Calendar, Security Cam |
+| Panoramic | 8×2 | YouTube Analytics, Website Traffic |
+| Expanded | 8×4 | Maps, Train Tracker, Video, Slides |
+
+**Preview defaults.** The TV and notebook use 12×6 spaces for content. Olympian reserves an extra column for its only dock. The landscape tablet uses 10×6. Each box occupies a rectangle starting at a one-based column and row. Preserve the other boxes where possible, check bounds and collisions, and leave the board intact if the move cannot fit. The preview uses synthetic data and a schematic route. It does not open a microphone, contact providers, control devices or publish layouts.
+
+**Checks.** Run `node --test docs/general-screens/boxes.test.cjs` from AI Studio. All seven checks passed, including all four corners for each of the 19 starting boxes. The local browser preview opened all 35 ideas, with 21 combinations of display and viewport checked for equal cell dimensions, overflow and overlap.
+
+**Next integration.** Reuse the day overview and existing screen commands. Resolve voice and text into the same placement, check the destination and occupied screen before sharing, and compare receipts. Keep private details on the laptop by default. Respect a TV already in use. Maintain independent arrangements for the general view and an expanded project so gathering the project restores the desk.
+
 ## Dock tools
 
 ### Overview and Activity — Home and project day overview available
