@@ -2,6 +2,12 @@
 
 ## Home display status
 
+**Tablet-only review · December 28, 2026 UTC.** David is using the TV for Xbox. Keep TV and laptop out of all visual adjustments until he changes that instruction. No group display call or auto-launch. Release `71690d19` changes just two hosted reader assets. Follow the [Samsung Agenda comparison](../README.md#resting-displays). Samsung acknowledged the sample at 21:27 UTC. Visual approval is still open. Its 24-second rotation shows one third on the right, one third on the left and a full-width list. It uses the existing five-minute tablet lease. Revert this reader change with the complete `b63b4ff9` deployment. No connector restart is needed for the layout alone.
+
+**Events display review · December 28, 2026 UTC.** Studio `b63b4ff9` adds a shared 24-second A–D rotation, AVA Display 1.0.11 and a [read-only Jupiter review viewer](../README.md#resting-displays). Use the installed connector’s Python from its folder. `tablet.py screen-context` reports present state. `tablet.py review-context` provides recent fixed sample measurements. `events-status` confirms delivery of the initial frame only. Use `preview-events` once on a clear, visible, signed-in desk with two ready remembered receivers. Respect use of the TV and limit reviews to Samsung when requested.
+
+For rollback of the earlier group release, the prior Studio deployment and five installed connector modules match `f37fcb27`. Use the saved rollback copies in the private release workspace. Restart only when idle. Check the receiver validator for compatibility with any staged ZIP before reverting. An installed Roku cannot be downgraded by the idle updater. Keep the previous artwork and package records for comparison.
+
 **Events and Calendar · December 28, 2026 UTC.** Release `2d7d2a86` added a review of three layouts. David confirmed the sample appeared on Samsung. The signed projection expired and the tablet returned to ready. Only the two receiver presentation assets changed. Restore the complete `d1be8da5` deployment to undo this release. The [resting source inventory and database design](resting-sources.md) are local preparation only.
 
 **Personality · December 28, 2026 UTC.** The [desktop and workspace update](../README.md#ava-personality-and-local-time) is live at `d1be8da5`. Production matched all 104 inputs and 17 installed Jupiter modules matched the checkout. The installed connector, native clients and approvals stayed in place. To roll back only this release, restore the complete previous Studio deployment `25e9b31`. No database change is needed.
@@ -111,7 +117,7 @@ Before updating the connector, check the active listener, Startup shortcut, inst
 | Windows laptop | [AI BOX 1.0.4](../electron/README.md) loads the [hosted Studio](https://jupiter-voice-studio.vercel.app/) and keeps the dock, microphone, typing and approvals. | The **AI BOX** shortcut points to `%LOCALAPPDATA%\Programs\AI BOX\1.0.4\AI BOX.exe`. The app has its own profile. Pulling source on Jupiter does not update it. |
 | Jupiter tower | [Connector source](../bridge/) and [operation guide](../README.md#operation-and-recovery). | The existing Windows user runs the adapter from `%LOCALAPPDATA%\AI-Studio`. Keep its environment, grants, local models and Startup shortcut intact. |
 | Samsung · right | [Ava Display 1.2 source](../android/README.md). **Home** connects to Jupiter even with Olympian closed. **External** opens the full Studio web app. | The owner saw both modes. The tablet's installed build number and External sign-in were not part of the reconnect test. |
-| Hisense · above | [Native AVA Display 1.0.8](../roku/README.md). The TV checks in with Jupiter independently of the laptop. The TV needs an explicit command after a reconnect. | Only the enrolled TV may receive staged idle updates. Windows Extend is optional. |
+| Hisense · above | [Native AVA Display 1.0.11](../roku/README.md). The TV checks in with Jupiter independently of the laptop. The TV needs an explicit command after a reconnect. | Only the enrolled TV may receive staged idle updates. Windows Extend is optional. |
 
 The laptop reaches Jupiter through the existing Studio service and outbound relay. Keep Jupiter awake, online and signed in under the Windows account running that connector. The laptop needs no additional connector, forwarded port, copied secret or direct desktop connection. **Studio online** means the page loaded. A successful display receipt checks the full path.
 
@@ -188,7 +194,7 @@ Git carries source, build recipes and tests. Installers, APKs, ZIPs, credentials
 
 ## Current package and hardware checks
 
-The **1.0.8** channel ZIP contains 11 files and 593,060 bytes. Its SHA-256 is `72858fee7deaf02317811d6f1442fc7ddcc91b2571327f6f4910f85463d1f49d`. The additional file is static artwork. The **1.0.7** backup contains ten files and 201,983 bytes. Its SHA-256 is `62f6ee8a7e6349cef16c22e3b69dfa76275b9643a239134893808f3bd7ac153c`. A downloaded package does not establish the installed version. Verify the enrolled TV's app inventory and authenticated installer checksum independently.
+The **1.0.11** channel ZIP contains 13 files and 893,691 bytes. Its SHA-256 is `70b1f0131ec39f682f1a19617fb868a75900c67d1912cb35e33bdda0167189b7`. The two new images are the wide and tall bridge views. The **1.0.10** backup has 11 files and SHA-256 `940dedd7d57d44605f42439f63d2ad2a5fb115766a8347b1d9419335718d2616`. A downloaded package alone does not establish the installed version. Check the enrolled app inventory, updater receipt and installer checksum.
 
 Keep the laptop as the controller. A restart clears Jupiter's in-memory display sessions. The connector allows up to eight hours per session, with earlier expiry on a lost heartbeat. If a receiver drops, bring its app to the foreground and allow the remembered connection to return first. Use **Ctrl+Shift+D** on the laptop to inspect the device, then follow the [pairing instructions](laptop-handoff.md#use-the-current-setup) only if the saved match cannot be restored. Never paste verification digits into a log.
 

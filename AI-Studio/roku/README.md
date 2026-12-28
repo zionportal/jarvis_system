@@ -1,6 +1,12 @@
 # Ava Display on Roku
 
-Open **AVA Display** on the home network. A remembered TV checks in with Jupiter directly, even with AI BOX closed on the laptop. Version 1.0.8 can still say **Waiting for laptop** briefly while connecting. When connected, the TV shows **TV connected** and goes dark at idle. Press **OK** then to check status. On the waiting screen **OK** opens manual pairing instead. Only the first match needs the signed-in desktop to compare words.
+Open **AVA Display** on the home network. A remembered TV checks in with Jupiter directly, even with AI BOX closed on the laptop. The app can still say **Waiting for laptop** briefly while connecting. When connected, the TV shows **TV connected** and goes dark at idle. Press **OK** then to check status. On the waiting screen **OK** opens manual pairing instead. Only the first match needs the signed-in desktop to compare words.
+
+## Events review
+
+Version 1.0.11 adds the bridge artwork and shared timing for the [Events sample](../README.md#resting-displays). Only the exact synthetic three-appointment frame activates this layout. The TV cycles through A Focus, B Agenda, C Wide and D Columns every 24 seconds. Up and Down step and hold the current device. OK toggles hold and resume. On resume, the TV uses Jupiter’s elapsed time to find the group’s current layout. Right opens details. Left returns to the design. Back disconnects.
+
+During a displayed frame the receiver requests the native screensaver hold where supported. It releases that request when cleared. It never changes system settings or simulates remote presses. Physical behavior beyond the observed test window still depends on the TV.
 
 ## Expanded campaign
 
@@ -14,7 +20,7 @@ Use the native channel for TV above without Windows casting. Keep Jupiter online
 
 ## Private updates on Jupiter
 
-Before staging 1.0.8, update the existing connector's `roku_package.py` and restart the connector. The package validator only accepts the additional background image for the new manifest. It still recognizes the previous archive for a safe upgrade.
+Before staging 1.0.11, update the matching connector modules and use the existing idle restart procedure. The validator recognizes the legacy, campaign and two-bridge-artwork archives against their manifest versions. `events_art.py` uses the local Studio renderer to prepare the two images. `build.py` packages the committed images. Only the enrolled TV on idle Home can install a locally staged package.
 
 The owner approved private AVA Display updates only for the enrolled 65-inch Hisense. The local developer workstation uses Roku's [installer](https://developer.roku.com/dev/docs/developer-setup) and [developer query tools](https://developer.roku.com/dev/docs/rsg-sdk-rk-ecp). These checks run outside the TV app. No publisher account, web hook, public desktop port, scheduled job or subscription was added.
 

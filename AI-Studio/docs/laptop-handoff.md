@@ -1,10 +1,12 @@
 # AI BOX • Laptop handoff
 
+**Events review.** From a clear Home screen, **Preview events** and **Close Events preview** work by voice or text. For a group test, leave Home visible, keep the two remembered screens Ready and let Jupiter issue the single [group preview](../README.md#resting-displays). The three screens follow the same four designs for five minutes. Choosing A–D holds only that display. Play rejoins the group. Keep the TV free for other uses as requested.
+
 Open [Events and Calendar](general-screens/agenda.html) locally to compare the sample layouts. Choose a design to hold it. This preview doesn’t read your calendar or change any connected screen.
 
 **[Personality and greetings](../README.md#ava-personality-and-local-time).** On signed-in Home, say or type **“Ava, open personality settings.”** Set how Ava addresses you, review the switches and rule, then choose **Save changes**. The next chat reply and the next live session use your changes. A live session with Jupiter access omits your written rule. Try **“Ava, what time is it?”** The local microphone can speak the answer. Typed questions stay quiet. If you still have the earlier desktop, let the normal idle update run or reopen AI BOX after saving work.
 
-**[Resting Displays](../README.md#resting-displays).** When you finish working in a project, choose the house on Olympian. **Everyday** opens on a fresh signed-in desk. **Cards** lets you swap items and **Arrange** lets you move them. You can also say or type **“Ava, show resting displays”** and **“Move the clock to the top left.”** Only the laptop has a dock. Returning to a project puts its tools back in front.
+**[Resting Displays](../README.md#resting-displays).** When you finish working in a project, choose the house on Olympian. The laptop starts with cards hidden. Ask for **Show resting displays** to open the cards. **Cards** lets you swap items and **Arrange** lets you move them. You can also say or type **“Ava, show resting displays”** and **“Move the clock to the top left.”** Only the laptop has a dock. Returning to a project puts its tools back in front.
 
 On a remembered Samsung, open **Ava Display → Home**. Allow the connection to settle. The public cards appear after at least 12 seconds of idle time and a reply from Jupiter. Sending a plan takes over immediately. Gathering it restores the cards after the same delay. If an older session still shows only the planet, reopen **Home** after sharing ends. No reinstall or new match is required for a remembered display.
 
@@ -14,7 +16,7 @@ On a remembered Samsung, open **Ava Display → Home**. Allow the connection to 
 
 **Jupiter Home displays · December 28, 2026, 02:18 UTC.** Studio release `f864c86` and Jupiter connector `d11ec43` let a remembered Roku and Samsung join independently while AI BOX is closed. Open **AVA Display** on the TV and **Ava Display → Home** on the tablet. Both need the Home network, an unexpired match, the running Jupiter connector and the existing internet relay. Each starts empty. The laptop retains the only dock and editor.
 
-Roku 1.0.8 may briefly say **Waiting for laptop** while it connects. The TV goes dark when idle. Once connected, **OK** shows its status. Samsung shows **Connected to Jupiter** before the resting cards load. Open the signed-in desktop on Olympian and keep it visible while it attaches to idle screens. When both lights say **Ready**, say or type **Ava, expand Roy Boyd Law**, then **Next keyword**. **Gather from all screens** clears those views. A new connection needs a fresh sharing command. No device reinstall or repeat match was needed for this release.
+Roku may briefly say **Waiting for laptop** while it connects. The TV goes dark when idle. Once connected, **OK** shows its status. Samsung shows **Connected to Jupiter** before the resting cards load. Open the signed-in desktop on Olympian and keep it visible while it attaches to idle screens. When both lights say **Ready**, say or type **Ava, expand Roy Boyd Law**, then **Next keyword**. **Gather from all screens** clears those views. A new connection needs a fresh sharing command.
 
 **Verified on the physical displays.** The owner saw both identification tests with the laptop closed. At 02:18 UTC, reopening AI BOX attached both empty displays to the desktop automatically. Only an explicit command sends work. If you need to revoke a saved match, choose **Forget the TV** or **Forget the tablet** and then **Confirm forget**.
 
@@ -36,7 +38,7 @@ A [local card focus lab](holohands/index.html) is available in the checkout. It 
 
 **Campaign layouts · December 27, 2026.** Release `6603d4e` introduced the three device layouts. The newer Home sharing policy above replaces the former per-view confirmation step for remembered screens.
 
-Roku 1.0.8 shows the selected keyword in a central dial. Right or Down opens the details. Samsung Home shows the next action and saved progress. After both acknowledge the campaign, Olympian opens the wider editor with research and sources beside it. **Full board** and **Focus editor** also work by voice or text. Losing either receipt restores the full board. Only Olympian has a dock. If a running app deferred a hosted update to protect open work, save before reopening it. Keep the existing matches.
+The Roku campaign shows the selected keyword in a central dial. Right or Down opens the details. Samsung Home shows the next action and saved progress. After both acknowledge the campaign, Olympian opens the wider editor with research and sources beside it. **Full board** and **Focus editor** also work by voice or text. Losing either receipt restores the full board. Only Olympian has a dock. If a running app deferred a hosted update to protect open work, save before reopening it. Keep the existing matches.
 
 **Three-screen check passed · December 27, 2026, 21:45 UTC.** The owner confirmed the requested project on Olympian, the Hisense Roku and the Samsung at once. Only the laptop showed a dock. The existing signed-in desktop and remembered receivers worked with the hosted update. No new native builds or pairing were needed.
 
