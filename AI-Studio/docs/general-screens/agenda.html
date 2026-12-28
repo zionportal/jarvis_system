@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Ava · Events and Calendar comparison</title>
+  <link rel="stylesheet" href="../../screen-view.css">
+  <style>body {margin:0;background:#03121e} #sample {height:100dvh}</style>
+  <script defer src="../../screen-view.js"></script>
+  <script defer src="agenda.js"></script>
+</head>
+<body>
+  <main id="sample"></main>
+  <script type="application/json" id="example">
+{
+  "kind": "calendar",
+  "title": "Events & Calendar",
+  "subtitle": "Sample data · Design review",
+  "sections": [
+    {
+      "title": "Monday, December 28",
+      "subtitle": "3 events · Central time",
+      "lines": [
+        "2:30 PM · Content planning · 30 min",
+        "3:45 PM · Review the campaign · 45 min",
+        "5:00 PM · Record the podcast · 30 min"
+      ]
+    },
+    {
+      "title": "December 2026",
+      "subtitle": "Coming up",
+      "lines": [
+        "Tue 29 · Edit the episode",
+        "Wed 30 · Publish the article",
+        "Thu 31 · Year in review"
+      ]
+    }
+  ]
+}
+  </script>
+</body>
+</html>

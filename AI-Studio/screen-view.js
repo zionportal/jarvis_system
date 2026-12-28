@@ -122,6 +122,111 @@
     return body;
   }
 
+  // Only the explicitly labeled sample uses this local comparison. Other calendar
+  // frames, including older senders, retain the regular read-only presentation.
+  function compareAgenda(frame) {
+    if (frame.kind!=='calendar' || frame.title!=='Events & Calendar' ||
+        frame.subtitle!=='Sample data · Design review' || frame.sections.length!==2) return null;
+    const [day,month]=frame.sections;
+    if (month.title!=='December 2026' || day.title!=='Monday, December 28' ||
+        day.lines.length!==3 || month.lines.length!==3) return null;
+    const entries=day.lines.map(line=>/^([1-9]|1[0-2]):([0-5]\d) (AM|PM) · ([^·]{1,24}) · (\d{1,2}) min$/.exec(line));
+    if (entries.some(item=>!item)) return null;
+    const events=entries.map(([,hr,min,half,name,duration])=>({at:hr+':'+min+' '+half,name,duration}));
+    const el=(cls,text,tag='div')=>element(tag,'ag-'+cls,text);
+    const panel=el('panel'), heading=el('head'), tabs=el('tabs'), stage=el('stage');
+    const name=el('name',frame.title,'h1');
+    name.append(el('sample','Sample data','span'));
+    tabs.setAttribute('role','group');
+    tabs.setAttribute('aria-label','Compare calendar designs');
+    heading.append(name,tabs);
+    panel.append(heading,stage);
+
+    function label(text,key) {
+      const wrap=el('label',text);
+      if (key) wrap.prepend(planIcon(key));
+      return wrap;
+    }
+    function grid(compact=false) {
+      const box=el('month'), cells=el('cells');
+      const cap=el('cap');
+      cap.append(label('Calendar','calendar'),el('year','2026','span'));
+      box.append(cap,el('title','December','h2'));
+      for (const weekday of ['Su','Mo','Tu','We','Th','Fr','Sa']) cells.append(el('dow',weekday));
+      for (let i=-1;i<=33;i++) {
+        const date=el('date',String(i<1?i+30:i>31?i-31:i),'span');
+        if (i===28) date.classList.add('sv-ag-today');
+        else if (i<1 || i>31) date.classList.add('sv-ag-out');
+        else if (i>=29) date.classList.add('sv-ag-mark');
+        cells.append(date);
+      }
+      box.append(cells);
+      if (!compact) box.append(el('later',month.lines[0]));
+      return box;
+    }
+    function appointment(event,i) {
+      const row=el('event');
+      row.dataset.index=i;
+      row.append(el('start',event.at,'span'),el('line',event.name,'strong'),el('duration',event.duration+' min','span'));
+      return row;
+    }
+    function list(from) {
+      const card=el('list'), cap=el('cap');
+      cap.append(label(from?'Later today':'Events','step'),el('year','Central','span'));
+      card.append(cap,el('title',day.title,'h2'));
+      const rows=el('rows');
+      events.forEach((event,i)=>{if (i>=from) rows.append(appointment(event,i));});
+      card.append(rows);
+      const sum=events.reduce((a,event)=>a+Number(event.duration),0);
+      card.append(el('total',events.length+' events  ·  '+Math.floor(sum/60)+'h '+sum%60+'m scheduled'));
+      return card;
+    }
+    function feature() {
+      const card=el('feature');
+      card.append(coastline(),label('Up next','calendar'),el('time',events[0].at),
+        el('headline',events[0].name,'h2'),el('note',events[0].duration+' minutes  ·  Central time'));
+      return card;
+    }
+    function week() {
+      const strip=el('week');
+      ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach((label,i)=>{
+        const d=el('weekday',label);
+        d.append(el('number',String([28,29,30,31,1,2,3][i]),'strong'));
+        strip.append(d);
+      });
+      return strip;
+    }
+    function wall() {
+      const wide=el('wide'), bottom=el('bottom');
+      const next=feature();
+      next.prepend(el('wall-day',day.title));
+      events.slice(1).forEach((event,i)=>bottom.append(appointment(event,i+1)));
+      wide.append(next,grid(true),bottom);
+      return wide;
+    }
+    let timer;
+    function choose(index,auto=false) {
+      clearTimeout(timer);
+      for (const [i,btn] of Array.from(tabs.children).entries())
+        btn.setAttribute('aria-pressed',String(index===i));
+      stage.dataset.variant=['month','week','tv'][index];
+      if (index===0) stage.replaceChildren(grid(),list(0));
+      else if (index===1) stage.replaceChildren(week(),feature(),list(1));
+      else stage.replaceChildren(wall());
+      if (auto && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        timer=setTimeout(()=>choose((index+1)%3,true),20000);
+      }
+    }
+    ['A · Month','B · Week','C · TV'].forEach((label,index)=>{
+      const button=el('tab',label,'button');
+      button.type='button';
+      button.onclick=()=>choose(index);
+      tabs.append(button);
+    });
+    choose(0,true);
+    return {panel,stop:()=>clearTimeout(timer)};
+  }
+
   // Only enhance the saved plan sent by Explode. Older snapshots, unrelated
   // campaigns and incomplete rows stay readable through the generic cards.
   const formats = new Map([
@@ -377,6 +482,7 @@
     const view = views.get(root);
     if (view) {
       clearTimeout(view.timer);
+      view.agenda?.stop();
       view.resize.disconnect();
       document.removeEventListener('keydown', view.key);
       view.scroll.removeEventListener('scroll', view.update);
@@ -460,7 +566,9 @@
     if (view.signature === signature) return true;
     const top = view.identity === identity ? scroll.scrollTop : 0;
     // Live updates change the work, while the bridge illustration stays the same.
-    const body = plan ? planContent(frame,plan,scroll.querySelector('.sv-coast')) : content(frame,zone === 'tablet');
+    view.agenda?.stop();
+    view.agenda=zone==='tablet' ? compareAgenda(frame) : null;
+    const body = view.agenda?.panel || (plan ? planContent(frame,plan,scroll.querySelector('.sv-coast')) : content(frame,zone === 'tablet'));
     screen.classList.toggle('sv-plan',!!plan);
     view.project.replaceChildren();
     if (plan) {
@@ -488,7 +596,7 @@
 
   // A connected Home session may load the next reader without changing the
   // active view. The receiver commits the matching CSS and JS together.
-  const reader = Object.freeze({render, clear, page, layout:'campaign-2'});
+  const reader = Object.freeze({render, clear, page, layout:'campaign-3'});
   if (document.currentScript?.dataset.stage === 'reader') document.currentScript.avaView = reader;
   else window.StudioScreenView = reader;
 })();
