@@ -7,7 +7,8 @@
   if (window.top!==window) return;
 
   document.addEventListener('DOMContentLoaded', () => {
-    const view=window.StudioScreenView, el=id=>document.getElementById(id);
+    const el=id=>document.getElementById(id);
+    let view=window.StudioScreenView;
     const screen=el('screen'), form=el('pair'), code=el('code'), verify=el('verify');
     const codeToggle=el('code-toggle');
     const full=el('fullscreen'), disconnect=el('disconnect'), standby=el('standby');
@@ -116,7 +117,7 @@
     let hints=!tv && !initial, nextHint=0, hintTimer, hintRequest;
     const waiting=()=>hints && !current && !standby.hidden && !document.hidden && navigator.onLine && !location.hash;
     const homeIdle=()=>waiting() && form.hidden && !el('error').textContent;
-    function homeReply(reply) {
+    function homeReply(reply,response) {
       const {state,ticket:issued,phrase,access}=reply||{};
       if (!validTicket(issued) || !['manual','match','remembered','connect'].includes(state) ||
           (state==='match' && (typeof phrase!=='string' || !/^[A-Z][a-z]{2,6}(?: [A-Z][a-z]{2,6}){2}$/.test(phrase))) ||
@@ -130,6 +131,8 @@
         if (!temporary) homeStorage(ticket).catch(()=>{temporary=true;});
       }
       if (state==='connect') {
+        // A valid connect consumes this hint before available() can observe it.
+        baseline ||= releaseTag(response);
         pauseHints();
         const session=current={automatic:true,access,after:0,page:0};
         prompt('Connecting','Keep Screens open on your laptop.');
@@ -144,22 +147,30 @@
           state==='remembered' ? 'This tablet is remembered. Keep Ava open on your laptop.' : defaultDetail;
       }
     }
-    // The laptop may restart after a release while Home still has the old
-    // renderer in memory. Learn the stamp while listening, but only reload
-    // when a subsequent idle availability reply confirms it between sessions.
+    // Keep the original shell stamp even if the reader can update independently.
+    // A full page reload is only safe between sessions.
     let baseline='', candidate='', quietSince=performance.now(), activity=0, attempted=false;
+    const triedReaders=new Set();
+    let loadingReader=false;
     function deferRefresh() {
       quietSince=performance.now();
       candidate='';
       activity++;
     }
-    function observeRelease(response,started,listening=false) {
+    function releaseTag(response) {
       const tag=response.headers.get('X-AVA-Release') || '';
-      if (!/^[a-f0-9]{24}$/.test(tag)) return deferRefresh();
-      if (attempted || tv || (!listening && !waiting())) return;
+      return /^[a-f0-9]{24}$/.test(tag) ? tag : '';
+    }
+    function observeRelease(response,started,listening=false) {
+      const tag=releaseTag(response);
+      if (!tag) return deferRefresh();
+      if (tv || (!listening && (attempted || !waiting()))) return;
       if (!baseline) baseline=tag;
       if (listening) {
-        candidate=started===activity && tag!==baseline ? tag : '';
+        const next=started===activity && tag!==baseline ? tag : '';
+        if (next===candidate) return next;
+        candidate=next;
+        activity++; // Invalidate an in-flight reader, including on rollback.
         return;
       }
       if (started!==activity || !form.hidden || code.value || form.contains(document.activeElement) ||
@@ -169,6 +180,58 @@
       if (performance.now()-quietSince<60000) return;
       attempted=true;
       try { window.location.reload(); } catch { /* Home may block navigation. */ }
+    }
+    // The APK permits only these exact asset paths. Stage without blocking the
+    // next listen or applying new styles to a view that arrives during the load.
+    async function updateReader(session,tag) {
+      const revision=session.after, start=activity;
+      const safe=()=>session===current && session.automatic && session.approved && !session.resumeAt &&
+        session.after===revision && start===activity && tag===candidate && performance.now()-quietSince>=60000 &&
+        hints && !location.hash && !document.hidden && navigator.onLine && standby.hidden && form.hidden &&
+        !code.value && !screen.hasChildNodes();
+      if (loadingReader || triedReaders.has(tag) || !safe()) return;
+      const previous=document.querySelector('link[rel="stylesheet"][href="/screen-view.css"]');
+      if (!previous) return;
+      triedReaders.add(tag);
+      loadingReader=true;
+      const link=document.createElement('link'), script=document.createElement('script');
+      link.rel='stylesheet';
+      link.media='not all';
+      link.href='/screen-view.css';
+      script.dataset.stage='reader';
+      script.src='/screen-view.js';
+      function load(node) {
+        return new Promise((resolve,reject)=>{
+          const timeout=setTimeout(reject,12000);
+          node.onload=node.onerror=event=>{
+            clearTimeout(timeout);
+            // Older scripts write the global, even when a late load was discarded.
+            if (node===script && window.StudioScreenView!==view) {
+              window.StudioScreenView=view;
+              return reject();
+            }
+            if (event.type==='load') resolve();
+            else reject();
+          };
+          document.head.append(node);
+        });
+      }
+      try {
+        await load(link);
+        const layout=link.sheet.cssRules[0].style.getPropertyValue('--ava-layout').trim();
+        if (!/^campaign-[1-9]\d{0,4}$/.test(layout) || !safe()) return;
+        await load(script);
+        const next=script.avaView;
+        if (!safe() || next?.layout!==layout || !['render','clear','page'].every(k=>typeof next[k]==='function')) return;
+        link.media='all';
+        previous.remove();
+        view=window.StudioScreenView=next;
+      } catch { /* A failed pair leaves the original reader active. */ }
+      finally {
+        script.remove();
+        if (link.media!=='all') link.remove();
+        loadingReader=false;
+      }
     }
     function pauseHints() {
       clearTimeout(hintTimer);
@@ -203,7 +266,7 @@
         const response=await fetch('/api/display',{...init,signal:request.signal});
         if (response.status===200 && home) {
           const reply=await response.json();
-          if (hintRequest===request) homeReply(reply);
+          if (hintRequest===request) homeReply(reply,response);
         } else if (response.status!==204) throw Error();
         else if (hintRequest===request && homeIdle()) {
           el('heading').textContent=defaultTitle;
@@ -308,8 +371,10 @@
           expired:response.status<500, transient:response.status===503 || response.status===504
         });
         const reply=await response.json();
-        if (session===current && session.automatic && body.op==='listen')
-          observeRelease(response,started,true);
+        if (session===current && session.automatic && body.op==='listen') {
+          const tag=observeRelease(response,started,true);
+          if (tag && reply?.state==='idle' && reply.revision===session.after) void updateReader(session,tag);
+        }
         return reply;
       } finally {
         clearTimeout(timer);

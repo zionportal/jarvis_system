@@ -215,6 +215,11 @@ with sync_playwright() as pw:
     page.close()
 
     campaign = open_studio("campaign_ui")
+    record = campaign["campaign"]
+    record["title"] = "C" * 120
+    keywords = record["data"]["keywords"]
+    terms = ["K" * 89 + suffix for suffix in ("A", "B")]
+    keywords.extend(dict(keywords[0], term=term) for term in terms)
     q("[data-page=cabinet]").click()
     q(".cb-desk .cb-file").click()
     expect(q(".cp-surface.cb-book")).to_be_visible()
@@ -222,6 +227,18 @@ with sync_playwright() as pw:
     ask("Explode")
     expect(q(".cp-board")).to_be_visible()
     check("campaign", "lighthouse guide", "River City", absent=("Edit script", "Download"))
+    # Preserve short labels and distinguish long keywords even when their
+    # plan, saved status and first 89 characters are identical.
+    snapshot = "StudioScreenContent.campaignSpread()"
+    assert page.evaluate(snapshot)["right"]["subtitle"] == record["title"] + " · lighthouse guide"
+    for i, term in enumerate(terms, 1):
+        q(".tracking .key").nth(i).click()
+        board = page.evaluate(snapshot)
+        assert board["right"]["subtitle"] == "C" * 86 + "… · " + term
+        assert board["top"]["subtitle"] == record["title"]
+        assert board["top"]["sections"][0]["title"] == term
+        assert set(board["right"]) == {"kind", "title", "subtitle", "sections"}
+    q(".tracking .key").first.click()
     ask("Show rankings")
     expect(q(".kr-name")).to_be_visible()
     check("research", "lighthouse guide")

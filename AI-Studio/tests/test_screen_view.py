@@ -31,6 +31,7 @@ with sync_playwright() as pw:
     p.add_script_tag(path=root/'screen-view.js')
     p.evaluate('window.host = document.querySelector("main")')
     p.evaluate('window.view = StudioScreenView')
+    assert p.evaluate('view.layout === getComputedStyle(document.documentElement).getPropertyValue("--ava-layout").trim()')
 
     def show(frame, zone='tv'):
         assert p.evaluate('([frame, zone]) => view.render(host, frame, zone)', [frame, zone])
@@ -208,6 +209,16 @@ with sync_playwright() as pw:
                 dict(next_item,lines=['Blog article','Draft · 2027-02-30'])]:
         show(dict(display,sections=[bad,formats]),'tablet')
         assert not p.locator('.sv-plan').count() and p.locator('.sv-card').count()==2
+    # Older senders may send just a summary, or a campaign title that
+    # contains the separator. Keep all the supplied text without guessing.
+    show(dict(display,sections=[dict(next_item,lines=['Blog article','Draft'])]),'tablet')
+    assert p.locator('.sv-brief .sv-coast').is_visible()
+    assert p.locator('.sv-brief .sv-line').all_text_contents()==['Blog article','Draft']
+    assert not p.locator('.sv-plan,.sv-stages').count()
+    ambiguous = 'Winter · Road trips · Coastal travel guide'
+    show(dict(single,subtitle=ambiguous),'tablet')
+    assert p.locator('.sv-plan-term').inner_text()==ambiguous and not p.locator('.sv-plan-campaign').count()
+    assert p.locator('.sv-plan-status').inner_text()=='Draft'
     show(content,'tv')
     assert not p.locator('.sv-plan,.sv-plan-project').count()
     steps['sections'][0]['lines'][0] = 'Review ' + 'a'*93

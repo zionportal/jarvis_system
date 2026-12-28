@@ -101,7 +101,7 @@
     return article;
   }
 
-  function content(frame) {
+  function content(frame, tablet) {
     const body = element('div', 'content');
     const heading = element('div', 'heading');
     heading.append(element('h1', 'heading-title', frame.title));
@@ -110,6 +110,14 @@
     board.dataset.count = frame.sections.length;
     if (frame.kind === 'radar') board.append(dial(frame));
     frame.sections.forEach((section, i) => board.append(card(section, frame.kind, i)));
+    // An older sender can supply a summary without a structured plan. Keep
+    // its exact text and give it an illustrated panel, never inferred stages.
+    if (tablet && frame.kind === 'campaign' && frame.sections.length === 1) {
+      board.classList.add('sv-brief');
+      const image = element('div','plan-picture');
+      image.append(coastline());
+      board.prepend(image);
+    }
     body.append(heading, board);
     return body;
   }
@@ -124,7 +132,10 @@
     const [first, rest] = frame.sections;
     const [campaign, ...terms] = (frame.subtitle || '').split(' · ');
     if (!frame.title || !campaign || !terms.length || !terms.every(Boolean) || frame.sections.length > 2) return null;
-    const main = {campaign, term:terms.join(' · '), items:[]};
+    // If either field includes a separator we cannot know where the title
+    // ends. Keep the full combined label instead of guessing a keyword.
+    const main = terms.length === 1 ? {campaign, term:terms[0], items:[]} :
+      {campaign:'', term:frame.subtitle, items:[]};
     if (!rest && first.title === 'Content plan' && first.lines.length === 2 &&
         first.lines[0] === 'No saved deliverables for this angle.' &&
         first.lines[1] === 'Choose a format on the laptop to plan the first item.') return main;
@@ -213,6 +224,7 @@
   }
 
   const planIcons = {
+    planet:'M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M3.8 12C-3 20 5 19 14 14S26 3 19 6',
     target:'M12 1v5m0 12v5M1 12h5m12 0h5M12 3a9 9 0 1 0 .01 0M12 10.6a1.4 1.4 0 1 0 .01 0',
     article:'M4 2h11l5 5v15H4ZM15 2v6h5M8 11h8m-8 4h8m-8 4h6',
     audio:'M2 11v2m4-6v10m4-14v18m4-15v12m4-9v6m4-4v2',
@@ -239,15 +251,23 @@
   }
   function planStatus(item) {
     const tag = element('span','plan-status');
+    if (item.done) tag.classList.add('sv-finished');
     tag.append(item.done ? planIcon('check') : element('i','dot'), item.status);
     return tag;
   }
   function productionStages(item) {
     const stages = element('ol','stages');
     stages.setAttribute('aria-label',item.task + ' production stages');
-    for (const [label,icon] of [['Planned','step'],['Draft','pencil'],['Ready','review']]) {
+    const draft = {audio:'Refine the script', video:'Refine the script', article:'Edit the article',
+      image:'Refine the image', pin:'Refine the pin'}[formats.get(item.task)];
+    for (const [label,icon,hint] of [['Planned','step','Set the brief'],
+      ['Draft','pencil',draft],['Ready','review','Review before publishing']]) {
       const stage = element('li','stage');
-      stage.append(planIcon(icon),element('b','stage-label',label));
+      const badge = element('span','stage-symbol');
+      badge.append(planIcon(icon));
+      const copy = element('div','stage-copy');
+      copy.append(element('b','stage-label',label),element('span','stage-hint',hint));
+      stage.append(badge,copy);
       if (item.status === label) {
         stage.setAttribute('aria-current','step');
         stage.append(element('span','stage-current','Current'));
@@ -261,16 +281,22 @@
     const single = !steps && total === 1 && items[0];
     const body = element('div','content');
     const heading = element('div','plan-heading');
-    heading.append(element('h2','plan-title',steps ? 'Top 3 plan' : 'Campaign plan'), element('p','plan-term',term));
+    const label = element('h2','plan-title',steps ? 'Top 3 plan' : 'Campaign plan');
+    label.prepend(planIcon('target'));
+    const keyword = element('p','plan-term',term);
+    if (term.length > 48) keyword.classList.add('sv-long');
+    heading.append(label,keyword);
     const panels = element('div','plan-panels');
     const hero = element('article','plan-hero');
     const badge = element('h3','plan-badge');
-    badge.append(planIcon('target'),element('span','plan-label',!total || next ? 'Next up' : steps ? 'Complete' : 'Ready'));
+    badge.append(planIcon(steps ? 'step' : formats.get((next || single)?.task) || 'article'),
+      element('span','plan-label',!total ? 'First step' : next ? 'Next up' : steps ? 'Complete' : 'Ready'));
     const task = next ? next.task : !total ? frame.sections[0].lines[1] : steps ? 'All steps complete' : 'Ready for review';
     const title = element('p','plan-task',task);
     if (task.length > 24) title.classList.add(task.length > 52 ? 'sv-long' : 'sv-medium');
     const picture = element('div','plan-picture');
     picture.append(scene || coastline());
+    if (total && !next) panels.classList.add('sv-all-ready');
     hero.append(picture, element('div','plan-marks'), badge, title);
     if (next || single) {
       const detail = element('div','plan-detail');
@@ -434,10 +460,19 @@
     if (view.signature === signature) return true;
     const top = view.identity === identity ? scroll.scrollTop : 0;
     // Live updates change the work, while the bridge illustration stays the same.
-    const body = plan ? planContent(frame,plan,scroll.querySelector('.sv-coast')) : content(frame);
+    const body = plan ? planContent(frame,plan,scroll.querySelector('.sv-coast')) : content(frame,zone === 'tablet');
     screen.classList.toggle('sv-plan',!!plan);
     view.project.replaceChildren();
-    if (plan) view.project.append(element('h1','plan-project',frame.title),element('p','plan-campaign',plan.campaign));
+    if (plan) {
+      view.project.append(element('h1','plan-project',frame.title));
+      if (plan.campaign) view.project.append(element('p','plan-campaign',plan.campaign));
+      // Only the receiver page knows this snapshot arrived through Jupiter.
+      if (document.body.dataset.zone === 'tablet') {
+        const hub = element('span','plan-hub','Jupiter');
+        hub.prepend(planIcon('planet'));
+        view.project.append(hub);
+      }
+    }
     if (scroll.firstElementChild) view.resize.unobserve(scroll.firstElementChild);
     screen.dataset.kind = frame.kind;
     screen.dataset.zone = zone;
@@ -451,5 +486,9 @@
     return true;
   }
 
-  window.StudioScreenView = Object.freeze({render, clear, page});
+  // A connected Home session may load the next reader without changing the
+  // active view. The receiver commits the matching CSS and JS together.
+  const reader = Object.freeze({render, clear, page, layout:'campaign-2'});
+  if (document.currentScript?.dataset.stage === 'reader') document.currentScript.avaView = reader;
+  else window.StudioScreenView = reader;
 })();

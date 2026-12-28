@@ -40,7 +40,8 @@ window.StudioScreenContent = (() => {
   }
   const get = (root, selector) => read(first(root,selector));
   const values = (root, selector) => rows(root,selector).map(read).filter(Boolean);
-  const join = (...parts) => parts.filter(Boolean).join(' · ');
+  const divider=' · ', subtitleLimit=180;
+  const join = (...parts) => parts.filter(Boolean).join(divider);
   const group = (root, selector, fields) => rows(root,selector).map(row=>join(...values(row,fields)));
   const section = (title, lines, subtitle='') => ({title,subtitle,lines});
   const frame = (title, subtitle, sections) => ({title,subtitle,sections});
@@ -84,10 +85,10 @@ window.StudioScreenContent = (() => {
     return lines;
   }
   function bound(kind, content) {
-    const result={kind,title:clean(content.title,120),subtitle:clean(content.subtitle,180),sections:[]};
+    const result={kind,title:clean(content.title,120),subtitle:clean(content.subtitle,subtitleLimit),sections:[]};
     if (!result.title) return null;
     for (const item of content.sections) {
-      const title=clean(item.title,120), subtitle=clean(item.subtitle,180);
+      const title=clean(item.title,120), subtitle=clean(item.subtitle,subtitleLimit);
       const lines=item.lines.map(value=>clean(value,600)).filter(Boolean).slice(0,12);
       if (!title || !lines.length) continue;
       result.sections.push({title,...(subtitle?{subtitle}:{}),lines});
@@ -251,7 +252,10 @@ window.StudioScreenContent = (() => {
     const priority=next?section('Next up',[next.task,join(next.status,next.day||'Unscheduled')],progress):
       section(label,saved.length?[progress]:['No saved deliverables for this angle.','Choose a format on the laptop to plan the first item.']);
     const rest=saved.filter(item=>item!==next).map(item=>join(item.task,item.status,item.day||'Unscheduled'));
-    const right=bound('campaign',frame(title,join(name,focus.title),[priority,section(next?label:'Saved work',rest)]));
+    // Two tracked terms may differ only at the end. Reserve the whole safe
+    // keyword on the tablet, shortening only its campaign label if needed.
+    const tabletName=clean(name,subtitleLimit-divider.length-focus.title.length);
+    const right=bound('campaign',frame(title,join(tabletName,focus.title),[priority,section(next?label:'Saved work',rest)]));
     const sections=[focus,section('Keyword watch',[watch,...others]),
       section('Rank history',history.length?history:['No comparable history']),
       section('Who’s ahead',ahead.length?ahead:['No verified comparisons']),

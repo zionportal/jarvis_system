@@ -21,7 +21,7 @@ def serve(route):
     req = route.request
     path = req.url.removeprefix(origin)
     if path in assets and req.method == "GET":
-        return route.fulfill(path=root / path)
+        return route.fulfill(path=root / path, headers={"Cache-Control": "no-store"})
     if path != "api/display" or req.method != "POST":
         errors.append("unexpected request")
         return route.abort()
@@ -50,6 +50,41 @@ def listen(after):
 
 def advance():
     page.clock.fast_forward(20100)
+
+
+def idle(after, headers, count=1):
+    for _ in range(count):
+        held = listen(after)
+        page.clock.fast_forward(13000)
+        held.fulfill(json=dict(state="idle", revision=after), headers=headers)
+
+
+def watch_reader():
+    held, loads = [], []
+
+    def intercept(route):
+        req = route.request
+        assert req.url in (origin+"screen-view.css", origin+"screen-view.js")
+        assert req.method == "GET" and not req.post_data and not req.redirected_from
+        assert not {"authorization", "referer"}.intersection(req.all_headers())
+        assert not any(value in str(req.all_headers()) for value in (ticket, grant))
+        loads.append(req.url.removeprefix(origin))
+        held.append(route)
+
+    def asset(name):
+        end = time.monotonic()+4
+        while not held and time.monotonic() < end:
+            page.wait_for_timeout(15)
+        assert held and held[0].request.url == origin+name, (loads, errors)
+        return held.pop(0)
+
+    page.route("**/screen-view.*", intercept)
+    page.on("framenavigated", lambda _: errors.append("connected Home navigated"))
+    page.evaluate("""() => {
+        window.original = StudioScreenView;
+        window.originalCSS = document.querySelector('link[href="/screen-view.css"]');
+    }""")
+    return asset, loads
 
 
 def blank():
@@ -246,6 +281,96 @@ with sync_playwright() as pw:
     blank()
     page.context.close()
 
+    # A touch just before the laptop reconnects defers the page reload. A
+    # blank, acknowledged link can still pick up the new reader without leaving.
+    page = fresh()
+    asset, loads = watch_reader()
+    hint().fulfill(json=dict(state="connect", ticket=ticket, access=grant), headers=old)
+    listen(0).fulfill(json=dict(state="ready", revision=2), headers=old)
+    listen(2).fulfill(json=dict(state="show", revision=3, frame=frame), headers=old)
+    idle(3, new, 5)
+    expect(page.locator("#screen")).to_contain_text("Approved view")
+    assert not loads
+    page.mouse.click(40, 40)
+    listen(3).fulfill(json=dict(state="closed", revision=0), headers=new)
+    home()
+    hint(ticket=ticket).fulfill(json=dict(state="remembered", ticket=ticket), headers=new)
+    home("Waiting for your laptop")
+    advance()
+    hint(ticket=ticket).fulfill(json=dict(state="connect", ticket=ticket, access=grant), headers=new)
+    listen(0).fulfill(json=dict(state="ready", revision=2), headers=new)
+    idle(2, new, 4)
+    assert not loads
+    idle(2, new)
+    css = asset("screen-view.css")
+    expect(page.locator('link[media="not all"]')).to_have_count(1)
+    # The next release can change the layout version. Both files must agree.
+    next_css = (root / "screen-view.css").read_text("utf-8").replace("--ava-layout:campaign-2", "--ava-layout:campaign-3")
+    css.fulfill(content_type="text/css", body=next_css)
+    script = asset("screen-view.js")
+    assert page.evaluate("originalCSS.isConnected && original===StudioScreenView")
+    next_js = (root / "screen-view.js").read_text("utf-8").replace("layout:'campaign-2'", "layout:'campaign-3'")
+    script.fulfill(content_type="application/javascript", body=next_js)
+    page.wait_for_function("!originalCSS.isConnected && original!==StudioScreenView")
+    page.wait_for_function("""StudioScreenView.layout === 'campaign-3' &&
+        getComputedStyle(document.documentElement).getPropertyValue('--ava-layout').trim()===StudioScreenView.layout""")
+    blank()
+    idle(2, new, 2)
+    listen(2).fulfill(json=dict(state="show", revision=3, frame=frame), headers=new)
+    expect(page.locator("#screen")).to_contain_text("Approved view")
+    assert page.locator("#screen").evaluate("""(screen, frame) => {
+        const body=screen.firstChild;
+        return StudioScreenView.render(screen, frame, 'tablet') && body===screen.firstChild;
+    }""", frame)
+    assert loads == ["screen-view.css", "screen-view.js"]
+    listen(3).fulfill(json=dict(state="idle", revision=3), headers=new)
+    page.context.close()
+
+    # The first valid connection stamp can differ from the very first ready.
+    # Pending assets never block receipts or replace a newly active reader.
+    for race in ("show", "clear", "touch", "rollback", "mismatch", "legacy", "failure"):
+        page = fresh()
+        asset, loads = watch_reader()
+        hint().fulfill(json=dict(state="connect", ticket=ticket, access=grant), headers=old)
+        listen(0).fulfill(json=dict(state="ready", revision=2), headers=new)
+        idle(2, new, 5)
+        asset("screen-view.css").fulfill(path=root / "screen-view.css")
+        script = asset("screen-view.js")
+        if race in ("show", "clear", "rollback"):
+            kind = "idle" if race == "rollback" else race
+            message = dict(state=kind, revision=2 if kind == "idle" else 3)
+            if kind == "show":
+                message["frame"] = frame
+            before = page.evaluate("parsed")
+            listen(2).fulfill(json=message, headers=old if kind == "idle" else new)
+            page.wait_for_function("n => parsed > n", arg=before)
+            if kind == "idle":
+                page.clock.fast_forward(1300)
+            if kind == "show":
+                expect(page.locator("#screen")).to_contain_text("Approved view")
+        elif race == "touch":
+            page.mouse.click(40, 40)
+        if race == "mismatch":
+            script.fulfill(content_type="text/javascript",
+                body="document.currentScript.avaView={...StudioScreenView,layout:'wrong'}")
+        elif race == "legacy":
+            script.fulfill(content_type="text/javascript", body="window.StudioScreenView={}")
+        elif race == "failure":
+            script.abort()
+        else:
+            script.fulfill(path=root / "screen-view.js")
+        expect(page.locator('link[href="/screen-view.css"]')).to_have_count(1)
+        assert page.evaluate("originalCSS.isConnected && original===StudioScreenView"), race
+        if race == "show":
+            expect(page.locator("#screen")).to_contain_text("Approved view")
+            listen(3).fulfill(json=dict(state="clear", revision=4), headers=new)
+        after = {"show":4, "clear":3}.get(race, 2)
+        idle(after, new, 5)
+        listen(after).fulfill(json=dict(state="idle", revision=after), headers=new)
+        blank()
+        assert loads == ["screen-view.css", "screen-view.js"], race
+        page.context.close()
+
     for blocked in (False, True):
         getter = "return {open(){return {}}}" if blocked else "throw Error('unavailable')"
         page = fresh("Object.defineProperty(window,'indexedDB',{get(){" + getter + "}})")
@@ -265,4 +390,4 @@ with sync_playwright() as pw:
         page.context.close()
     assert not pending and not errors, errors
     browser.close()
-    print("Tablet Home ticket, blank start, code and QR priority, idle refresh, storage fallback passed")
+    print("Tablet Home ticket, blank start, code and QR priority, idle reader updates, storage fallback passed")

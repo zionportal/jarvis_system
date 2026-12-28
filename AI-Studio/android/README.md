@@ -9,7 +9,9 @@ Use Android **Back** in Home to end the display session and return to these choi
 
 ## Hosted updates
 
-Home uses existing availability replies to confirm a [new release](../README.md#quiet-updates) while waiting for pairing. A remembered session can notice the release in its normal listening replies. An active connection or a code being entered always takes priority. The receiver waits until the session ends and the idle Home screen confirms the release. No additional asset path, WebView bridge or storage permission is needed. Reopening Home requests the latest hosted page even if Android declined a reload. External uses the full browser's independent update checks.
+**Home** checks for [hosted updates](../README.md#quiet-updates) through existing availability and listening replies. It can refresh a matching pair of display files while a remembered connection is blank and idle. The active reader remains in place if the session, revision, user activity or release changes during loading. Full page reloads wait until between sessions. This uses the same two permitted paths without a new Android permission. **External** uses the browser’s independent update checks.
+
+If Home still shows the old plain **Next up** card, press Android **Back** and select **Home** in Ava Display once. Wait for **Tablet Ready** on the laptop and say or type **Expand** again with the campaign open. Recognition survives that step. The tablet starts blank and never restores a previously shared view on its own.
 
 The local two-button menu and WebView permissions live in the signed APK. Continue to use the original signing identity for any new APK. This build does not request the power to install other packages.
 

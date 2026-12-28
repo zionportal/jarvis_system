@@ -43,7 +43,7 @@ The current email sign-in link redirects to the existing production URL in `api/
 
 AI BOX on Windows and the tablet's External browser load the same hosted app. The next normal launch picks up the update logic. For subsequent releases, `studio-updates.js` reads a short deployment fingerprint from Studio responses and checks it again with a credential-free HEAD request. A visible, signed-in empty desk can refresh after 90 seconds of inactivity. A browser with no normal traffic checks after 15 quiet minutes. Idle updates wait through work, dialogs, media, unsaved scripts, recording, voice and display sessions. Returning to the same deployment does nothing. Site data and cookies stay in place.
 
-The tablet's Home receiver checks the same fingerprint on its existing waiting signals. An automatically connected Home session can notice a new release while listening. Only a fresh waiting reply between sessions can confirm it and trigger a refresh. This needs two matching replies and at least one quiet minute with an empty, unfocused pairing form. Joining, reading, using a code or manually disconnecting prevents a forced reload. If Home is still showing an earlier layout, return to the two buttons and reopen Home. The Windows extended TV does not reload independently.
+Tablet **Home** reads the release fingerprint from existing Jupiter relay replies. A waiting tablet can reload the full page between sessions after two matching replies and a quiet minute with an empty, unfocused form. A remembered tablet can reconnect before that window. When it is connected, blank and idle for a quiet minute, it can refresh just the matching display script and stylesheet without disconnecting. It attempts this once per new release. A visible view, changing revision, touch or failed check cancels the switch. If an older tablet still shows the plain card, return to Ava Display’s two buttons and choose **Home** once. The Windows extended TV does not reload independently.
 
 These releases cover the hosted application. Native Electron and Android package changes have separate installation and signing requirements. Keep the existing native installations. The [private Roku release procedure](roku/README.md#private-updates-on-jupiter) uses the approved TV, its local installer and the existing Jupiter process.
 
@@ -82,7 +82,7 @@ On the signed-in AI BOX laptop, open a campaign in **Explode** and click **All s
 | --- | --- |
 | Laptop | The dock and interactive tools. After both displays acknowledge the campaign, the editor widens beside Research angles and Source files. |
 | TV above | A rank dial for the selected keyword, keyword watch, dated history, reviewed competitors ahead, next move and media status. The native dashboard needs Roku 1.0.8. Older channels show the text cards. |
-| Tablet right | The next unfinished saved item and progress for the selected angle, or the saved top-three plan when open. For one saved media item, the tablet highlights its current stage among Planned, Draft and Ready. Empty format slots do not count as saved work. The bridge illustration is decorative. |
+| Tablet right | The active keyword, next saved item, schedule and production stages, or the open top-three plan. A single item highlights Planned, Draft or Ready. Stage hints describe possible work. Only saved items count toward progress. The bridge is an illustration. The Jupiter label identifies the Home route. |
 
 With the campaign open, **“Ava, expand”** uses the same destinations. A new workspace opens on Article. Expanding an existing board preserves your selected format. Use **Full board** or **Focus editor** by button, voice or text while both receivers show the campaign. If a display drops, the full board returns on the laptop.
 
@@ -531,6 +531,8 @@ python tests/test_screens.py
 python tests/test_screen_presence.py
 python tests/test_display_release.py
 python tests/test_screen_contacts.py
+python -B -X utf8 tests/test_tablet_home.py
+python -B -X utf8 tests/test_tablet_campaign.py
 python -B -X utf8 tests/test_tablet_roundtrip.py
 python -B -X utf8 tests/test_tablet_external.py
 python tests/test_ava_install.py
