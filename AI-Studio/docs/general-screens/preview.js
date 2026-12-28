@@ -1,34 +1,42 @@
 'use strict';
-const $ = selector => document.querySelector(selector);
-const icons = {
-  calendar:'M4 5h16v16H4z M8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2',
-  news:'M4 5h16v14H4z M8 9h4v3H8zm7 0h2m-2 3h2m-9 4h9',
-  sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
-  edit:'M4 20l1-5L17 3l4 4L9 19zm10-14 4 4M4 5h6M4 5v6m10 9h6v-6',
-  target:'M12 1v5m0 12v5M1 12h5m12 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0m-6 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
-  photo:'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M16 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
-  play:'M3 5h18v14H3zM10 9l5 3-5 3z',
-  check:'M20 12v8H4V4h12M8 11l4 4L22 4',
-  mail:'M2 5h20v14H2zM2 6l10 7L22 6',
-  chat:'M3 4h18v13H8l-5 4zM8 9h8m-8 4h5',
-  book:'M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1z M12 6v14',
-  pie:'M10 3a9 9 0 1 0 11 11H10z M14 2v8h8a10 10 0 0 0-8-8',
-  map:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15',
-  compass:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 8l-2.5 5.5L8 16l2.5-5.5z',
-  clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2',
-  user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 20c0-8 16-8 16 0',
-  pages:'M4 4h16v12H4zM12 16v4m-5 1 5-4 5 4',
-  trend:'M3 4v16h18M6 15l5-6 4 3 6-8m-5 0h5v5',
-  brief:'M3 7h18v13H3zM8 7V4h8v3M3 12q9 4 18 0m-9 0v3',
-  radar:'M21 12a9 9 0 1 1-8-9M17 12a5 5 0 1 1-5-5m0 5 8-8m-15 15 2-2',
-  bell:'M4 17h16l-2-4V9a6 6 0 1 0-12 0v4zm6 3q2 2 4 0',
-  activity:'M2 12h4l3-8 5 16 3-8h5',
-  lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3',
-  train:'M6 3h12q2 0 2 3v10q0 2-2 2H6q-2 0-2-2V6q0-3 2-3z M4 11h16M8 15h1m6 0h1M8 18l-3 4m11-4 3 4M12 3v8',
-  home:'M3 11l9-8 9 8v10h-6v-6H9v6H3z',
-  cabinet:'M4 3h16v18H4zM4 12h16M10 7h4m-4 9h4'
+const {sizes,boxes,screens,shapeOf,pack,snap,instruction}=window.StudioRestingLayout;
+
+// Sample values only for this offline preview. No accounts or device links are used.
+const samples={
+  events: ['Today',['09:30   Editorial review','13:00   Recording session']],
+  news: ['Winter market opens downtown'],
+  latest: ['A walk along the shoreline',['Photo essay · 6 min read','Published Monday']],
+  keywords: ['Brunswick',['In the top 3|08','Positions 4–10|05','Outside the top 10|04','Awaiting a check|03']],
+  tasks: ['Today',['Review brief','Select cover','Edit audio','Draft post']],
+  email: ['Inbox',['Editorial team|8:26','Photo selection|8:12','Studio update|7:45','Weekly digest|7:02']],
+  youtube: ['18,720','Views'],
+  notes: ['For the next cut',['Open on the bridge.','Let the ambient sound lead.']],
+  comments: ['Recent',['New thread','2 replies','Feedback','1 mention']],
+  journal: ['Morning pages',['Gather references','Outline the next chapter']],
+  finance: ['Monthly review',['Cash flow · Sample only','2 categories to review']],
+  travel: ['Milwaukee',['Northbound · Today','Arrival at 9:25 AM']],
+  recipes: ['Winter soup',['Prep time|15 min','Cook time|35 min','Servings|4','Ingredients|8']],
+  contacts: ['People',['Maya','James','Olivia','Daniel']],
+  upwork: ['4 matches',['2 proposals in review','1 interview this week']],
+  etsy: ['3 ideas',['Wall art · Planners','Printable gift tags']],
+  reminders: ['Today',['Check audio','Review notes','Pack gear','Call back']],
+  activity: ['12','Updates'],
+  traffic: ['8,420','Visits'],
+  rankings: ['Search results',['Guide|#2','Services|#4','Overview|#5','Local page|#9']],
+  leads: ['Pipeline',['4 inquiries','2 replies','3 calls','1 review']],
+  content: ['This week',['Photo essay|Mon','Short video|Tue','Voice-over|Wed','Blog post|Thu']],
+  notifications: ['Updates',['Draft ready','New reply','Review due','File saved']],
+  camera: ['Private',['Camera disabled','No feed in preview']],
+  subs: ['Renewals',['Storage','Hosting','Design tools','Streaming']],
+  scripture: ['Psalm 23','Morning reading']
 };
-const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
+
+const $ = selector => document.querySelector(selector);
+const icon = name => {
+  const image=window.StudioRestingCards.icon(name);
+  image.setAttribute('class','icon');
+  return image.outerHTML;
+};
 const label = (name, type) => `<span class="label">${icon(type)}${name}</span>`;
 const dims = shape => sizes[shape].join('×');
 const repeat = (n, draw) => Array.from({length:n}, (_,i) => draw(i)).join('');
@@ -43,7 +51,7 @@ function shoreline(isTrain) {
     <text x="${x-20}" y="${y+7}" text-anchor="end" font-size="${major?24:20}" font-weight="600" fill="${major?'#ffd99d':'#e0f8ff'}" stroke="#061b2b" stroke-width="5" paint-order="stroke">${name}</text>`;
   const marker = isTrain?`<g transform="translate(625 241)">
     <circle r="46" fill="#ffad4a13" stroke="#ffcb8650"/><circle r="32" fill="#fbc7721c" stroke="#ffd291a0"/>
-    <circle r="21" fill="#ffc46c" stroke="#ffedca" stroke-width="2"/><g transform="translate(-14 -14) scale(1.16)" stroke="#082237" stroke-linecap="round" fill="none" stroke-width="2"><path d="${icons.train}"/></g></g>`:'';
+    <circle r="21" fill="#ffc46c" stroke="#ffedca" stroke-width="2"/><g transform="translate(-14 -14) scale(1.16)" stroke="#082237" stroke-linecap="round" fill="none" stroke-width="2"><path d="${window.StudioRestingCards.icon('train').firstChild.getAttribute('d')}"/></g></g>`:'';
   return `<svg class="map" aria-hidden="true" viewBox="0 0 900 440" preserveAspectRatio="xMidYMid slice">
    <defs>
     <radialGradient id="lake"><stop stop-color="#0a4963"/><stop offset="1" stop-color="#081d36"/></radialGradient>
@@ -127,7 +135,8 @@ function analytics(name,type,value,unit) {
 }
 
 function render(id) {
-  const [name,shape,type,title,lines]=boxes[id];
+  const [name,shape,type]=boxes[id];
+  const [title,lines]=samples[id]||[];
   if(id==='calendar') return calendar();
   if(id==='weather') return weather();
   if(id==='clock') return clock();

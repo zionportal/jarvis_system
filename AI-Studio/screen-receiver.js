@@ -12,12 +12,46 @@
     const screen=el('screen'), form=el('pair'), code=el('code'), verify=el('verify');
     const codeToggle=el('code-toggle'), beacon=el('jupiter-link');
     const full=el('fullscreen'), disconnect=el('disconnect'), standby=el('standby');
+    const tablet=el('resting-tablet');
+    // WebView distinguishes the Home surface from the external browser.
+    // Trust still requires a server grant for the same durable Home ticket.
+    const homeViewer=!tv && /\bAndroid\b.*;\s*wv\b/i.test(navigator.userAgent);
     const zone=tv?'tv':'tablet';
     const host=tv?window.opener:null;
     let current=null, controlsTimer;
     document.body.dataset.zone=zone;
 
+    // Keep the native status probe, release checks and frame receipts tied to
+    // the empty main. The optional public cards only own their sibling.
+    let emptySince=null, restTimer=null, resting=null;
+    function stopResting() {
+      clearTimeout(restTimer);
+      restTimer=emptySince=null;
+      if (!tablet) return;
+      tablet.hidden=true;
+      try { resting?.destroy(); } catch { /* Keep the reader available. */ }
+      resting=null;
+      tablet.replaceChildren();
+    }
+    function idleReceipt(session,revision) {
+      const eligible=()=>tablet && homeViewer && session===current && session.remembered &&
+        session.approved && !session.resumeAt && revision===session.after && emptySince!==null &&
+        !temporary && hints && !location.hash && !location.search && !document.hidden && navigator.onLine &&
+        standby.hidden && form.hidden && !disconnect.hidden && !screen.hasChildNodes();
+      if (!eligible()) return stopResting();
+      if (resting || restTimer!==null || !window.StudioRestingCards?.mount) return;
+      restTimer=setTimeout(()=>{
+        restTimer=null;
+        if (!eligible()) return;
+        try {
+          tablet.hidden=false;
+          resting=window.StudioRestingCards.mount(tablet,'tablet');
+          if (typeof resting?.destroy!=='function') stopResting();
+        } catch { stopResting(); }
+      },Math.max(0,12000-(performance.now()-emptySince)));
+    }
     function blank(status='',connected=false) {
+      stopResting();
       view.clear(screen);
       // The Android status probe and idle reader updates require an empty main.
       if (beacon) beacon.hidden=!connected;
@@ -115,7 +149,7 @@
       });
     }
     const validTicket=value=>typeof value==='string' && value.length<=320 && /^[A-Za-z0-9+/_-]+={0,2}$/.test(value);
-    let ticket='', temporary=false, storageReady;
+    let ticket='', storedTicket='', temporary=false, storageReady;
     let hints=!tv && !initial, nextHint=0, hintTimer, hintRequest;
     const waiting=()=>hints && !current && !standby.hidden && !document.hidden && navigator.onLine && !location.hash;
     const homeIdle=()=>waiting() && form.hidden && !el('error').textContent;
@@ -130,13 +164,13 @@
       }
       if (issued!==ticket) {
         ticket=issued;
-        if (!temporary) homeStorage(ticket).catch(()=>{temporary=true;});
+        if (!temporary) homeStorage(ticket).then(()=>{storedTicket=issued;}).catch(()=>{temporary=true;});
       }
       if (state==='connect') {
         // A valid connect consumes this hint before available() can observe it.
         baseline ||= releaseTag(response);
         pauseHints();
-        const session=current={automatic:true,access,after:0,page:0};
+        const session=current={automatic:true,remembered:!temporary && storedTicket===issued,access,after:0,page:0};
         prompt('Connecting to Jupiter','Checking the display connection.');
         disconnect.hidden=false;
         listen(session);
@@ -254,7 +288,7 @@
       const request=hintRequest=new AbortController(), started=activity;
       try {
         storageReady ||= homeStorage().then(saved=>{
-          if (validTicket(saved)) ticket=saved;
+          if (validTicket(saved)) ticket=storedTicket=saved;
         }).catch(()=>{temporary=true;});
         await storageReady;
         if (hintRequest!==request || !waiting()) return;
@@ -341,7 +375,10 @@
       if (session.automatic && !session.approved && (state!=='ready' || revision!==2)) throw Error();
       if (session.resumeAt && (revision<session.resumeAt ||
           !(state==='ready' && revision===2 || state==='clear' && revision>2))) throw Error();
-      if (state==='idle') return;
+      if (state==='idle') {
+        if (session.remembered) idleReceipt(session,revision);
+        return;
+      }
       if (!Number.isSafeInteger(revision) || revision<0 || revision<session.after) throw Error();
       if (session.automatic && revision===session.after) throw Error();
       if (state==='waiting') {
@@ -349,10 +386,12 @@
       } else if (state==='ready' || state==='clear') {
         if (tv && state!=='ready' && !session.approved) throw Error();
         blank('Screen connected.',session.automatic===true);
+        if (session.remembered && homeViewer) emptySince=performance.now();
         session.page=0;
         session.approved=true;
       } else if (state==='show') {
         if ((tv && !session.approved) || !Number.isSafeInteger(page) || page<0 || document.hidden) throw Error();
+        stopResting();
         if (beacon) beacon.hidden=true;
         if (!standby.hidden) blank();
         if (!view.render(screen,frame,zone)) throw Error();
@@ -489,6 +528,7 @@
       pairing();
       // A QR link can also navigate an already-open standalone display.
       window.addEventListener('hashchange',()=>{
+        stopResting();
         deferRefresh();
         const value=location.hash.slice(1);
         history.replaceState(null,'',location.pathname);

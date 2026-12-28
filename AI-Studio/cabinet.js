@@ -497,7 +497,10 @@ window.studioCabinet = (() => {
       };
       if(folders.some(hasScout))fetchLeads(signal).then(leads=>update('leads',leads,'income'));
       session.request('day-context',{},{signal}).catch(()=>({weather:null,local:[],world:[]}))
-        .then(info=>update('outlook',info,'outlook'));
+        .then(info=>{
+          if(!signal.aborted && session.signedIn)window.studioResting?.outlook(info);
+          update('outlook',info,'outlook');
+        });
     }
     const state=await window.studioDay.load(folders,session,signal,portfolio);
     if (signal.aborted||!session.signedIn||!active()||day!==view?.day)return;

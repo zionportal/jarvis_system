@@ -504,3 +504,147 @@
   .sv-plan .sv-plan-list {min-height:17.5em}
   .sv-plan .sv-plan-id {display:block}
 }
+
+/* Resting Displays share the same public cards. A tablet doesn't load the editor. */
+.rd-passive,.rd-workspace {
+  --rd-cyan:#81f1ff;
+  --rd-gold:#ffd18b;
+  --rd-muted:#a2bed2;
+  --rd-rule:#63cff537;
+  --rd-gap:clamp(8px,1.6vmin,24px);
+  --rd-pad:clamp(10px,2vmin,30px);
+  --rd-mono:"Cascadia Mono",Consolas,monospace;
+  font:400 clamp(14px,2vmin,30px)/1.32 "Segoe UI",system-ui,sans-serif;
+  color:#ebf9ff;
+  color-scheme:dark;
+}
+.rd-passive {
+  display:grid;
+  height:100%;
+  grid-template:auto 1fr / minmax(0,1fr);
+  padding:3.8vmin;
+  gap:3vmin;
+  background:
+    radial-gradient(ellipse at 22% 3%,#0e60864a,transparent 55%),
+    radial-gradient(ellipse at 92% 88%,#113b6238,transparent 50%),
+    linear-gradient(143deg,#041525,#020914 63%,#041422);
+}
+.rd-mast {display:flex;align-items:center;gap:.65em;line-height:1}
+.rd-mast>svg {color:var(--rd-cyan);width:1.95em;filter:drop-shadow(0 0 6px #45dbff77)}
+.rd-brand {font-size:1.23em;letter-spacing:.26em}
+.rd-heading {border-left:1px solid var(--rd-rule);padding-left:1em;font-weight:500;font-size:1.23em}
+.rd-date,.rd-jupiter {text-transform:uppercase;color:var(--rd-muted);font:600 .83em/1.3 var(--rd-mono);letter-spacing:.09em}
+.rd-date {margin-left:auto}
+.rd-jupiter {color:var(--rd-cyan);margin-left:1em}
+.rd-jupiter:before,.rd-today-row:before {
+  content:"";display:inline-block;width:.48em;height:.48em;border-radius:50%;
+  background:var(--rd-cyan);margin-right:.7em;box-shadow:0 0 .75em #7fdfff88;vertical-align:middle;
+}
+/* If a grid has C columns, R rows and a gap g, its virtual cell pitch
+   is min((width + g) / C, (height + g) / R). Keep every cell square. */
+.rd-field {display:grid;container-type:size;place-items:center;min-height:0;min-width:0}
+.rd-field>.rd-grid {
+  --rd-cols:10;--rd-rows:6;
+  --rd-pitch:min(calc((100cqw + var(--rd-gap)) / var(--rd-cols)),calc((100cqh + var(--rd-gap)) / var(--rd-rows)));
+  width:calc(var(--rd-pitch) * var(--rd-cols) - var(--rd-gap));
+  height:calc(var(--rd-pitch) * var(--rd-rows) - var(--rd-gap));
+}
+.rd-grid {
+  display:grid;
+  grid-template:repeat(6,minmax(0,1fr))/repeat(10,minmax(0,1fr));
+  gap:var(--rd-gap);min-width:0;min-height:0;isolation:isolate;
+}
+.rd-grid .rd-card {
+  container-type:size;
+  isolation:isolate;
+  min-height:0;min-width:0;
+  position:relative;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;
+  text-align:left;
+  border:1px solid #469cca92;
+  border-radius:clamp(9px,1.9vmin,28px) 5px;
+  padding:var(--rd-pad);
+  background:
+    linear-gradient(115deg,#5cdfff09,transparent 40%),
+    linear-gradient(157deg,#102d43f7,#061626ef 87%);
+  box-shadow:inset 0 1px #acffff18,0 .45em 1.8em #0002;
+  color:inherit;
+  overflow:hidden;
+  font:inherit;
+}
+.rd-card:before {
+  content:"";position:absolute;z-index:1;top:0;left:var(--rd-pad);
+  height:1px;width:min(28%,4em);background:#8afaff;box-shadow:0 0 .7em .06em #41cbff8c;
+}
+.rd-grid .rd-label,.rd-grid .rd-year,.rd-issue,.rd-day-index {
+  display:flex;gap:.65em;align-items:center;
+  font:600 clamp(10px,1.58vmin,24px)/1.22 var(--rd-mono);
+  text-transform:uppercase;letter-spacing:.10em;color:var(--rd-cyan);
+}
+.rd-icon {width:1.38em;height:1.38em;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.rd-name {min-width:0;overflow-wrap:break-word;text-wrap:balance}
+.rd-month {font-size:clamp(16px,8.6cqmin,56px);font-weight:600;display:flex;align-items:baseline;justify-content:space-between;line-height:1.15}
+.rd-grid .rd-year {font-size:.57em}
+.rd-dates {display:grid;flex:1;min-height:0;grid-template-columns:repeat(7,1fr);grid-auto-rows:1fr;place-items:center;margin:4cqh 0}
+.rd-dates>span {display:grid;place-items:center;font-size:clamp(10px,5.8cqmin,48px);font-variant-numeric:tabular-nums;line-height:1.12}
+.rd-dates .rd-weekday {color:var(--rd-cyan);font:600 clamp(9px,4.2cqmin,37px) var(--rd-mono)}
+.rd-adjacent {color:#7895a9}
+.rd-dates .rd-today {height:95%;aspect-ratio:1;border-radius:50%;background:#82f1ff;box-shadow:0 0 .73em #58dfff47;color:#032039;font-weight:700}
+.rd-today-row {display:flex;align-items:center;color:#dcf4ff;border-top:1px solid var(--rd-rule);padding-top:3cqh;font-size:clamp(11px,4.9cqmin,30px)}
+.rd-day-index {color:var(--rd-muted);font-size:.86em;margin-left:auto;letter-spacing:.04em}
+.rd-grid [data-rest-card=gallery] {background:#092238}
+.rd-print {position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.rd-print-title {
+  position:absolute;inset:auto 0 0;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:13cqh var(--rd-pad) var(--rd-pad);
+  background:linear-gradient(transparent,#031127ef);
+  font-weight:600;letter-spacing:-.035em;font-size:clamp(17px,9cqmin,58px);
+}
+.rd-issue {color:#d9efff;font-size:.48em;letter-spacing:.045em;white-space:nowrap}
+.rd-grid [data-rest-card=gallery] .rd-label {color:#eefcff;text-shadow:0 2px 5px #000}
+.rd-grid [data-rest-card=clock] {align-items:center;justify-content:center;padding:0;
+  background:radial-gradient(ellipse at center,#113850,#061826 80%)}
+.rd-face {position:absolute;width:94cqmin;height:94cqmin;filter:drop-shadow(0 0 4px #48e2ff40)}
+.rd-time {display:grid;gap:2cqmin;justify-items:center;line-height:1}
+.rd-digital {font-variant-numeric:tabular-nums;font-size:22cqmin;font-weight:600;letter-spacing:-.05em}
+.rd-zone,.rd-period {color:var(--rd-cyan);text-transform:uppercase;letter-spacing:.12em;font:600 7cqmin/1.15 var(--rd-mono)}
+.rd-period {color:var(--rd-gold)}
+.rd-grid [data-rest-card=scripture] {
+  border-color:#d2a66d87;
+  background:radial-gradient(ellipse at top left,#75462547,transparent 82%),linear-gradient(153deg,#172733,#121d2b);
+}
+.rd-grid [data-rest-card=scripture]:before {background:var(--rd-gold);box-shadow:0 0 .7em #ffbb6b8c}
+.rd-grid [data-rest-card=scripture] .rd-label,.rd-grid [data-rest-card=journal] .rd-label {color:var(--rd-gold)}
+.rd-grid [data-rest-card=scripture] .rd-label {letter-spacing:.04em;font-size:clamp(9px,8.5cqmin,23px)}
+.rd-ref {font:500 clamp(14px,16cqmin,56px)/1.06 Georgia,serif;color:#fff4dc;text-wrap:balance}
+.rd-theme {font-size:clamp(11px,11cqmin,28px);color:#c4d7e4;line-height:1.1}
+.rd-prompt {font:500 clamp(16px,min(7.2cqw,23cqh),48px)/1.18 Georgia,serif;color:#ffe8bf;text-wrap:balance}
+.rd-cities {display:flex;gap:1em;align-items:end}
+.rd-city {flex:1;color:var(--rd-muted);font-size:clamp(10px,12cqmin,27px)}
+.rd-city+.rd-city {padding-left:1em;border-left:1px solid var(--rd-rule)}
+.rd-west,.rd-east {display:block;font-size:clamp(12px,min(7.1cqw,20cqh),50px);font-weight:600;color:#f1fbff;white-space:nowrap}
+.rd-percent {font-size:clamp(18px,25cqmin,72px);line-height:1;font-weight:500;letter-spacing:-.04em}
+.rd-bar {height:.32em;border-radius:3px;background:#6edde534;overflow:hidden}
+.rd-progress {display:block;height:100%;background:var(--rd-cyan)}
+@media (orientation:portrait) {
+  .rd-passive {padding:3.1vmin;gap:2.5vmin}
+  .rd-passive .rd-grid {--rd-cols:6;--rd-rows:10;grid-template:repeat(10,minmax(0,1fr))/repeat(6,minmax(0,1fr))}
+  .rd-passive [data-rest-card=clock] {grid-area:1 / 5 / span 2 / span 2!important}
+  .rd-passive [data-rest-card=scripture] {grid-area:3 / 5 / span 2 / span 2!important}
+  .rd-passive [data-rest-card=calendar] {grid-area:5 / 1 / span 4 / span 4!important}
+  .rd-passive [data-rest-card=activity] {grid-area:9 / 5 / span 2 / span 2!important}
+  .rd-passive [data-rest-card=journal] {grid-area:5 / 5 / span 4 / span 2!important}
+  .rd-passive [data-rest-card=travel] {grid-area:9 / 1 / span 2 / span 4!important}
+  .rd-passive .rd-prompt {font-size:clamp(15px,15cqw,35px)}
+  .rd-mast {font-size:2.18vw}
+}
+@media (max-height:450px),(max-width:460px) {
+  .rd-passive {--rd-gap:5px;--rd-pad:6px;padding:8px;gap:8px}
+  .rd-passive .rd-mast {font-size:max(9px,1.9vmin)}
+  .rd-date {display:none}
+  .rd-jupiter {margin-left:auto}
+  .rd-passive .rd-label {font-size:8px;letter-spacing:.01em}
+  .rd-passive .rd-icon {width:12px;height:12px}
+  .rd-passive .rd-prompt {font-size:13px}
+}

@@ -3,29 +3,29 @@
 .sidebar .nav[data-page="cabinet"].active {color:#ffdc9f;box-shadow:inset 2px 0 #f7c567;
   background:linear-gradient(90deg,#bf823530,#c68c3410);border-color:#d59e547d}
 .sidebar .nav[data-page="cabinet"].active svg {filter:drop-shadow(0 0 5px #f6b05450)}
-body.cabinet-mode .ava-header {display:flex}
+body:is(.cabinet-mode,.resting-mode) .ava-header {display:flex}
 body.cabinet-mode #dot-anchor {visibility:hidden}
-body.cabinet-mode #voice-control {
+body:is(.cabinet-mode,.resting-mode) #voice-control {
   --mini:clamp(64px,9dvh,100px); bottom:clamp(11px,1.8dvh,24px);gap:10px;
   flex-direction:row;width:min(490px,65vw);align-items:center;justify-content:center
 }
-body.cabinet-mode #voice-control .voice-split {border:none;box-shadow:none;background:transparent}
-body.cabinet-mode #desktop-voice {width:var(--mini);height:var(--mini);position:relative;isolation:isolate;
+body:is(.cabinet-mode,.resting-mode) #voice-control .voice-split {border:none;box-shadow:none;background:transparent}
+body:is(.cabinet-mode,.resting-mode) #desktop-voice {width:var(--mini);height:var(--mini);position:relative;isolation:isolate;
   padding:0;min-height:0;border-radius:50%;border:0;background:none;box-shadow:none}
-body.cabinet-mode #desktop-voice>svg {width:30%;height:30%;filter:drop-shadow(0 0 5px #00d5ff8f)}
-body.cabinet-mode #desktop-voice .ava-core {display:block;position:absolute;inset:0;z-index:-1;pointer-events:none}
-body.cabinet-mode #desktop-voice svg.ava-rings {width:100%;height:100%;transform:none;fill:none;stroke:none;stroke-linecap:butt}
-body.cabinet-mode #direction-form {display:flex;position:relative;align-items:center;flex:1;min-width:0;
+body:is(.cabinet-mode,.resting-mode) #desktop-voice>svg {width:30%;height:30%;filter:drop-shadow(0 0 5px #00d5ff8f)}
+body:is(.cabinet-mode,.resting-mode) #desktop-voice .ava-core {display:block;position:absolute;inset:0;z-index:-1;pointer-events:none}
+body:is(.cabinet-mode,.resting-mode) #desktop-voice svg.ava-rings {width:100%;height:100%;transform:none;fill:none;stroke:none;stroke-linecap:butt}
+body:is(.cabinet-mode,.resting-mode) #direction-form {display:flex;position:relative;align-items:center;flex:1;min-width:0;
   border-radius:14px;background:#061a29;border:1px solid #47cfe467;padding:0 5px 0 15px}
-body.cabinet-mode #direction-form input {background:none;border:none;flex:1;width:100%;min-width:0;padding:0;
+body:is(.cabinet-mode,.resting-mode) #direction-form input {background:none;border:none;flex:1;width:100%;min-width:0;padding:0;
   outline:none;color:#e1f8ff;box-shadow:none;font-size:15px}
-body.cabinet-mode #direction-form:focus-within {border-color:#84f7ff}
-body.cabinet-mode #direction-form button,body.cabinet-mode #desktop-options {min-height:44px;min-width:38px;
+body:is(.cabinet-mode,.resting-mode) #direction-form:focus-within {border-color:#84f7ff}
+body:is(.cabinet-mode,.resting-mode) #direction-form button,body:is(.cabinet-mode,.resting-mode) #desktop-options {min-height:44px;min-width:38px;
   border:none;background:none;box-shadow:none;color:#a7ebf7;padding:0 10px}
-body.cabinet-mode #desktop-options:before {display:none}
-body.cabinet-mode #direction-form svg {width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7}
-body.cabinet-mode #desktop-voice-status,body.cabinet-mode #desktop-voice-menu {bottom:calc(100% + 4px)}
-body.cabinet-mode #desktop-voice-menu {z-index:3}
+body:is(.cabinet-mode,.resting-mode) #desktop-options:before {display:none}
+body:is(.cabinet-mode,.resting-mode) #direction-form svg {width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7}
+body:is(.cabinet-mode,.resting-mode) #desktop-voice-status,body:is(.cabinet-mode,.resting-mode) #desktop-voice-menu {bottom:calc(100% + 4px)}
+body:is(.cabinet-mode,.resting-mode) #desktop-voice-menu {z-index:3}
 #cabinet-page {
   --line:#5597ad59;--ice:#88f6ff;--mono:"Cascadia Mono",Consolas,monospace;
   --gold:#ffc880;--ink:#192b38;--scale:clamp(14px,min(1.14vw,1.97dvh),20px);
@@ -262,20 +262,20 @@ body.cabinet-mode #desktop-voice-menu {z-index:3}
   #cabinet-page .cb-board :is(.cb-sources,.cb-pocket,.cb-pad) {flex:none}
   #cabinet-page .cb-editor {width:100%;padding:1em;font-size:16px}
   #cabinet-page .cb-status {background:#081b2b;bottom:-1em;max-height:3em}
-  body.cabinet-mode #voice-control {bottom:76px;width:calc(100vw - 28px);--mini:55px;gap:5px}
-  body.cabinet-mode #direction-form input {font-size:16px}
-  body.cabinet-mode #direction-form {padding-left:9px}
-  body.cabinet-mode #desktop-options {min-width:34px;padding:0 6px}
-  body.cabinet-mode #desktop-options .ava-options-label {display:none}
-  body.cabinet-mode #direction-form button {padding:0}
+  body:is(.cabinet-mode,.resting-mode) #voice-control {bottom:76px;width:calc(100vw - 28px);--mini:55px;gap:5px}
+  body:is(.cabinet-mode,.resting-mode) #direction-form input {font-size:16px}
+  body:is(.cabinet-mode,.resting-mode) #direction-form {padding-left:9px}
+  body:is(.cabinet-mode,.resting-mode) #desktop-options {min-width:34px;padding:0 6px}
+  body:is(.cabinet-mode,.resting-mode) #desktop-options .ava-options-label {display:none}
+  body:is(.cabinet-mode,.resting-mode) #direction-form button {padding:0}
   body.cabinet-mode.keyboard-open #cabinet-page {top:8px;bottom:76px}
-  body.cabinet-mode.keyboard-open #voice-control {bottom:5px}
-  body.cabinet-mode.keyboard-open .ava-header {visibility:hidden}
+  body:is(.cabinet-mode,.resting-mode).keyboard-open #voice-control {bottom:5px}
+  body:is(.cabinet-mode,.resting-mode).keyboard-open .ava-header {visibility:hidden}
 }
 @media(max-height:560px) {
   #cabinet-page {top:12px;bottom:80px}
-  body.cabinet-mode #voice-control {bottom:9px;--mini:52px}
-  body.cabinet-mode .ava-header {visibility:hidden}
+  body:is(.cabinet-mode,.resting-mode) #voice-control {bottom:9px;--mini:52px}
+  body:is(.cabinet-mode,.resting-mode) .ava-header {visibility:hidden}
   #cabinet-page .cb-spread {margin:.1em 0}
   #cabinet-page .cb-spread:before {display:none}
 }

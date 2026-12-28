@@ -18,6 +18,7 @@ WEB = (
     "screen-intent.js", "screen-links.js", "screen-content.js", "screens.js", "screens.css",
     "screen.html", "screen.webmanifest", "screen-receiver.js", "screen-receiver.css",
     "screen-view.js", "screen-view.css",
+    "resting-layout.js", "resting-desktop.js", "resting.css", "cabinet.css", "hud.css", "cabinet.js",
 )
 LIMIT = 4 * 1024 * 1024
 

@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<title>AVA · General screens</title>
+<title>AVA · Resting Displays</title>
 <link rel="stylesheet" href="style.css">
-<script defer src="boxes.js"></script>
+<script defer src="../../resting-layout.js"></script>
+<script defer src="../../screen-view.js"></script>
 <script defer src="preview.js"></script>
 </head>
 <body>
 <main>
   <nav aria-label="Preview controls">
-    <strong>General screens</strong>
+    <strong>Resting Displays</strong>
     <div class="views" role="group" aria-label="Choose a display">
       <button data-view="tv" aria-pressed="true">TV</button>
       <button data-view="laptop" aria-pressed="false">Laptop</button>
@@ -23,7 +24,7 @@
       <button id="reset" disabled>Reset</button>
     </div>
   </nav>
-  <section id="device" aria-label="Screen preview" data-screen="tv">
+  <section id="device" aria-label="Resting Displays preview with sample data" data-screen="tv">
     <div class="screen">
       <header>
         <span class="brand"><svg viewBox="0 0 36 30" aria-hidden="true"><path d="M2 27 17 2h2l15 25H22l-4-7-4 7H9l9-15 6 10h2L18 8 6 27Z"/></svg>AVA</span>

@@ -303,6 +303,7 @@ window.jupiter = (() => {
     if(typeof input!=='string')window.studioInquiry?.quiet();
     const {text,reads,campaignMulti}=typeof input==='string'?{text:input,reads:window.quickVoice.parse(input)}:
       await recognize(input,signal,progress,onLevel,campaignToken);
+    if(window.studioResting?.command(text))return true;
     if(window.studioScreens){
       const intent=window.StudioScreenIntent.parse(text);
       if(intent){await window.studioScreens.run(intent,signal);return true;}

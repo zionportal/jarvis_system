@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="/market-radar.css">
   <link rel="stylesheet" href="/radar-desk.css">
   <link rel="stylesheet" href="/screen-view.css">
+  <link rel="stylesheet" href="/resting.css">
   <link rel="stylesheet" href="/screens.css">
 </head>
 <body class="overview-mode">
@@ -53,6 +54,22 @@
           <div class="ava-brand"><svg viewBox="0 0 36 30" aria-hidden="true"><path d="M2 27 17 2h2l15 25H22l-4-7-4 7H9l9-15 6 10h2L18 8 6 27Z"/></svg>AVA <span>AI STUDIO</span></div>
           <time id="ava-clock"></time>
         </div>
+        <button id="resting-show" type="button" hidden>Resting Displays</button>
+        <section id="resting-desktop" class="rd-workspace" aria-labelledby="rd-heading" hidden>
+          <header class="rd-tools">
+            <h1 id="rd-heading">Resting Displays</h1>
+            <span class="rd-rule"></span>
+            <span id="rd-message" role="status"></span>
+            <select id="rd-set" aria-label="Resting layout"></select>
+            <button id="rd-cards" type="button" aria-haspopup="dialog">Cards</button>
+            <button id="rd-move" type="button" aria-pressed="false">Arrange</button>
+            <button id="rd-hide" type="button" title="Hide resting displays" aria-label="Hide resting displays">
+              <svg class="rd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+            </button>
+          </header>
+          <div class="rd-field"><div id="rd-grid" class="rd-grid"></div></div>
+          <dialog id="rd-dialog" aria-labelledby="rd-title"></dialog>
+        </section>
       </section>
       <section id="vibe-page" class="vibe-page" hidden><div class="dot-card-bar" id="dot-card-bar"><div class="dot-card-title"><span class="dot-card-indicator"></span><strong>DOT</strong><small>YOUR AI ASSISTANT</small></div><div class="dot-card-actions"><button id="dot-minimize" type="button" aria-label="Minimize conversation" title="Minimize conversation">−</button><button id="dot-close" type="button" aria-label="Close conversation and stop voice" title="Close conversation and stop voice">×</button></div></div>
         <div class="vibe-heading"><div><div class="eyebrow">YOUR SPACE TO THINK OUT LOUD</div><h1>Ava</h1><p>Talk through ideas, ask questions, and create together.</p></div><button id="vibe-logout" class="outline" type="button" hidden>Sign out</button></div>
@@ -633,6 +650,8 @@
   <script src="/screen-intent.js"></script>
   <script src="/screen-content.js"></script>
   <script src="/screen-view.js"></script>
+  <script src="/resting-layout.js"></script>
+  <script src="/resting-desktop.js"></script>
   <script src="/screen-links.js"></script>
   <script src="/screens.js"></script>
 </body>

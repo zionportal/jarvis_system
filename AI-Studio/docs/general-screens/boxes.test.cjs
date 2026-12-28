@@ -1,6 +1,9 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {sizes,boxes,screens,shapeOf,pack,corner,interpret,instruction,snap}=require('./boxes.js');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const vm=require('node:vm');
+const {sizes,boxes,screens,shapeOf,pack,corner,interpret,instruction,snap}=require('../../resting-layout.js');
 
 function layout(screen,tiles){
   const cells=new Set();
@@ -21,7 +24,35 @@ test('35 boxes define the eight documented shapes',()=>{
   assert.equal(Object.keys(boxes).length,35);
   assert.deepEqual(sizes,{square:[2,2],horizontal:[4,1],vertical:[1,4],standard:[4,2],
     portrait:[2,4],large:[4,4],panoramic:[8,2],expanded:[8,4]});
-  for(const id of Object.keys(boxes))assert.equal(shapeOf(id).length,2);
+  for(const [id,entry] of Object.entries(boxes)){
+    assert.equal(entry.length,3,id+' must only contain name, shape and icon');
+    assert.ok(entry.every(value=>typeof value==='string'&&value.length>0));
+    assert.equal(shapeOf(id).length,2);
+  }
+});
+
+test('offline preview loads the shared browser API without global layout variables',()=>{
+  const html=readFileSync(join(__dirname,'index.html'),'utf8');
+  const scripts=Array.from(html.matchAll(/<script defer src="([^"]+)"/g),match=>match[1]);
+  assert.deepEqual(scripts,['../../resting-layout.js','../../screen-view.js','preview.js']);
+  assert.match(html,/Resting Displays/);
+  assert.match(html,/Sample data/);
+  const context=vm.createContext({window:{}});
+  vm.runInContext(readFileSync(join(__dirname,scripts[0]),'utf8'),context);
+  assert.deepEqual(Object.keys(context.window),['StudioRestingLayout']);
+  assert.equal(vm.runInContext('typeof boxes',context),'undefined');
+  const api=context.window.StudioRestingLayout;
+  assert.deepEqual(Object.keys(api).sort(),Object.keys(require('../../resting-layout.js')).sort());
+  assert.deepEqual(JSON.parse(JSON.stringify(api)),{sizes,boxes,screens});
+});
+
+test('instructions respect the supplied display dimensions and available layouts',()=>{
+  const layouts={laptop:[['clock',1,1]]};
+  const displays={laptop:{columns:8,rows:4}};
+  assert.deepEqual(instruction('Put clock in the bottom right of Olympian','tv',layouts,displays),['laptop','clock',7,3]);
+  assert.equal(instruction('Put clock in the top left of Roku','laptop',layouts),null);
+  assert.equal(instruction('Put clock in the top left','laptop',layouts,{}),null);
+  assert.equal(instruction('Put clock in the top left','laptop',{laptop:[['unknown',1,1]]}),null);
 });
 
 test('each screen starts in bounds without overlap',()=>{

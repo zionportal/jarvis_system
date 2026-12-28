@@ -1251,6 +1251,7 @@ window.audioStudio = (() => {
   // Reload only from an empty desk. Minimized tools, unsaved audio in another
   // editor, and a receiver awaiting approval all outlive the visible page.
   function clearDesk(forCampaign) {
+    if (window.studioResting?.arranging || (!forCampaign && window.studioResting?.hasScratchpad)) return false;
     if (document.readyState !== 'complete' || auth?.signedIn !== true ||
         (page !== 'overview' && !(forCampaign && page === 'cabinet')) ||
         $('overview-page')?.hidden !== false || !document.body.classList.contains('overview-mode')) return false;

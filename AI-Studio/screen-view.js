@@ -492,3 +492,289 @@
   if (document.currentScript?.dataset.stage === 'reader') document.currentScript.avaView = reader;
   else window.StudioScreenView = reader;
 })();
+
+// Public, device-local Home cards. The installed Samsung viewer only accepts
+// the screen-view assets. Keep these graphics self-contained and offline.
+(function () {
+  'use strict';
+  if (document.currentScript?.dataset.stage === 'reader') return;
+
+  const icons = {
+    calendar:'M4 5h16v16H4z M8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2',
+    news:'M4 5h16v14H4z M8 9h4v3H8zm7 0h2m-2 3h2m-9 4h9',
+    sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+    edit:'M4 20l1-5L17 3l4 4L9 19zm10-14 4 4M4 5h6M4 5v6m10 9h6v-6',
+    target:'M12 1v5m0 12v5M1 12h5m12 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0m-6 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+    photo:'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M16 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+    play:'M3 5h18v14H3zM10 9l5 3-5 3z',
+    check:'M20 12v8H4V4h12M8 11l4 4L22 4',
+    mail:'M2 5h20v14H2zM2 6l10 7L22 6',
+    chat:'M3 4h18v13H8l-5 4zM8 9h8m-8 4h5',
+    book:'M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1z M12 6v14',
+    pie:'M10 3a9 9 0 1 0 11 11H10z M14 2v8h8a10 10 0 0 0-8-8',
+    map:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15',
+    compass:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 8l-2.5 5.5L8 16l2.5-5.5z',
+    clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2',
+    user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 20c0-8 16-8 16 0',
+    pages:'M4 4h16v12H4zM12 16v4m-5 1 5-4 5 4',
+    trend:'M3 4v16h18M6 15l5-6 4 3 6-8m-5 0h5v5',
+    brief:'M3 7h18v13H3zM8 7V4h8v3M3 12q9 4 18 0m-9 0v3',
+    radar:'M21 12a9 9 0 1 1-8-9M17 12a5 5 0 1 1-5-5m0 5 8-8m-15 15 2-2',
+    bell:'M4 17h16l-2-4V9a6 6 0 1 0-12 0v4zm6 3q2 2 4 0',
+    activity:'M2 12h4l3-8 5 16 3-8h5',
+    lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3',
+    train:'M6 3h12q2 0 2 3v10q0 2-2 2H6q-2 0-2-2V6q0-3 2-3z M4 11h16M8 15h1m6 0h1M8 18l-3 4m11-4 3 4M12 3v8',
+    home:'M3 11l9-8 9 8v10h-6v-6H9v6H3z',
+    cabinet:'M4 3h16v18H4zM4 12h16M10 7h4m-4 9h4'
+  };
+  const node = (tag, cls, text) => {
+    const value = document.createElement(tag);
+    value.className = 'rd-' + cls;
+    if (text != null) value.textContent = text;
+    return value;
+  };
+  const svg = (type, attrs, parent) => {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', type);
+    for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
+    parent?.append(element);
+    return element;
+  };
+  function icon(name) {
+    const image = svg('svg', {class:'rd-icon', viewBox:'0 0 24 24', 'aria-hidden':true});
+    svg('path', {d:icons[name] || icons.activity}, image);
+    return image;
+  }
+  function label(title, type) {
+    const span = node('span', 'label');
+    span.append(icon(type), node('span','name', title));
+    return span;
+  }
+  function clockFace() {
+    const face = svg('svg', {viewBox:'0 0 200 200', class:'rd-face', 'aria-hidden':true, fill:'none'});
+    const ring = (r, stroke, width, dash) => svg('circle', {r,cx:100,cy:100,stroke,
+      'stroke-width':width,'stroke-dasharray':dash,transform:'rotate(-90 100 100)'},face);
+    ring(96,'#57d9ff55',1,'1 3');
+    ring(90,'#7bebff',2,'120 4 15 17 70 9 136 3 8 3 8 20 102 18 3 30');
+    ring(71,'#67eaff44',1,'3 1');
+    for (let i=0; i<60; i++) {
+      svg('path', {d:'M100 16v'+(i%5 ? 5 : 10), 'stroke-width':i%5 ? 1.2 : 2.2,
+        stroke:i%5 ? '#8feaff77' : '#b1f8ff',transform:'rotate('+i*6+' 100 100)'},face);
+    }
+    svg('circle', {class:'rd-hand',cx:100,cy:10,r:4,fill:'#ffd38a'},face);
+    return face;
+  }
+  const timeZone = 'America/Chicago';
+  const central = new Intl.DateTimeFormat('en-US',{timeZone,year:'numeric',month:'numeric',day:'numeric',
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const localClock = timeZone => new Intl.DateTimeFormat('en-US',{timeZone,hour:'numeric',minute:'2-digit'});
+  const west = localClock('America/Los_Angeles'), east = localClock('America/New_York');
+  const fullDay = new Intl.DateTimeFormat('en-US',{timeZone,weekday:'long',month:'long',day:'numeric'});
+  function time(now) {
+    const parts = Object.fromEntries(central.formatToParts(now).map(({type,value}) => [type,+value]));
+    const {year,month,day,hour,minute} = parts;
+    const date = Date.UTC(year,month-1,day);
+    return {...parts, date, now, dayName:fullDay.format(now),
+      dayNumber:1+(date-Date.UTC(year,0,1))/86400000,
+      daysInYear:(Date.UTC(year+1,0,1)-Date.UTC(year,0,1))/86400000,
+      monthName:new Date(date).toLocaleString('en-US',{timeZone:'UTC',month:'long'})};
+  }
+  function calendar(card,t) {
+    const title = node('span','month',t.monthName);
+    title.append(node('span','year',t.year));
+    const grid = node('span','dates');
+    for (const name of 'SMTWTFS') grid.append(node('span','weekday',name));
+    const first = new Date(Date.UTC(t.year,t.month-1,1)).getUTCDay();
+    const length = new Date(Date.UTC(t.year,t.month,0)).getUTCDate();
+    for (let i=1-first; i<=Math.ceil((length+first)/7)*7-first; i++) {
+      const day = node('span',i===t.day?'today':i<1||i>length?'adjacent':'day',
+        new Date(Date.UTC(t.year,t.month-1,i)).getUTCDate());
+      if (i===t.day) day.setAttribute('aria-current','date');
+      grid.append(day);
+    }
+    const today = node('span','today-row',t.dayName.split(',')[0]);
+    today.append(node('span','day-index','Day '+t.dayNumber+' / '+t.daysInYear));
+    card.append(title,grid,today);
+  }
+
+  // AVA's built-in landscape prints use only vector shapes. No camera or
+  // photo library is ever opened by a resting screen.
+  const prints = [
+    ['Alpine dusk','#041533','#18567d','#ffac78','#29476b','#102d4b','#05182c'],
+    ['Northern light','#020b25','#076c86','#80ffe0','#135872','#073753','#011a31'],
+    ['First light','#162751','#745989','#ffda94','#554668','#242b50','#0e1733']
+  ];
+  let serial = 0;
+  function scene(index) {
+    const [title,zenith,sky,edge,far,middle,near] = prints[index];
+    const id = 'rd-print-'+(++serial)+'-';
+    const image = svg('svg',{viewBox:'0 0 600 510', preserveAspectRatio:'xMidYMid slice',
+      class:'rd-print','aria-hidden':true});
+    const defs = svg('defs',{},image);
+    function paint(key,colors,radial=false) {
+      const grad = svg(radial?'radialGradient':'linearGradient',radial?{id:id+key}:
+        {id:id+key,x1:0,x2:0,y2:1},defs);
+      colors.forEach(([color,opacity],i) => svg('stop',{offset:i/(colors.length-1),
+        'stop-color':color,'stop-opacity':opacity},grad));
+      return 'url(#'+id+key+')';
+    }
+    const path = (d,fill,attrs={})=>svg('path',{d,fill,...attrs},image);
+    path('M0 0H600V300H0Z',paint('sky',[[zenith,1],[sky,1],[edge,1]]));
+    const x = [366,260,330][index], y = [224,153,247][index];
+    svg('circle',{cx:x,cy:y,r:210,fill:paint('glow',[[edge,1],[edge,.25],[edge,0]],true)},image);
+    for (let i=0;i<49;i++) {
+      svg('circle',{cx:(i*131+16)%600,cy:(i*i*497+13)%165,r:i%5?.7:1.4,fill:'#e5fbff',opacity:i%3?.45:.9},image);
+    }
+    svg('circle',{cx:x,cy:y,r:31,fill:index===1?'#e6ffff':'#fff4c4'},image);
+    if (index===1) svg('circle',{cx:x-11,cy:y-9,r:29,fill:sky},image);
+    for (let i=0;i<11;i++) {
+      const xx=(57+i*229)%555, yy=139+(29*i)%106;
+      path('M'+xx+' '+yy+'l'+(35+i*14)+' -1 -32 3z','#ffeacc',{opacity:.19});
+    }
+    path('M0 216L85 198 137 212 191 188 236 212 255 205 323 250 398 225 416 234 476 188 530 215 585 155 600 163V302H0Z',far);
+    path('M0 171L40 189 72 176 116 222 163 212 204 233 243 252 270 245 317 270 358 264 385 250 398 256 463 230 489 238 547 198 600 190V302H0Z',middle);
+    path('M0 300H600V510H0Z',paint('water',[[edge,.94],[sky,1],[near,1]]));
+    path('M0 242L120 259 193 286 299 298 169 303 0 302ZM600 210L517 259 458 269 417 286 360 297 470 297 600 291Z',near);
+    for (let i=0;i<72;i++) {
+      const xx=(i*137+22)%600, yy=(i*i*619)%166+302;
+      path('M'+xx+' '+yy+'h'+(15+(i*29)%104),'none',{stroke:edge,opacity:.22});
+    }
+    for (let i=0;i<20;i++) {
+      path('M'+(x-38+Math.sin(i*122)*25)+' '+(303+i*4)+'h'+(84-3*i),'none',
+        {stroke:'#fff6cc',opacity:.8-i*.035,'stroke-width':1+i%3});
+    }
+    for (const side of [0,1]) {
+      const forest = svg('g',{fill:near,transform:side?'translate(600 25) scale(-1 1)':'translate(0 10)'},image);
+      svg('path',{d:'M0 283L115 332 177 341 235 368 294 373 176 380 0 410Z'},forest);
+      for (let i=0;i<26;i++) {
+        const h=(.3+.7*(Math.cos(i*112+side)+1)/2)*(1-i/28);
+        svg('path',{d:'M0 0l-4 -12h-19l14 -25h-11l14 -26h-8l14 -45 14 45h-8l14 26H9l14 25H4Z',
+          transform:'translate('+(8*i)+' '+(302+2.4*i)+') scale('+h+')'},forest);
+      }
+    }
+    path('M0 365L87 389 138 397 260 423 340 428 445 403 600 360V510H0Z',near);
+    const caption = node('span','print-title',title);
+    caption.append(node('span','issue','0'+(index+1)+' / 03'));
+    return [image,caption];
+  }
+  const readings = [
+    ['Psalm 23','Guidance'],['James 1:5','Wisdom'],['Micah 6:8','Humility'],
+    ['Psalm 46:10','Stillness'],['Proverbs 3:5','Trust'],['Romans 12:12','Hope'],
+    ['Matthew 5:16','Light'],['Psalm 100','Gratitude'],['Colossians 3:23','Service'],
+    ['Philippians 4:8','Focus'],['Galatians 6:9','Patience'],['Isaiah 40:31','Strength'],
+    ['John 15:12','Love'],['Matthew 6:34','Today']
+  ];
+  const prompts = ['What deserves your attention today?', 'What did you learn yesterday?',
+    'What can you simplify today?', 'Who could use your help today?',
+    'What would make this a good day?', 'What is one thing worth finishing?',
+    'What are you thankful for today?'];
+
+  function refresh(card, t) {
+    const id = card.dataset.restCard;
+    if (id==='clock') {
+      card.querySelector('.rd-digital').textContent = (t.hour%12||12)+':'+String(t.minute).padStart(2,'0');
+      card.querySelector('.rd-period').textContent = t.hour<12?'AM':'PM';
+      card.querySelector('.rd-hand').setAttribute('transform','rotate('+t.minute*6+' 100 100)');
+    } else if (id==='travel') {
+      card.querySelector('.rd-west').textContent = west.format(t.now);
+      card.querySelector('.rd-east').textContent = east.format(t.now);
+    } else if (id==='activity') {
+      const percent = Math.floor((t.hour*60+t.minute)/14.4);
+      card.querySelector('.rd-percent').textContent = percent+'%';
+      card.querySelector('.rd-progress').style.width = percent+'%';
+    }
+  }
+  function fill(card, t, index=0) {
+    const id = card.dataset.restCard;
+    card.replaceChildren();
+    if (id==='clock') {
+      const time = node('span','time');
+      time.append(node('span','zone','Central'),node('strong','digital'),node('span','period'));
+      card.append(clockFace(),time);
+    } else if (id==='calendar') calendar(card,t);
+    else if (id==='gallery'||id==='slides') {
+      card.append(...scene(index),label(id==='slides'?'Slides':'Image gallery',id==='slides'?'pages':'photo'));
+      if(id==='slides'){
+        const side=node('span','slide');
+        side.append(node('span','slide-day',t.dayName),
+          node('span','prompt',prompts[(t.dayNumber+index)%prompts.length]),node('span','action','Next slide  ›'));
+        card.append(side);
+      }
+    }
+    else if (id==='scripture') {
+      const [ref,topic]=readings[t.dayNumber%readings.length];
+      card.append(label('Daily Scripture','book'),node('strong','ref',ref),node('span','theme',topic));
+    } else if (id==='journal') {
+      card.append(label('Journal','edit'),node('span','prompt',prompts[t.dayNumber%prompts.length]));
+    } else if (id==='travel') {
+      const cities = node('span','cities');
+      for (const [name,coast] of [['Los Angeles','west'],['New York','east']]) {
+        const city = node('span','city',name);
+        city.append(node('strong',coast));
+        cities.append(city);
+      }
+      card.append(label('Travel','compass'),cities);
+    } else if (id==='activity') {
+      const bar = node('span','bar');
+      bar.append(node('span','progress'));
+      card.append(label('Activity','activity'),node('strong','percent'),node('span','theme','Day elapsed'),bar);
+    } else return false;
+    refresh(card,t);
+    return true;
+  }
+  // Cell boundaries stay invisible. The same 2x2, 4x2 and 4x4 footprints
+  // are checked against the full catalog in the browser tests.
+  const tablet = [
+    ['gallery',1,1,4,4],['calendar',5,1,4,4],['clock',9,1,2,2],['scripture',9,3,2,2],
+    ['journal',1,5,4,2],['travel',5,5,4,2],['activity',9,5,2,2]
+  ];
+  function place(card,x,y,w,h) {
+    card.style.gridColumn=x+' / span '+w;
+    card.style.gridRow=y+' / span '+h;
+  }
+  function ticker(update) {
+    let timer, date, disposed=false;
+    function run() {
+      clearTimeout(timer);
+      if (document.hidden || disposed) return;
+      const t = time(new Date());
+      update(t,t.date!==date);
+      date=t.date;
+      timer=setTimeout(run,60050-Date.now()%60000);
+    }
+    document.addEventListener('visibilitychange',run);
+    run();
+    return () => {
+      disposed=true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange',run);
+    };
+  }
+  function mount(host, zone) {
+    if (zone!=='tablet') return;
+    const shell=node('div','passive'), header=node('div','mast'), grid=node('div','grid');
+    const logo=svg('svg',{viewBox:'0 0 36 30','aria-hidden':true});
+    svg('path',{d:'M2 27 17 2h2l15 25H22l-4-7-4 7H9l9-15 6 10h2L18 8 6 27Z',fill:'currentColor'},logo);
+    const date=node('span','date');
+    header.append(logo,node('strong','brand','AVA'),node('span','heading','Resting Displays'),date,
+      node('span','jupiter','Jupiter'));
+    for (const [id,x,y,w,h] of tablet) {
+      const card=node('div','card');
+      card.dataset.restCard=id;
+      place(card,x,y,w,h);
+      grid.append(card);
+    }
+    const field=node('div','field');
+    field.append(grid);
+    shell.append(header,field);
+    host.replaceChildren(shell);
+    const stop=ticker((t,newDay)=>{
+      if (newDay) date.textContent=t.dayName;
+      for (const card of grid.children) {
+        if (newDay) fill(card,t,t.dayNumber%prints.length);
+        else refresh(card,t);
+      }
+    });
+    return {destroy(){stop();shell.remove();}};
+  }
+  window.StudioRestingCards=Object.freeze({mount,place,icon,label,node,time,ticker,fill,refresh,printCount:prints.length});
+})();
