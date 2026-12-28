@@ -44,6 +44,13 @@ def run(pw):
         # This fixture supplies no traffic, finance, ranking or inbox statistics.
         assert not re.search(r'\$\s*\d|#\d+|\d[\d,.]*\s*(?:%|unread\b|visitors\b|views\b)', text, re.I), text
 
+    expect(home).to_be_hidden()
+    expect(q('#ava-greeting')).to_be_visible()
+    expect(q('#resting-show')).to_be_visible()
+    page.evaluate("""localStorage.setItem('ava.resting.v1',JSON.stringify({hidden:false,current:'everyday'}))""")
+    page.reload(wait_until='networkidle')
+    expect(home).to_be_hidden()
+    q('#resting-show').click()
     check_home()
     check_privacy()
     for width, height in ((1280, 720), (1024, 640), (1376, 770)):
@@ -76,12 +83,16 @@ def run(pw):
     expect(q('#cabinet-page').get_by_role('heading', name=desk.project)).to_be_visible()
     expect(home).to_be_hidden()
     q('[data-page=overview]').click()
+    expect(home).to_be_hidden()
+    q('#resting-show').click()
     check_home()
     check_privacy()
     q('[data-page=studio]').click()
     expect(q('#studio-page')).to_be_visible()
     expect(home).to_be_hidden()
     q('#audio-close').click()
+    expect(home).to_be_hidden()
+    q('#resting-show').click()
     check_home()
 
     # Exercise both an in-place sign-out and a cold signed-out start.

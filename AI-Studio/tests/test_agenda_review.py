@@ -22,20 +22,37 @@ def intercept(route):
     return route.abort()
 
 
+def measurements():
+    page.wait_for_function("""() => Array.from(document.querySelectorAll('.sv-ag-box')).every(box => {
+      const rect=box.lastElementChild.getBoundingClientRect();
+      return rect.width>0 && rect.height>0 && box.firstElementChild.textContent===
+        Math.round(rect.width)+' × '+Math.round(rect.height)+' px';
+    })""",timeout=2200)
+    return page.locator('.sv-ag-box').evaluate_all("""all=>all.map(b=>[
+      b.dataset.template,b.firstElementChild.textContent,b.offsetLeft,b.offsetTop])""")
+
+
 def verify(variant):
     stage=page.locator('.sv-ag-stage')
     expect(stage).to_have_attribute('data-variant',variant)
     expect(page.locator('.sv-ag-sample')).to_have_text('Sample data')
-    for title in ['Content planning','Review the campaign','Record the podcast']:
-        expect(stage.get_by_text(title,exact=True)).to_be_visible()
-    if variant!='week':
-        expect(stage.locator('.sv-ag-today')).to_have_text('28')
+    assert len(measurements())=={'month':2,'week':3,'tv':4,'zone':4}[variant]
+    if variant=='zone':
+        expect(stage.locator('.sv-ag-compact .sv-ag-start')).to_have_text(['3:45 PM','5:00 PM'])
+        expect(stage.locator('.sv-ag-compact .sv-ag-line')).to_have_text(['Review the campaign','Record the podcast'])
     else:
+        for title in ['Content planning','Review the campaign','Record the podcast']:
+            expect(stage.get_by_text(title,exact=True)).to_be_visible()
+    if variant in ('month','tv'):
+        expect(stage.locator('.sv-ag-today')).to_have_text('28')
+    elif variant=='week':
         expect(stage.locator('.sv-ag-weekday')).to_have_count(7)
     # Look for hidden text on the cards, with margins for subpixel font metrics.
     bad=page.evaluate("""() => [...document.querySelectorAll(
-        '.sv-scroll,.sv-ag-list,.sv-ag-month,.sv-ag-bottom,.sv-ag-feature,.sv-ag-event,.sv-ag-stage,.sv-ag-week'
-        )].filter(e=>e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1).map(e=>e.className)""")
+        '.sv-scroll,[class^="sv-ag-"]'
+        )].filter(e=>e.clientWidth>0&&(e.scrollWidth>e.clientWidth+1||
+          ((e.classList.contains('sv-scroll')||e.childElementCount||getComputedStyle(e).overflowY==='hidden')&&
+           e.scrollHeight>e.clientHeight+1))).map(e=>e.className)""")
     assert not bad,(page.viewport_size,variant,bad)
 
 
@@ -54,13 +71,66 @@ with sync_playwright() as pw:
     page.clock.fast_forward(20100)
     verify('tv')
     page.clock.fast_forward(20100)
-    verify('month')
+    verify('zone')
+    stable=measurements()
+    hold=page.locator('.sv-ag-compact').element_handle()
+    slot=page.locator('.sv-ag-slot')
+    modes=['month','list','feature','tasks']
+    for mode in modes[1:]+modes[:1]:
+        page.clock.fast_forward(12100)
+        expect(slot.locator('.sv-ag-'+mode)).to_be_visible()
+        assert hold.evaluate('n=>n.isConnected') and measurements()==stable
+    page.locator('.sv-ag-play').tap()
+    page.clock.fast_forward(25000)
+    expect(slot.locator('.sv-ag-month')).to_be_visible()
+    page.locator('.sv-ag-play').tap()
+    page.clock.fast_forward(12100)
+    expect(slot.locator('.sv-ag-list')).to_be_visible()
     for w,h in [(1280,800),(800,1280),(1024,600),(1920,1080),(800,480),(390,844)]:
         page.set_viewport_size({'width':w,'height':h})
         for i,design in enumerate(('month','week','tv')):
             page.locator('.sv-ag-tab').nth(i).tap()
             page.clock.fast_forward(20100)
             verify(design)
+        page.locator('.sv-ag-tab').nth(3).tap()
+        stable=measurements()
+        for i,mode in enumerate(modes):
+            page.locator('.sv-ag-mode').nth(i).tap()
+            page.clock.fast_forward(20100)
+            verify('zone')
+            expect(slot.locator('.sv-ag-'+mode)).to_be_visible()
+            if mode=='list':
+                expect(slot.locator('.sv-ag-line')).to_have_text(['Edit the episode','Publish the article','Year in review'])
+            assert stable==measurements()
+    # The same templates can be composed with another date, zone and appointment.
+    assert page.evaluate("""() => {
+        const day=StudioScreenView.agendaCards({dateKey:'2028-02-29',zone:'Eastern',
+          events:[{at:'11:30 AM',duration:30,name:'Studio prep'}]});
+        return day.month().querySelector('.sv-ag-today').textContent==='29' &&
+          day.week().querySelector('.sv-ag-today').textContent==='Tue29' &&
+          day.compact().textContent.includes('11:30 AM') && day.next().textContent.includes('Studio prep') &&
+          day.events().textContent.includes('Eastern') && !StudioScreenView.agendaCards({dateKey:'2027-02-29',events:[{}]});
+    }""")
+    # Events shown alone must offer just the three appointment designs.
+    events={"kind":"calendar","title":"Events","subtitle":"Sample data · Design review","sections":[{"title":"2:30 PM","subtitle":"30 min","lines":["Content planning"]},{"title":"3:45 PM","subtitle":"45 min","lines":["Review the campaign"]},{"title":"5:00 PM","subtitle":"30 min","lines":["Record the podcast"]}]}
+    assert valid_frame(events)
+    assert page.evaluate("f=>StudioScreenView.render(document.querySelector('#sample'),f,'tablet')",events)
+    for w,h in [(1280,800),(800,1280),(1024,600),(1920,1080),(800,480),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        for i,design in enumerate(('focus','timeline','stack')):
+            page.locator('.sv-ag-tab').nth(i).tap()
+            expect(page.locator('.sv-ag-stage')).to_have_attribute('data-variant',design)
+            assert len(measurements())==[2,1,3][i]
+            assert not page.locator('.sv-ag-month,.sv-ag-week,.sv-ag-tile,.sv-ag-tasks').count()
+            for title in ['Content planning','Review the campaign','Record the podcast']:
+                expect(page.get_by_text(title,exact=True)).to_be_visible()
+            bad=page.evaluate("""()=>[...document.querySelectorAll(
+              '.sv-scroll,.sv-ag-box,.sv-ag-compact,.sv-ag-feature,.sv-ag-list,.sv-ag-event,.sv-ag-stage'
+            )].filter(n=>n.scrollWidth>n.clientWidth+1||n.scrollHeight>n.clientHeight+1).map(n=>n.className)""")
+            assert not bad,(w,h,design,bad)
+    events['sections'][0]['title']='10:30 AM'
+    page.evaluate("f=>StudioScreenView.render(document.querySelector('#sample'),f,'tablet')",events)
+    expect(page.locator('.sv-ag-panel')).to_have_count(0)
     # A real calendar and any TV frame must keep the normal generic reader.
     for target,data in [('tablet',dict(fixture,subtitle='Today')),('tv',fixture)]:
         assert page.evaluate("([data,zone])=>StudioScreenView.render(document.querySelector('#sample'),data,zone)",[data,target])
@@ -70,9 +140,13 @@ with sync_playwright() as pw:
     page.evaluate("StudioScreenView.render(document.querySelector('#sample'),sample,'tablet')")
     page.clock.fast_forward(20100)
     verify('month')
+    page.locator('.sv-ag-tab').nth(3).tap()
+    page.clock.fast_forward(25000)
+    expect(slot.locator('.sv-ag-month')).to_be_visible()
+    page.locator('.sv-ag-play').tap()
     page.evaluate("StudioScreenView.clear(document.querySelector('#sample'))")
     page.clock.fast_forward(70000)
     expect(page.locator('#sample')).to_be_empty()
     assert not errors,errors
     browser.close()
-    print('Events and Calendar preview, 18 layouts, rotation, touch, reduced motion, fallback and cleanup passed.')
+    print('60 Events and Calendar layouts, measured cards, fixed neighbors, rotation, touch, reduced motion, fallback and cleanup passed.')

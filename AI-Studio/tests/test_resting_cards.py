@@ -22,6 +22,8 @@ def run(pw):
     dialog = q('#rd-dialog')
     choose = q('#rd-set')
     card = lambda name: q('#rd-grid [data-rest-card="'+name+'"]')
+    expect(q('#resting-desktop')).to_be_hidden()
+    q('#resting-show').click()
     expect(card('calendar')).to_be_visible()
     assert not requests
     assert page.evaluate('window.studioCanOpenCampaign()')
@@ -72,6 +74,8 @@ def run(pw):
     card('clock').press('ArrowDown')
     q('#rd-move').click()
     page.reload(wait_until='networkidle')
+    expect(q('#resting-desktop')).to_be_hidden()
+    q('#resting-show').click()
     expect(card('clock')).to_be_visible()
     assert card('clock').evaluate("e=>e.style.gridRowStart")== '3'
     assert geometry()
@@ -110,6 +114,8 @@ def run(pw):
       localStorage.setItem('ava.resting.v1',JSON.stringify(data));
     }""")
     page.reload(wait_until='networkidle')
+    expect(q('#resting-desktop')).to_be_hidden()
+    q('#resting-show').click()
     expect(card('tasks')).to_be_visible()
     assert geometry() and 'my private' not in page.content()
     assert not desk.f['writes'] and not desk.errors and not desk.receipts

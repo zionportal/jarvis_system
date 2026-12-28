@@ -152,3 +152,28 @@
   #rd-move {display:none}
 }
 @media (max-width:450px) {#rd-heading{flex-basis:100%}}
+/* The dial stays the normal Home screen. Keep the greeting off the dock. */
+#overview-page>#ava-greeting {display:none}
+body.overview-mode:not(.resting-mode,.cabinet-mode,.audio-mode,.sc-park):has(#resting-show:not([hidden])) #overview-page>#ava-greeting:not(:empty) {
+  display:block;position:fixed;left:50%;transform:translateX(-50%);max-width:60vw;white-space:nowrap;
+  top:calc(50% - min(27dvh,26vw,244px) - 2.1em);font-size:clamp(16px,1.55vw,30px);letter-spacing:-.025em;
+  color:#c2effa;pointer-events:none
+}
+#overview-page>.rd-review {
+  position:fixed;inset:clamp(72px,10dvh,145px) max(3.6vw,42px) clamp(100px,14dvh,178px) max(111px,8vw);
+  height:auto;width:auto;padding:0;overflow:auto;grid-template:100%/minmax(0,1fr);background:none
+}
+.rd-review.sv-screen::before,.rd-review.sv-screen::after {display:none}
+.rd-review .rd-review-close {
+  position:absolute;right:0;top:.44em;width:44px;height:44px;padding:0;font-size:22px;
+  border-radius:14px;background:#112837;border:1px solid #6ad9eb69;color:#bef5ff;cursor:pointer
+}
+.rd-review .sv-ag-panel {padding-inline:1px}
+@media(max-width:760px) {
+  #overview-page>.rd-review {inset:76px 14px 118px}
+}
+@media(max-height:620px),(max-width:760px) {
+  body.overview-mode:not(.resting-mode,.cabinet-mode,.audio-mode,.sc-park):has(#resting-show:not([hidden])) #overview-page>#ava-greeting:not(:empty) {
+    top:calc(45% - min(23dvh,39vw,198px) - 2.2em)
+  }
+}

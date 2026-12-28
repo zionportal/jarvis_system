@@ -11,6 +11,7 @@ from pathlib import Path
 
 ZONES = ('tv', 'tablet')
 FRESH_SECONDS = 28
+EVENTS_COMMANDS = ('status', 'preview')
 ROY_COMMANDS = ('status', 'expand', 'tablet-status', 'expand-tablet')
 ROY_FAILURES = ('partial', 'declined', 'interrupted', 'board-timeout', 'project-unavailable',
                 'desk-changed', 'displays-changed', 'report-pending', 'board-hidden', 'board-unsaved',
@@ -71,6 +72,14 @@ def projection(query):
     elif set(msg) != {'op'}:
         raise ValueError()
     return msg
+
+
+def events_sample_v1():
+    """One fixed Events design. No desktop data or operator-supplied fields."""
+    return dict(kind='calendar', title='Events', subtitle='Sample data · Design review', sections=[
+        dict(title='2:30 PM', subtitle='30 min', lines=['Content planning']),
+        dict(title='3:45 PM', subtitle='45 min', lines=['Review the campaign']),
+        dict(title='5:00 PM', subtitle='30 min', lines=['Record the podcast'])])
 
 
 def _unique_object(pairs):
@@ -146,13 +155,19 @@ def parse(query):
             raise ValueError()
     if msg['op'] == 'presence':
         hosts = msg.get('hosts')
-        if (not isinstance(hosts, dict) or set(msg) - {'op', 'hosts', 'owner', 'desk', 'receipt'}
+        if (not isinstance(hosts, dict) or set(msg) - {'op', 'hosts', 'owner', 'desk', 'receipt', 'events'}
                 or any(zone not in ZONES or not isinstance(host, str)
                        or not re.fullmatch(PATTERNS['host'], host) for zone, host in hosts.items())):
             raise ValueError()
         if 'desk' in msg and ('owner' not in msg or 'tablet' not in hosts
                               or msg['desk'] not in ('ready', 'busy')):
             raise ValueError()
+        if 'events' in msg:
+            event = msg['events']
+            if (set(hosts) != set(ZONES) or 'receipt' in msg or not isinstance(event, str)
+                    or not ((msg.get('desk') == 'ready' and event == 'ready')
+                            or (msg.get('desk') == 'busy' and re.fullmatch(PATTERNS['tag'], event)))):
+                raise ValueError()
         if 'receipt' in msg:
             receipt = msg['receipt']
             if (msg.get('desk') != 'busy' or not isinstance(receipt, dict)
@@ -206,6 +221,7 @@ class Invitations:
         self.hints = {}
         self.tv_updating = False
         self.desk = None
+        self.events_report = None
         self.resume_after = self.clock()
         self.changed = threading.Condition()
 
@@ -260,6 +276,10 @@ class Invitations:
             if self.desk and (now - self.desk['seen'] >= FRESH_SECONDS or
                               not self._desk_states(self.desk['owner'], self.desk['hosts'])):
                 self.desk = None
+            if self.desk and self.desk.get('preview') and now >= self.desk['preview']['until']:
+                self.desk['preview']['state'] = 'expired'
+            if self.events_report and now >= self.events_report['until']:
+                self.events_report.pop('links', None)  # Retain only the expired result, never stale handles.
 
     def _store(self, saved):
         try:
@@ -436,6 +456,14 @@ class Invitations:
         if not desk or desk['owner'] != owner or desk['hosts'] != hosts:
             desk = self.desk = dict(owner=owner, hosts=hosts, job=None)
         desk.update(seen=now, available=msg['desk'] == 'ready' and all(s == 'ready' for s in states))
+        desk['events_ready'] = desk['available'] and msg.get('events') == 'ready'
+        if desk['events_ready']:
+            self.events_report = None  # A new, empty Home pair supersedes any old report.
+            if desk.get('preview', {}).get('state') == 'expired':
+                del desk['preview']
+        if desk.get('preview') and desk['preview']['state'] != 'expired':
+            self._events_presence(msg, result, desk, now)
+            return
         job, receipt = desk['job'], msg.get('receipt')
         if not job:
             return
@@ -513,6 +541,8 @@ class Invitations:
             tablet_only = op in ('tablet-status', 'expand-tablet')
             if not desk or tablet_only != ('tv' not in desk['hosts']):
                 return dict(state='unavailable', changes=0)
+            if desk.get('preview') and desk['preview']['state'] != 'expired':
+                return dict(state='busy', changes=0)
             idle = desk['available'] and all(self._projection_state(z) == 'ready' for z in desk['hosts'])
             job = desk['job']
             state = self._roy_state() if job else 'ready' if idle else 'busy'
@@ -520,6 +550,71 @@ class Invitations:
                 job = desk['job'] = dict(id=secrets.token_hex(16), state='requested', changes=0, until=now + 30)
                 state = 'requested'
             return dict(state=state, changes=job['changes'] if job else 0)
+
+    def _events_links(self):
+        return {z: (self.rows[z]['host'], self.rows[z]['viewer'], self.rows[z]['revision']) for z in ZONES}
+
+    def _events_presence(self, msg, result, desk, now):
+        """A fresh signed presence can claim once, then acknowledge the laptop render once."""
+        offer = desk['preview']
+        if (offer['links'] != self._events_links() or
+                any(self._projection_state(z) != 'ready' for z in ZONES)):
+            offer['state'] = 'expired'
+            return
+        if desk['events_ready']:
+            if offer['state'] == 'requested':
+                result['events'] = offer['id']
+                offer['state'] = 'opening'
+            return
+        if offer['state'] != 'opening' or not secrets.compare_digest(offer['id'], msg.get('events', '')):
+            offer['state'] = 'expired'
+            return
+        # Under changed: render receipt first, then publish both revisions atomically.
+        # Don't wait inside the presence RPC or hold up either receiver's poll.
+        until = now + 300
+        for zone in ZONES:
+            self._project_frame(self.rows[zone], events_sample_v1(), until)
+        self.events_report = dict(links=self._events_links(), until=until, wait_until=now + self.ack)
+        self.desk = None
+        self.changed.notify_all()
+
+    def events(self, op):
+        """Loopback only. Report acknowledgements, never handles, grant IDs or content."""
+        if op not in EVENTS_COMMANDS:
+            raise ValueError()
+        with self.changed:
+            self.expire()
+            desk, report, now = self.desk, self.events_report, self.clock()
+            out = dict(state='unavailable', laptop=False, tv=False, tablet=False)
+            if report:
+                if now >= report['until']:
+                    return dict(out, state='expired')
+                out['laptop'] = True
+                intact = True
+                for zone, (host, viewer, revision) in report['links'].items():
+                    row = self.rows.get(zone)
+                    if (not row or row['host'] != host or row.get('viewer') != viewer
+                            or row['revision'] != revision or row.get('projectUntil') != report['until']
+                            or row.get('frame') != events_sample_v1()):
+                        intact = False
+                        continue
+                    out[zone] = self._projection_state(zone) == 'showing'
+                if out['tv'] and out['tablet']:
+                    return dict(out, state='showing')
+                return dict(out, state='opening' if intact and now < report['wait_until'] else 'partial')
+            if not desk or set(desk['hosts']) != set(ZONES):
+                return out
+            offer = desk.get('preview')
+            if offer and (offer['state'] != 'expired' or op == 'status'):
+                return dict(out, state=offer['state'])
+            if (not desk.get('events_ready') or any(self._projection_state(z) != 'ready' for z in ZONES)
+                    or (desk['job'] and self._roy_state() not in ('expired', *ROY_FAILURES))):
+                return dict(out, state='busy')
+            if op == 'preview':
+                desk['preview'] = dict(id=secrets.token_hex(16), state='requested', until=now + 30,
+                                       links=self._events_links())
+                return dict(out, state='requested')
+            return dict(out, state='ready')
 
     def _blank(self, row, *, reset=True):
         if self.desk and row.get('host') in self.desk['hosts'].values():
@@ -538,6 +633,13 @@ class Invitations:
                 self.changed.notify_all()
             return {'state': 'offline'}
         return {'state': 'ok', 'revision': revision}
+
+    @staticmethod
+    def _project_frame(row, frame, until):
+        row.pop('tag', None)
+        row.pop('tagUntil', None)
+        row.update(frame=frame, page=0, revision=row['revision'] + 1,
+                   frameRevision=row['revision'] + 1, reset=True, projectUntil=until)
 
     def project(self, msg, zone='tablet'):
         """Jupiter's local, explicit projection. No claim or content on discovery."""
@@ -563,11 +665,7 @@ class Invitations:
                                                 lines=['Sent directly from Jupiter.', 'Clears in 15 seconds.'])])
                 else:
                     frame = msg['frame']
-                row.pop('tag', None)
-                row.pop('tagUntil', None)
-                row.update(frame=frame, page=0, revision=row['revision'] + 1,
-                           frameRevision=row['revision'] + 1, reset=True,
-                           projectUntil=self.clock() + (15 if op == 'identify' else 300))
+                self._project_frame(row, frame, self.clock() + (15 if op == 'identify' else 300))
             else:
                 refusal = {'showing': 'busy', 'ready': 'unavailable'}.get(state, state)
                 return dict(state=refusal, controller=controller)

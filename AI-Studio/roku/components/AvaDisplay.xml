@@ -6,6 +6,9 @@
     <script type="text/brightscript" uri="DisplayLayout.brs" />
     <script type="text/brightscript" uri="AvaDisplay.brs" />
     <children>
+        <!-- No stream or playback. Request an app-scoped screen hold only
+             while a shared view is visible, never on the connection page. -->
+        <Video id="displayHold" visible="false" enableUI="false" />
         <Group visible="false">
             <Label id="displayFont" font="font:ExtraLargeBoldSystemFont" />
             <Label id="titleFont" font="font:LargeBoldSystemFont" />

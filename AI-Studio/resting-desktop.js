@@ -31,7 +31,8 @@
     b.type='button';b.onclick=fn;return b;
   };
   const layouts={}, store='ava.resting.v1';
-  let current='everyday', hidden=false, arranging=false, stop, toast, drag, print=0, outlook, controller;
+  let current='everyday', hidden=true, arranging=false, stop, toast, drag, print=0, outlook, controller;
+  let review, reviewTimer;
   let note='', tasks=[], reminders=[];
   const tiles=()=>layouts[current];
   const cardFor=id=>grid.querySelector('[data-rest-card="'+id+'"]');
@@ -63,7 +64,6 @@
     let saved;
     try{saved=JSON.parse(localStorage.getItem(store));}catch{}
     if(keys.includes(saved?.current))current=saved.current;
-    hidden=saved?.hidden===true;
     for(const name of keys){
       const rows=saved?.layouts?.[name];
       layouts[name]=valid(name,rows)?rows:presets[name][1];
@@ -77,7 +77,7 @@
     toast=setTimeout(()=>{get('rd-message').textContent='';},4000);
   }
   function save() {
-    try{localStorage.setItem(store,JSON.stringify({current,hidden,layouts}));}
+    try{localStorage.setItem(store,JSON.stringify({current,layouts}));}
     catch{message('This layout lasts until you reload.');}
   }
   function panel(heading,info='') {
@@ -395,13 +395,45 @@
   }
   for(const event of ['pointerup','pointercancel','lostpointercapture'])grid.addEventListener(event,drop);
 
+  function endReview(){
+    if(!review)return;
+    clearTimeout(reviewTimer);
+    review.stop();
+    review.shell.remove();
+    review=null;
+    sync();
+  }
+  function canReview(){
+    return active()&&hidden&&!review&&!document.hidden&&show.hidden===false&&
+      !arranging&&!note&&!tasks.length&&!reminders.length&&
+      !document.querySelector('dialog[open],body.sc-park');
+  }
+  function previewEvents(){
+    if(!canReview())return false;
+    const shell=document.createElement('section');
+    shell.className='sv-screen rd-review';
+    shell.setAttribute('aria-label','Events preview');
+    const close=button('×',endReview,'review-close');
+    close.setAttribute('aria-label','Close Events preview');
+    review=window.StudioScreenView.eventsPreview();
+    review.shell=shell;
+    shell.append(review.panel,close);
+    home.after(shell);
+    sync();
+    reviewTimer=setTimeout(endReview,300000);
+    return true;
+  }
   function sync(){
     const ready=active()&&!document.body.matches('.sc-park')&&
       ['mail-center','mail-restore','desktop-results','cards-restore','vibe-page','desktop-chat']
         .every(id=>get(id)?.hidden!==false);
-    show.hidden=!ready||!hidden;
+    if(review&&(!ready||!hidden))return endReview();
+    show.hidden=!ready||!hidden||!!review;
     home.hidden=!ready||hidden;
-    document.body.classList.toggle('resting-mode',!home.hidden);
+    document.body.classList.toggle('resting-mode',!home.hidden||!!review);
+    const greeting=get('ava-greeting');
+    const place=home.hidden?get('overview-page'):get('rd-heading');
+    if(greeting&&place&&greeting.parentNode!==place)place.prepend(greeting);
     if(home.hidden){
       if(dialog.open)dialog.close();
       drag=null;
@@ -420,12 +452,14 @@
   }
   function setHidden(value){
     hidden=value;
-    sync();save();
+    sync();
   }
   function command(raw){
     if(!active()||typeof raw!=='string')return false;
     const words=clean(raw).replace(/^(?:(?:okay|ok|hey) )?(?:ava|jupiter|milo) /,'')
       .replace(/^(?:please |(?:can|could|will|would) you )/,'').replace(/ please$/,'');
+    if(/^(?:close|end|hide|stop) (?:the )?events? preview$/.test(words)&&review){endReview();return true;}
+    if(/^(?:preview events|show (?:the )?events? preview)$/.test(words))return previewEvents();
     const control=/^(show(?: me)?|open|bring up|hide|close|arrange|edit|reset) (?:my |the )?resting displays?$/.exec(words);
     if(control){
       if(/^(hide|close)$/.test(control[1]))setHidden(true);
@@ -467,10 +501,15 @@
   move.onclick=()=>arrange(!arranging);
   menu.onchange=()=>choose(menu.value);
   dialog.addEventListener('close',()=>{if(!dialog.open)dialog.replaceChildren();});
-  window.addEventListener('workspace-page',sync);
+  window.addEventListener('workspace-page',()=>{
+    if(!active())hidden=true;
+    sync();
+  });
+  window.addEventListener('keydown',e=>{if(review&&e.key==='Escape'){e.preventDefault();endReview();}});
+  window.addEventListener('pagehide',endReview);
   window.addEventListener('studio-session',()=>{
     if(!window.studioSession.signedIn){
-      note='';tasks=[];reminders=[];outlook=null;
+      hidden=true;note='';tasks=[];reminders=[];outlook=null;
       dialog.replaceChildren();
     }
     sync();
@@ -480,7 +519,8 @@
     if(get(id))observer.observe(get(id),{attributeFilter:['hidden']});
   }
   observer.observe(document.body,{attributeFilter:['class']});
-  window.studioResting={command,outlook:setOutlook,get arranging(){return arranging;},
+  window.studioResting={command,outlook:setOutlook,canReview,previewEvents,endReview,
+    get reviewing(){return !!review;},get arranging(){return arranging;},
     get hasScratchpad(){return !!(note||tasks.length||reminders.length);}};
   sync();
 })();

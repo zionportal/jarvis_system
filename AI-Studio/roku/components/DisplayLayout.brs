@@ -56,6 +56,7 @@ end sub
 
 sub resetView(mode as string, status as string)
     m.settled.control = "stop"
+    if m.displayHold <> invalid then m.displayHold.disableScreenSaver = false
     m.mode = mode
     m.revision = -1
     m.pinText = ""
@@ -305,8 +306,95 @@ sub drawWork(frame as object, requested as integer)
     if frame.kind = "campaign"
         board = campaignBoard(frame)
         if board <> invalid then drawCampaign(frame, board)
+    else if frame.kind = "calendar"
+        if eventsSample(frame) then drawEventsSample(frame)
     end if
     goToPage(requested)
+end sub
+
+' Narrow design review only. Every other calendar keeps the ordinary reader.
+' The transport already checked heading, array and line types.
+function eventsSample(frame as object) as boolean
+    if frame.count() <> 4 or frame.kind <> "calendar" or frame.title <> "Events" then return false
+    if frame.subtitle <> "Sample data · Design review" or frame.sections.count() <> 3 then return false
+    times = ["2:30 PM", "3:45 PM", "5:00 PM"]
+    lengths = ["30 min", "45 min", "30 min"]
+    names = ["Content planning", "Review the campaign", "Record the podcast"]
+    for i = 0 to 2
+        item = frame.sections[i]
+        if item.count() <> 3 or item.title <> times[i] or item.subtitle <> lengths[i] then return false
+        if item.lines.count() <> 1 or item.lines[0] <> names[i] then return false
+    end for
+    return true
+end function
+
+' Keep the heading outside its panel. All text is inside the FHD safe area.
+sub eventPanel(heading as string, x, y, w, h, primary as boolean)
+    edge = "0x26526BFF"
+    fill = "0x081F32FF"
+    ink = m.muted
+    if primary
+        edge = "0x32899BFF"
+        fill = "0x092A40FF"
+        ink = m.ice
+    end if
+    panel(m.hud, x, y - 43, 10, 10, ink)
+    hudText(heading, x + 28, y - 68, w - 320, 58, 37, ink)
+    hudText(w.toStr() + " × " + h.toStr() + " px", x + w - 300, y - 68, 298, 58, 32, m.muted, "right")
+    panel(m.hud, x, y, w, h, edge)
+    panel(m.hud, x + 2, y + 2, w - 4, h - 4, fill)
+    panel(m.hud, x, y, 82, 4, ink)
+    panel(m.hud, x, y, 4, 26, ink)
+    panel(m.hud, x + w - 38, y + h - 3, 38, 3, edge)
+    panel(m.hud, x + w - 3, y + h - 24, 3, 24, edge)
+end sub
+
+sub drawEventsSample(frame as object)
+    m.hud = m.body.createChild("Group")
+    panel(m.hud, 0, 0, 1920, 1080, "0x031220FF")
+    ' Calendar mark and review label remain visible at a distance.
+    panel(m.hud, 112, 87, 60, 54, m.ice)
+    panel(m.hud, 116, 100, 52, 37, "0x031220FF")
+    for x = 125 to 155 step 30
+        panel(m.hud, x, 79, 5, 13, m.ice)
+    end for
+    panel(m.hud, 125, 110, 12, 12, m.ice)
+    hudText(frame.title, 202, 64, 590, 100, 76, m.paper)
+    hudText(frame.subtitle, 852, 75, 956, 78, 38, m.amber, "right")
+    panel(m.hud, 112, 178, 1696, 2, m.rule)
+    panel(m.hud, 112, 178, 120, 3, m.ice)
+
+    first = frame.sections[0]
+    eventPanel("Up next", 112, 278, 1024, 642, true)
+    hudText(first.title, 174, 369, 580, 184, 148, m.ice)
+    ' The highlighted half of the dial represents the sample's 30 minutes.
+    for i = 0 to 59
+        a = i * 6.2831853 / 60
+        ink = "0x26566AFF"
+        if i < 30 then ink = m.ice
+        h = 12
+        if i mod 5 = 0 then h = 24
+        tick = panel(m.hud, 938 + 134 * sin(a) - 2, 461 - 134 * cos(a) - h / 2, 4, h, ink)
+        tick.scaleRotateCenter = [2, h / 2]
+        tick.rotation = -a
+    end for
+    hudText(first.subtitle, 830, 416, 216, 90, 46, m.paper, "center")
+    panel(m.hud, 174, 656, 900, 2, "0x286077FF")
+    panel(m.hud, 174, 655, 76, 4, m.ice)
+    hudText(first.lines[0], 174, 700, 900, 142, 92, m.paper)
+
+    labels = ["Later", "After that"]
+    for i = 0 to 1
+        item = frame.sections[i + 1]
+        y = 278 + i * 372
+        eventPanel(labels[i], 1176, y, 632, 270, false)
+        hudText(item.title, 1216, y + 24, 328, 100, 72, m.ice)
+        hudText(item.subtitle, 1558, y + 34, 210, 80, 38, m.muted, "right")
+        panel(m.hud, 1216, y + 138, 552, 1, m.rule)
+        hudText(item.lines[0], 1216, y + 158, 552, 82, 48, m.paper)
+    end for
+    hudText("Right     Details", 112, 955, 650, 60, 30, m.muted)
+    hudText("Back     Disconnect", 1108, 955, 700, 60, 30, m.muted, "right")
 end sub
 
 sub goToPage(requested as integer)

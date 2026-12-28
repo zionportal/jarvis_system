@@ -102,6 +102,24 @@ const post=async (handler,body,extra={})=>{
   assert.deepEqual(readyOffer.value,{tv:'ready',tablet:'ready',home:saved,roy});
   assert.equal(JSON.stringify(readyOffer.value).includes('private'),false);
 
+  const preview={...deskReady,events:'ready'};
+  const events='7'.repeat(32);
+  answer={state:'ok',tv:'ready',tablet:'ready',home:saved,events};
+  assert.equal((await post(workspace,preview)).value.events,events);
+  assert.deepEqual(messages.at(-1),{op:'presence',hosts,owner,desk:'ready',events:'ready'});
+  assert.equal((await post(workspace,deskReady)).value.events,undefined);
+  assert.equal((await post(workspace,preview,away)).value.events,undefined);
+  assert.equal(messages.at(-1).events,undefined);
+  assert.equal((await post(workspace,{...preview,desk:'busy',events})).code,200);
+  assert.deepEqual(messages.at(-1),{op:'presence',hosts,owner,desk:'busy',events});
+  for(const extra of [{hosts:tabletHost},{events},{events:'open'},{desk:'busy'},
+    {events:{id:events}},{desk:'busy',events,receipt:{id:roy,state:'opened'}}])
+    assert.equal((await post(workspace,{...preview,...extra})).code,400);
+  answer.tv='quiet';
+  assert.equal((await post(workspace,preview)).value.events,undefined);
+  answer={...answer,tv:'ready',roy};
+  assert.equal((await post(workspace,preview)).value.events,undefined);
+
   // A remembered tablet may pick up a separate, scoped launch while the
   // TV is absent. An unsaved or quiet tablet still cannot collect the ID.
   answer={state:'ok',tv:'available',tablet:'ready',home:{tv:{saved:false},tablet:{saved:true}},roy};

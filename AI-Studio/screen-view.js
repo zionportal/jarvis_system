@@ -122,26 +122,15 @@
     return body;
   }
 
-  // Only the explicitly labeled sample uses this local comparison. Other calendar
-  // frames, including older senders, retain the regular read-only presentation.
-  function compareAgenda(frame) {
-    if (frame.kind!=='calendar' || frame.title!=='Events & Calendar' ||
-        frame.subtitle!=='Sample data · Design review' || frame.sections.length!==2) return null;
-    const [day,month]=frame.sections;
-    if (month.title!=='December 2026' || day.title!=='Monday, December 28' ||
-        day.lines.length!==3 || month.lines.length!==3) return null;
-    const entries=day.lines.map(line=>/^([1-9]|1[0-2]):([0-5]\d) (AM|PM) · ([^·]{1,24}) · (\d{1,2}) min$/.exec(line));
-    if (entries.some(item=>!item)) return null;
-    const events=entries.map(([,hr,min,half,name,duration])=>({at:hr+':'+min+' '+half,name,duration}));
-    const el=(cls,text,tag='div')=>element(tag,'ag-'+cls,text);
-    const panel=el('panel'), heading=el('head'), tabs=el('tabs'), stage=el('stage');
-    const name=el('name',frame.title,'h1');
-    name.append(el('sample','Sample data','span'));
-    tabs.setAttribute('role','group');
-    tabs.setAttribute('aria-label','Compare calendar designs');
-    heading.append(name,tabs);
-    panel.append(heading,stage);
-
+  const agendaNode=(cls,text,tag='div')=>element(tag,'ag-'+cls,text);
+  // Stateless, read-only card templates. An eligible, already projected day
+  // supplies the content. Templates never read a calendar, clock or account.
+  function agendaCards({dateKey,events,zone,marked=[],later=''}) {
+    const el=agendaNode;
+    const date=new Date(dateKey+'T00:00:00Z');
+    if (!Number.isFinite(+date) || date.toISOString().slice(0,10)!==dateKey || !events?.length) return null;
+    const describe=options=>date.toLocaleDateString('en-US',{...options,timeZone:'UTC'});
+    const title=describe({weekday:'long',month:'long',day:'numeric'});
     function label(text,key) {
       const wrap=el('label',text);
       if (key) wrap.prepend(planIcon(key));
@@ -150,18 +139,27 @@
     function grid(compact=false) {
       const box=el('month'), cells=el('cells');
       const cap=el('cap');
-      cap.append(label('Calendar','calendar'),el('year','2026','span'));
-      box.append(cap,el('title','December','h2'));
+      cap.append(label('Calendar','calendar'),el('year',String(date.getUTCFullYear()),'span'));
+      box.append(cap,el('title',describe({month:'long'}),'h2'));
       for (const weekday of ['Su','Mo','Tu','We','Th','Fr','Sa']) cells.append(el('dow',weekday));
-      for (let i=-1;i<=33;i++) {
-        const date=el('date',String(i<1?i+30:i>31?i-31:i),'span');
-        if (i===28) date.classList.add('sv-ag-today');
-        else if (i<1 || i>31) date.classList.add('sv-ag-out');
-        else if (i>=29) date.classList.add('sv-ag-mark');
-        cells.append(date);
+      const base=new Date(date);
+      base.setUTCDate(1);
+      const offset=base.getUTCDay();
+      const last=new Date(base);
+      last.setUTCMonth(last.getUTCMonth()+1,0);
+      const weeks=Math.ceil((offset+last.getUTCDate())/7);
+      cells.style.gridTemplateRows='.75fr repeat('+weeks+',minmax(0,1fr))';
+      for (let n=0;n<weeks*7;n++) {
+        const d=new Date(base);
+        d.setUTCDate(n-offset+1);
+        const cell=el('date',String(d.getUTCDate()),'span');
+        if (d.getTime()===date.getTime()) cell.classList.add('sv-ag-today');
+        else if (d.getUTCMonth()!==date.getUTCMonth()) cell.classList.add('sv-ag-out');
+        else if (marked.includes(d.getUTCDate())) cell.classList.add('sv-ag-mark');
+        cells.append(cell);
       }
       box.append(cells);
-      if (!compact) box.append(el('later',month.lines[0]));
+      if (!compact && later) box.append(el('later',later));
       return box;
     }
     function appointment(event,i) {
@@ -172,61 +170,238 @@
     }
     function list(from) {
       const card=el('list'), cap=el('cap');
-      cap.append(label(from?'Later today':'Events','step'),el('year','Central','span'));
-      card.append(cap,el('title',day.title,'h2'));
+      cap.append(label(from?'Later today':'Events','step'),el('year',zone,'span'));
+      card.append(cap,el('title',title,'h2'));
       const rows=el('rows');
       events.forEach((event,i)=>{if (i>=from) rows.append(appointment(event,i));});
       card.append(rows);
       const sum=events.reduce((a,event)=>a+Number(event.duration),0);
-      card.append(el('total',events.length+' events  ·  '+Math.floor(sum/60)+'h '+sum%60+'m scheduled'));
+      card.append(el('total',events.length+(events.length===1?' event':' events')+'  ·  '+Math.floor(sum/60)+'h '+sum%60+'m scheduled'));
       return card;
     }
     function feature() {
       const card=el('feature');
       card.append(coastline(),label('Up next','calendar'),el('time',events[0].at),
-        el('headline',events[0].name,'h2'),el('note',events[0].duration+' minutes  ·  Central time'));
+        el('headline',events[0].name,'h2'),el('note',events[0].duration+' minutes  ·  '+zone+' time'));
       return card;
     }
     function week() {
       const strip=el('week');
       ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach((label,i)=>{
+        const tick=new Date(date);
+        tick.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7+i);
         const d=el('weekday',label);
-        d.append(el('number',String([28,29,30,31,1,2,3][i]),'strong'));
+        if (tick.getTime()===date.getTime()) d.classList.add('sv-ag-today');
+        d.append(el('number',String(tick.getUTCDate()),'strong'));
         strip.append(d);
       });
       return strip;
     }
+    function compact() {
+      const card=el('compact');
+      const from=events.length>2?1:0;
+      card.append(label(from?'Later today':'Events','step'));
+      for (const [i,event] of events.entries()) {
+        if (i>=from && i<from+2) card.append(appointment(event,i));
+      }
+      card.append(el('foot',zone+' time'));
+      return card;
+    }
+    return Object.freeze({
+      month:()=>grid(), smallMonth:()=>grid(true), week, next:feature,
+      events:()=>list(0), later:()=>list(1), compact,
+      row:index=>appointment(events[index],index)
+    });
+  }
+
+  const sampleEvents={
+    "kind": "calendar",
+    "title": "Events",
+    "subtitle": "Sample data · Design review",
+    "sections": [
+      {
+        "title": "2:30 PM",
+        "subtitle": "30 min",
+        "lines": [
+          "Content planning"
+        ]
+      },
+      {
+        "title": "3:45 PM",
+        "subtitle": "45 min",
+        "lines": [
+          "Review the campaign"
+        ]
+      },
+      {
+        "title": "5:00 PM",
+        "subtitle": "30 min",
+        "lines": [
+          "Record the podcast"
+        ]
+      }
+    ]
+  };
+  // Only the exact three synthetic appointments can open a device review.
+  // Other calendar frames retain the normal read-only presentation.
+  function compareAgenda(frame,laptop=false) {
+    if (frame.kind!=='calendar' || frame.subtitle!=='Sample data · Design review') return null;
+    const eventsOnly=frame.title==='Events';
+    let [day,month]=frame.sections;
+    if (eventsOnly) {
+      if (frame.sections.length!==sampleEvents.sections.length || !frame.sections.every((item,i)=>{
+        const sample=sampleEvents.sections[i];
+        return item.title===sample.title && item.subtitle===sample.subtitle &&
+          item.lines.length===1 && item.lines[0]===sample.lines[0];
+      })) return null;
+      day={title:'Monday, December 28',lines:frame.sections.map(s=>[s.title,s.lines[0],s.subtitle].join(' · '))};
+    } else if (frame.title!=='Events & Calendar' || frame.sections.length!==2 ||
+        month.title!=='December 2026' || day.title!=='Monday, December 28' ||
+        day.lines.length!==3 || month.lines.length!==3) return null;
+    const entries=day.lines.map(line=>/^([1-9]|1[0-2]):([0-5]\d) (AM|PM) · ([^·]{1,24}) · (\d{1,2}) min$/.exec(line));
+    if (entries.some(item=>!item)) return null;
+    const events=entries.map(([,hr,min,half,name,duration])=>({at:hr+':'+min+' '+half,name,duration}));
+    const el=agendaNode;
+    const cards=agendaCards({dateKey:'2026-12-28',events,zone:'Central',marked:[29,30,31],later:eventsOnly?'':month.lines[0]});
+    const panel=el('panel'), heading=el('head'), tabs=el('tabs'), stage=el('stage');
+    const name=el('name',frame.title,'h1');
+    name.append(el('sample','Sample data','span'));
+    tabs.setAttribute('role','group');
+    tabs.setAttribute('aria-label',eventsOnly?'Compare Events designs':'Compare calendar designs');
+    if (eventsOnly) panel.dataset.review=laptop?'laptop':'tablet';
+    heading.append(name,tabs);
+    panel.append(heading,stage);
+
+    // Measurements belong to the review, never to a real appointment card.
+    const sizes=new ResizeObserver(entries=>{
+      for (const {target} of entries) {
+        const {width,height}=target.getBoundingClientRect();
+        const annotation=target.previousElementSibling;
+        if (annotation) annotation.textContent=Math.round(width)+' × '+Math.round(height)+' px';
+      }
+    });
+    function sized(card,key) {
+      const box=el('box'), units=el('size','…','span');
+      box.dataset.template=key;
+      box.append(units,card);
+      sizes.observe(card);
+      return box;
+    }
     function wall() {
       const wide=el('wide'), bottom=el('bottom');
-      const next=feature();
+      const next=cards.next();
       next.prepend(el('wall-day',day.title));
-      events.slice(1).forEach((event,i)=>bottom.append(appointment(event,i+1)));
-      wide.append(next,grid(true),bottom);
+      events.slice(1).forEach((event,i)=>bottom.append(sized(cards.row(i+1),'row')));
+      wide.append(sized(next,'next'),sized(cards.smallMonth(),'smallMonth'),bottom);
       return wide;
     }
+    function tile(key,heading,icon,title,detail) {
+      const card=el('tile');
+      card.dataset.kind=key;
+      const cap=el('label',heading);
+      cap.prepend(planIcon(icon));
+      card.append(cap,el('topic',title,'strong'),el('foot',detail));
+      return sized(card,key);
+    }
+    function upcoming() {
+      const card=el('list'), rows=el('rows'), cap=el('label','Events');
+      cap.prepend(planIcon('calendar'));
+      month.lines.forEach((value,i)=>{
+        const [date,what]=value.split(' · ');
+        const row=el('event');
+        row.dataset.index=i;
+        row.append(el('start',date,'span'),el('line',what,'strong'));
+        rows.append(row);
+      });
+      card.append(cap,el('title','Later this week','h2'),rows);
+      return card;
+    }
+    function tasks() {
+      const card=el('tasks'), cap=el('label','In progress');
+      cap.prepend(planIcon('target'));
+      card.append(cap);
+      for (const [title,n] of [['Outline the episode',80],['Review the clips',55],['Draft show notes',25]]) {
+        const row=el('task'), bar=el('meter');
+        bar.append(el('fill'));
+        bar.firstChild.style.width=n+'%';
+        row.append(el('topic',title,'strong'),el('value',n+'%'),bar);
+        card.append(row);
+      }
+      return card;
+    }
     let timer;
-    function choose(index,auto=false) {
+    const canCycle=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function zone() {
+      const bar=el('modes'), play=el('play','','button'), board=el('board');
+      const slot=el('slot'), left=el('rail');
+      const choices=[['Calendar',cards.smallMonth],['Events',upcoming],['Up next',cards.next],['Tasks',tasks]];
+      left.append(tile('content','Content','video','Podcast edit','2 of 4 clips ready'),
+        tile('rss','Local news','article','Lakefront trail reopens','City feed · 18 min ago'));
+      board.append(left,sized(slot,'rotation'),sized(cards.compact(),'compact'));
+      let current=0,playing=false;
+      function show(i,run) {
+        clearTimeout(timer);
+        current=i;
+        playing=run;
+        slot.replaceChildren(choices[i][1]());
+        Array.from(bar.querySelectorAll('.sv-ag-mode')).forEach((button,j)=>{
+          button.setAttribute('aria-pressed',String(j===i));
+        });
+        play.textContent=playing?'Pause · 12s':'Play · 12s';
+        if (playing) timer=setTimeout(()=>show((i+1)%choices.length,true),12000);
+      }
+      bar.setAttribute('role','group');
+      bar.setAttribute('aria-label','Change the middle card');
+      choices.forEach(([text],i)=>{
+        const button=el('mode',text,'button');
+        button.type='button';
+        button.onclick=()=>show(i,false);
+        bar.append(button);
+      });
+      play.type='button';
+      play.onclick=()=>show(current,!playing);
+      bar.append(play);
+      stage.replaceChildren(bar,board);
+      show(0,canCycle());
+    }
+    function stop() {
       clearTimeout(timer);
+      sizes.disconnect();
+    }
+    function choose(index,auto=false) {
+      stop();
       for (const [i,btn] of Array.from(tabs.children).entries())
         btn.setAttribute('aria-pressed',String(index===i));
-      stage.dataset.variant=['month','week','tv'][index];
-      if (index===0) stage.replaceChildren(grid(),list(0));
-      else if (index===1) stage.replaceChildren(week(),feature(),list(1));
-      else stage.replaceChildren(wall());
-      if (auto && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        timer=setTimeout(()=>choose((index+1)%3,true),20000);
+      if (eventsOnly) {
+        stage.dataset.variant=['focus','timeline','stack'][index];
+        const next=cards.next();
+        next.prepend(el('wall-day',day.title));
+        if (index===0) stage.replaceChildren(sized(next,'next'),sized(cards.compact(),'compact'));
+        if (index===1) stage.replaceChildren(sized(cards.events(),'events'));
+        if (index===2) {
+          const later=el('bottom');
+          later.append(sized(cards.row(1),'row'),sized(cards.row(2),'row'));
+          stage.replaceChildren(sized(next,'next'),later);
+        }
+        return;
       }
+      stage.dataset.variant=['month','week','tv','zone'][index];
+      if (index===0) stage.replaceChildren(sized(cards.month(),'month'),sized(cards.events(),'events'));
+      else if (index===1) stage.replaceChildren(sized(cards.week(),'week'),sized(cards.next(),'next'),sized(cards.later(),'later'));
+      else if (index===2) stage.replaceChildren(wall());
+      else return zone();
+      if (auto && canCycle()) timer=setTimeout(()=>choose(index+1,true),20000);
     }
-    ['A · Month','B · Week','C · TV'].forEach((label,index)=>{
+    const layouts=eventsOnly?['A · Focus','B · Agenda','C · Wide']:['A · Month','B · Week','C · TV','D · Mix'];
+    layouts.forEach((label,index)=>{
       const button=el('tab',label,'button');
       button.type='button';
       button.onclick=()=>choose(index);
       tabs.append(button);
     });
-    choose(0,true);
-    return {panel,stop:()=>clearTimeout(timer)};
+    choose(laptop?2:0,true);
+    return {panel,stop};
   }
-
   // Only enhance the saved plan sent by Explode. Older snapshots, unrelated
   // campaigns and incomplete rows stay readable through the generic cards.
   const formats = new Map([
@@ -524,6 +699,7 @@
     view.resize.observe(scroll);
     scroll.addEventListener('scroll', view.update, {passive: true});
     view.key = event => {
+      if (event.target.closest?.('.sv-ag-panel button')) return;
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
           !scroll.clientHeight || !(screen.contains(event.target) || event.target === document.body ||
           event.target === document.documentElement)) return;
@@ -596,7 +772,8 @@
 
   // A connected Home session may load the next reader without changing the
   // active view. The receiver commits the matching CSS and JS together.
-  const reader = Object.freeze({render, clear, page, layout:'campaign-3'});
+  const eventsPreview=()=>compareAgenda(sampleEvents,true);
+  const reader = Object.freeze({render, clear, page, agendaCards, eventsPreview, layout:'campaign-4'});
   if (document.currentScript?.dataset.stage === 'reader') document.currentScript.avaView = reader;
   else window.StudioScreenView = reader;
 })();

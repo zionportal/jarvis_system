@@ -59,7 +59,7 @@ function offer(value){
 }
 
 async function presence(body,res,owner){
-  const {hosts,desk,receipt}=body;
+  const {hosts,desk,receipt,events}=body;
   const keys=['action','op','hosts'];
   if(desk!==undefined){
     if(!['ready','busy'].includes(desk)||!validHost(hosts?.tablet))return invalid(res);
@@ -72,6 +72,11 @@ async function presence(body,res,owner){
           'board-label','board-market','board-tracker','board-keyword','board-plan','board-frame'].includes(receipt.state))return invalid(res);
     keys.push('receipt');
   }
+  if(events!==undefined){
+    if(receipt!==undefined||!validHost(hosts?.tv)||!validHost(hosts?.tablet)||
+        !(desk==='ready'&&events==='ready'||desk==='busy'&&validHost(events)))return invalid(res);
+    keys.push('events');
+  }
   if(!exact(body,keys)||!hosts||Array.isArray(hosts)||typeof hosts!=='object'||
       Object.entries(hosts).some(([z,h])=>!zones.includes(z)||!validHost(h)))return invalid(res);
   try{
@@ -79,6 +84,7 @@ async function presence(body,res,owner){
     if(owner)msg.owner=owner;
     if(owner&&desk)msg.desk=desk;
     if(owner&&receipt)msg.receipt=receipt;
+    if(owner&&events)msg.events=events;
     const data=await forward(msg);
     if(data?.state!=='ok'||zones.some(z=>!lampStates.includes(data[z])||
         (!hosts[z]&&['ready','quiet','waiting'].includes(data[z]))))return offline(res);
@@ -86,6 +92,8 @@ async function presence(body,res,owner){
     if(owner&&data.home)result.home={tv:offer(data.home.tv),tablet:offer(data.home.tablet)};
     if(owner&&desk==='ready'&&validHost(hosts.tablet)&&validHost(data.roy)&&
         Object.keys(hosts).every(z=>result[z]==='ready'&&result.home?.[z]?.saved))result.roy=data.roy;
+    if(owner&&events==='ready'&&!result.roy&&validHost(data.events)&&
+        zones.every(z=>result[z]==='ready'&&result.home?.[z]?.saved))result.events=data.events;
     return res.status(200).json(result);
   }catch{return offline(res);}
 }

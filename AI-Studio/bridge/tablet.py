@@ -89,6 +89,21 @@ def _roy(op):
 
 
 def main(argv):
+    if argv in (["events-status"], ["preview-events"]):
+        op = "status" if argv[0] == "events-status" else "preview"
+        try:
+            result = _post("desk-events", op)
+            if (not isinstance(result, dict) or set(result) != {"state", "laptop", "tv", "tablet"}
+                    or result["state"] not in {"unavailable", "ready", "busy", "requested", "opening",
+                                               "showing", "expired", "partial"}
+                    or any(type(result[k]) is not bool for k in ("laptop", "tv", "tablet"))
+                    or (result["state"] == "showing") != all(result[k] for k in ("laptop", "tv", "tablet"))):
+                raise ValueError()
+        except Exception:
+            print("No verified Events response. Check events-status on Jupiter.", file=sys.stderr)
+            return 1
+        print(_json(result))
+        return 0 if op == "status" or result["state"] in {"requested", "opening", "showing"} else 1
     if argv and argv[0] in ("roy-status", "expand-roy") and argv[1:] in ([], ["--tablet-only"]):
         commands = ("tablet-status", "expand-tablet") if len(argv) == 2 else ("status", "expand")
         try:
@@ -99,7 +114,8 @@ def main(argv):
         print(_json(result))
         return 0 if argv[0] == "roy-status" or result["state"] in {"requested", "opening", "synced"} else 1
     if not argv or argv[1:] not in ([], ["--tv"]) or argv[0] not in ("status", "identify", "show", "clear"):
-        print("Usage: python tablet.py status|identify|show|clear [--tv] or roy-status|expand-roy [--tablet-only]", file=sys.stderr)
+        print("Usage: python tablet.py status|identify|show|clear [--tv] or roy-status|expand-roy [--tablet-only]"
+              " or events-status|preview-events", file=sys.stderr)
         return 2
     zone = "tv" if len(argv) == 2 else "tablet"
     query = {"op": argv[0]}

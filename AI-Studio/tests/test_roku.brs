@@ -239,6 +239,105 @@ function hasHudLabel(value as string, minimum = 1 as integer) as boolean
     return matches >= minimum
 end function
 
+function sampleEventsFixture() as object
+    rows = [
+        {title: "2:30 PM", subtitle: "30 min", lines: ["Content planning"]}
+        {title: "3:45 PM", subtitle: "45 min", lines: ["Review the campaign"]}
+        {title: "5:00 PM", subtitle: "30 min", lines: ["Record the podcast"]}
+    ]
+    return {kind: "calendar", title: "Events", subtitle: "Sample data · Design review", sections: rows}
+end function
+
+function eventGeometry() as boolean
+    headings = ["Up next", "Later", "After that"]
+    boxes = [[112, 278, 1024, 642], [1176, 278, 632, 270], [1176, 650, 632, 270]]
+    seen = 0
+    for each node in m.hud.children
+        if node.kind = "Label"
+            x = node.translation[0]
+            y = node.translation[1]
+            r = x + node.width * node.scale[0]
+            b = y + node.height * node.scale[1]
+            if x < 96 or y < 54 or r > 1824 or b > 1026 then return false
+            for i = 0 to 2
+                bounds = boxes[i]
+                if node.text = headings[i]
+                    if x < bounds[0] or r > bounds[0] + bounds[2] or b > bounds[1] or y < bounds[1] - 82 then return false
+                    seen = seen + 1
+                end if
+            end for
+        else if node.kind <> "Rectangle"
+            return false
+        end if
+    end for
+    return seen = 3
+end function
+
+sub checkEventsSample()
+    frame = sampleEventsFixture()
+    requireCheck(validFrame(frame) and eventsSample(frame), "exact Events design sample matches")
+    onSettled()
+    previous = m.worker.accepted
+    onDelivery(packet({state: "show", revision: 15, frame: frame, page: 0}))
+    requireCheck(m.hud <> invalid and m.worker.accepted = previous, "Events overview waits for its own render")
+    if m.hud = invalid then return
+    requireCheck(m.hud.visible and not m.reading.visible and not m.trim.visible, "Events opens on its native overview")
+    requireCheck(hasHudLabel(frame.title) and hasHudLabel(frame.subtitle), "design review is clearly marked as sample data")
+    requireCheck(hasHudLabel("1024 × 642 px") and hasHudLabel("632 × 270 px", 2), "actual card sizes")
+    requireCheck(eventGeometry(), "three labels sit above the cards and all text stays in the five percent safe area")
+    for each item in frame.sections
+        requireCheck(hasHudLabel(item.title) and hasHudLabel(item.subtitle) and hasHudLabel(item.lines[0]), "Events shows the appointment at " + item.title)
+    end for
+    requireCheck(hasHudLabel("30 min", 2), "both half-hour appointments retain their durations")
+    onSettled()
+    requireCheck(m.worker.accepted = 15, "Events acknowledges the settled render")
+    onKeyEvent("right", true)
+    requireCheck(m.page = 1 and m.reading.visible and m.trim.visible and not m.hud.visible, "Events keeps the complete reader behind the overview")
+    onKeyEvent("left", true)
+    requireCheck(m.page = 0 and m.hud.visible and not m.reading.visible, "Events returns to the overview")
+
+    for i = 0 to 2
+        other = sampleEventsFixture()
+        other.sections[i].title = "2:31 PM"
+        requireCheck(not eventsSample(other), "Events rejects changed start time " + i.toStr())
+        other = sampleEventsFixture()
+        other.sections[i].subtitle = "20 min"
+        requireCheck(not eventsSample(other), "Events rejects changed duration " + i.toStr())
+        other = sampleEventsFixture()
+        other.sections[i].lines[0] = "Private appointment"
+        requireCheck(not eventsSample(other), "Events rejects changed title " + i.toStr())
+    end for
+    other = sampleEventsFixture()
+    other.kind = "day"
+    requireCheck(not eventsSample(other), "Events requires the calendar kind")
+    other = sampleEventsFixture()
+    other.title = "events"
+    requireCheck(not eventsSample(other), "Events requires the exact title")
+    other = sampleEventsFixture()
+    other.sections.pop()
+    requireCheck(not eventsSample(other), "Events requires three sections")
+    other = sampleEventsFixture()
+    other.sections[1].lines.push("Private details")
+    requireCheck(not eventsSample(other), "Events rejects extra lines")
+    other = sampleEventsFixture()
+    other.sections[0].extra = "different schema"
+    requireCheck(not eventsSample(other), "Events rejects extra section fields")
+    other = sampleEventsFixture()
+    other.extra = "different schema"
+    requireCheck(not eventsSample(other), "Events rejects extra frame fields")
+    other = sampleEventsFixture()
+    other.subtitle = "Today's calendar"
+    onDelivery(packet({state: "show", revision: 16, frame: other, page: 0}))
+    requireCheck(m.hud = invalid and m.reading.visible and m.trim.visible, "real calendar replaces the sample and keeps the ordinary reader")
+    onSettled()
+    onDelivery(packet({state: "show", revision: 17, frame: frame, page: 1}))
+    requireCheck(m.page = 1 and m.reading.visible and not m.hud.visible, "Events honors controller paging on arrival")
+    onDelivery(packet({state: "clear", revision: 18}))
+    requireCheck(m.hud = invalid and m.reading = invalid and m.body.getChildCount() = 0, "clear removes all Events content")
+    onSettled()
+    requireCheck(m.worker.accepted = 18, "Events clear is acknowledged normally")
+end sub
+
 sub main()
     m.failed = false
     checkHomeProtocol()
@@ -248,6 +347,7 @@ sub main()
     m.top = {}
     m.watchdog = {duration: 29}
     m.settled = {}
+    m.displayHold = {disableScreenSaver: false}
     m.exitLimit = {}
     m.hintTask = fixtureLink()
     m.hintInterval = {}
@@ -372,6 +472,7 @@ sub main()
     requireCheck(m.worker.accepted = 2, "approval receipt after settling")
     frame = {kind: "radar", title: "Fixture", sections: [{title: "Test", lines: ["Public example"]}]}
     onDelivery(packet({state: "show", revision: 3, page: 0, frame: frame}))
+    requireCheck(m.displayHold.disableScreenSaver, "active card requests a screen hold")
     requireCheck(m.mode = "show" and m.book <> invalid and m.worker.accepted = 2, "show awaits render receipt")
     onSettled()
     requireCheck(m.worker.accepted = 3, "render receipt")
@@ -383,6 +484,7 @@ sub main()
     onKeyEvent("left", true)
     requireCheck(m.page = 1, "previous page")
     onDelivery(packet({state: "clear", revision: 4}))
+    requireCheck(not m.displayHold.disableScreenSaver, "clear releases the screen hold")
     requireCheck(not m.canvas.visible and m.body.getChildCount() = 0 and m.book = invalid, "clear hides and removes content")
     onKeyEvent("OK", true)
     requireCheck(m.canvas.visible and m.book = invalid and m.mode = "clear", "OK reveals status only")
@@ -394,6 +496,7 @@ sub main()
     onDelivery(packet({state: "ready", revision: 4}))
     requireCheck(m.mode = "ready" and m.watchdog.duration = 29, "recovery restores normal watchdog")
     checkCampaign()
+    checkEventsSample()
     m.worker = invalid
     hintAvailable()
     requireCheck(m.hintTask.control = "STOP", "no availability while connected")

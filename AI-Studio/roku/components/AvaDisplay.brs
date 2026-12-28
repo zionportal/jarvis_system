@@ -2,6 +2,8 @@ sub init()
     m.top.backgroundUri = ""
     m.top.backgroundColor = "0x041424FF"
     m.canvas = m.top.findNode("canvas")
+    hold = m.top.findNode("displayHold")
+    if hold <> invalid and hold.hasField("disableScreenSaver") then m.displayHold = hold
     m.trim = m.top.findNode("trim")
     m.body = m.top.findNode("body")
     m.display = m.top.findNode("displayFont").font
@@ -149,6 +151,7 @@ sub onDelivery(event as object)
         if m.mode <> "show" or m.revision <> data.revision
             resetView("show", "CONNECTED")
             drawWork(data.frame, data.page)
+            if m.displayHold <> invalid then m.displayHold.disableScreenSaver = true
         end if
     else
         return

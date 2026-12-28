@@ -34,7 +34,30 @@ window.StudioScreenLinks=(()=>{
     offers={};snapshot={};observed=failures=0;
     changed();
   }
-  let lastRoy='';
+  let lastRoy='', lastEvents='';
+  // The tower can request one local, synthetic Events preview on an empty
+  // desk. No frame, URL, workspace name or arbitrary command comes from it.
+  async function receiveEvents(id,held,hosts){
+    if(id===lastEvents||typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))return;
+    const stillHere=()=>desktop&&!paused&&!document.hidden&&window.studioSession?.signedIn&&
+      held.every(l=>l?.home&&current(l)&&l.host===hosts[l.zone]&&usable(l)&&
+        home(l.zone)?.saved&&!l.frame&&!l.sending);
+    const desk=window.studioResting;
+    if(!stillHere()||!window.studioScreens.canLaunchRoy()||!desk?.canReview())return;
+    lastEvents=id;
+    if(!desk.previewEvents())return;
+    // The receipt is only for a mounted, visible layout after paint.
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const review=document.querySelector('.rd-review [data-review="laptop"]');
+    const boxes=review?.querySelectorAll('.sv-ag-box');
+    if(!stillHere()||!desk.reviewing||!boxes?.length||![...boxes].every(b=>{
+      const r=b.getBoundingClientRect();
+      return r.width>0&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;
+    }))return desk.endReview();
+    await window.studioSession.request('screen-pair',{
+      op:'presence',hosts,desk:'busy',events:id
+    },{signal:AbortSignal.timeout(8500)});
+  }
   async function receiveRoy(id,held,hosts){
     if(id===lastRoy||typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))return;
     const attached=()=>!paused&&window.studioSession?.signedIn&&zones.every((z,i)=>
@@ -60,6 +83,7 @@ window.StudioScreenLinks=(()=>{
     const msg={op:'presence',hosts};
     if(desktop&&!document.hidden&&hosts.tablet&&held.every(l=>!l||l.home&&l.host)&&window.studioScreens?.canLaunchRoy)
       msg.desk=window.studioScreens.canLaunchRoy(!hosts.tv)?'ready':'busy';
+    if(msg.desk==='ready'&&hosts.tv&&window.studioResting?.canReview())msg.events='ready';
     const timeout=setTimeout(()=>controller.abort(),8500);
     attempt.promise=(async()=>{
       try{
@@ -87,6 +111,8 @@ window.StudioScreenLinks=(()=>{
         if(previous!==JSON.stringify(offers))publish();
         if(msg.desk==='ready'&&data.roy&&Object.keys(hosts).every(z=>data[z]==='ready'&&home(z)?.saved))
           receiveRoy(data.roy,held,hosts).catch(()=>{});
+        else if(msg.events==='ready'&&data.events&&!data.roy)
+          receiveEvents(data.events,held,hosts).catch(()=>{});
       }catch{
         if(probe!==attempt)return;
         observed=0;snapshot={};offers={};failures++;

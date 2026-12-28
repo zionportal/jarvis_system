@@ -1,5 +1,5 @@
 /* First rule pairs this sheet with the staged Home reader. */
-:root {--ava-layout:campaign-3}
+:root {--ava-layout:campaign-4}
 /* A single scroll surface for touch, remotes and Studio's page commands. */
 .sv-screen {
   --sv-ice:#81faff;
@@ -657,7 +657,7 @@
 }
 .sv-ag-head,.sv-ag-cap,.sv-ag-tabs,.sv-ag-name,.sv-ag-label,.sv-ag-event {display:flex;align-items:center}
 .sv-ag-head,.sv-ag-cap {justify-content:space-between;gap:.55em}
-.sv-ag-panel .sv-ag-name {font:600 1.52em/1.25 "Segoe UI",system-ui,sans-serif;letter-spacing:-.035em;gap:.65em}
+.sv-ag-panel .sv-ag-name {font:600 1.52em/1.36 "Segoe UI",system-ui,sans-serif;letter-spacing:-.035em;gap:.65em}
 .sv-ag-sample,.sv-ag-label,.sv-ag-year,.sv-ag-later,.sv-ag-total,.sv-ag-wall-day {
   font:600 .72em/1.28 var(--sv-mono);text-transform:uppercase;letter-spacing:.10em
 }
@@ -678,7 +678,8 @@
 .sv-ag-stage[data-variant=week] {grid-template-rows:auto minmax(0,1fr)}
 .sv-ag-stage[data-variant=tv] {display:flex}
 .sv-ag-wide {flex:1;grid-template-columns:1.35fr 1fr;grid-template-rows:minmax(0,1fr) auto}
-.sv-ag-month,.sv-ag-list,.sv-ag-week,.sv-ag-feature,.sv-ag-bottom .sv-ag-event {
+.sv-ag-month,.sv-ag-list,.sv-ag-week,.sv-ag-feature,.sv-ag-bottom .sv-ag-event,
+.sv-ag-tile,.sv-ag-compact,.sv-ag-tasks {
   position:relative;border-radius:1em;overflow:hidden;border:1px solid #69dbee75;
   background:radial-gradient(ellipse at 0 0,#18506a55,transparent 70%),linear-gradient(128deg,#0b2539dd,#04121ff0);
   box-shadow:inset 0 1px 0 #b5faff25,inset 0 0 2.2em #49c0ff0b,0 .6em 1.55em #0003
@@ -693,7 +694,7 @@
 .sv-ag-dow,.sv-ag-weekday {color:#8ab3c9;font:600 .74em/1 var(--sv-mono);text-transform:uppercase;letter-spacing:.08em}
 .sv-ag-date {border-radius:.58em;font-size:1.08em;font-weight:530;line-height:1}
 .sv-ag-date.sv-ag-out {color:#627e95}
-.sv-ag-today,.sv-ag-weekday:first-child {
+.sv-ag-today {
   background:linear-gradient(135deg,#a5ffff,#54ddea);color:#03202e;font-weight:750;
   box-shadow:0 .15em 1.2em #36d4f43d
 }
@@ -709,10 +710,11 @@
 .sv-ag-line {font-size:1.13em;line-height:1.2;font-weight:600;letter-spacing:-.025em}
 .sv-ag-duration,.sv-ag-note {color:var(--ag-pale);font-size:.82em}
 .sv-ag-event::after {content:"";position:absolute;left:5em;height:45%;border-left:3px solid var(--ag-tint);border-radius:6px}
+.sv-ag-box[data-template=week] {grid-column:1/-1}
 .sv-ag-week,.sv-ag-bottom {grid-column:1/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:.45em}
 .sv-ag-weekday {display:flex;align-items:center;border-radius:.9em;justify-content:center;gap:.85em;padding:1.2em .36em}
 .sv-ag-number {font:600 1.65em/1 "Segoe UI",system-ui,sans-serif;color:#e4f9ff}
-.sv-ag-weekday:first-child .sv-ag-number {color:inherit}
+.sv-ag-weekday.sv-ag-today .sv-ag-number {color:inherit}
 .sv-ag-feature {isolation:isolate;justify-content:flex-end;gap:.22em;border-color:#83f7ffad}
 .sv-ag-feature .sv-coast {z-index:-2}
 .sv-ag-feature::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#02152cba,transparent 28%,#01102318 35%,#031427ee 78%,#02111e)}
@@ -724,6 +726,59 @@
 .sv-ag-bottom .sv-ag-event {padding:1.12em 1.3em;border-color:#78cce178}
 .sv-ag-bottom .sv-ag-event::after {left:6.3em}
 .sv-ag-wide .sv-ag-month {font-size:.85em;gap:.4em}
+.sv-ag-box,.sv-ag-slot,.sv-ag-stage[data-variant=zone],.sv-ag-board,.sv-ag-rail {
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-height:0
+}
+.sv-ag-box {gap:.24em}
+.sv-ag-size {
+  display:flex;align-items:center;gap:.68em;color:#add0e1;white-space:nowrap;
+  font:500 max(12px,.69em)/1.25 var(--sv-mono);letter-spacing:.045em
+}
+.sv-ag-size::after {content:"";flex:1;height:1px;background:linear-gradient(90deg,#71e8ff50,#87dafa0a)}
+.sv-ag-panel .sv-ag-name,.sv-ag-tabs {white-space:nowrap}
+.sv-ag-head .sv-ag-tab {padding-inline:.78em}
+.sv-ag-board {grid-template-columns:1fr 2.04fr 1fr;grid-template-rows:minmax(0,1fr);gap:.9em}
+.sv-ag-rail {grid-template-rows:repeat(2,minmax(0,1fr));gap:.72em}
+.sv-ag-modes {display:flex;align-items:center;gap:.38em}
+.sv-ag-modes button {
+  padding:.54em 1.25em;background:#092136;border:1px solid #84c6e23b;border-radius:2em;
+  color:#c0d9e8;font:600 .84em/1.25 "Segoe UI",system-ui,sans-serif;min-height:42px;
+  white-space:nowrap;cursor:pointer;aspect-ratio:auto;width:auto
+}
+.sv-ag-modes .sv-ag-play {margin-left:auto;background:transparent;color:var(--ag-gold);border-color:#ffbe6b68}
+.sv-ag-modes button[aria-pressed=true] {background:#89f3fb;color:#032439}
+.sv-ag-panel button:focus-visible {outline:2px solid var(--ag-gold);outline-offset:1px}
+.sv-ag-slot {grid-template-rows:minmax(0,1fr)}
+.sv-ag-slot .sv-ag-month,.sv-ag-slot .sv-ag-list {padding:1em;gap:.38em}
+.sv-ag-slot .sv-ag-month .sv-ag-date {font-size:1.17em}
+.sv-ag-slot .sv-ag-title {font-size:1.4em}
+.sv-ag-slot .sv-ag-total {padding-top:.45em}
+.sv-ag-tile,.sv-ag-compact,.sv-ag-tasks {display:flex;flex-direction:column;padding:1.05em;gap:.55em}
+.sv-ag-tile .sv-ag-label {margin-bottom:auto}
+.sv-ag-tile[data-kind=content] {
+  background:radial-gradient(ellipse at 90% 0%,#32478190,transparent 70%),linear-gradient(128deg,#102e44,#071525)
+}
+.sv-ag-tile[data-kind=rss] .sv-ag-label {color:var(--ag-gold)}
+.sv-ag-foot {color:var(--ag-pale);font:500 .78em/1.3 "Segoe UI",system-ui,sans-serif}
+.sv-ag-topic {font-size:1.16em;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.sv-ag-compact .sv-ag-event {display:flex;flex:1;align-items:flex-start;flex-direction:column;justify-content:center;gap:.34em}
+.sv-ag-compact .sv-ag-start {font:600 1.52em/1 "Segoe UI",system-ui,sans-serif;letter-spacing:-.04em}
+.sv-ag-compact .sv-ag-event::after {display:none}
+.sv-ag-compact .sv-ag-line {font-size:1.05em}
+.sv-ag-tasks {gap:.5em;padding:1.3em}
+.sv-ag-task {display:grid;grid-template-columns:1fr auto;align-content:center;gap:.75em;flex:1}
+.sv-ag-value {color:var(--sv-ice);font-family:var(--sv-mono)}
+.sv-ag-meter {grid-column:1/-1;background:#29435a;height:.45em;border-radius:.5em}
+.sv-ag-fill {height:100%;background:linear-gradient(90deg,#14799b,#7cf3ff);border-radius:inherit}
+@media (max-height:560px) and (min-width:721px) {
+  .sv-ag-panel {gap:.6em;padding-block:0;min-height:0}
+  .sv-ag-stage[data-variant=zone] {gap:.48em}
+  .sv-ag-slot .sv-ag-month,.sv-ag-slot .sv-ag-list {padding:.7em;gap:.24em}
+  .sv-ag-tile,.sv-ag-compact {padding:.82em;gap:.26em}
+  .sv-ag-tile .sv-ag-topic,.sv-ag-compact .sv-ag-line {font-size:1em}
+  .sv-ag-compact .sv-ag-start {font-size:1.34em}
+  .sv-ag-slot .sv-ag-list,.sv-ag-slot .sv-ag-month {font-size:.94em}
+}
 @media (max-aspect-ratio:11/10),(max-width:720px) {
   .sv-ag-panel {font-size:clamp(14px,2.48vw,24px);height:max(100%,44em)}
   .sv-ag-head {flex-direction:column;align-items:stretch}
@@ -734,7 +789,17 @@
   .sv-ag-stage[data-variant=week] {grid-template-rows:auto 1fr 1fr}
   .sv-ag-weekday {flex-direction:column;gap:.48em;padding:.68em .16em}
   .sv-ag-month,.sv-ag-list,.sv-ag-feature {padding:.92em;gap:.42em}
-  .sv-ag-wide {grid-template-rows:.9fr 1fr auto}
+  .sv-ag-wide {grid-template-rows:.94fr 1fr auto}
+  .sv-ag-stage[data-variant=zone] {gap:.58em}
+  .sv-ag-modes {gap:.18em}
+  .sv-ag-modes button {flex:1;padding:.5em .3em;font-size:.84em}
+  .sv-ag-board {grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:.6em}
+  .sv-ag-box[data-template=rotation] {grid-area:1/1/2/-1}
+  .sv-ag-tile,.sv-ag-compact {gap:.4em;padding:.88em}
+  .sv-ag-tile .sv-ag-topic {font-size:1.02em}
+  .sv-ag-slot .sv-ag-month,.sv-ag-slot .sv-ag-list {padding:.8em;gap:.32em}
+  .sv-ag-slot .sv-ag-title {font-size:1.25em}
+  .sv-ag-compact .sv-ag-start {font-size:1.28em}
   .sv-ag-wide .sv-ag-month {font-size:.78em}
   .sv-ag-bottom {grid-template-columns:1fr;gap:.55em}
   .sv-ag-bottom .sv-ag-event {font-size:.86em;padding:.62em .9em}
@@ -742,4 +807,33 @@
   .sv-ag-panel .sv-ag-title {font-size:1.32em}
   .sv-ag-total,.sv-ag-later {padding-top:.54em}
   .sv-ag-number {font-size:1.4em}
+}
+/* Events alone. A tall list can stay beside a feature, or move below a full-width one. */
+.sv-ag-stage[data-variant=focus] {grid-template-columns:2fr 1fr}
+.sv-ag-stage[data-variant=timeline] {grid-template-columns:1fr}
+.sv-ag-stage[data-variant=timeline] .sv-ag-event {grid-template-columns:5em 1fr auto;font-size:1.26em}
+.sv-ag-stage[data-variant=timeline] .sv-ag-event>* {grid-row:1}
+.sv-ag-stage[data-variant=stack] {grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+.sv-ag-stage[data-variant=stack] .sv-ag-feature {padding:1em 1.35em}
+.sv-ag-stage[data-variant=stack] .sv-ag-feature::before {background:linear-gradient(90deg,#031526ec,transparent 85%)}
+.sv-ag-stage[data-variant=stack] .sv-ag-time {font-size:2.55em}
+.sv-ag-stage[data-variant=stack] .sv-ag-event {padding-block:.86em}
+.sv-ag-panel[data-review=laptop] {--sv-inset:0px;font-size:clamp(14px,min(1.47vw,2.55vh),30px);min-height:0}
+.sv-ag-panel[data-review=laptop] .sv-ag-head {padding-right:3.5em}
+@media (max-height:560px) and (min-width:721px) {
+  .sv-ag-stage[data-variant=stack] .sv-ag-feature {padding-block:.7em}
+  .sv-ag-stage[data-variant=stack] .sv-ag-event {padding-block:.5em}
+}
+@media (max-aspect-ratio:11/10),(max-width:720px) {
+  .sv-ag-stage[data-variant=focus] {grid-template-columns:1fr;grid-template-rows:1fr .88fr}
+  .sv-ag-stage[data-variant=focus] .sv-ag-compact {display:grid;grid-template-columns:1fr 1fr}
+  .sv-ag-stage[data-variant=focus] :is(.sv-ag-label,.sv-ag-foot) {grid-column:1/-1}
+  .sv-ag-stage[data-variant=focus] .sv-ag-event+.sv-ag-event {border-top:none;border-left:1px solid var(--ag-hair);padding-left:1em}
+  .sv-ag-stage[data-variant=timeline] {grid-template-rows:1fr}
+  .sv-ag-stage[data-variant=timeline] .sv-ag-event {display:flex;align-items:flex-start;flex-direction:column;justify-content:center;gap:.3em}
+  .sv-ag-stage[data-variant=timeline] .sv-ag-start {font-size:1.38em}
+  .sv-ag-stage[data-variant=timeline] .sv-ag-event::after {display:none}
+  .sv-ag-stage[data-variant=stack] .sv-ag-feature::before {background:linear-gradient(#02152ca0,transparent 32%,#021427da 75%)}
+  .sv-ag-panel[data-review=laptop] .sv-ag-head {padding-right:0}
+  .sv-ag-panel[data-review=laptop] .sv-ag-name {padding-right:3em}
 }
