@@ -77,12 +77,14 @@ def reply(after, state, revision, status=200, **extra):
 
 def blank(page):
     expect(page.locator("#screen")).to_be_empty()
+    expect(page.locator("#jupiter-link")).to_be_hidden()
     assert "Visible only while connected" not in page.content()
     assert not page.locator(".sidebar, .dock, #desktop-voice, audio, iframe").count()
 
 
 def connected(page, zone):
     expect(page.locator(".sv-screen")).to_have_attribute("data-zone", zone)
+    expect(page.locator("#jupiter-link")).to_be_hidden()
     expect(page.locator("#screen")).to_contain_text("Visible only while connected")
     assert not page.locator("#screen img, #screen a, #screen button").count()
     assert page.evaluate("""() => {
@@ -119,7 +121,8 @@ with sync_playwright() as pw:
     tablet = ctx.new_page()
     tablet.set_default_timeout(5000)
     tablet.goto(url)
-    expect(tablet.locator("#heading")).to_have_text("Looking for your laptop")
+    expect(tablet.locator("#heading")).to_have_text("Looking for Jupiter")
+    expect(tablet.locator("#instruction")).to_contain_text("Jupiter")
     expect(tablet.locator("#code")).to_be_hidden()
     tablet.get_by_role("button", name="Use a code instead").tap()
     expect(tablet.locator("#pair")).to_be_visible()
@@ -247,10 +250,11 @@ with sync_playwright() as pw:
     hidden(False)
     online(False)
     expect(tablet.locator("#heading")).to_have_text("You’re offline")
+    expect(tablet.locator("#instruction")).to_contain_text("Jupiter")
     expect(tablet.locator("#code")).to_be_hidden()
     expect(tablet.get_by_role("button", name="Use a code instead")).to_be_visible()
     online(True)
-    expect(tablet.locator("#heading")).to_have_text("Looking for your laptop")
+    expect(tablet.locator("#heading")).to_have_text("Looking for Jupiter")
     advance(15000, 1)
     advance(5500, 2)
     hidden(True)

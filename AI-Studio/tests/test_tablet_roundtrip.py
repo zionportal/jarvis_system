@@ -1,9 +1,11 @@
 """Offline round trip between StudioScreenLinks, Ava Display and the real broker."""
 import asyncio
 import json
+import os
 import re
 import secrets
 import sys
+import time
 from pathlib import Path
 
 from playwright.async_api import async_playwright, expect
@@ -32,9 +34,12 @@ const links = StudioScreenLinks, link = () => links.get('tablet');
 </script>"""
 
 
-async def exercise(browser):
+async def exercise(browser, direct=False):
     broker = Invitations(wait=3, ack=4)
     host, viewer, grant = secrets.token_hex(16), secrets.token_hex(32), secrets.token_hex(24)
+    identity = dict(owner=secrets.token_hex(32), device=secrets.token_hex(32), until=int(time.time())+600)
+    if direct:
+        broker.saved['tablet'] = identity
     errors, left = [], asyncio.Event()
     transient = asyncio.Event()
     resume = asyncio.Event()
@@ -54,13 +59,28 @@ async def exercise(browser):
         op = msg["op"]
         owner = path == "api/workspace"
         if owner:
-            assert msg.pop("action") == "screen-pair" and msg["zone"] == "tablet"
+            assert msg.pop("action") == "screen-pair"
+            if direct and op in ("presence", "resume"):
+                msg["owner"] = identity["owner"]
+                if op == "resume":
+                    msg["host"] = host
+                row = broker.handle(json.dumps(msg), ORIGIN)
+                assert row.pop("state") == "ok"
+                return await route.fulfill(json={"host":host} if op == "resume" else row)
+            assert msg["zone"] == "tablet"
             if op == "start":
                 msg.update(host=host, code=f"{secrets.randbelow(10**8):08d}")
         else:
             assert not {"cookie", "authorization", "referer"}.intersection(await req.all_headers())
             if op == "available":
                 assert msg == {"op": "available", "zone": "tablet"}
+                if direct:
+                    # Simulate the service verifying a previously saved Home ticket.
+                    assert req.headers.get("x-ava-home") == "1"
+                    hello = dict(op="hello", zone="tablet", device=identity["device"], viewer=viewer,
+                                 until=identity["until"], temporary=False)
+                    assert broker.handle(json.dumps(hello), ORIGIN) == {"state":"connect"}
+                    return await route.fulfill(json=dict(state="connect", ticket="saved", access=grant))
                 return await route.fulfill(status=204)
             assert op in {"join", "listen", "leave"}
             if op != "join":
@@ -83,7 +103,7 @@ async def exercise(browser):
             left.set()
         # The broker has already recorded the clear receipt. Simulate a single
         # lost reply, then hold recovery until the tablet shows reconnecting.
-        if op == "listen" and msg["after"] == 4 and not transient.is_set():
+        if not direct and op == "listen" and msg["after"] == 4 and not transient.is_set():
             transient.set()
             return await route.fulfill(status=503, json={})
         if op == "listen" and transient.is_set() and msg["after"] == 0:
@@ -91,7 +111,9 @@ async def exercise(browser):
         await route.fulfill(json=row)
 
     async def open_page(path):
-        context = await browser.new_context(service_workers="block", reduced_motion="reduce",
+        agent = {"user_agent":"AI-BOX/1.0 Electron/42.0.0"} if direct and path == "laptop" else {}
+        context = await browser.new_context(service_workers="block", reduced_motion="reduce", **agent,
+                                            viewport=dict(width=1280, height=800),
                                             has_touch=path == "screen.html", is_mobile=path == "screen.html")
         await context.route("**/*", intercept)
         page = await context.new_page()
@@ -100,10 +122,54 @@ async def exercise(browser):
         await page.goto(ORIGIN + "/" + path)
         return page
 
-    laptop, tablet = await asyncio.gather(open_page("laptop"), open_page("screen.html"))
+    tablet = await open_page("screen.html")
     async def state(value):
         await tablet.wait_for_function(f"() => ({VIEWER_STATE}) === {value}")
 
+    if direct:
+        async def shot(name):
+            if directory := os.environ.get("SCREENS_TEST_SHOTS"):
+                await tablet.screenshot(path=Path(directory)/(name+".png"))
+
+        def acknowledged():
+            with broker.changed:
+                return broker.changed.wait_for(lambda: broker.project({"op":"status"})["state"] == "ready", 5)
+
+        # No laptop exists. Only the Samsung has loaded a page.
+        await state(2)
+        assert await asyncio.to_thread(acknowledged)
+        assert broker.project({"op":"status"}) == dict(state="ready", controller="jupiter")
+        await expect(tablet.locator("#jupiter-link")).to_be_visible()
+        await shot("jupiter-connected")
+        assert (await asyncio.to_thread(broker.project, {"op":"identify"}))["state"] == "ok"
+        await state(1)
+        await expect(tablet.locator("#screen")).to_contain_text("Sent directly from Jupiter.")
+        await expect(tablet.locator("#jupiter-link")).to_be_hidden()
+        await shot("jupiter-identify")
+        assert (await asyncio.to_thread(broker.project, {"op":"clear"}))["state"] == "ok"
+        await state(2)
+        await expect(tablet.locator("#screen")).to_be_empty()
+        await expect(tablet.locator("#jupiter-link")).to_be_visible()
+        laptop = await open_page("laptop")
+        await laptop.evaluate("links.survey()")
+        await laptop.wait_for_function("links.usable(link())")
+        assert broker.project({"op":"status"}) == dict(state="ready", controller="desktop")
+        frame = dict(kind="day", title="From the laptop", subtitle="",
+                     sections=[dict(title="Schedule", lines=["Planning"])])
+        await laptop.evaluate("frame => links.send(link(), 'show', frame, true)", frame)
+        await expect(tablet.locator("#screen")).to_contain_text("From the laptop")
+        assert broker.project({"op":"identify"})["state"] == "busy"
+        assert not errors
+        await laptop.evaluate("links.send(link(), 'clear')")
+        await state(2)
+        await tablet.evaluate("document.getElementById('disconnect').click()")
+        await asyncio.wait_for(left.wait(), 3)
+        assert broker.project({"op":"status"}) == dict(state="offline", controller="none")
+        await laptop.context.close()
+        await tablet.context.close()
+        return
+
+    laptop = await open_page("laptop")
     await state(1)
     screen = tablet.locator("#screen")
     await laptop.evaluate("links.pair('tablet')")
@@ -163,9 +229,10 @@ async def main():
         browser = await pw.chromium.launch()
         try:
             await asyncio.wait_for(exercise(browser), 30)
+            await asyncio.wait_for(exercise(browser, direct=True), 30)
         finally:
             await browser.close()
-    print("PASS: touch tablet approval, receipts, rotation, status probe, clear, reconnect, resend and disconnect")
+    print("PASS: manual tablet, Jupiter projection without a desktop, late desktop handoff and receipts")
 
 
 if __name__ == "__main__":

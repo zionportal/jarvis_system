@@ -31,7 +31,9 @@ PATTERNS = {'viewer': r'[0-9a-f]{64}', 'host': r'[0-9a-f]{32}', 'code': r'[0-9]{
 
 
 def text(value, size):
-    return isinstance(value, str) and len(value) <= size and not re.search(r'[\x00-\x1f\x7f]', value)
+    # Use the same UTF-16 units as the JS relay and reader, including emoji.
+    return (isinstance(value, str) and len(value) <= size and
+            not re.search(r'[\x00-\x1f\x7f\ud800-\udfff]', value) and len(value.encode('utf-16-le')) <= 2 * size)
 
 
 def valid_frame(frame):
@@ -48,7 +50,22 @@ def valid_frame(frame):
                 or not all(text(line, 600) for line in item['lines'])):
             return False
     data = json.dumps(frame, ensure_ascii=False, separators=(',', ':'))
-    return len(data) <= 20000 and len(data.encode()) <= 40000
+    return len(data.encode('utf-16-le')) <= 40000 and len(data.encode()) <= 40000
+
+
+def projection(query):
+    """The signed local console only. Never route these commands through parse()."""
+    if not isinstance(query, str) or len(query) > 41000:
+        raise ValueError()
+    msg = json.loads(query, object_pairs_hook=_unique_object)
+    if not isinstance(msg, dict) or msg.get('op') not in ('status', 'identify', 'show', 'clear'):
+        raise ValueError()
+    if msg['op'] == 'show':
+        if set(msg) != {'op', 'frame'} or not valid_frame(msg['frame']):
+            raise ValueError()
+    elif set(msg) != {'op'}:
+        raise ValueError()
+    return msg
 
 
 def _unique_object(pairs):
@@ -200,7 +217,8 @@ class Invitations:
                 ('until' not in row or self.wall() < row['until']) and
                 ('ackBy' not in row or row['receipt'] >= 2 or now < row['ackBy']) and
                 (not row.get('active') or
-                 (now - row['hostSeen'] < 45 and now - row['seen'] < 45)))
+                 (now - row['seen'] < 45 and
+                  (not row['host'] or now - row['hostSeen'] < 45))))
 
     def expire(self):
         with self.changed:
@@ -219,6 +237,9 @@ class Invitations:
                 if not self._live(zone, row):
                     del self.rows[zone]
                     self.changed.notify_all()
+                elif 'projectUntil' in row and now >= row['projectUntil']:
+                    self._blank(row)
+                    self.changed.notify_all()
 
     def _store(self, saved):
         try:
@@ -233,6 +254,15 @@ class Invitations:
         saved = (self.saved or {}).get(zone)
         mine = bool(saved and saved['owner'] == owner)
         out = {'saved': mine}
+        row = self.rows.get(zone)
+        if mine and zone == 'tablet' and row and not row['host'] and self._tablet_state() == 'ready':
+            # Attach once to the same acknowledged, empty reader. Never give
+            # a host token to the receiver or hand over a projection.
+            now = self.clock()
+            if now >= row.get('tagUntil', -1):
+                row.update(tag=secrets.token_hex(16), tagUntil=now + 180)
+            out['tag'] = row['tag']
+            return out
         offer = self.offers.get(zone)
         if offer and (not saved or mine) and zone not in self.blocked:
             out['tag'] = offer['tag']
@@ -264,6 +294,16 @@ class Invitations:
                 or (offer and (offer['device'] != device or offer['temporary'] != temporary))):
             self.hints[zone] = now + 40
             return manual
+        if saved and zone == 'tablet':
+            # Home authenticates its own reader to Jupiter. An empty host
+            # cannot match a desktop request (all host IDs have 32 digits).
+            self.offers.pop(zone, None)
+            self.hints.pop(zone, None)
+            self.rows[zone] = dict(owner=saved['owner'], device=device, temporary=False,
+                                   until=min(saved['until'], msg['until']), viewer=msg['viewer'],
+                                   host='', active=True, seen=now, end=now + 8 * 3600,
+                                   revision=2, receipt=0, reset=True, ackBy=now + 45, page=0)
+            return {'state': 'connect'}
         if not offer:
             offer = self.offers[zone] = dict(device=device, temporary=temporary, tag=secrets.token_hex(16),
                                              until=msg['until'], end=now + 180)
@@ -277,6 +317,14 @@ class Invitations:
         return {'state': 'match', 'phrase': offer['phrase']}
 
     def _claim(self, msg, zone, now):
+        row = self.rows.get(zone)
+        if zone == 'tablet' and row and not row['host'] and self._tablet_state() == 'ready':
+            if (msg['op'] != 'resume' or msg['owner'] != row['owner'] or now >= row.get('tagUntil', -1)
+                    or not secrets.compare_digest(msg['tag'], row.get('tag', ''))):
+                return {'state': 'expired'}
+            del row['tag'], row['tagUntil']
+            row.update(host=msg['host'], hostSeen=now, reset=True)
+            return {'state': 'ok'}
         if zone in self.rows or (zone == 'tv' and self.tv_updating):
             return {'state': 'busy'}
         offer, saved = self.offers.get(zone), self.saved.get(zone)
@@ -314,6 +362,9 @@ class Invitations:
         row = self.rows.get(zone)
         if not row or 'viewer' not in row:
             return 'available' if zone in self.hints or zone in self.offers else 'offline'
+        if zone == 'tablet' and not row['host']:
+            state = self._tablet_state()
+            return 'available' if state == 'ready' else 'elsewhere' if state == 'showing' else 'offline'
         fresh = now - row['seen'] < FRESH_SECONDS
         if not fresh and not row.get('active'):
             return 'offline'
@@ -323,6 +374,74 @@ class Invitations:
             return 'waiting'
         return 'ready' if fresh and row['receipt'] >= 2 else 'quiet'
 
+    def _tablet_state(self):
+        """Called under changed. Status never refreshes a viewer or controller."""
+        row = self.rows.get('tablet')
+        if not row:
+            return 'offline'
+        saved = (self.saved or {}).get('tablet')
+        if (not saved or 'tablet' in self.blocked or row.get('temporary', True)
+                or row.get('device') != saved['device'] or row.get('owner') != saved['owner']):
+            return 'unavailable'
+        if not row.get('active') or row['receipt'] < 2:
+            return 'connecting'
+        if self.clock() - row['seen'] >= FRESH_SECONDS:
+            return 'quiet'
+        if row['receipt'] != row['revision']:
+            return 'busy'
+        if 'projectUntil' in row:
+            return 'showing'
+        return 'busy' if 'frame' in row else 'ready'
+
+    @staticmethod
+    def _blank(row, *, reset=True):
+        for field in ('frame', 'frameRevision', 'projectUntil'):
+            row.pop(field, None)
+        row.update(page=0, reset=reset, revision=row['revision'] + 1)
+
+    def _receipt(self, zone, row):
+        revision = row['revision']
+        self.changed.notify_all()
+        self.changed.wait_for(lambda: row['receipt'] >= revision or not self._live(zone, row), self.ack)
+        if row['receipt'] < revision or not self._live(zone, row) or row['revision'] != revision:
+            if row['revision'] == revision and self.rows.get(zone) is row:
+                del self.rows[zone]
+                self.changed.notify_all()
+            return {'state': 'offline'}
+        return {'state': 'ok', 'revision': revision}
+
+    def project(self, msg):
+        """Jupiter's local, explicit projection. No claim or content on discovery."""
+        with self.changed:
+            self.expire()
+            state = self._tablet_state()
+            row = self.rows.get('tablet')
+            controller = 'none'
+            if row and state != 'unavailable':
+                controller = 'desktop' if row['host'] else 'jupiter'
+            op = msg['op']
+            if op == 'status':
+                return dict(state=state, controller=controller)
+            if op == 'clear' and state == 'showing':
+                self._blank(row)
+            elif state == 'ready' and op in ('show', 'identify'):
+                if op == 'identify':
+                    frame = dict(kind='radar', title='Jupiter', subtitle='Home display',
+                                 sections=[dict(title='Tablet connected', subtitle='Projection test',
+                                                lines=['Sent directly from Jupiter.', 'Clears in 15 seconds.'])])
+                else:
+                    frame = msg['frame']
+                row.pop('tag', None)
+                row.pop('tagUntil', None)
+                row.update(frame=frame, page=0, revision=row['revision'] + 1,
+                           frameRevision=row['revision'] + 1, reset=True,
+                           projectUntil=self.clock() + (15 if op == 'identify' else 300))
+            else:
+                refusal = {'showing': 'busy', 'ready': 'unavailable'}.get(state, state)
+                return dict(state=refusal, controller=controller)
+            result = self._receipt('tablet', row)
+            return dict(state=result['state'], controller=controller if result['state'] == 'ok' else 'none')
+
     def _listen(self, zone, row, after):
         if after > row['revision']:
             return {'state': 'closed'}
@@ -330,8 +449,7 @@ class Invitations:
         # an acknowledged frame, even if a later page change is still in flight.
         if (after == 0 and row.get('active') and 'frame' in row
                 and row['receipt'] >= row['frameRevision']):
-            del row['frame'], row['frameRevision']
-            row.update(page=0, reset=True, revision=row['revision'] + 1)
+            self._blank(row)
         row['seen'] = self.clock()
         row['receipt'] = max(row['receipt'], after)
         self.changed.notify_all()
@@ -431,23 +549,14 @@ class Invitations:
                 # old view back while the host learns about a reconnection.
                 return {'state': 'reset'}
             elif op == 'clear':
-                row.pop('frame', None)
-                row.pop('frameRevision', None)
-                row['page'] = 0
+                self._blank(row, reset=row.get('reset', False))
+                return self._receipt(zone, row)
             elif op == 'page':
-                if not row.get('frame'):
+                if not row.get('frame') or 'projectUntil' in row:
                     return {'state': 'unavailable'}
                 row['page'] = max(0, min(100, row['page'] + msg['delta']))
             else:
+                row.pop('projectUntil', None)
                 row.update(frame=msg['frame'], frameRevision=row['revision'] + 1, page=0, reset=False)
             row['revision'] += 1
-            revision = row['revision']
-            self.changed.notify_all()
-            if op in ('show', 'approve', 'page', 'clear'):
-                self.changed.wait_for(lambda: row['receipt'] >= revision or not self._live(zone, row), self.ack)
-                if row['receipt'] < revision or not self._live(zone, row) or row['revision'] != revision:
-                    if row['revision'] == revision and self.rows.get(zone) is row:
-                        del self.rows[zone]
-                        self.changed.notify_all()
-                    return {'state': 'offline'}
-            return {'state': 'ok', 'revision': revision}
+            return self._receipt(zone, row)

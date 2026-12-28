@@ -10,15 +10,17 @@
     const el=id=>document.getElementById(id);
     let view=window.StudioScreenView;
     const screen=el('screen'), form=el('pair'), code=el('code'), verify=el('verify');
-    const codeToggle=el('code-toggle');
+    const codeToggle=el('code-toggle'), beacon=el('jupiter-link');
     const full=el('fullscreen'), disconnect=el('disconnect'), standby=el('standby');
     const zone=tv?'tv':'tablet';
     const host=tv?window.opener:null;
     let current=null, controlsTimer;
     document.body.dataset.zone=zone;
 
-    function blank(status='') {
+    function blank(status='',connected=false) {
       view.clear(screen);
+      // The Android status probe and idle reader updates require an empty main.
+      if (beacon) beacon.hidden=!connected;
       verify.textContent=code.value='';
       verify.hidden=form.hidden=codeToggle.hidden=standby.hidden=true;
       document.body.classList.remove('pairing-open','revealed');
@@ -36,7 +38,7 @@
     function pairing(error='',manual=false) {
       if (manual) prompt('Connect with a code','On your laptop, open Screens and get a code for this tablet.',error);
       else if (!hints) prompt('Tablet disconnected',error || 'Reopen Home to reconnect automatically.');
-      else if (!navigator.onLine) prompt('You’re offline','Connect to your home Wi-Fi to look for your laptop.');
+      else if (!navigator.onLine) prompt('You’re offline','Connect to your home Wi-Fi to look for Jupiter.');
       else prompt(defaultTitle,defaultDetail,error);
       form.hidden=!manual;
       codeToggle.hidden=false;
@@ -135,16 +137,16 @@
         baseline ||= releaseTag(response);
         pauseHints();
         const session=current={automatic:true,access,after:0,page:0};
-        prompt('Connecting','Keep Screens open on your laptop.');
+        prompt('Connecting to Jupiter','Checking the display connection.');
         disconnect.hidden=false;
         listen(session);
         return;
       }
-      const title=state==='match' ? phrase : state==='remembered' ? 'Waiting for your laptop' : defaultTitle;
+      const title=state==='match' ? phrase : state==='remembered' ? 'Tablet remembered' : defaultTitle;
       if (el('heading').textContent!==title) {
         el('heading').textContent=title;
-        el('instruction').textContent=state==='match' ? 'Compare these three words in Screens on your laptop.' :
-          state==='remembered' ? 'This tablet is remembered. Keep Ava open on your laptop.' : defaultDetail;
+        el('instruction').textContent=state==='match' ? 'Compare these three words in AI BOX under Screens.' :
+          state==='remembered' ? 'Waiting for Jupiter to open a display connection.' : defaultDetail;
       }
     }
     // Keep the original shell stamp even if the reader can update independently.
@@ -346,11 +348,12 @@
         if (session.approved) throw Error();
       } else if (state==='ready' || state==='clear') {
         if (tv && state!=='ready' && !session.approved) throw Error();
-        blank('Screen connected.');
+        blank('Screen connected.',session.automatic===true);
         session.page=0;
         session.approved=true;
       } else if (state==='show') {
         if ((tv && !session.approved) || !Number.isSafeInteger(page) || page<0 || document.hidden) throw Error();
+        if (beacon) beacon.hidden=true;
         if (!standby.hidden) blank();
         if (!view.render(screen,frame,zone)) throw Error();
         if (page!==session.page) view.page(screen,page-session.page);

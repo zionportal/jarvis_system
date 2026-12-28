@@ -191,6 +191,10 @@
   grid-template-columns:minmax(0,.8fr) minmax(0,1.25fr);align-content:start
 }
 .sv-screen[data-kind=radar] .sv-board .sv-lead {grid-column:2;justify-content:center;gap:.75em}
+.sv-screen[data-kind=radar][data-zone=tablet] .sv-board[data-count="1"] {align-content:center;align-items:center}
+@media (orientation:landscape) {
+  .sv-screen[data-kind=radar][data-zone=tablet] .sv-board[data-count="1"] .sv-dial {width:min(100%,62vh)}
+}
 .sv-screen[data-kind=radar] .sv-card:not(.sv-lead) {padding:.78em 1.15em}
 .sv-screen[data-kind=radar] .sv-details {gap:.3em .6em}
 .sv-screen[data-kind=radar] .sv-lead .sv-title {font-size:1.5em}

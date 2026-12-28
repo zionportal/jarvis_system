@@ -92,8 +92,19 @@ def blank():
     assert all(value not in page.content() for value in (ticket, grant, "Approved view"))
 
 
-def home(title="Looking for your laptop"):
+def linked():
+    expect(page.locator("#jupiter-link")).to_be_visible()
+    expect(page.locator("#jupiter-link")).to_have_text("Connected to Jupiter")
+    expect(page.locator("#standby")).to_be_hidden()
+    expect(page.locator("#status")).to_have_text("Screen connected.")
+    expect(page.locator("#disconnect")).to_have_js_property("hidden", False)
+    assert not page.locator(".sidebar, .dock, #desktop-voice, #direction").count()
+    blank()
+
+
+def home(title="Looking for Jupiter"):
     expect(page.locator("#heading")).to_have_text(title)
+    expect(page.locator("#jupiter-link")).to_be_hidden()
     expect(page.locator("#code")).to_be_hidden()
     expect(page.get_by_role("button", name="Use a code instead")).to_be_visible()
 
@@ -151,22 +162,45 @@ with sync_playwright() as pw:
     assert page.evaluate("saved") == [ticket]
     advance()
     hint(ticket=ticket).fulfill(json=dict(state="remembered", ticket=ticket))
-    home("Waiting for your laptop")
+    home("Tablet remembered")
+    expect(page.locator("#instruction")).to_contain_text("Waiting for Jupiter")
     assert page.evaluate("saved") == [ticket]
     page.reload()
     hint(ticket=ticket).fulfill(json=dict(state="connect", ticket=ticket, access=grant))
+    expect(page.locator("#heading")).to_have_text("Connecting to Jupiter")
+    expect(page.locator("#jupiter-link")).to_be_hidden()
     blank()
     listen(0).fulfill(json=dict(state="ready", revision=2))
+    linked()
+    held = listen(2)
+    page.emulate_media(reduced_motion="no-preference")
+    for width, height in ((320, 568), (720, 360), (800, 1280), (1280, 800)):
+        page.set_viewport_size(dict(width=width, height=height))
+        assert page.locator("#jupiter-link").evaluate("""e=>{
+          const icon=e.querySelector('svg').getBoundingClientRect();
+          const label=e.querySelector('span').getBoundingClientRect();
+          return !e.getAnimations({subtree:true}).length && icon.width>0 && icon.width<=150 &&
+            Math.abs(icon.left+icon.width/2-innerWidth/2)<1 && icon.bottom<label.top &&
+            label.left>=0 && label.right<=innerWidth && label.bottom<=innerHeight;
+        }""")
+    page.clock.fast_forward(8000)
+    linked()
+    assert not pending
     # A brief relay interruption while connected and blank can recover
     # without opening another connection or receiving an old view.
-    listen(2).fulfill(status=503, json={})
+    held.fulfill(status=503, json={})
     expect(page.locator("#status")).to_have_text("Reconnecting.")
+    expect(page.locator("#jupiter-link")).to_be_hidden()
     blank()
     page.clock.fast_forward(1500)
     listen(0).fulfill(json=dict(state="ready", revision=2))
+    linked()
     listen(2).fulfill(json=dict(state="show", revision=3, frame=frame))
     expect(page.locator("#screen")).to_contain_text("Approved view")
-    listen(3).fulfill(json=dict(state="closed", revision=0))
+    expect(page.locator("#jupiter-link")).to_be_hidden()
+    listen(3).fulfill(json=dict(state="clear", revision=4))
+    linked()
+    listen(4).fulfill(json=dict(state="closed", revision=0))
     home()
     blank()
     advance()
@@ -174,6 +208,7 @@ with sync_playwright() as pw:
     # A previous frame may never be the first response on a new connection.
     listen(0).fulfill(json=dict(state="show", revision=3, frame=frame))
     take("leave", access=grant).fulfill(status=204)
+    expect(page.locator("#jupiter-link")).to_be_hidden()
     blank()
     assert page.evaluate("!saved.length && !localStorage.length && !sessionStorage.length")
     advance()
@@ -210,16 +245,18 @@ with sync_playwright() as pw:
     code.press("Enter")
     take("join", zone="tablet", code="01234567").fulfill(json=dict(access="manual", verify="0012"))
     expect(page.locator("#verify")).to_have_text("0012")
-    take("listen", access="manual", after=0)
+    held = take("listen", access="manual", after=0)
     page.locator("#disconnect").click()
     take("leave", access="manual").fulfill(status=204)
+    held.abort()
     advance()
     blank()
     assert not pending
     page.reload()
     hint(ticket=ticket).fulfill(json=dict(state="connect", ticket=ticket, access=grant))
     listen(0).fulfill(json=dict(state="ready", revision=2))
-    listen(2)
+    linked()
+    held = listen(2)
     page.goto(url + "#01234567")
     # Home initiates release before joining. The browser can deliver a
     # keepalive leave after the ordinary POST. Verify initiation order and
@@ -236,14 +273,38 @@ with sync_playwright() as pw:
     assert pair["join"].request.post_data_json == dict(op="join", zone="tablet", code="01234567")
     pending.clear()
     pair["leave"].fulfill(status=204)
+    held.abort()
     pair["join"].fulfill(json=dict(access="manual", verify="0123"))
     expect(page.locator("#verify")).to_have_text("0123")
+    expect(page.locator("#jupiter-link")).to_be_hidden()
     assert page.url == url
     take("listen", access="manual", after=0).fulfill(json=dict(state="closed", revision=0))
     home("Tablet disconnected")
     advance()
     assert not pending
     page.context.close()
+
+    for reason in ("Tablet disconnected", "You’re offline"):
+        page = fresh()
+        hint().fulfill(json=dict(state="connect", ticket=ticket, access=grant))
+        listen(0).fulfill(json=dict(state="ready", revision=2))
+        linked()
+        held = listen(2)
+        if reason == "Tablet disconnected":
+            page.mouse.click(40, 40)
+            page.locator("#disconnect").click()
+        else:
+            page.evaluate("""() => {
+              Object.defineProperty(navigator, 'onLine', {value:false});
+              dispatchEvent(new Event('offline'));
+            }""")
+        take("leave", access=grant).fulfill(status=204)
+        held.abort()
+        home(reason)
+        blank()
+        advance()
+        assert not pending
+        page.context.close()
 
     page = fresh()
     hint().fulfill(json=dict(state="match", ticket=ticket, phrase="Bad <body> Text"))
@@ -261,7 +322,7 @@ with sync_playwright() as pw:
         hint(**({"ticket": ticket} if index else {})).fulfill(
             json=dict(state="remembered", ticket=ticket) if index != 1 else dict(state="manual", ticket=ticket),
             headers={"X-AVA-Release": tag * 24})
-        home("Looking for your laptop" if index == 1 else "Waiting for your laptop")
+        home("Looking for Jupiter" if index == 1 else "Tablet remembered")
         if not index:
             page.wait_for_function("saved.length===1")
         advance()
@@ -312,7 +373,7 @@ with sync_playwright() as pw:
     listen(3).fulfill(json=dict(state="closed", revision=0), headers=new)
     home()
     hint(ticket=ticket).fulfill(json=dict(state="remembered", ticket=ticket), headers=new)
-    home("Waiting for your laptop")
+    home("Tablet remembered")
     advance()
     hint(ticket=ticket).fulfill(json=dict(state="connect", ticket=ticket, access=grant), headers=new)
     listen(0).fulfill(json=dict(state="ready", revision=2), headers=new)
@@ -331,10 +392,11 @@ with sync_playwright() as pw:
     page.wait_for_function("!originalCSS.isConnected && original!==StudioScreenView")
     page.wait_for_function("""StudioScreenView.layout === 'campaign-3' &&
         getComputedStyle(document.documentElement).getPropertyValue('--ava-layout').trim()===StudioScreenView.layout""")
-    blank()
+    linked()
     idle(2, new, 2)
     listen(2).fulfill(json=dict(state="show", revision=3, frame=frame), headers=new)
     expect(page.locator("#screen")).to_contain_text("Approved view")
+    expect(page.locator("#jupiter-link")).to_be_hidden()
     assert page.locator("#screen").evaluate("""(screen, frame) => {
         const body=screen.firstChild;
         return StudioScreenView.render(screen, frame, 'tablet') && body===screen.firstChild;
@@ -384,7 +446,7 @@ with sync_playwright() as pw:
         after = {"show":4, "clear":3}.get(race, 2)
         idle(after, new, 5)
         listen(after).fulfill(json=dict(state="idle", revision=after), headers=new)
-        blank()
+        linked()
         assert loads == ["screen-view.css", "screen-view.js"], race
         page.context.close()
 
@@ -407,4 +469,4 @@ with sync_playwright() as pw:
         page.context.close()
     assert not pending and not errors, errors
     browser.close()
-    print("Tablet Home ticket, blank start, code and QR priority, idle reader updates, storage fallback passed")
+    print("Tablet Home ticket, Jupiter beacon, blank start, code and QR priority, idle reader updates, storage fallback passed")

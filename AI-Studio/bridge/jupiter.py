@@ -59,7 +59,7 @@ speech_lock = threading.Lock()
 used = {}
 
 
-def authorize(body, key):
+def authorize(body, key, *, loopback=False):
     payload = body["payload"].encode()
     signature = hmac.new(key, payload, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(signature, body["signature"]):
@@ -69,9 +69,16 @@ def authorize(body, key):
     if not now < data["expires"] <= now + 60:
         raise ValueError()
     service, account, query = data["service"], data["account"], data["query"]
-    if account not in ALLOWED[service] or not isinstance(query, str):
+    if not isinstance(query, str):
         raise ValueError()
-    if service == "dictate":
+    if service == "tablet-project":
+        # Never include this workstation command in the remote relay allowlist.
+        if not loopback or account != "local":
+            raise ValueError()
+        query = screen_pair.projection(query)
+    elif account not in ALLOWED[service]:
+        raise ValueError()
+    elif service == "dictate":
         if not 6400 <= len(query) <= 128000 or not 4800 <= len(base64.b64decode(query, validate=True)) <= 96000:
             raise ValueError()
     elif service == "speech":
@@ -119,7 +126,7 @@ def authorize(body, key):
         if signature in used:
             raise ValueError()
         used[signature] = data["expires"]
-    return service, account, query.strip()
+    return service, account, query.strip() if isinstance(query, str) else query
 
 
 def desktop_client():
@@ -758,9 +765,12 @@ class Handler(BaseHTTPRequestHandler):
             size = int(self.headers["Content-Length"])
             if not self.valid() or not 0 < size <= 129024 or self.headers.get("Content-Type") != "application/json":
                 raise ValueError()
-            args = authorize(json.loads(self.rfile.read(size)), self.server.key)
+            args = authorize(json.loads(self.rfile.read(size)), self.server.key,
+                             loopback=self.client_address[0] == ADDRESS[0])
         except Exception:
             return self.reply(403, error="Jupiter rejected the request. Check the connection and clock.")
+        if args[0] == "tablet-project":
+            return self.reply(200, **screens.project(args[2]))
         data = dispatch(*args, self.server.config)
         self.reply(502 if "error" in data else 200, **data)
 
